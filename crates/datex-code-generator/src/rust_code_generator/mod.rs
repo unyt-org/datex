@@ -82,7 +82,8 @@ impl CodeGenerator for RustCodeGenerator {
 
         quote! {
             #doc_comment
-            pub fn #ident(#(#parameters),*) #return_type {
+            #[datex(external)]
+            pub async fn #ident(#[runtime] runtime: &Runtime, #(#parameters),*) #return_type {
                 todo!()
             }
         }
