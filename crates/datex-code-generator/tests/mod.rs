@@ -47,10 +47,8 @@ fn test() {
                 },
                 body: CallableBody::Hidden,
                 creator: Default::default(),
-                docs: None,
-            }
-            .shared(&runtime)
-            .to_value_container(),
+                docs: Some("This is an example function that \ntakes two parameters and returns a string.".to_string()),
+            }.shared(&runtime).to_value_container()
         ),
         ("name", "Example Endpoint".to_string().to_value_container()),
     ]);

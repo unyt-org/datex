@@ -131,6 +131,7 @@ pub trait CodeGenerator {
         ctx.add_module(name.to_string(), code_str);
     }
 
+    fn fold_doc_comment(&mut self, comment: &str) -> Self::Code;
     fn fold_callable(
         &mut self,
         module_context: &mut ModuleGeneratorContext<Self::Code>,
