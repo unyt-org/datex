@@ -7,6 +7,18 @@ test-std = [
 	"test",
 	"-p",
 	"datex-core",
+  "--no-default-features",
+	"--features",
+	"target_native",
+	"--",
+	"--nocapture",
+]
+
+test-std-full = [
+	"test",
+	"-p",
+	"datex-core",
+  "--no-default-features",
 	"--features",
 	"full,target_native",
 	"--",
@@ -18,8 +30,20 @@ test-nostd = [
 	"test",
 	"-p",
 	"datex-core",
+  "--no-default-features",
 	"--features",
-	"full,allow_unsigned_blocks",
+	"default",
+	"--",
+	"--nocapture",
+]
+
+test-nostd-full = [
+	"test",
+	"-p",
+	"datex-core",
+  "--no-default-features",
+	"--features",
+	"default,full",
 	"--",
 	"--nocapture",
 ]
@@ -29,6 +53,7 @@ testcase = [
 	"test",
 	"-p",
 	"datex-core",
+  "--no-default-features",
 	"--features",
 	"full,target_native",
 	"--lib",
