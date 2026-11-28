@@ -1,7 +1,6 @@
 use super::{
     DXB, dxb_parsed::ParsedDXBBlock, dxb_raw::RawDXBBlock, dxb_trait::DxB,
 };
-use crate::compiler::compile_script;
 
 use crate::global::protocol_structures::{
     block_header::BlockHeader,
@@ -12,8 +11,11 @@ use crate::global::protocol_structures::{
 use crate::prelude::*;
 use core::pin::Pin;
 
+#[cfg(feature = "compiler")]
 use crate::{
-    compiler::{CompileOptions, error::SimpleOrDetailedCompilerError},
+    compiler::{
+        CompileOptions, compile_script, error::SimpleOrDetailedCompilerError,
+    },
     runtime::Runtime,
 };
 
@@ -73,9 +75,15 @@ impl DXBBuilder {
         })
     }
 
+    pub fn set_compiled_body(mut self, body: &[u8]) -> DXBBuilder {
+        self.body = Some(body.to_vec());
+        self
+    }
+
     // usage:
     // let body = builder::compile_body_from_script(dxscript)
     // builder.set_compiled_body(body)
+    #[cfg(feature = "compiler")]
     pub fn compile_body_from_script(
         datex_script: &str,
         runtime: Runtime,
@@ -86,13 +94,9 @@ impl DXBBuilder {
         Ok(body)
     }
 
-    pub fn set_compiled_body(mut self, body: &[u8]) -> DXBBuilder {
-        self.body = Some(body.to_vec());
-        self
-    }
-
     // usage:
     // builder.set_and_compile_body_from_script(dxscript)
+    #[cfg(feature = "compiler")]
     pub fn set_and_compile_body_from_script(
         mut self,
         dxscript: &str,
@@ -109,10 +113,10 @@ impl DXBBuilder {
 mod tests {
     use super::*;
 
-    use crate::{
-        compiler::compile_block,
-        runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner},
-    };
+    #[cfg(feature = "compiler")]
+    use crate::compiler::compile_block;
+
+    use crate::runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner};
 
     async fn get_runner() -> RuntimeRunner {
         RuntimeRunner::new(
@@ -123,6 +127,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[cfg(feature = "compiler")]
     pub async fn builder_debug() {
         let dxscript = r"1 + 2";
         let runner = get_runner().await;
