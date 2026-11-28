@@ -29,7 +29,7 @@ pub struct RawDXBBlock {
     pub block_header: BlockHeader,
 
     #[serde(skip)]
-    pub body: Vec<u8>,
+    pub raw_bytes: Vec<u8>,
 }
 
 impl DxB for RawDXBBlock {
@@ -45,7 +45,7 @@ impl DxB for RawDXBBlock {
         self.block_header.write(&mut writer).unwrap();
         let mut bytes = writer.into_inner();
 
-        bytes.extend_from_slice(&self.body);
+        bytes.extend_from_slice(&self.raw_bytes);
         RawDXBBlock::adjust_block_length(bytes)
     }
 
@@ -60,7 +60,7 @@ impl DxB for RawDXBBlock {
         let block = RawDXBBlock {
             routing_header,
             block_header,
-            body: body.to_vec(),
+            raw_bytes: body.to_vec(),
         };
 
         Ok(DXB::RawDXB(block))
