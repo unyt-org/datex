@@ -9,7 +9,9 @@ use crate::{
         protocol_structures::{
             block_header::{BlockHeader, BlockType},
             encrypted_header::EncryptedHeader,
-            routing_header::{Receivers, RoutingHeader, SignatureType},
+            routing_header::{
+                EncryptionType, Receivers, RoutingHeader, SignatureType,
+            },
         },
     },
     prelude::*,
@@ -27,6 +29,7 @@ use core::fmt::Display;
 pub struct ParsedDXBBlock {
     pub routing_header: RoutingHeader,
     pub block_header: BlockHeader,
+    pub keys: Option<Vec<u8>>,
     pub encrypted_header: EncryptedHeader,
     pub signature: Option<Vec<u8>>,
     pub body: Vec<u8>,
@@ -63,6 +66,7 @@ impl DxB for ParsedDXBBlock {
         let mut writer = Cursor::new(Vec::new());
         self.routing_header.write(&mut writer).unwrap();
         self.block_header.write(&mut writer).unwrap();
+        self.keys.write(&mut writer).unwrap();
         self.encrypted_header.write(&mut writer).unwrap();
         self.signature.write(&mut writer).unwrap();
         let mut bytes = writer.into_inner();
@@ -75,6 +79,22 @@ impl DxB for ParsedDXBBlock {
         let mut reader = Cursor::new(bytes);
         let routing_header = RoutingHeader::read(&mut reader)?;
         let block_header = BlockHeader::read(&mut reader)?;
+
+        let wrapped_cry_key = match routing_header.flags.encryption_type() {
+            EncryptionType::Encrypted => {
+                // need peer_pub_cry_key and own_pri_cry_key to unwrap
+                let mut wrapped_cry_key = Vec::from([0u8; 40]);
+                reader.read_exact(&mut wrapped_cry_key).map_err(|e| {
+                    DXBBlockParseError::IOError(format!(
+                        "Failed to read wrapped encryption key: {}",
+                        e
+                    ))
+                })?;
+                Some(wrapped_cry_key)
+            }
+            EncryptionType::None => None,
+        };
+
         let encrypted_header = EncryptedHeader::read(&mut reader)?;
 
         let signature = match routing_header.flags.signature_type() {
@@ -97,8 +117,9 @@ impl DxB for ParsedDXBBlock {
         let block = ParsedDXBBlock {
             routing_header,
             block_header,
-            signature,
+            keys: wrapped_cry_key,
             encrypted_header,
+            signature,
             body,
         };
 

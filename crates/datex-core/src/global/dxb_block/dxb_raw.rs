@@ -2,14 +2,19 @@ use crate::{
     global::{
         dxb_block::{
             DXB, SIZE_BYTE_POSITION, SIZE_BYTES,
+            dxb_builder::DXBBuilder,
             dxb_id::BlockId,
+            dxb_parsed::ParsedDXBBlock,
             dxb_trait::DxB,
             error::{DXBBlockParseError, DxbHeaderParsingError},
             incoming_section::IncomingEndpointContextId,
         },
         protocol_structures::{
             block_header::{BlockHeader, BlockType},
-            routing_header::{Receivers, RoutingHeader},
+            encrypted_header::EncryptedHeader,
+            routing_header::{
+                EncryptionType, Receivers, RoutingHeader, SignatureType,
+            },
         },
     },
     prelude::*,
@@ -21,7 +26,10 @@ use binrw::{
     BinRead, BinWrite,
     io::{Cursor, Read},
 };
-use core::fmt::Display;
+use core::{fmt::Display, pin::Pin};
+use datex_facades::crypto::Crypto;
+
+use crate::crypto::CryptoImpl;
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct RawDXBBlock {
@@ -30,6 +38,129 @@ pub struct RawDXBBlock {
 
     #[serde(skip)]
     pub raw_bytes: Vec<u8>,
+}
+
+impl RawDXBBlock {
+    pub fn decrypt_and_validate(
+        self,
+        pub_key: [u8; 32],
+        own_pri_cry_key: [u8; 32],
+        peer_pub_cry_key: [u8; 32],
+    ) -> Pin<Box<dyn Future<Output = Result<ParsedDXBBlock, DXBBlockParseError>>>>
+    {
+        Box::pin(async move {
+            let mut reader = Cursor::new(self.raw_bytes);
+            let wrapped_cry_key =
+                match self.routing_header.flags.encryption_type() {
+                    EncryptionType::Encrypted => {
+                        // need peer_pub_cry_key and own_pri_cry_key to unwrap
+                        let mut wrapped_cry_key = Vec::from([0u8; 40]);
+                        reader.read_exact(&mut wrapped_cry_key).map_err(
+                            |e| {
+                                DXBBlockParseError::IOError(format!(
+                                    "Failed to read wrapped encryption key: {}",
+                                    e
+                                ))
+                            },
+                        )?;
+                        Some(wrapped_cry_key)
+                    }
+                    EncryptionType::None => None,
+                };
+
+            let encrypted_header = EncryptedHeader::read(&mut reader)?;
+
+            let signature = match self.routing_header.flags.signature_type() {
+                SignatureType::Signed | SignatureType::CryptedSigned => {
+                    let mut signature = Vec::from([0u8; 64]);
+                    reader.read_exact(&mut signature).map_err(|e| {
+                        DXBBlockParseError::IOError(format!(
+                            "Failed to read encrypted signature: {}",
+                            e
+                        ))
+                    })?;
+                    Some(signature)
+                }
+                _ => None,
+            };
+            let mut body = Vec::new();
+            reader.read_to_end(&mut body).map_err(|e| e.to_string())?;
+
+            let hashed = CryptoImpl::hash_sha256(&body)
+                .await
+                .map_err(|_| DXBBlockParseError::IllegalState)?;
+
+            let valid = match signature.clone() {
+                Some(sig) => CryptoImpl::ver_ed25519(
+                    pub_key.as_slice(),
+                    &sig,
+                    hashed.as_slice(),
+                )
+                .await
+                .map_err(|_| DXBBlockParseError::IllegalState)?,
+                None => {
+                    match self.routing_header.flags.signature_type() {
+                        SignatureType::Signed
+                        | SignatureType::CryptedSigned => {
+                            return Err(DXBBlockParseError::IllegalState);
+                        }
+                        // if no signature, and no signature flag block is considered valid?
+                        SignatureType::Unsigned => true,
+                    }
+                }
+            };
+
+            if !valid {
+                return Err(DXBBlockParseError::IllegalState);
+            };
+
+            // decrypt
+            let decrypted_body = match wrapped_cry_key.clone() {
+                None => match self.routing_header.flags.encryption_type() {
+                    EncryptionType::Encrypted => {
+                        return Err(DXBBlockParseError::IllegalState);
+                    }
+                    _ => body,
+                },
+                Some(wrapped_key) => {
+                    let shared_sec = CryptoImpl::derive_x25519(
+                        &own_pri_cry_key,
+                        &peer_pub_cry_key,
+                    )
+                    .await
+                    .map_err(|_| DXBBlockParseError::IllegalState)?;
+                    let kek = CryptoImpl::hkdf_sha256(&shared_sec, &[0u8; 16])
+                        .await
+                        .map_err(|_| DXBBlockParseError::IllegalState)?;
+
+                    let key: [u8; 40] = wrapped_key
+                        .try_into()
+                        .map_err(|_| DXBBlockParseError::IllegalState)?;
+                    let data_key = CryptoImpl::key_unwrap_rfc3394(&kek, &key)
+                        .await
+                        .map_err(|_| DXBBlockParseError::IllegalState)?;
+
+                    let decrypted_body = CryptoImpl::aes_ctr_decrypt(
+                        &data_key, &[0u8; 16], &body,
+                    )
+                    .await
+                    .map_err(|_| DXBBlockParseError::IllegalState)?;
+                    decrypted_body
+                }
+            };
+
+            let block = ParsedDXBBlock {
+                routing_header: self.routing_header,
+                block_header: self.block_header,
+                keys: wrapped_cry_key,
+                encrypted_header,
+                signature,
+                body: decrypted_body,
+            };
+
+            Ok(block)
+        })
+    }
 }
 
 impl DxB for RawDXBBlock {
