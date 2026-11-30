@@ -2,9 +2,9 @@ use crate::{
     ast::expressions::{
         Apply, BinaryOperation, CallableDeclaration, CallableSignature,
         CloneExpression, ComparisonOperation, Conditional, CreateMut,
-        CreateShared, NormalExpression, NormalExpressionData, DeriveRef,
-        DeriveSharedRef, EntityDeclarationExpression, EntityValueExpression,
-        GenericInstantiation, InterfaceMethodCall, List, Map, PropertyAccess,
+        CreateShared, DeriveRef, DeriveSharedRef, EntityDeclarationExpression,
+        EntityValueExpression, GenericInstantiation, InterfaceMethodCall, List,
+        Map, NormalExpression, NormalExpressionData, PropertyAccess,
         PropertyAssignment, RangeDeclaration, RemoteExecution, StackAssignment,
         StackListAssignment, Statements, Tagged, TypeDeclarationExpression,
         UnaryOperation, Unbox, UnboxAssignment, UnboxSlotAssignment,
@@ -439,18 +439,18 @@ impl<E> VisitableExpression<E> for NormalExpression {
             NormalExpressionData::StackAssignment(stack_assignment) => {
                 stack_assignment.walk_children(visitor)
             }
-            NormalExpressionData::StackListAssignment(stack_list_assignment) => {
-                stack_list_assignment.walk_children(visitor)
-            }
+            NormalExpressionData::StackListAssignment(
+                stack_list_assignment,
+            ) => stack_list_assignment.walk_children(visitor),
             NormalExpressionData::ComparisonOperation(comparison_operation) => {
                 comparison_operation.walk_children(visitor)
             }
             NormalExpressionData::UnboxAssignment(unbox_assignment) => {
                 unbox_assignment.walk_children(visitor)
             }
-            NormalExpressionData::UnboxSlotAssignment(unbox_slot_assignment) => {
-                unbox_slot_assignment.walk_children(visitor)
-            }
+            NormalExpressionData::UnboxSlotAssignment(
+                unbox_slot_assignment,
+            ) => unbox_slot_assignment.walk_children(visitor),
             NormalExpressionData::UnaryOperation(unary_operation) => {
                 unary_operation.walk_children(visitor)
             }
@@ -461,9 +461,9 @@ impl<E> VisitableExpression<E> for NormalExpression {
             NormalExpressionData::PropertyAccess(property_access) => {
                 property_access.walk_children(visitor)
             }
-            NormalExpressionData::GenericInstantiation(generic_instantiation) => {
-                generic_instantiation.walk_children(visitor)
-            }
+            NormalExpressionData::GenericInstantiation(
+                generic_instantiation,
+            ) => generic_instantiation.walk_children(visitor),
             NormalExpressionData::RemoteExecution(remote_execution) => {
                 remote_execution.walk_children(visitor)
             }

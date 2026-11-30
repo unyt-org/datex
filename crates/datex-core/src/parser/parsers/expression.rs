@@ -2,9 +2,9 @@ use crate::{
     ast::{
         expressions::{
             Apply, BinaryOperation, CloneExpression, ComparisonOperation,
-            CreateMut, CreateShared, NormalExpression, NormalExpressionData,
-            DeriveRef, DeriveSharedRef, GenericInstantiation,
-            InterfaceMethodCall, PropertyAccess, PropertyAssignment,
+            CreateMut, CreateShared, DeriveRef, DeriveSharedRef,
+            GenericInstantiation, InterfaceMethodCall, NormalExpression,
+            NormalExpressionData, PropertyAccess, PropertyAssignment,
             RangeDeclaration, RemoteExecution, RequestSharedRef,
             StackAssignment, UnaryOperation, Unbox, UnboxAssignment,
             VariableAssignment, expression::Expression,
@@ -559,10 +559,12 @@ impl Parser {
                     let span = op.span.start..next.span.end;
                     self.advance()?; // consume pointer address
 
-                    Ok(NormalExpressionData::RequestSharedRef(RequestSharedRef {
-                        mutability: ReferenceMutability::Immutable,
-                        address,
-                    })
+                    Ok(NormalExpressionData::RequestSharedRef(
+                        RequestSharedRef {
+                            mutability: ReferenceMutability::Immutable,
+                            address,
+                        },
+                    )
                     .with_span(span))
                 }
                 // normal shared ref to dynamic expression
@@ -591,10 +593,12 @@ impl Parser {
                     let span = op.span.start..next.span.end;
                     self.advance()?; // consume pointer address
 
-                    Ok(NormalExpressionData::RequestSharedRef(RequestSharedRef {
-                        mutability: ReferenceMutability::Mutable,
-                        address,
-                    })
+                    Ok(NormalExpressionData::RequestSharedRef(
+                        RequestSharedRef {
+                            mutability: ReferenceMutability::Mutable,
+                            address,
+                        },
+                    )
                     .with_span(span))
                 }
                 // normal shared ref to dynamic expression
@@ -694,8 +698,8 @@ mod tests {
         ast::{
             expressions::{
                 Apply, BinaryOperation, ComparisonOperation, CreateMut,
-                CreateShared, NormalExpressionData, DeriveRef, DeriveSharedRef,
-                GenericInstantiation, InterfaceMethodCall, PropertyAccess,
+                CreateShared, DeriveRef, DeriveSharedRef, GenericInstantiation,
+                InterfaceMethodCall, NormalExpressionData, PropertyAccess,
                 PropertyAssignment, RemoteExecution, RequestSharedRef,
                 StackAssignment, Statements, TypeExpressionData,
                 UnaryOperation, Unbox, UnboxAssignment, VariableAssignment,
@@ -751,15 +755,17 @@ mod tests {
                 left: (NormalExpressionData::Boolean(true.into())
                     .with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Boolean(false.into())
-                        .with_default_span()),
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Multiply
-                    ),
-                    right: (NormalExpressionData::Null.with_default_span()),
-                    ty: None,
-                })
+                right: (NormalExpressionData::BinaryOperation(
+                    BinaryOperation {
+                        left: (NormalExpressionData::Boolean(false.into())
+                            .with_default_span()),
+                        operator: BinaryOperator::Arithmetic(
+                            ArithmeticOperator::Multiply
+                        ),
+                        right: (NormalExpressionData::Null.with_default_span()),
+                        ty: None,
+                    }
+                )
                 .with_default_span()),
                 ty: None,
             })
@@ -787,8 +793,10 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: (NormalExpressionData::Identifier("myObject".to_string())
-                    .with_default_span()),
+                base: (NormalExpressionData::Identifier(
+                    "myObject".to_string()
+                )
+                .with_default_span()),
                 property: (NormalExpressionData::Text("myProperty".into())
                     .with_default_span()),
             })
@@ -801,8 +809,10 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: (NormalExpressionData::Identifier("myObject".to_string())
-                    .with_default_span()),
+                base: (NormalExpressionData::Identifier(
+                    "myObject".to_string()
+                )
+                .with_default_span()),
                 property: (NormalExpressionData::Text("if".into())
                     .with_default_span()),
             })
@@ -820,8 +830,10 @@ mod tests {
                         "myObject".to_string()
                     )
                     .with_default_span()),
-                    property: (NormalExpressionData::Text("innerObject".into())
-                        .with_default_span()),
+                    property: (NormalExpressionData::Text(
+                        "innerObject".into()
+                    )
+                    .with_default_span()),
                 })
                 .with_default_span()),
                 property: (NormalExpressionData::Text("myProperty".into())
@@ -856,27 +868,29 @@ mod tests {
                 })
                 .with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::PropertyAccess(
-                        PropertyAccess {
-                            base: (NormalExpressionData::Identifier(
-                                "myObject".to_string()
-                            )
-                            .with_default_span()),
-                            property: (NormalExpressionData::Text(
-                                "value2".into()
-                            )
-                            .with_default_span()),
-                        }
-                    )
-                    .with_default_span()),
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Multiply
-                    ),
-                    right: (NormalExpressionData::Boolean(true.into())
+                right: (NormalExpressionData::BinaryOperation(
+                    BinaryOperation {
+                        left: (NormalExpressionData::PropertyAccess(
+                            PropertyAccess {
+                                base: (NormalExpressionData::Identifier(
+                                    "myObject".to_string()
+                                )
+                                .with_default_span()),
+                                property: (NormalExpressionData::Text(
+                                    "value2".into()
+                                )
+                                .with_default_span()),
+                            }
+                        )
                         .with_default_span()),
-                    ty: None,
-                })
+                        operator: BinaryOperator::Arithmetic(
+                            ArithmeticOperator::Multiply
+                        ),
+                        right: (NormalExpressionData::Boolean(true.into())
+                            .with_default_span()),
+                        ty: None,
+                    }
+                )
                 .with_default_span()),
                 ty: None,
             })
@@ -966,8 +980,10 @@ mod tests {
             expr.data(),
             &NormalExpressionData::Apply(Apply {
                 base: (NormalExpressionData::Apply(Apply {
-                    base: (NormalExpressionData::Identifier("myFunction".into())
-                        .with_default_span()),
+                    base: (NormalExpressionData::Identifier(
+                        "myFunction".into()
+                    )
+                    .with_default_span()),
                     arguments: vec![
                         NormalExpressionData::Identifier("arg1".into())
                             .with_default_span(),
@@ -988,8 +1004,10 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::RemoteExecution(RemoteExecution {
-                left: (NormalExpressionData::Identifier("endpoint".to_string())
-                    .with_default_span()),
+                left: (NormalExpressionData::Identifier(
+                    "endpoint".to_string()
+                )
+                .with_default_span()),
                 right: (NormalExpressionData::Identifier("xy".to_string())
                     .with_default_span()),
                 injected_variable_count: None,
@@ -1003,8 +1021,10 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::RemoteExecution(RemoteExecution {
-                left: (NormalExpressionData::Identifier("endpoint".to_string())
-                    .with_default_span()),
+                left: (NormalExpressionData::Identifier(
+                    "endpoint".to_string()
+                )
+                .with_default_span()),
                 right: (NormalExpressionData::Apply(Apply {
                     base: (NormalExpressionData::Identifier(
                         "remoteFunction".to_string()
@@ -1027,8 +1047,10 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::RemoteExecution(RemoteExecution {
-                left: (NormalExpressionData::Identifier("endpoint".to_string())
-                    .with_default_span()),
+                left: (NormalExpressionData::Identifier(
+                    "endpoint".to_string()
+                )
+                .with_default_span()),
                 right: (NormalExpressionData::Statements(Statements {
                     statements: vec![
                         NormalExpressionData::Identifier(
@@ -1122,14 +1144,16 @@ mod tests {
                 left: (NormalExpressionData::Boolean(true.into())
                     .with_default_span()),
                 operator: BinaryOperator::Logical(LogicalOperator::Or),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Boolean(false.into())
-                        .with_default_span()),
-                    operator: BinaryOperator::Logical(LogicalOperator::And),
-                    right: (NormalExpressionData::Boolean(true.into())
-                        .with_default_span()),
-                    ty: None,
-                })
+                right: (NormalExpressionData::BinaryOperation(
+                    BinaryOperation {
+                        left: (NormalExpressionData::Boolean(false.into())
+                            .with_default_span()),
+                        operator: BinaryOperator::Logical(LogicalOperator::And),
+                        right: (NormalExpressionData::Boolean(true.into())
+                            .with_default_span()),
+                        ty: None,
+                    }
+                )
                 .with_default_span()),
                 ty: None,
             })
@@ -1469,8 +1493,10 @@ mod tests {
                     .with_default_span()),
                 property: (NormalExpressionData::Text("prop".into())
                     .with_default_span()),
-                assigned_expression: (NormalExpressionData::Boolean(true.into())
-                    .with_default_span()),
+                assigned_expression: (NormalExpressionData::Boolean(
+                    true.into()
+                )
+                .with_default_span()),
             })
         );
     }
@@ -1514,8 +1540,10 @@ mod tests {
                     "myRef".to_string()
                 )
                 .with_default_span()),
-                assigned_expression: (NormalExpressionData::Integer(200.into())
-                    .with_default_span()),
+                assigned_expression: (NormalExpressionData::Integer(
+                    200.into()
+                )
+                .with_default_span()),
             })
         );
     }
@@ -1534,8 +1562,10 @@ mod tests {
                     .with_default_span()),
                 })
                 .with_default_span()),
-                assigned_expression: (NormalExpressionData::Integer(300.into())
-                    .with_default_span()),
+                assigned_expression: (NormalExpressionData::Integer(
+                    300.into()
+                )
+                .with_default_span()),
             })
         );
     }
@@ -1684,7 +1714,8 @@ mod tests {
                 )
                 .with_default_span()),
                 arguments: vec![
-                    NormalExpressionData::Integer(42.into()).with_default_span(),
+                    NormalExpressionData::Integer(42.into())
+                        .with_default_span(),
                 ],
             })
         );
@@ -1744,16 +1775,22 @@ mod tests {
                 left: (NormalExpressionData::Identifier("a".to_string())
                     .with_default_span()),
                 operator: ComparisonOperator::StructuralEqual,
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Identifier("b".to_string())
+                right: (NormalExpressionData::BinaryOperation(
+                    BinaryOperation {
+                        left: (NormalExpressionData::Identifier(
+                            "b".to_string()
+                        )
                         .with_default_span()),
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Add
-                    ),
-                    right: (NormalExpressionData::Identifier("c".to_string())
+                        operator: BinaryOperator::Arithmetic(
+                            ArithmeticOperator::Add
+                        ),
+                        right: (NormalExpressionData::Identifier(
+                            "c".to_string()
+                        )
                         .with_default_span()),
-                    ty: None,
-                })
+                        ty: None,
+                    }
+                )
                 .with_default_span()),
             })
         );
@@ -1839,16 +1876,18 @@ mod tests {
                 left: (NormalExpressionData::Integer(2.into())
                     .with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Power),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Integer(3.into())
-                        .with_default_span()),
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Power
-                    ),
-                    right: (NormalExpressionData::Integer(4.into())
-                        .with_default_span()),
-                    ty: None,
-                })
+                right: (NormalExpressionData::BinaryOperation(
+                    BinaryOperation {
+                        left: (NormalExpressionData::Integer(3.into())
+                            .with_default_span()),
+                        operator: BinaryOperator::Arithmetic(
+                            ArithmeticOperator::Power
+                        ),
+                        right: (NormalExpressionData::Integer(4.into())
+                            .with_default_span()),
+                        ty: None,
+                    }
+                )
                 .with_default_span()),
                 ty: None,
             })
@@ -1861,16 +1900,18 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Integer(2.into())
-                        .with_default_span()),
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Power
-                    ),
-                    right: (NormalExpressionData::Integer(3.into())
-                        .with_default_span()),
-                    ty: None,
-                })
+                left: (NormalExpressionData::BinaryOperation(
+                    BinaryOperation {
+                        left: (NormalExpressionData::Integer(2.into())
+                            .with_default_span()),
+                        operator: BinaryOperator::Arithmetic(
+                            ArithmeticOperator::Power
+                        ),
+                        right: (NormalExpressionData::Integer(3.into())
+                            .with_default_span()),
+                        ty: None,
+                    }
+                )
                 .with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Power),
                 right: (NormalExpressionData::Integer(4.into())

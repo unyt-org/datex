@@ -1,8 +1,8 @@
 use crate::{
     ast::{
         expressions::{
-            NormalExpression, NormalExpressionData, EntityDeclarationExpression,
-            TypeDeclarationExpression,
+            EntityDeclarationExpression, NormalExpression,
+            NormalExpressionData, TypeDeclarationExpression,
         },
         spanned::Spanned,
     },
@@ -79,12 +79,14 @@ impl Parser {
                 // initializer expression
                 let definition = self.parse_type_expression(0)?;
 
-                NormalExpressionData::TypeDeclaration(TypeDeclarationExpression {
-                    id: None,
-                    name,
-                    definition,
-                    hoisted: false,
-                })
+                NormalExpressionData::TypeDeclaration(
+                    TypeDeclarationExpression {
+                        id: None,
+                        name,
+                        definition,
+                        hoisted: false,
+                    },
+                )
                 .with_default_span()
             }
 
@@ -106,7 +108,7 @@ mod tests {
     use crate::{
         ast::{
             expressions::{
-                NormalExpressionData, EntityDeclarationExpression,
+                EntityDeclarationExpression, NormalExpressionData,
                 TypeDeclarationExpression, TypeExpressionData,
                 expression::Expression,
             },

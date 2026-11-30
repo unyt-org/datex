@@ -9,19 +9,23 @@ pub enum WebStorageLocation {
 }
 
 pub struct VaultWeb {
-    location: WebStorageLocation
+    location: WebStorageLocation,
 }
 
 impl VaultWeb {
     fn storage_key(&self, endpoint: &str, key: &str) -> String {
         format!("vault:{}:{}", endpoint, key)
     }
-    
+
     fn storage(&self) -> web_sys::Storage {
         let window = web_sys::window().unwrap();
         match self.location {
-            WebStorageLocation::LocalStorage => window.local_storage().unwrap().unwrap(),
-            WebStorageLocation::SessionStorage => window.session_storage().unwrap().unwrap(),
+            WebStorageLocation::LocalStorage => {
+                window.local_storage().unwrap().unwrap()
+            }
+            WebStorageLocation::SessionStorage => {
+                window.session_storage().unwrap().unwrap()
+            }
         }
     }
 }
@@ -35,7 +39,9 @@ impl Vault for VaultWeb {
     fn store(&self, endpoint: &str, key: &str, data: &str) {
         let storage = self.storage();
 
-        storage.set_item(&self.storage_key(endpoint, key), data).unwrap();
+        storage
+            .set_item(&self.storage_key(endpoint, key), data)
+            .unwrap();
     }
 
     fn get(&self, endpoint: &str, key: &str) -> Option<String> {
@@ -47,6 +53,8 @@ impl Vault for VaultWeb {
     fn delete(&self, endpoint: &str, key: &str) {
         let storage = self.storage();
 
-        storage.remove_item(&self.storage_key(endpoint, key)).unwrap();
+        storage
+            .remove_item(&self.storage_key(endpoint, key))
+            .unwrap();
     }
 }

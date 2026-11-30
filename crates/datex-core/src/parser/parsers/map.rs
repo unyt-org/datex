@@ -1,6 +1,6 @@
 use crate::{
     ast::{
-        expressions::{NormalExpression, NormalExpressionData, Map},
+        expressions::{Map, NormalExpression, NormalExpressionData},
         spanned::Spanned,
     },
     parser::{Parser, SpannedParserError, lexer::Token},
@@ -8,7 +8,9 @@ use crate::{
 
 use crate::prelude::*;
 impl Parser {
-    pub fn parse_map(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse_map(
+        &mut self,
+    ) -> Result<NormalExpression, SpannedParserError> {
         let start = self.expect(Token::LeftCurly)?.span.start;
         let mut entries = Vec::new();
 
@@ -33,7 +35,7 @@ mod tests {
     use crate::{
         ast::{
             expressions::{
-                BinaryOperation, NormalExpressionData, Map,
+                BinaryOperation, Map, NormalExpressionData,
                 expression::Expression,
             },
             spanned::Spanned,
@@ -138,18 +140,22 @@ mod tests {
                             .with_default_span()
                     ),
                     (
-                        NormalExpressionData::BinaryOperation(BinaryOperation {
-                            left: (NormalExpressionData::Identifier(
-                                "y".to_string()
-                            )
-                            .with_default_span()),
-                            operator: BinaryOperator::Arithmetic(
-                                ArithmeticOperator::Add
-                            ),
-                            right: (NormalExpressionData::Boolean(true.into())
+                        NormalExpressionData::BinaryOperation(
+                            BinaryOperation {
+                                left: (NormalExpressionData::Identifier(
+                                    "y".to_string()
+                                )
                                 .with_default_span()),
-                            ty: None,
-                        })
+                                operator: BinaryOperator::Arithmetic(
+                                    ArithmeticOperator::Add
+                                ),
+                                right: (NormalExpressionData::Boolean(
+                                    true.into()
+                                )
+                                .with_default_span()),
+                                ty: None,
+                            }
+                        )
                         .with_default_span(),
                         NormalExpressionData::Boolean(false.into())
                             .with_default_span()

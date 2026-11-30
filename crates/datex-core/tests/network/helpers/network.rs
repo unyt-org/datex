@@ -1,6 +1,7 @@
 use core::{
     fmt::{self, Debug, Display},
     str::FromStr,
+    time::Duration,
 };
 use datex_core::{
     channel::mpsc::{
@@ -18,6 +19,7 @@ use datex_core::{
         },
     },
     runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner},
+    task::sleep,
     values::core_values::endpoint::Endpoint,
 };
 use log::info;
@@ -28,9 +30,7 @@ use std::{
     path::Path,
     sync::{Arc, Mutex},
 };
-use core::time::Duration;
 use tokio::task::{spawn_local, yield_now};
-use datex_core::task::sleep;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct MockupInterfaceSetupData {
@@ -554,7 +554,8 @@ impl Network {
             let runtime_runner = RuntimeRunner::new(
                 RuntimeConfig::new_with_endpoint(node.endpoint.clone()),
                 CustomRuntimeInfo::default(),
-            ).await;
+            )
+            .await;
 
             let runtime = runtime_runner.runtime.clone();
             node.runtime = Some(runtime.clone());

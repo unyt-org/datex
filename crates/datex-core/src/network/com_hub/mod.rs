@@ -59,9 +59,9 @@ use crate::{
 };
 pub mod com_hub_interface;
 mod com_hub_socket;
+pub mod key_manager;
 #[cfg(test)]
 pub mod test_utils;
-pub mod key_manager;
 
 use strum_macros::Display;
 
@@ -71,8 +71,11 @@ use crate::{
     global::dxb_block::{BlockId, IncomingSection},
     network::{
         block_handler::IncomingSectionSender,
-        com_hub::managers::com_interface_manager::{
-            InterfaceCloseInfo, InterfaceCloseReceiver, InterfaceInfo,
+        com_hub::{
+            key_manager::{KeyManager, own_endpoint_keys::OwnEndpointKeys},
+            managers::com_interface_manager::{
+                InterfaceCloseInfo, InterfaceCloseReceiver, InterfaceInfo,
+            },
         },
         com_interfaces::{
             block_collector::BlockCollector,
@@ -103,7 +106,6 @@ use datex_facades::crypto::Crypto;
 use datex_macros_internal::Datex;
 use futures::channel::{oneshot, oneshot::Sender};
 use futures_util::FutureExt;
-use crate::network::com_hub::key_manager::{KeyManager, own_endpoint_keys::OwnEndpointKeys};
 
 /// Represents the direction of a block, either incoming or outgoing, used in the block interceptor callback.
 #[derive(Datex, Debug, Clone, Copy, Display)]
@@ -291,7 +293,7 @@ impl ComHub {
             ComInterfaceReconnectRequest,
         >,
         block_history_capacity: usize,
-    ) -> (Rc<ComHub>, impl Future<Output = ()>  + 'static) {
+    ) -> (Rc<ComHub>, impl Future<Output = ()> + 'static) {
         let (task_manager, task_future) = TaskManager::create();
 
         let block_handler = BlockHandler::init(
@@ -814,9 +816,10 @@ impl ComHub {
         }
     }
 
-
-
-    pub fn handle_receive_block_with_endpoint_keys(&self, block: &DXBBlock) -> Result<(), ()> {
+    pub fn handle_receive_block_with_endpoint_keys(
+        &self,
+        block: &DXBBlock,
+    ) -> Result<(), ()> {
         let peer_endpoint = block.sender().clone();
         info!(
             "{} block received from: {:?}",
@@ -833,7 +836,8 @@ impl ComHub {
         };
         let peer_pub_sig_key: [u8; 32] = peer_pub_key.try_into().unwrap();
 
-        self.key_manager.register_endpoint_key(peer_endpoint.clone(), peer_pub_sig_key)
+        self.key_manager
+            .register_endpoint_key(peer_endpoint.clone(), peer_pub_sig_key)
     }
 
     /// Receives a block from a socket and handles it accordingly
@@ -878,35 +882,39 @@ impl ComHub {
                                 .expect("Failed to send ItsAMe block");
                         });
                         return MaybeAsync::Sync(
-                            if self.handle_receive_block_with_endpoint_keys(&block).is_err() {
+                            if self
+                                .handle_receive_block_with_endpoint_keys(&block)
+                                .is_err()
+                            {
                                 Err(SignatureValidationError::InvalidSignature)
-                            }
-                            else {
+                            } else {
                                 Ok(None)
-                            }
-                        )
+                            },
+                        );
                     }
                     // register the public key of the sender endpoint if an ItsAMe block is received
-                    BlockType::ItsAMe => {
-                        MaybeAsync::Sync(
-                            if self.handle_receive_block_with_endpoint_keys(&block).is_err() {
-                                Err(SignatureValidationError::InvalidSignature)
-                            }
-                            else {
-                                Ok(Some(block))
-                            }
-                        )
-                    }
+                    BlockType::ItsAMe => MaybeAsync::Sync(
+                        if self
+                            .handle_receive_block_with_endpoint_keys(&block)
+                            .is_err()
+                        {
+                            Err(SignatureValidationError::InvalidSignature)
+                        } else {
+                            Ok(Some(block))
+                        },
+                    ),
                     // register the public key of the sender endpoint if a Hello block is received
                     BlockType::Hello => {
                         return MaybeAsync::Sync(
-                            if self.handle_receive_block_with_endpoint_keys(&block).is_err() {
+                            if self
+                                .handle_receive_block_with_endpoint_keys(&block)
+                                .is_err()
+                            {
                                 Err(SignatureValidationError::InvalidSignature)
-                            }
-                            else {
+                            } else {
                                 Ok(None)
-                            }
-                        )
+                            },
+                        );
                     }
                     // Find the public key of the sender endpoint in the peer vault if a block with endpoint keys is received
                     // If the public key is not found, send a WhoAreYou block to the sender endpoint and wait for a response with the public key
@@ -2238,6 +2246,7 @@ pub mod tests {
             com_hub::{
                 ComHub, ComInterfaceReconnectRequest, InterfacePriority,
                 errors::ComInterfaceCreateError,
+                key_manager::own_endpoint_keys::OwnEndpointKeys,
                 managers::com_interface_manager::{
                     ComInterfaceAsyncFactoryResult, ComInterfaceManager,
                 },
@@ -2265,7 +2274,6 @@ pub mod tests {
     use datex_macros_internal::Datex;
     use futures_util::FutureExt;
     use log::info;
-    use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 
     /// Creates a mock ComHub for testing without a connected channel
     async fn run_with_com_hub<AppReturn, AppFuture>(

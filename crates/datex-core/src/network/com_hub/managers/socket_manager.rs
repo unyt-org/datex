@@ -168,7 +168,6 @@ impl ComInterfaceSocketManager {
         let is_direct =
             socket.socket_properties.direct_endpoint == Some(endpoint.clone());
 
-
         drop(socket);
 
         // add endpoint to socket endpoint list

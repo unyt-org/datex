@@ -310,7 +310,9 @@ impl NormalExpressionData {
     pub fn callable_declaration(
         callable_declaration: CallableDeclaration,
     ) -> Self {
-        NormalExpressionData::CallableDeclaration(Box::new(callable_declaration))
+        NormalExpressionData::CallableDeclaration(Box::new(
+            callable_declaration,
+        ))
     }
 }
 
@@ -394,7 +396,9 @@ impl TryFrom<&NormalExpressionData> for ValueContainer {
             NormalExpressionData::TypedDecimal(d) => {
                 ValueContainer::from(d.clone())
             }
-            NormalExpressionData::Endpoint(e) => ValueContainer::from(e.clone()),
+            NormalExpressionData::Endpoint(e) => {
+                ValueContainer::from(e.clone())
+            }
             NormalExpressionData::List(list) => {
                 let entries = list
                     .items

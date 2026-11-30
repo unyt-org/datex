@@ -230,8 +230,10 @@ impl Parser {
     pub(crate) fn parse_placeholder(
         &mut self,
     ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy)
-            .with_span(self.advance()?.span))
+        Ok(
+            NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy)
+                .with_span(self.advance()?.span),
+        )
     }
 
     pub(crate) fn parse_true(
@@ -258,10 +260,8 @@ impl Parser {
         &mut self,
         name: String,
     ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(
-            NormalExpressionData::Identifier(name)
-                .with_span(self.advance()?.span),
-        )
+        Ok(NormalExpressionData::Identifier(name)
+            .with_span(self.advance()?.span))
     }
 
     pub(crate) fn parse_infinity(
@@ -311,10 +311,12 @@ impl Parser {
         &mut self,
         property_access: String,
     ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(NormalExpressionData::RootPropertyAccess(RootPropertyAccess {
-            property_name: property_access[2..].to_string(), // remove leading '$.'
-        })
-        .with_span(self.advance()?.span))
+        Ok(
+            NormalExpressionData::RootPropertyAccess(RootPropertyAccess {
+                property_name: property_access[2..].to_string(), // remove leading '$.'
+            })
+            .with_span(self.advance()?.span),
+        )
     }
 
     pub(crate) fn parse_string_literal(
@@ -360,7 +362,7 @@ mod tests {
     use crate::{
         ast::{
             expressions::{
-                CloneExpression, NormalExpressionData, DeriveSharedRef,
+                CloneExpression, DeriveSharedRef, NormalExpressionData,
                 RootPropertyAccess, Statements, TypeExpressionData, Union,
                 ValueAccessType, expression::Expression,
             },
@@ -570,7 +572,10 @@ mod tests {
     #[test]
     fn parse_integer_literal_with_underscores() {
         let expr = parse("12_345_678");
-        assert_eq!(expr.data(), &NormalExpressionData::Integer(12345678.into()));
+        assert_eq!(
+            expr.data(),
+            &NormalExpressionData::Integer(12345678.into())
+        );
     }
 
     #[test]
@@ -702,7 +707,9 @@ mod tests {
         let expr = parse("100e3_f32");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::TypedDecimal(TypedDecimal::F32(100e3.into()))
+            &NormalExpressionData::TypedDecimal(TypedDecimal::F32(
+                100e3.into()
+            ))
         );
     }
 

@@ -16,10 +16,10 @@ use crate::{
 use crate::{
     ast::expressions::{
         Apply, BinaryOperation, CallableDeclaration, CallableTypeExpression,
-        ComparisonOperation, Conditional, CreateShared, NormalExpression,
-        NormalExpressionData, DeriveRef, DeriveSharedRef,
-        EntityDeclarationExpression, FixedSizeList, GenericAccess,
-        GenericInstantiation, Intersection, List, Map, PropertyAccess,
+        ComparisonOperation, Conditional, CreateShared, DeriveRef,
+        DeriveSharedRef, EntityDeclarationExpression, FixedSizeList,
+        GenericAccess, GenericInstantiation, Intersection, List, Map,
+        NormalExpression, NormalExpressionData, PropertyAccess,
         PropertyAssignment, RangeDeclaration, RemoteExecution,
         RequestSharedRef, SliceList, StackAssignment, Statements,
         StructuralList, StructuralMap, TypeDeclarationExpression,
@@ -1540,8 +1540,8 @@ mod tests {
     use crate::{
         ast::{
             expressions::{
-                BinaryOperation, NormalExpression, NormalExpressionData, List, Map,
-                VariableDeclaration, VariableKind,
+                BinaryOperation, List, Map, NormalExpression,
+                NormalExpressionData, VariableDeclaration, VariableKind,
             },
             spanned::Spanned,
         },
@@ -2571,9 +2571,9 @@ mod tests {
                 kind: VariableKind::Const,
                 name: "x".to_string(),
                 type_annotation: None,
-                init_expression: (NormalExpressionData::Integer(Integer::from(
-                    10,
-                ))
+                init_expression: (NormalExpressionData::Integer(
+                    Integer::from(10),
+                )
                 .with_default_span()),
             })
             .with_default_span();

@@ -27,9 +27,7 @@ impl Crypto for CryptoStub {
     fn hash_sha256<'a>(
         _to_digest: &'a [u8],
     ) -> AsyncCryptoResult<'a, [u8; 32], Self::CryptoError> {
-        Box::pin(async {
-            Ok([0u8; 32])
-        })
+        Box::pin(async { Ok([0u8; 32]) })
     }
 
     fn hkdf_sha256<'a>(
@@ -42,9 +40,7 @@ impl Crypto for CryptoStub {
     /// Stub implementation of Ed25519 key generation always generates a fixed key pair of zeros.
     fn gen_ed25519<'a>()
     -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
-        Box::pin(async {
-            Ok(([0u8; 32], [0u8; 32]))
-        })
+        Box::pin(async { Ok(([0u8; 32], [0u8; 32])) })
     }
 
     /// Stub implementation of Ed25519 signing always returns a fixed signature of zeros.
@@ -52,9 +48,7 @@ impl Crypto for CryptoStub {
         _pri_key: &'a [u8],
         _data: &'a [u8],
     ) -> AsyncCryptoResult<'a, [u8; 64], Self::CryptoError> {
-        Box::pin(async {
-            Ok([0u8; 64])
-        })
+        Box::pin(async { Ok([0u8; 64]) })
     }
 
     /// Stub implementation of Ed25519 signature verification always returns true.
@@ -63,9 +57,7 @@ impl Crypto for CryptoStub {
         _sig: &'a [u8],
         _data: &'a [u8],
     ) -> AsyncCryptoResult<'a, bool, Self::CryptoError> {
-        Box::pin(async {
-            Ok(true)
-        })
+        Box::pin(async { Ok(true) })
     }
 
     fn aes_ctr_encrypt<'a>(

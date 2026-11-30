@@ -30,7 +30,7 @@ pub enum VisitAction<T: Sized> {
 mod tests {
     use crate::{
         ast::expressions::{
-            BinaryOperation, NormalExpression, NormalExpressionData, DeriveRef,
+            BinaryOperation, DeriveRef, NormalExpression, NormalExpressionData,
             Statements, TypeExpression, TypeExpressionData, ValueAccessType,
             VariableAccess, expression::Expression,
         },
@@ -83,7 +83,8 @@ mod tests {
             &mut self,
             error: MyAstExpressionError,
             expression: &NormalExpression,
-        ) -> Result<VisitAction<NormalExpression>, MyAstExpressionError> {
+        ) -> Result<VisitAction<NormalExpression>, MyAstExpressionError>
+        {
             log::error!(
                 "Expression error: {:?} at {:?}. Aborting...",
                 error,
@@ -155,16 +156,20 @@ mod tests {
                                 ArithmeticOperator::Add,
                             ),
                             left: (NormalExpression {
-                                data: Box::new(NormalExpressionData::Identifier(
-                                    "x".to_string(),
-                                )),
+                                data: Box::new(
+                                    NormalExpressionData::Identifier(
+                                        "x".to_string(),
+                                    ),
+                                ),
                                 span: 0..1,
                                 ty: None,
                             }),
                             right: (NormalExpression {
-                                data: Box::new(NormalExpressionData::Identifier(
-                                    "y".to_string(),
-                                )),
+                                data: Box::new(
+                                    NormalExpressionData::Identifier(
+                                        "y".to_string(),
+                                    ),
+                                ),
                                 span: 2..3,
                                 ty: None,
                             }),

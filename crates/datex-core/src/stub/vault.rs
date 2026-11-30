@@ -1,5 +1,5 @@
-use datex_facades::vault::Vault;
 use crate::prelude::*;
+use datex_facades::vault::Vault;
 
 pub struct VaultStub;
 

@@ -13,7 +13,7 @@ mod tests {
     use crate::{
         alloc::boxed::Box,
         ast::{
-            expressions::{NormalExpressionData, List, RangeDeclaration},
+            expressions::{List, NormalExpressionData, RangeDeclaration},
             spanned::Spanned,
         },
         values::{

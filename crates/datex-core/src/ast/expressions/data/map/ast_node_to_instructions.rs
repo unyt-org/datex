@@ -1,5 +1,5 @@
 use crate::{
-    ast::expressions::{NormalExpressionData, Map},
+    ast::expressions::{Map, NormalExpressionData},
     compiler::{
         ast_node_to_instructions::AstNodeToInstructions,
         context::CompilationContext, error::CompilerError,

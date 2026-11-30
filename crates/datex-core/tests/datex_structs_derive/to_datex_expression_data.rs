@@ -2,7 +2,7 @@
 
 use datex_core::{
     ast::{
-        expressions::{NormalExpressionData, Map},
+        expressions::{Map, NormalExpressionData},
         spanned::Spanned,
     },
     traits::to_datex_expression_data::ToDatexExpressionData,
@@ -104,8 +104,10 @@ fn test_to_datex_expression_data_nested() {
                     (
                         NormalExpressionData::Text("field1".into())
                             .with_default_span(),
-                        NormalExpressionData::TypedInteger(TypedInteger::I32(42))
-                            .with_default_span()
+                        NormalExpressionData::TypedInteger(TypedInteger::I32(
+                            42
+                        ))
+                        .with_default_span()
                     ),
                     (
                         NormalExpressionData::Text("field2".into())

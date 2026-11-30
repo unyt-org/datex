@@ -1,3 +1,4 @@
+use crate::utils::{TryAsByteSlice, js_array, js_object};
 use datex_facades::crypto::{AsyncCryptoResult, Crypto};
 use wasm_bindgen::{JsCast, JsError, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -5,7 +6,6 @@ use web_sys::{
     AesCtrParams, CryptoKey, CryptoKeyPair, js_sys,
     js_sys::{Array, ArrayBuffer, Object, Reflect, Uint8Array},
 };
-use crate::utils::{TryAsByteSlice, js_array, js_object};
 
 use der::{Encode, asn1::BitStringRef};
 use pkcs8::{AlgorithmIdentifierRef, ObjectIdentifier, PrivateKeyInfo};
@@ -167,8 +167,8 @@ impl Crypto for CryptoWeb {
                     )
                     .map_err(jsvalue_to_jserror)?,
             )
-                .await
-                .map_err(jsvalue_to_jserror)?;
+            .await
+            .map_err(jsvalue_to_jserror)?;
 
             let base_key: CryptoKey =
                 key_js.dyn_into().map_err(jsvalue_to_jserror)?;
@@ -188,8 +188,8 @@ impl Crypto for CryptoWeb {
                     .derive_bits_with_object(&params, &base_key, 256u32)
                     .map_err(jsvalue_to_jserror)?,
             )
-                .await
-                .map_err(jsvalue_to_jserror)?;
+            .await
+            .map_err(jsvalue_to_jserror)?;
 
             let v = Uint8Array::new(&bits).to_vec();
             let out: [u8; 32] = v
@@ -201,7 +201,7 @@ impl Crypto for CryptoWeb {
 
     // Signature and Verification
     fn gen_ed25519<'a>()
-        -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
+    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
         Box::pin(async move {
             let algorithm =
                 js_object(vec![("name", JsValue::from_str("Ed25519"))]);
@@ -211,7 +211,7 @@ impl Crypto for CryptoWeb {
                 true,
                 &["sign", "verify"],
             )
-                .await?;
+            .await?;
 
             let pub_key =
                 Self::export_crypto_key(&key_pair.get_public_key(), "spki")
@@ -258,8 +258,8 @@ impl Crypto for CryptoWeb {
                 private_key: &prepped_key,
                 public_key: None,
             }
-                .to_der()
-                .map_err(|_| JsError::new("Ed25519 format private key (sign)"))?;
+            .to_der()
+            .map_err(|_| JsError::new("Ed25519 format private key (sign)"))?;
 
             let key = Self::import_crypto_key(
                 &pri_sig_key_with_metadata,
@@ -267,8 +267,8 @@ impl Crypto for CryptoWeb {
                 &js_object(vec![("name", JsValue::from_str("Ed25519"))]),
                 &["sign"],
             )
-                .await
-                .map_err(|_| JsError::new("Ed25519 format private key (sign)"))?;
+            .await
+            .map_err(|_| JsError::new("Ed25519 format private key (sign)"))?;
 
             let prom = Self::crypto_subtle()
                 .sign_with_object_and_u8_array(
@@ -310,7 +310,7 @@ impl Crypto for CryptoWeb {
                 &js_object(vec![("name", JsValue::from_str("Ed25519"))]),
                 &["verify"],
             )
-                .await?;
+            .await?;
 
             let prom = Self::crypto_subtle()
                 .verify_with_object_and_u8_array_and_u8_array(
@@ -350,8 +350,8 @@ impl Crypto for CryptoWeb {
                     )
                     .map_err(jsvalue_to_jserror)?,
             )
-                .await
-                .map_err(jsvalue_to_jserror)?;
+            .await
+            .map_err(jsvalue_to_jserror)?;
 
             let base_key: CryptoKey =
                 key_js.dyn_into().map_err(jsvalue_to_jserror)?;
@@ -402,8 +402,8 @@ impl Crypto for CryptoWeb {
                     )
                     .map_err(jsvalue_to_jserror)?,
             )
-                .await
-                .map_err(jsvalue_to_jserror)?;
+            .await
+            .map_err(jsvalue_to_jserror)?;
 
             let base_key: CryptoKey =
                 key_js.dyn_into().map_err(jsvalue_to_jserror)?;
@@ -557,7 +557,7 @@ impl Crypto for CryptoWeb {
 
     // x25519 key gen
     fn gen_x25519<'a>()
-        -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
+    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
         Box::pin(async move {
             let algorithm =
                 js_object(vec![("name", JsValue::from_str("X25519"))]);
@@ -567,8 +567,8 @@ impl Crypto for CryptoWeb {
                 true,
                 &["deriveKey", "deriveBits"],
             )
-                .await
-                .map_err(|_| JsError::new("X25519 generateKey"))?;
+            .await
+            .map_err(|_| JsError::new("X25519 generateKey"))?;
 
             let pub_vec =
                 Self::export_crypto_key(&key_pair.get_public_key(), "spki")
@@ -615,12 +615,12 @@ impl Crypto for CryptoWeb {
                 private_key: &prepped_pri_key,
                 public_key: None,
             }
-                .to_der()
-                .map_err(|_| {
-                    JsError::new(
-                        "X25519 format private key (shared secret derivation)",
-                    )
-                })?;
+            .to_der()
+            .map_err(|_| {
+                JsError::new(
+                    "X25519 format private key (shared secret derivation)",
+                )
+            })?;
 
             let pub_spki = SubjectPublicKeyInfoRef {
                 algorithm: AlgorithmIdentifierRef {

@@ -39,7 +39,10 @@ pub enum BlockType {
 
 impl BlockType {
     pub fn is_response(&self) -> bool {
-        matches!(self, BlockType::Response | BlockType::TraceBack | BlockType::ItsAMe)
+        matches!(
+            self,
+            BlockType::Response | BlockType::TraceBack | BlockType::ItsAMe
+        )
     }
 
     pub fn is_tracing_block(&self) -> bool {
@@ -48,7 +51,10 @@ impl BlockType {
 
     /// Whether the block type is a block that contains endpoint keys in the body (WhoAreYou or Hello)
     pub fn is_block_with_endpoint_keys(&self) -> bool {
-        matches!(self, BlockType::WhoAreYou | BlockType::Hello | BlockType::ItsAMe)
+        matches!(
+            self,
+            BlockType::WhoAreYou | BlockType::Hello | BlockType::ItsAMe
+        )
     }
 }
 

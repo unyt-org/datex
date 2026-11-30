@@ -4,9 +4,9 @@ use crate::{
     ast::expressions::{
         Apply, BinaryOperation, CallableDeclaration, CloneExpression,
         ComparisonOperation, CompileExpression, Conditional, CreateMut,
-        CreateShared, NormalExpression, NormalExpressionData, DeriveRef,
-        DeriveSharedRef, EntityDeclarationExpression, EntityValueExpression,
-        GenericInstantiation, InterfaceMethodCall, List, Map, PropertyAccess,
+        CreateShared, DeriveRef, DeriveSharedRef, EntityDeclarationExpression,
+        EntityValueExpression, GenericInstantiation, InterfaceMethodCall, List,
+        Map, NormalExpression, NormalExpressionData, PropertyAccess,
         PropertyAssignment, RemoteExecution, RequestSharedRef,
         RootPropertyAccess, StackAssignment, StackListAssignment, Statements,
         Tagged, TypeDeclarationExpression, UnaryOperation, Unbox,
@@ -86,7 +86,9 @@ pub trait ExpressionVisitor<E>: TypeExpressionVisitor<E> {
             NormalExpressionData::VariableAccess(var_access) => {
                 self.visit_variable_access(var_access, &expr.span)
             }
-            NormalExpressionData::Integer(i) => self.visit_integer(i, &expr.span),
+            NormalExpressionData::Integer(i) => {
+                self.visit_integer(i, &expr.span)
+            }
             NormalExpressionData::Instant(dt) => {
                 self.visit_datetime(dt, &expr.span)
             }
@@ -96,17 +98,23 @@ pub trait ExpressionVisitor<E>: TypeExpressionVisitor<E> {
             NormalExpressionData::TypedInteger(ti) => {
                 self.visit_typed_integer(ti, &expr.span)
             }
-            NormalExpressionData::Decimal(d) => self.visit_decimal(d, &expr.span),
+            NormalExpressionData::Decimal(d) => {
+                self.visit_decimal(d, &expr.span)
+            }
             NormalExpressionData::TypedDecimal(td) => {
                 self.visit_typed_decimal(td, &expr.span)
             }
             NormalExpressionData::Text(s) => self.visit_text(s, &expr.span),
-            NormalExpressionData::Boolean(b) => self.visit_boolean(b, &expr.span),
+            NormalExpressionData::Boolean(b) => {
+                self.visit_boolean(b, &expr.span)
+            }
             NormalExpressionData::Endpoint(e) => {
                 self.visit_endpoint(e, &expr.span)
             }
             NormalExpressionData::Null => self.visit_null(&expr.span),
-            NormalExpressionData::List(list) => self.visit_list(list, &expr.span),
+            NormalExpressionData::List(list) => {
+                self.visit_list(list, &expr.span)
+            }
             NormalExpressionData::Map(map) => self.visit_map(map, &expr.span),
             NormalExpressionData::RequestSharedRef(request_shared_ref) => self
                 .visit_request_shared_reference(request_shared_ref, &expr.span),
@@ -155,12 +163,10 @@ pub trait ExpressionVisitor<E>: TypeExpressionVisitor<E> {
             NormalExpressionData::StackAssignment(stack_assignment) => {
                 self.visit_stack_assignment(stack_assignment, &expr.span)
             }
-            NormalExpressionData::StackListAssignment(stack_list_assignment) => {
-                self.visit_stack_list_assignment(
-                    stack_list_assignment,
-                    &expr.span,
-                )
-            }
+            NormalExpressionData::StackListAssignment(
+                stack_list_assignment,
+            ) => self
+                .visit_stack_list_assignment(stack_list_assignment, &expr.span),
             NormalExpressionData::BinaryOperation(binary_operation) => {
                 self.visit_binary_operation(binary_operation, &expr.span)
             }
@@ -173,12 +179,10 @@ pub trait ExpressionVisitor<E>: TypeExpressionVisitor<E> {
             NormalExpressionData::UnboxAssignment(unbox_assignment) => {
                 self.visit_unbox_assignment(unbox_assignment, &expr.span)
             }
-            NormalExpressionData::UnboxSlotAssignment(unbox_slot_assignment) => {
-                self.visit_unbox_slot_assignment(
-                    unbox_slot_assignment,
-                    &expr.span,
-                )
-            }
+            NormalExpressionData::UnboxSlotAssignment(
+                unbox_slot_assignment,
+            ) => self
+                .visit_unbox_slot_assignment(unbox_slot_assignment, &expr.span),
             NormalExpressionData::Apply(apply) => {
                 self.visit_apply(apply, &expr.span)
             }
@@ -188,12 +192,10 @@ pub trait ExpressionVisitor<E>: TypeExpressionVisitor<E> {
             NormalExpressionData::PropertyAccess(property_access) => {
                 self.visit_property_access(property_access, &expr.span)
             }
-            NormalExpressionData::GenericInstantiation(generic_instantiation) => {
-                self.visit_generic_instantiation(
-                    generic_instantiation,
-                    &expr.span,
-                )
-            }
+            NormalExpressionData::GenericInstantiation(
+                generic_instantiation,
+            ) => self
+                .visit_generic_instantiation(generic_instantiation, &expr.span),
             NormalExpressionData::RemoteExecution(remote_execution) => {
                 self.visit_remote_execution(remote_execution, &expr.span)
             }

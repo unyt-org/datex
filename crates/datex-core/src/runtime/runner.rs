@@ -2,7 +2,10 @@ use crate::{
     channel::mpsc::create_unbounded_channel,
     network::{
         block_handler::{BlockHandler, create_incoming_sections_channel},
-        com_hub::{ComHub, ComInterfaceReconnectRequest},
+        com_hub::{
+            ComHub, ComInterfaceReconnectRequest,
+            key_manager::own_endpoint_keys::OwnEndpointKeys,
+        },
     },
     prelude::*,
     runtime::{
@@ -12,6 +15,7 @@ use crate::{
     },
     time::now_ms,
     utils::task_manager::TaskManager,
+    values::core_values::endpoint::Endpoint,
 };
 use async_select::select;
 use core::{cell::RefCell, pin::Pin};
@@ -22,8 +26,6 @@ use futures_util::{
     join,
 };
 use log::info;
-use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
-use crate::values::core_values::endpoint::Endpoint;
 
 pub struct RuntimeRunner {
     pub runtime: Runtime,
@@ -119,7 +121,6 @@ impl RuntimeRunner {
         }
     }
 
-
     // Starts the runtime, runs the provided app logic, and returns its result.
     // The runtime will exit when the app logic completes.
     pub async fn run<AppReturn, AppFuture>(
@@ -206,7 +207,8 @@ mod tests {
         let runner = RuntimeRunner::new(
             RuntimeConfig::default(),
             CustomRuntimeInfo::default(),
-        ).await;
+        )
+        .await;
         let mut runtime = None;
         runner
             .run(async |runtime_inner| {

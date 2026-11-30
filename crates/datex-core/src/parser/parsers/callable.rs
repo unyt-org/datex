@@ -263,16 +263,20 @@ mod tests {
                     ),
                     yeet_type: None,
                 },
-                body: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Text("Hello, ".into())
+                body: (NormalExpressionData::BinaryOperation(
+                    BinaryOperation {
+                        left: (NormalExpressionData::Text("Hello, ".into())
+                            .with_default_span()),
+                        operator: BinaryOperator::Arithmetic(
+                            ArithmeticOperator::Add
+                        ),
+                        right: (NormalExpressionData::Identifier(
+                            "name".to_string()
+                        )
                         .with_default_span()),
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Add
-                    ),
-                    right: (NormalExpressionData::Identifier("name".to_string())
-                        .with_default_span()),
-                    ty: None,
-                })
+                        ty: None,
+                    }
+                )
                 .with_default_span()),
                 injected_variable_count: None,
             })

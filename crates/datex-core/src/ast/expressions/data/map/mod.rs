@@ -11,7 +11,9 @@ pub struct Map {
 }
 
 impl FromIterator<(NormalExpression, NormalExpression)> for Map {
-    fn from_iter<T: IntoIterator<Item = (NormalExpression, NormalExpression)>>(
+    fn from_iter<
+        T: IntoIterator<Item = (NormalExpression, NormalExpression)>,
+    >(
         iter: T,
     ) -> Self {
         let entries = iter.into_iter().collect();

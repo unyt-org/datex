@@ -3,7 +3,7 @@ use core::ops::Range;
 
 use crate::{
     ast::expressions::{
-        CallableTypeExpression, NormalExpression, IdentifierWithPointerAddress,
+        CallableTypeExpression, IdentifierWithPointerAddress, NormalExpression,
         TypeExpression, TypeExpressionData, TypeVariantAccess, VariableAccess,
         expression::Expression,
     },

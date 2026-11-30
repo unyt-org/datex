@@ -45,7 +45,8 @@ impl<'a> Formatter<'a> {
         }
 
         // handle Statements expression specially
-        if let NormalExpressionData::Statements(statements) = expression.data() {
+        if let NormalExpressionData::Statements(statements) = expression.data()
+        {
             return
                 // brackets definitely needed because multiple statements or terminated
                 if statements.statements.len() > 1 || statements.is_terminated {
@@ -134,10 +135,9 @@ impl<'a> Formatter<'a> {
                 let (prec, _, _) = self.binary_operator_info(operator);
                 prec
             }
-            NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                operator,
-                ..
-            }) => {
+            NormalExpressionData::ComparisonOperation(
+                ComparisonOperation { operator, .. },
+            ) => {
                 let (prec, _, _) = self.comparison_operator_info(operator);
                 prec
             }
@@ -190,10 +190,9 @@ impl<'a> Formatter<'a> {
                 operator == *parent_op && c_is_assoc
             }
             (
-                NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                    operator,
-                    ..
-                }),
+                NormalExpressionData::ComparisonOperation(
+                    ComparisonOperation { operator, .. },
+                ),
                 Operation::Comparison(parent_op),
             ) => {
                 let (_, _, c_is_assoc) =

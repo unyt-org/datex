@@ -4,7 +4,7 @@ use pretty::DocAllocator;
 
 use crate::{
     ast::expressions::{
-        BinaryOperation, NormalExpression, NormalExpressionData, List, Map,
+        BinaryOperation, List, Map, NormalExpression, NormalExpressionData,
         VariableAccess, VariableDeclaration, expression::Expression,
     },
     fmt::{
@@ -36,7 +36,9 @@ impl<'a> Formatter<'a> {
                 self.typed_decimal_to_source_code(td, &expr.span)
             }
             NormalExpressionData::Boolean(b) => a.as_string(b),
-            NormalExpressionData::Text(t) => self.text_to_source_code(t.as_str()),
+            NormalExpressionData::Text(t) => {
+                self.text_to_source_code(t.as_str())
+            }
             NormalExpressionData::Endpoint(e) => a.text(e.to_string()),
             NormalExpressionData::Null => a.text("null"),
             NormalExpressionData::Identifier(_l) => unreachable!(
@@ -126,13 +128,15 @@ impl<'a> Formatter<'a> {
                 );
                 joined.group()
             }
-            NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                id: _,
-                init_expression,
-                kind,
-                name,
-                type_annotation,
-            }) => {
+            NormalExpressionData::VariableDeclaration(
+                VariableDeclaration {
+                    id: _,
+                    init_expression,
+                    kind,
+                    name,
+                    type_annotation,
+                },
+            ) => {
                 let type_annotation_doc =
                     if let Some(type_annotation) = type_annotation {
                         self.type_declaration_colon()
@@ -154,7 +158,8 @@ impl<'a> Formatter<'a> {
                     .group()
             }
             NormalExpressionData::VariableAccess(VariableAccess {
-                name, ..
+                name,
+                ..
             }) => a.text(name),
             e => panic!("Formatter not implemented for {:?}", e),
         }

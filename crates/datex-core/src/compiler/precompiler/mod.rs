@@ -25,9 +25,9 @@ pub mod scope_stack;
 use crate::{
     ast::{
         expressions::{
-            BinaryOperation, CallableDeclaration, CloneExpression,
-            NormalExpression, NormalExpressionData, DeriveRef, DeriveSharedRef,
-            EntityDeclarationExpression, PropertyAccess, PropertyAssignment,
+            BinaryOperation, CallableDeclaration, CloneExpression, DeriveRef,
+            DeriveSharedRef, EntityDeclarationExpression, NormalExpression,
+            NormalExpressionData, PropertyAccess, PropertyAssignment,
             RemoteExecution, RequestSharedRef, ResolvedVariable, Statements,
             TypeDeclarationExpression, TypeExpressionData, TypeVariantAccess,
             Unbox, UnboxAssignment, ValueAccessType, VariableAccess,
@@ -566,8 +566,10 @@ impl Precompiler<'_> {
                                 type_annotation: None,
                                 kind: VariableKind::Const,
                                 init_expression:
-                                    NormalExpressionData::Placeholder(access_type)
-                                        .with_default_span(),
+                                    NormalExpressionData::Placeholder(
+                                        access_type,
+                                    )
+                                    .with_default_span(),
                             },
                         )
                         .with_default_span(),
@@ -1052,7 +1054,8 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedCompilerError> {
         // if expression is an identifier, set access type to clone
-        if let NormalExpressionData::Identifier(name) = &clone.expression.data() {
+        if let NormalExpressionData::Identifier(name) = &clone.expression.data()
+        {
             self.visit_identifier_with_access_type(
                 name,
                 span,
@@ -1094,7 +1097,8 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedCompilerError> {
         // if expression is an identifier, set access type to clone
-        if let NormalExpressionData::Identifier(name) = &unbox.expression.data() {
+        if let NormalExpressionData::Identifier(name) = &unbox.expression.data()
+        {
             let expression = self.get_identifier_with_access_type(
                 name,
                 unbox.expression.span(),
@@ -1199,14 +1203,13 @@ mod tests {
         ast::{
             expressions::{
                 BinaryOperation, CallableDeclaration, CallableSignature,
-                ComparisonOperation, CreateShared, NormalExpression,
-                NormalExpressionData, DeriveRef, DeriveSharedRef,
+                ComparisonOperation, CreateShared, DeriveRef, DeriveSharedRef,
                 EntityDeclarationExpression, InterfaceMethodCall, Map,
-                PropertyAccess, PropertyAssignment, RemoteExecution,
-                ResolvedVariable, Statements, StructuralMap,
-                TypeExpressionData, Unbox, ValueAccessType, VariableAccess,
-                VariableDeclaration, VariableKind, VariantAccess,
-                expression::Expression,
+                NormalExpression, NormalExpressionData, PropertyAccess,
+                PropertyAssignment, RemoteExecution, ResolvedVariable,
+                Statements, StructuralMap, TypeExpressionData, Unbox,
+                ValueAccessType, VariableAccess, VariableDeclaration,
+                VariableKind, VariantAccess, expression::Expression,
             },
             spanned::Spanned,
         },
@@ -1337,35 +1340,37 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::EntityDeclaration(
-                    EntityDeclarationExpression {
-                        id: Some(0),
-                        name: "User".to_string(),
-                        definition: TypeExpressionData::StructuralMap(
-                            StructuralMap(vec![(
-                                TypeExpressionData::Text("a".into())
-                                    .with_default_span(),
-                                TypeExpressionData::GetCoreLibType(
-                                    CoreLibTypeId::Base(
-                                        CoreLibBaseTypeId::Integer
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
+                    NormalExpressionData::EntityDeclaration(
+                        EntityDeclarationExpression {
+                            id: Some(0),
+                            name: "User".to_string(),
+                            definition: TypeExpressionData::StructuralMap(
+                                StructuralMap(vec![(
+                                    TypeExpressionData::Text("a".into())
+                                        .with_default_span(),
+                                    TypeExpressionData::GetCoreLibType(
+                                        CoreLibTypeId::Base(
+                                            CoreLibBaseTypeId::Integer
+                                        )
                                     )
-                                )
-                                .with_default_span(),
-                            )])
-                        )
-                        .with_default_span(),
-                        hoisted: true,
-                    }
-                )
-                .with_default_span(),
-                NormalExpressionData::VariableAccess(VariableAccess {
-                    id: 0,
-                    name: "User".to_string(),
-                    access_type: ValueAccessType::default(),
-                })
-                .with_default_span()
-            ]))
+                                    .with_default_span(),
+                                )])
+                            )
+                            .with_default_span(),
+                            hoisted: true,
+                        }
+                    )
+                    .with_default_span(),
+                    NormalExpressionData::VariableAccess(VariableAccess {
+                        id: 0,
+                        name: "User".to_string(),
+                        access_type: ValueAccessType::default(),
+                    })
+                    .with_default_span()
+                ]
+            ))
             .with_default_span()
         );
         let metadata = rich_ast.metadata.borrow();
@@ -1469,12 +1474,13 @@ mod tests {
         // value shall be interpreted as division
         let result =
             parse_and_precompile("var a = 42; var b = 69; a/b").unwrap();
-        let statements =
-            if let NormalExpressionData::Statements(stmts) = result.ast.data() {
-                stmts
-            } else {
-                panic!("Expected statements");
-            };
+        let statements = if let NormalExpressionData::Statements(stmts) =
+            result.ast.data()
+        {
+            stmts
+        } else {
+            panic!("Expected statements");
+        };
         assert_eq!(
             *statements.statements.get(2).unwrap(),
             NormalExpressionData::BinaryOperation(BinaryOperation {
@@ -1501,12 +1507,13 @@ mod tests {
         // type with value should be interpreted as division
         let result =
             parse_and_precompile("var a = 10; entity b = 42; a/b").unwrap();
-        let statements =
-            if let NormalExpressionData::Statements(stmts) = result.ast.data() {
-                stmts
-            } else {
-                panic!("Expected statements");
-            };
+        let statements = if let NormalExpressionData::Statements(stmts) =
+            result.ast.data()
+        {
+            stmts
+        } else {
+            panic!("Expected statements");
+        };
         assert_eq!(
             *statements.statements.get(2).unwrap(),
             NormalExpressionData::BinaryOperation(BinaryOperation {
@@ -1551,21 +1558,24 @@ mod tests {
                     }
                 )
                 .with_default_span(),
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(1),
-                    kind: VariableKind::Var,
-                    name: "x".to_string(),
-                    // must refer to variable id 0
-                    init_expression: (NormalExpressionData::VariableAccess(
-                        VariableAccess {
-                            id: 0,
-                            name: "MyInt".to_string(),
-                            access_type: ValueAccessType::MoveOrCopy,
-                        }
-                    )
-                    .with_default_span()),
-                    type_annotation: None,
-                })
+                NormalExpressionData::VariableDeclaration(
+                    VariableDeclaration {
+                        id: Some(1),
+                        kind: VariableKind::Var,
+                        name: "x".to_string(),
+                        // must refer to variable id 0
+                        init_expression:
+                            (NormalExpressionData::VariableAccess(
+                                VariableAccess {
+                                    id: 0,
+                                    name: "MyInt".to_string(),
+                                    access_type: ValueAccessType::MoveOrCopy,
+                                }
+                            )
+                            .with_default_span()),
+                        type_annotation: None,
+                    }
+                )
                 .with_default_span(),
             ]))
             .with_default_span()
@@ -1580,21 +1590,24 @@ mod tests {
         assert_eq!(
             rich_ast.ast,
             NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(1),
-                    kind: VariableKind::Var,
-                    name: "x".to_string(),
-                    // must refer to variable id 0
-                    init_expression: (NormalExpressionData::VariableAccess(
-                        VariableAccess {
-                            id: 0,
-                            name: "MyInt".to_string(),
-                            access_type: ValueAccessType::MoveOrCopy,
-                        }
-                    )
-                    .with_default_span()),
-                    type_annotation: None,
-                })
+                NormalExpressionData::VariableDeclaration(
+                    VariableDeclaration {
+                        id: Some(1),
+                        kind: VariableKind::Var,
+                        name: "x".to_string(),
+                        // must refer to variable id 0
+                        init_expression:
+                            (NormalExpressionData::VariableAccess(
+                                VariableAccess {
+                                    id: 0,
+                                    name: "MyInt".to_string(),
+                                    access_type: ValueAccessType::MoveOrCopy,
+                                }
+                            )
+                            .with_default_span()),
+                        type_annotation: None,
+                    }
+                )
                 .with_default_span(),
                 NormalExpressionData::EntityDeclaration(
                     EntityDeclarationExpression {
@@ -1675,44 +1688,47 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::EntityDeclaration(
-                    EntityDeclarationExpression {
-                        id: Some(0),
-                        name: "x".to_string(),
-                        definition: TypeExpressionData::Integer(Integer::from(
-                            10
-                        ))
-                        .with_default_span(),
-                        hoisted: true,
-                    }
-                )
-                .with_default_span(),
-                NormalExpressionData::Statements(Statements::new_terminated(
-                    vec![
-                        NormalExpressionData::Integer(Integer::from(1))
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
+                    NormalExpressionData::EntityDeclaration(
+                        EntityDeclarationExpression {
+                            id: Some(0),
+                            name: "x".to_string(),
+                            definition: TypeExpressionData::Integer(
+                                Integer::from(10)
+                            )
                             .with_default_span(),
-                        NormalExpressionData::EntityDeclaration(
-                            EntityDeclarationExpression {
-                                id: Some(1),
-                                name: "NestedVar".to_string(),
-                                definition: TypeExpressionData::VariableAccess(
-                                    VariableAccess {
-                                        id: 0,
-                                        name: "x".to_string(),
-                                        access_type:
-                                            ValueAccessType::MoveOrCopy,
-                                    }
-                                )
+                            hoisted: true,
+                        }
+                    )
+                    .with_default_span(),
+                    NormalExpressionData::Statements(
+                        Statements::new_terminated(vec![
+                            NormalExpressionData::Integer(Integer::from(1))
                                 .with_default_span(),
-                                hoisted: true,
-                            }
-                        )
-                        .with_default_span(),
-                    ]
-                ))
-                .with_default_span()
-            ]))
+                            NormalExpressionData::EntityDeclaration(
+                                EntityDeclarationExpression {
+                                    id: Some(1),
+                                    name: "NestedVar".to_string(),
+                                    definition:
+                                        TypeExpressionData::VariableAccess(
+                                            VariableAccess {
+                                                id: 0,
+                                                name: "x".to_string(),
+                                                access_type:
+                                                    ValueAccessType::MoveOrCopy,
+                                            }
+                                        )
+                                        .with_default_span(),
+                                    hoisted: true,
+                                }
+                            )
+                            .with_default_span(),
+                        ])
+                    )
+                    .with_default_span()
+                ]
+            ))
             .with_default_span()
         )
     }
@@ -1746,36 +1762,42 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(0),
-                    kind: VariableKind::Const,
-                    name: "x".to_string(),
-                    init_expression: (NormalExpressionData::DeriveRef(
-                        DeriveRef {
-                            mutability: LocalReferenceMutability::Immutable,
-                            expression: (NormalExpressionData::Integer(
-                                Integer::from(42)
-                            )
-                            .with_default_span())
-                        }
-                    )
-                    .with_default_span()),
-                    type_annotation: None,
-                })
-                .with_default_span(),
-                NormalExpressionData::Unbox(Unbox {
-                    expression: (NormalExpressionData::VariableAccess(
-                        VariableAccess {
-                            id: 0,
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
+                    NormalExpressionData::VariableDeclaration(
+                        VariableDeclaration {
+                            id: Some(0),
+                            kind: VariableKind::Const,
                             name: "x".to_string(),
-                            access_type: ValueAccessType::Borrow,
+                            init_expression: (NormalExpressionData::DeriveRef(
+                                DeriveRef {
+                                    mutability:
+                                        LocalReferenceMutability::Immutable,
+                                    expression:
+                                        (NormalExpressionData::Integer(
+                                            Integer::from(42)
+                                        )
+                                        .with_default_span())
+                                }
+                            )
+                            .with_default_span()),
+                            type_annotation: None,
                         }
                     )
-                    .with_default_span())
-                })
-                .with_default_span(),
-            ]))
+                    .with_default_span(),
+                    NormalExpressionData::Unbox(Unbox {
+                        expression: (NormalExpressionData::VariableAccess(
+                            VariableAccess {
+                                id: 0,
+                                name: "x".to_string(),
+                                access_type: ValueAccessType::Borrow,
+                            }
+                        )
+                        .with_default_span())
+                    })
+                    .with_default_span(),
+                ]
+            ))
             .with_default_span()
         );
     }
@@ -1787,7 +1809,8 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
                 NormalExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Const,
@@ -1823,7 +1846,8 @@ mod tests {
                     .with_default_span())
                 })
                 .with_default_span(),
-            ]))
+            ]
+            ))
             .with_default_span()
         );
     }
@@ -1910,25 +1934,29 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(0),
-                    kind: VariableKind::Var,
-                    name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(
-                        Integer::from(42)
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
+                    NormalExpressionData::VariableDeclaration(
+                        VariableDeclaration {
+                            id: Some(0),
+                            kind: VariableKind::Var,
+                            name: "x".to_string(),
+                            init_expression: (NormalExpressionData::Integer(
+                                Integer::from(42)
+                            )
+                            .with_default_span()),
+                            type_annotation: None,
+                        }
                     )
-                    .with_default_span()),
-                    type_annotation: None,
-                })
-                .with_default_span(),
-                NormalExpressionData::VariableAccess(VariableAccess {
-                    id: 0,
-                    name: "x".to_string(),
-                    access_type: ValueAccessType::SharedRef,
-                })
-                .with_default_span(),
-            ]))
+                    .with_default_span(),
+                    NormalExpressionData::VariableAccess(VariableAccess {
+                        id: 0,
+                        name: "x".to_string(),
+                        access_type: ValueAccessType::SharedRef,
+                    })
+                    .with_default_span(),
+                ]
+            ))
             .with_default_span()
         );
     }
@@ -1940,25 +1968,29 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(0),
-                    kind: VariableKind::Var,
-                    name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(
-                        Integer::from(42)
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
+                    NormalExpressionData::VariableDeclaration(
+                        VariableDeclaration {
+                            id: Some(0),
+                            kind: VariableKind::Var,
+                            name: "x".to_string(),
+                            init_expression: (NormalExpressionData::Integer(
+                                Integer::from(42)
+                            )
+                            .with_default_span()),
+                            type_annotation: None,
+                        }
                     )
-                    .with_default_span()),
-                    type_annotation: None,
-                })
-                .with_default_span(),
-                NormalExpressionData::VariableAccess(VariableAccess {
-                    id: 0,
-                    name: "x".to_string(),
-                    access_type: ValueAccessType::SharedRefMut,
-                })
-                .with_default_span(),
-            ]))
+                    .with_default_span(),
+                    NormalExpressionData::VariableAccess(VariableAccess {
+                        id: 0,
+                        name: "x".to_string(),
+                        access_type: ValueAccessType::SharedRefMut,
+                    })
+                    .with_default_span(),
+                ]
+            ))
             .with_default_span()
         );
     }
@@ -1970,25 +2002,29 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(0),
-                    kind: VariableKind::Var,
-                    name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(
-                        Integer::from(42)
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
+                    NormalExpressionData::VariableDeclaration(
+                        VariableDeclaration {
+                            id: Some(0),
+                            kind: VariableKind::Var,
+                            name: "x".to_string(),
+                            init_expression: (NormalExpressionData::Integer(
+                                Integer::from(42)
+                            )
+                            .with_default_span()),
+                            type_annotation: None,
+                        }
                     )
-                    .with_default_span()),
-                    type_annotation: None,
-                })
-                .with_default_span(),
-                NormalExpressionData::VariableAccess(VariableAccess {
-                    id: 0,
-                    name: "x".to_string(),
-                    access_type: ValueAccessType::Clone,
-                })
-                .with_default_span(),
-            ]))
+                    .with_default_span(),
+                    NormalExpressionData::VariableAccess(VariableAccess {
+                        id: 0,
+                        name: "x".to_string(),
+                        access_type: ValueAccessType::Clone,
+                    })
+                    .with_default_span(),
+                ]
+            ))
             .with_default_span()
         );
     }
@@ -2000,30 +2036,34 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(0),
-                    kind: VariableKind::Var,
-                    name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(
-                        Integer::from(42)
-                    )
-                    .with_default_span()),
-                    type_annotation: None,
-                })
-                .with_default_span(),
-                NormalExpressionData::Unbox(Unbox {
-                    expression: NormalExpressionData::VariableAccess(
-                        VariableAccess {
-                            id: 0,
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
+                    NormalExpressionData::VariableDeclaration(
+                        VariableDeclaration {
+                            id: Some(0),
+                            kind: VariableKind::Var,
                             name: "x".to_string(),
-                            access_type: ValueAccessType::Borrow,
+                            init_expression: (NormalExpressionData::Integer(
+                                Integer::from(42)
+                            )
+                            .with_default_span()),
+                            type_annotation: None,
                         }
                     )
-                    .with_default_span()
-                })
-                .with_default_span(),
-            ]))
+                    .with_default_span(),
+                    NormalExpressionData::Unbox(Unbox {
+                        expression: NormalExpressionData::VariableAccess(
+                            VariableAccess {
+                                id: 0,
+                                name: "x".to_string(),
+                                access_type: ValueAccessType::Borrow,
+                            }
+                        )
+                        .with_default_span()
+                    })
+                    .with_default_span(),
+                ]
+            ))
             .with_default_span()
         );
     }
@@ -2035,23 +2075,25 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: (NormalExpressionData::Endpoint(
-                        Endpoint::from_str("@example").unwrap()
-                    )
-                    .with_default_span()),
-                    right: (NormalExpressionData::Statements(
-                        Statements::new_terminated(vec![
-                            NormalExpressionData::Integer(Integer::from(1))
-                                .with_default_span()
-                        ])
-                    )
-                    .with_default_span()),
-                    injected_variable_count: Some(0),
-                })
-                .with_default_span()
-            ]))
+            &NormalExpressionData::Statements(Statements::new_terminated(
+                vec![
+                    NormalExpressionData::RemoteExecution(RemoteExecution {
+                        left: (NormalExpressionData::Endpoint(
+                            Endpoint::from_str("@example").unwrap()
+                        )
+                        .with_default_span()),
+                        right: (NormalExpressionData::Statements(
+                            Statements::new_terminated(vec![
+                                NormalExpressionData::Integer(Integer::from(1))
+                                    .with_default_span()
+                            ])
+                        )
+                        .with_default_span()),
+                        injected_variable_count: Some(0),
+                    })
+                    .with_default_span()
+                ]
+            ))
         )
     }
 
@@ -2093,25 +2135,27 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: NormalExpressionData::Endpoint(
-                        Endpoint::from_str("@example").unwrap()
-                    )
-                    .with_default_span(),
-                    right: NormalExpressionData::Statements(
-                        Statements::new_terminated(vec![
-                            NormalExpressionData::Integer(Integer::from(1))
-                                .with_default_span(),
-                            NormalExpressionData::Integer(Integer::from(2))
-                                .with_default_span(),
-                        ],)
-                    )
-                    .with_default_span(),
-                    injected_variable_count: Some(0),
-                })
-                .with_default_span()
-            ]))
+            &NormalExpressionData::Statements(Statements::new_terminated(
+                vec![
+                    NormalExpressionData::RemoteExecution(RemoteExecution {
+                        left: NormalExpressionData::Endpoint(
+                            Endpoint::from_str("@example").unwrap()
+                        )
+                        .with_default_span(),
+                        right: NormalExpressionData::Statements(
+                            Statements::new_terminated(vec![
+                                NormalExpressionData::Integer(Integer::from(1))
+                                    .with_default_span(),
+                                NormalExpressionData::Integer(Integer::from(2))
+                                    .with_default_span(),
+                            ],)
+                        )
+                        .with_default_span(),
+                        injected_variable_count: Some(0),
+                    })
+                    .with_default_span()
+                ]
+            ))
         )
     }
 
@@ -2308,25 +2352,28 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(0),
-                    kind: VariableKind::Var,
-                    name: "x".to_string(),
-                    init_expression: NormalExpressionData::Integer(
-                        Integer::from(10)
+            &NormalExpressionData::Statements(Statements::new_terminated(
+                vec![
+                    NormalExpressionData::VariableDeclaration(
+                        VariableDeclaration {
+                            id: Some(0),
+                            kind: VariableKind::Var,
+                            name: "x".to_string(),
+                            init_expression: NormalExpressionData::Integer(
+                                Integer::from(10)
+                            )
+                            .with_default_span(),
+                            type_annotation: None,
+                        }
                     )
                     .with_default_span(),
-                    type_annotation: None,
-                })
-                .with_default_span(),
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: NormalExpressionData::Endpoint(
-                        Endpoint::from_str("@example").unwrap()
-                    )
-                    .with_default_span(),
-                    right: NormalExpressionData::Statements(
-                        Statements::new_terminated(vec![
+                    NormalExpressionData::RemoteExecution(RemoteExecution {
+                        left: NormalExpressionData::Endpoint(
+                            Endpoint::from_str("@example").unwrap()
+                        )
+                        .with_default_span(),
+                        right: NormalExpressionData::Statements(
+                            Statements::new_terminated(vec![
                             NormalExpressionData::VariableAccess(
                                 VariableAccess {
                                     id: 0,
@@ -2358,12 +2405,13 @@ mod tests {
                             )
                             .with_default_span(),
                         ],)
-                    )
+                        )
+                        .with_default_span(),
+                        injected_variable_count: Some(1),
+                    })
                     .with_default_span(),
-                    injected_variable_count: Some(1),
-                })
-                .with_default_span(),
-            ]))
+                ]
+            ))
         )
     }
 
@@ -2483,9 +2531,9 @@ mod tests {
                                 entries: vec![(
                                     NormalExpressionData::Text("a".into())
                                         .with_default_span(),
-                                    NormalExpressionData::Integer(Integer::from(
-                                        42
-                                    ))
+                                    NormalExpressionData::Integer(
+                                        Integer::from(42)
+                                    )
                                     .with_default_span()
                                 )],
                             })
@@ -2529,42 +2577,51 @@ mod tests {
 
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                    id: Some(0),
-                    kind: VariableKind::Var,
-                    name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Map(Map {
-                        entries: vec![(
-                            NormalExpressionData::Text("a".into())
-                                .with_default_span(),
-                            NormalExpressionData::Integer(Integer::from(42))
-                                .with_default_span()
-                        )],
-                    })
-                    .with_default_span()),
-                    type_annotation: None,
-                })
-                .with_default_span(),
-                NormalExpressionData::PropertyAssignment(PropertyAssignment {
-                    operator: None,
-                    base: (NormalExpressionData::VariableAccess(
-                        VariableAccess {
-                            id: 0,
+            &NormalExpressionData::Statements(Statements::new_terminated(
+                vec![
+                    NormalExpressionData::VariableDeclaration(
+                        VariableDeclaration {
+                            id: Some(0),
+                            kind: VariableKind::Var,
                             name: "x".to_string(),
-                            access_type: ValueAccessType::Borrow,
+                            init_expression: (NormalExpressionData::Map(Map {
+                                entries: vec![(
+                                    NormalExpressionData::Text("a".into())
+                                        .with_default_span(),
+                                    NormalExpressionData::Integer(
+                                        Integer::from(42)
+                                    )
+                                    .with_default_span()
+                                )],
+                            })
+                            .with_default_span()),
+                            type_annotation: None,
                         }
                     )
-                    .with_default_span()),
-                    property: (NormalExpressionData::Text("a".into())
-                        .with_default_span()),
-                    assigned_expression: (NormalExpressionData::Integer(
-                        Integer::from(43)
+                    .with_default_span(),
+                    NormalExpressionData::PropertyAssignment(
+                        PropertyAssignment {
+                            operator: None,
+                            base: (NormalExpressionData::VariableAccess(
+                                VariableAccess {
+                                    id: 0,
+                                    name: "x".to_string(),
+                                    access_type: ValueAccessType::Borrow,
+                                }
+                            )
+                            .with_default_span()),
+                            property: (NormalExpressionData::Text("a".into())
+                                .with_default_span()),
+                            assigned_expression:
+                                (NormalExpressionData::Integer(Integer::from(
+                                    43
+                                ))
+                                .with_default_span()),
+                        }
                     )
-                    .with_default_span()),
-                })
-                .with_default_span(),
-            ]))
+                    .with_default_span(),
+                ]
+            ))
         );
     }
 
@@ -2572,21 +2629,24 @@ mod tests {
     fn interface_method_call() {
         let result = parse_and_precompile("var x = 0; x->test()").unwrap();
 
-        let statements =
-            if let NormalExpressionData::Statements(stmts) = result.ast.data() {
-                stmts
-            } else {
-                panic!("Expected statements");
-            };
+        let statements = if let NormalExpressionData::Statements(stmts) =
+            result.ast.data()
+        {
+            stmts
+        } else {
+            panic!("Expected statements");
+        };
 
         assert_eq!(
             *statements.statements.get(1).unwrap(),
             NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall {
-                target: (NormalExpressionData::VariableAccess(VariableAccess {
-                    id: 0,
-                    name: "x".to_string(),
-                    access_type: ValueAccessType::Borrow,
-                })
+                target: (NormalExpressionData::VariableAccess(
+                    VariableAccess {
+                        id: 0,
+                        name: "x".to_string(),
+                        access_type: ValueAccessType::Borrow,
+                    }
+                )
                 .with_default_span()),
                 method_name: "test".to_string(),
                 arguments: vec![],
@@ -2604,12 +2664,13 @@ mod tests {
             ",
         )
         .unwrap();
-        let statements =
-            if let NormalExpressionData::Statements(stmts) = result.ast.data() {
-                stmts
-            } else {
-                panic!("Expected statements");
-            };
+        let statements = if let NormalExpressionData::Statements(stmts) =
+            result.ast.data()
+        {
+            stmts
+        } else {
+            panic!("Expected statements");
+        };
         assert_eq!(
             *statements.statements.get(1).unwrap(),
             NormalExpressionData::ComparisonOperation(ComparisonOperation {

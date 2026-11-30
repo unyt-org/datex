@@ -172,7 +172,9 @@ impl AstNodeToInstructions for NormalExpressionData {
                     ));
                 }
 
-                NormalExpressionData::PropertyAssignment(property_assignment) => {
+                NormalExpressionData::PropertyAssignment(
+                    property_assignment,
+                ) => {
                     yield_all!(property_assignment.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -332,7 +334,9 @@ impl AstNodeToInstructions for NormalExpressionData {
                     ));
                 }
 
-                NormalExpressionData::VariableAssignment(variable_assignment) => {
+                NormalExpressionData::VariableAssignment(
+                    variable_assignment,
+                ) => {
                     yield_all!(variable_assignment.ast_node_to_instructions(
                         compilation_context,
                         cache,

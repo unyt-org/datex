@@ -20,7 +20,6 @@ use rand::{TryRng, rngs::SysRng};
 
 use uuid::Uuid;
 
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct CryptoNative;
 impl Crypto for CryptoNative {
@@ -100,7 +99,7 @@ impl Crypto for CryptoNative {
 
     // EdDSA keygen
     fn gen_ed25519<'a>()
-        -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
+    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
         Box::pin(async move {
             let key = PKey::generate_ed25519().map_err(|_| {
                 CryptoError::Ed25519GenError(Ed25519GenError::Backend(
@@ -332,7 +331,7 @@ impl Crypto for CryptoNative {
 
     // Generate encryption keypair
     fn gen_x25519<'a>()
-        -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
+    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
         Box::pin(async move {
             let key = PKey::generate_x25519().map_err(|_| {
                 CryptoError::X25519GenError(X25519GenError::Backend(

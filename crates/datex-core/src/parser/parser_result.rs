@@ -61,7 +61,9 @@ impl ParserResult {
         }
     }
 
-    pub fn to_result(self) -> Result<NormalExpression, Vec<SpannedParserError>> {
+    pub fn to_result(
+        self,
+    ) -> Result<NormalExpression, Vec<SpannedParserError>> {
         match self {
             ParserResult::Valid(result) => Ok(result.ast),
             ParserResult::Invalid(InvalidDatexParseResult {

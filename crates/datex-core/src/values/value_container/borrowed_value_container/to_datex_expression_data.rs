@@ -1,6 +1,6 @@
 use crate::{
     ast::{
-        expressions::{NormalExpressionData, DeriveSharedRef},
+        expressions::{DeriveSharedRef, NormalExpressionData},
         spanned::Spanned,
     },
     shared_values::SharedContainer,

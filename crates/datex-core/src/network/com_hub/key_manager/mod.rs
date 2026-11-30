@@ -1,12 +1,12 @@
 pub mod own_endpoint_keys;
 
-use core::cell::RefCell;
-use core::cell::Ref;
+use crate::{
+    collections::HashMap,
+    network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys,
+    values::core_values::endpoint::Endpoint,
+};
+use core::cell::{Ref, RefCell};
 use log::{error, info};
-use crate::collections::HashMap;
-use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
-use crate::values::core_values::endpoint::Endpoint;
-
 
 pub struct KeyManager {
     /// The endpoint's own keys
@@ -15,7 +15,6 @@ pub struct KeyManager {
     endpoint_keys: RefCell<HashMap<Endpoint, [u8; 32]>>,
 }
 
-
 impl KeyManager {
     pub fn new(own_keys: OwnEndpointKeys) -> Self {
         KeyManager {
@@ -23,7 +22,7 @@ impl KeyManager {
             endpoint_keys: RefCell::new(HashMap::new()),
         }
     }
-    
+
     /// Overwrites the endpoint's own keys with the provided `OwnEndpointKeys`.
     pub fn set_own_keys(&self, own_keys: OwnEndpointKeys) {
         *self.own_keys.borrow_mut() = own_keys;
@@ -52,7 +51,12 @@ impl KeyManager {
         if peer_vault.contains_key(&endpoint) {
             // check if the existing key is the same as the new key, if not return error
             return if peer_vault.get(&endpoint) != Some(&pub_key) {
-                error!("Received a different public key for endpoint: {}, existing key: {:?}, new key: {:?}", endpoint, peer_vault.get(&endpoint), pub_key);
+                error!(
+                    "Received a different public key for endpoint: {}, existing key: {:?}, new key: {:?}",
+                    endpoint,
+                    peer_vault.get(&endpoint),
+                    pub_key
+                );
                 Err(())
             } else {
                 Ok(())

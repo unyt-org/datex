@@ -8,6 +8,7 @@ use crate::{
         },
         com_hub::{
             ComHub, ComInterfaceReconnectRequest, InterfacePriority,
+            key_manager::own_endpoint_keys::OwnEndpointKeys,
             metadata::ComHubMetadata,
         },
         com_interfaces::com_interface::{
@@ -27,7 +28,6 @@ use alloc::{rc::Rc, sync::Arc};
 use core::{pin::Pin, str::FromStr};
 use futures_util::future::join;
 use tokio::task::{LocalSet, spawn_local, yield_now};
-use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 
 lazy_static::lazy_static! {
     pub static ref TEST_ENDPOINT_A: Endpoint = Endpoint::from_str("@test-a").unwrap();

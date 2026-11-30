@@ -27,12 +27,12 @@ use datex_core::{
     ast::{
         expressions::{
             Apply, BinaryOperation, CallableDeclaration, ComparisonOperation,
-            Conditional, CreateShared, NormalExpression, NormalExpressionData,
-            EntityDeclarationExpression, GenericInstantiation, Intersection,
-            List, Map, PropertyAccess, PropertyAssignment, RequestSharedRef,
-            StructuralList, TypeExpressionData, TypeVariantAccess,
-            UnaryOperation, Unbox, Union, ValueAccessType, VariableAssignment,
-            VariableDeclaration, VariableKind,
+            Conditional, CreateShared, EntityDeclarationExpression,
+            GenericInstantiation, Intersection, List, Map, NormalExpression,
+            NormalExpressionData, PropertyAccess, PropertyAssignment,
+            RequestSharedRef, StructuralList, TypeExpressionData,
+            TypeVariantAccess, UnaryOperation, Unbox, Union, ValueAccessType,
+            VariableAssignment, VariableDeclaration, VariableKind,
         },
         spanned::Spanned,
     },
@@ -726,8 +726,10 @@ fn if_else() {
                                 operator: BinaryOperator::Arithmetic(
                                     ArithmeticOperator::Add
                                 ),
-                                left: NormalExpressionData::Boolean(true.into())
-                                    .with_default_span(),
+                                left: NormalExpressionData::Boolean(
+                                    true.into()
+                                )
+                                .with_default_span(),
                                 right: NormalExpressionData::Integer(
                                     Integer::from(1)
                                 )
@@ -766,8 +768,10 @@ fn if_else() {
                                 operator: BinaryOperator::Arithmetic(
                                     ArithmeticOperator::Add
                                 ),
-                                left: NormalExpressionData::Boolean(true.into())
-                                    .with_default_span(),
+                                left: NormalExpressionData::Boolean(
+                                    true.into()
+                                )
+                                .with_default_span(),
                                 right: NormalExpressionData::Integer(
                                     Integer::from(1)
                                 )
@@ -1260,7 +1264,9 @@ fn decimal_with_exponent() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(Decimal::try_from_string("20.0").unwrap())
+        NormalExpressionData::Decimal(
+            Decimal::try_from_string("20.0").unwrap()
+        )
     );
 
     let src = "1.23456789123456e2";
@@ -1279,7 +1285,9 @@ fn decimal_with_negative_exponent() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(Decimal::try_from_string("0.02").unwrap())
+        NormalExpressionData::Decimal(
+            Decimal::try_from_string("0.02").unwrap()
+        )
     );
 
     let src = "1.23456789123456e-2";
@@ -1801,14 +1809,14 @@ fn add_statements_2() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Statements(Statements::new_unterminated(
-                vec![
+            left: NormalExpressionData::Statements(
+                Statements::new_unterminated(vec![
                     NormalExpressionData::Integer(Integer::from(1))
                         .with_default_span(),
                     NormalExpressionData::Integer(Integer::from(2))
                         .with_default_span(),
-                ]
-            ))
+                ])
+            )
             .with_default_span(),
             right: NormalExpressionData::Integer(Integer::from(3))
                 .with_default_span(),
@@ -1884,15 +1892,17 @@ fn nested_statements_in_map() {
     assert_eq!(
         expr,
         NormalExpressionData::Map(Map::new(vec![(
-                                                    NormalExpressionData::Text("key".into()).with_default_span(),
-                                                    NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                                                        NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                                                        NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
-                                                        NormalExpressionData::Integer(Integer::from(3))
-                    .with_default_span(),
-            ]))
+            NormalExpressionData::Text("key".into()).with_default_span(),
+            NormalExpressionData::Statements(Statements::new_unterminated(
+                vec![
+                    NormalExpressionData::Integer(Integer::from(1))
+                        .with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(2))
+                        .with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(3))
+                        .with_default_span(),
+                ]
+            ))
             .with_default_span()
         ),]))
     );
@@ -2034,14 +2044,18 @@ fn property_access() {
         NormalExpressionData::PropertyAccess(PropertyAccess {
             base: NormalExpressionData::PropertyAccess(PropertyAccess {
                 base: NormalExpressionData::PropertyAccess(PropertyAccess {
-                    base: NormalExpressionData::PropertyAccess(PropertyAccess {
-                        base: NormalExpressionData::Identifier(
-                            "myObj".to_string()
-                        )
-                        .with_default_span(),
-                        property: NormalExpressionData::Text("myProp".into())
+                    base: NormalExpressionData::PropertyAccess(
+                        PropertyAccess {
+                            base: NormalExpressionData::Identifier(
+                                "myObj".to_string()
+                            )
                             .with_default_span(),
-                    })
+                            property: NormalExpressionData::Text(
+                                "myProp".into()
+                            )
+                            .with_default_span(),
+                        }
+                    )
                     .with_default_span(),
                     property: NormalExpressionData::Integer(Integer::from(0))
                         .with_default_span(),
@@ -2091,8 +2105,10 @@ fn property_access_assignment() {
             .with_default_span(),
             property: NormalExpressionData::Integer(Integer::from(0))
                 .with_default_span(),
-            assigned_expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
+            assigned_expression: NormalExpressionData::Integer(Integer::from(
+                42
+            ))
+            .with_default_span(),
         })
     );
 }
@@ -2136,14 +2152,18 @@ fn property_access_multiple() {
         NormalExpressionData::PropertyAccess(PropertyAccess {
             base: NormalExpressionData::PropertyAccess(PropertyAccess {
                 base: NormalExpressionData::PropertyAccess(PropertyAccess {
-                    base: NormalExpressionData::PropertyAccess(PropertyAccess {
-                        base: NormalExpressionData::Identifier(
-                            "myObj".to_string()
-                        )
-                        .with_default_span(),
-                        property: NormalExpressionData::Text("myProp".into())
+                    base: NormalExpressionData::PropertyAccess(
+                        PropertyAccess {
+                            base: NormalExpressionData::Identifier(
+                                "myObj".to_string()
+                            )
                             .with_default_span(),
-                    })
+                            property: NormalExpressionData::Text(
+                                "myProp".into()
+                            )
+                            .with_default_span(),
+                        }
+                    )
                     .with_default_span(),
                     property: NormalExpressionData::Text("anotherProp".into())
                         .with_default_span(),
@@ -2244,7 +2264,8 @@ fn nested_apply_and_property_access() {
                     .with_default_span(),
             })
             .with_default_span(),
-            property: NormalExpressionData::Text("z".into()).with_default_span(),
+            property: NormalExpressionData::Text("z".into())
+                .with_default_span(),
         })
     );
 }
@@ -2292,13 +2313,16 @@ fn entity_declaration_statement() {
         NormalExpressionData::Statements(Statements::new_terminated(vec![
             NormalExpressionData::Map(Map::new(vec![
                 (
-                    NormalExpressionData::Text("type".into()).with_default_span(),
+                    NormalExpressionData::Text("type".into())
+                        .with_default_span(),
                     NormalExpressionData::Integer(Integer::from(42))
                         .with_default_span()
                 ),
                 (
-                    NormalExpressionData::Text("name".into()).with_default_span(),
-                    NormalExpressionData::Text("John".into()).with_default_span()
+                    NormalExpressionData::Text("name".into())
+                        .with_default_span(),
+                    NormalExpressionData::Text("John".into())
+                        .with_default_span()
                 ),
             ]))
             .with_default_span()
@@ -2318,8 +2342,10 @@ fn variable_declaration_statement() {
                 kind: VariableKind::Const,
                 type_annotation: None,
                 name: "x".to_string(),
-                init_expression: NormalExpressionData::Integer(Integer::from(42))
-                    .with_default_span(),
+                init_expression: NormalExpressionData::Integer(Integer::from(
+                    42
+                ))
+                .with_default_span(),
             })
             .with_default_span()
         ]))
@@ -2439,7 +2465,9 @@ fn fraction() {
     let res = parse_unwrap_data("42/3");
     assert_eq!(
         res,
-        NormalExpressionData::Decimal(Decimal::try_from_string("42/3").unwrap())
+        NormalExpressionData::Decimal(
+            Decimal::try_from_string("42/3").unwrap()
+        )
     );
 
     let src = "1/3";
@@ -2517,8 +2545,10 @@ fn variable_assignment_multiple() {
                     id: None,
                     operator: None,
                     name: "y".to_string(),
-                    expression: NormalExpressionData::Integer(Integer::from(42))
-                        .with_default_span(),
+                    expression: NormalExpressionData::Integer(Integer::from(
+                        42
+                    ))
+                    .with_default_span(),
                 }
             )
             .with_default_span(),
@@ -2538,8 +2568,10 @@ fn variable_declaration_and_assignment() {
                 id: None,
                 kind: VariableKind::Var,
                 name: "x".to_string(),
-                init_expression: NormalExpressionData::Integer(Integer::from(42))
-                    .with_default_span(),
+                init_expression: NormalExpressionData::Integer(Integer::from(
+                    42
+                ))
+                .with_default_span(),
                 type_annotation: None
             })
             .with_default_span(),

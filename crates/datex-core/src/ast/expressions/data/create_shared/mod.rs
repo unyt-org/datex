@@ -1,5 +1,6 @@
 use crate::{
-    ast::expressions::NormalExpression, shared_values::SharedContainerMutability,
+    ast::expressions::NormalExpression,
+    shared_values::SharedContainerMutability,
 };
 
 #[cfg(feature = "compiler")]

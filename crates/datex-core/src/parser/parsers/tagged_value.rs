@@ -74,7 +74,7 @@ mod tests {
     use crate::{
         ast::{
             expressions::{
-                ComparisonOperation, NormalExpressionData, List, Map, Tagged,
+                ComparisonOperation, List, Map, NormalExpressionData, Tagged,
                 expression::Expression,
             },
             spanned::Spanned,
@@ -109,9 +109,9 @@ mod tests {
                         entries: vec![(
                             NormalExpressionData::Text("a".into())
                                 .with_default_span(),
-                            NormalExpressionData::TypedInteger(TypedInteger::U8(
-                                42
-                            ))
+                            NormalExpressionData::TypedInteger(
+                                TypedInteger::U8(42)
+                            )
                             .with_default_span(),
                         )]
                     })
@@ -191,9 +191,9 @@ mod tests {
                     NormalExpressionData::Tag(Tagged {
                         tag: "Tag3".to_string(),
                         expression: Some(
-                            NormalExpressionData::TypedInteger(TypedInteger::U8(
-                                42
-                            ))
+                            NormalExpressionData::TypedInteger(
+                                TypedInteger::U8(42)
+                            )
                             .with_default_span()
                         )
                     })

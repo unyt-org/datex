@@ -1,7 +1,6 @@
+pub mod crypto;
 mod utils;
 pub mod vault;
-pub mod crypto;
-
 
 #[doc = include_str!("../README.md")]
 #[cfg(doctest)]

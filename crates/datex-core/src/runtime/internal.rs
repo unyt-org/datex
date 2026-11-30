@@ -28,6 +28,7 @@ use crate::{
         },
         com_hub::{
             ComHub, ComInterfaceReconnectRequest, InterfacePriority,
+            key_manager::own_endpoint_keys::OwnEndpointKeys,
             network_response::ResponseOptions,
         },
         com_interfaces::local_loopback_interface::LocalLoopbackInterfaceSetupData,
@@ -73,7 +74,6 @@ use datex_macros_internal::Datex;
 use futures_util::future::join_all;
 use indexmap::IndexMap;
 use log::{debug, error, info};
-use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 
 pub type RemoteExecutionResult = Result<Option<ValueContainer>, ExecutionError>;
 

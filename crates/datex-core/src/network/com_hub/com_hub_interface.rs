@@ -207,9 +207,9 @@ mod tests {
         values::core_values::endpoint::Endpoint,
     };
 
+    use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
     use core::time::Duration;
     use futures_util::future::select;
-    use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 
     #[cfg(feature = "std")]
     fn get_metadata_sockets(

@@ -1,9 +1,7 @@
-use binrw::io::Cursor;
-use binrw::{BinRead, BinWrite};
-use serde::{Deserialize, Serialize};
+use crate::{crypto::CryptoImpl, prelude::*};
+use binrw::{BinRead, BinWrite, io::Cursor};
 use datex_facades::crypto::Crypto;
-use crate::crypto::CryptoImpl;
-use crate::prelude::*;
+use serde::{Deserialize, Serialize};
 
 /// Contains the endpoint's own public/private key pair
 #[derive(Clone, Debug, BinRead, BinWrite, PartialEq, Eq, Hash)]
@@ -31,7 +29,11 @@ impl Serialize for OwnEndpointKeys {
     where
         S: serde::Serializer,
     {
-        serializer.serialize_str(self.serialize_to_base58().map_err(serde::ser::Error::custom)?.as_str())
+        serializer.serialize_str(
+            self.serialize_to_base58()
+                .map_err(serde::ser::Error::custom)?
+                .as_str(),
+        )
     }
 }
 
@@ -41,10 +43,10 @@ impl<'de> Deserialize<'de> for OwnEndpointKeys {
         D: serde::Deserializer<'de>,
     {
         let base58_str = String::deserialize(deserializer)?;
-        OwnEndpointKeys::deserialize_from_base58(&base58_str).map_err(serde::de::Error::custom)
+        OwnEndpointKeys::deserialize_from_base58(&base58_str)
+            .map_err(serde::de::Error::custom)
     }
 }
-
 
 impl OwnEndpointKeys {
     pub fn deserialize_from_bytes(bytes: &[u8]) -> Result<Self, binrw::Error> {
@@ -65,10 +67,11 @@ impl OwnEndpointKeys {
     }
 
     pub fn deserialize_from_base58(base58: &str) -> Result<Self, binrw::Error> {
-        let bytes = CryptoImpl::dec_b58(base58).map_err(|e| binrw::Error::Custom {
-            pos: 0,
-            err: Box::new(e),
-        })?;
+        let bytes =
+            CryptoImpl::dec_b58(base58).map_err(|e| binrw::Error::Custom {
+                pos: 0,
+                err: Box::new(e),
+            })?;
         Self::deserialize_from_bytes(&bytes)
     }
 }

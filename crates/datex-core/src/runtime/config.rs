@@ -1,15 +1,16 @@
 use crate::{
-    network::com_hub::InterfacePriority,
+    network::com_hub::{
+        InterfacePriority, key_manager::own_endpoint_keys::OwnEndpointKeys,
+    },
     prelude::*,
     random::RandomState,
     traits::datex_native_structural::DatexNativeStructural,
     values::{core_values::endpoint::Endpoint, value::Value},
+    vault::VaultImpl,
 };
+use datex_facades::vault::Vault;
 use datex_macros_internal::Datex;
 use indexmap::IndexMap;
-use datex_facades::vault::Vault;
-use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
-use crate::vault::VaultImpl;
 
 pub fn is_priority_none(v: &InterfacePriority) -> bool {
     matches!(v, InterfacePriority::None)
@@ -148,14 +149,19 @@ impl RuntimeConfig {
     pub async fn get_or_create_endpoint_and_keys(
         &mut self,
     ) -> (Endpoint, OwnEndpointKeys) {
-        let vault = self.vault_location.as_ref().map(|vault_location| VaultImpl::new(vault_location));
-        
+        let vault = self
+            .vault_location
+            .as_ref()
+            .map(|vault_location| VaultImpl::new(vault_location));
+
         let endpoint = match &self.endpoint {
             Some(endpoint) => endpoint.clone(),
             None => {
                 // check if the vault contains the endpoint
                 let stored_endpoint = match &vault {
-                    Some(vault) => vault.get(&Endpoint::ANY.to_string(), "active_endpoint"),
+                    Some(vault) => {
+                        vault.get(&Endpoint::ANY.to_string(), "active_endpoint")
+                    }
                     None => None,
                 };
 
@@ -166,7 +172,11 @@ impl RuntimeConfig {
                         let new_endpoint = Endpoint::random();
                         // store the new endpoint in the vault if available
                         if let Some(vault) = &vault {
-                            vault.store(&Endpoint::ANY.to_string(), "active_endpoint", &new_endpoint.to_string());
+                            vault.store(
+                                &Endpoint::ANY.to_string(),
+                                "active_endpoint",
+                                &new_endpoint.to_string(),
+                            );
                         }
                         new_endpoint
                     }
@@ -178,11 +188,17 @@ impl RuntimeConfig {
             Some(keys) => {
                 // update the vault with the provided keys
                 if let Some(vault) = &vault {
-                    let serialized_keys = keys.serialize_to_base58().expect("Failed to serialize own keys");
-                    vault.store( & endpoint.to_string(), "own_keys", & serialized_keys);
+                    let serialized_keys = keys
+                        .serialize_to_base58()
+                        .expect("Failed to serialize own keys");
+                    vault.store(
+                        &endpoint.to_string(),
+                        "own_keys",
+                        &serialized_keys,
+                    );
                 }
                 keys.clone()
-            },
+            }
             _ => {
                 let stored_keys = match &vault {
                     Some(vault) => vault.get(&endpoint.to_string(), "own_keys"),
@@ -192,7 +208,11 @@ impl RuntimeConfig {
                 // If keys are stored in the vault, use them. Otherwise, generate new keys and store them in the vault.
                 match stored_keys {
                     Some(stored_keys) => {
-                        let keys: OwnEndpointKeys = OwnEndpointKeys::deserialize_from_base58(&stored_keys).expect("Failed to deserialize own keys");
+                        let keys: OwnEndpointKeys =
+                            OwnEndpointKeys::deserialize_from_base58(
+                                &stored_keys,
+                            )
+                            .expect("Failed to deserialize own keys");
                         keys
                     }
                     None => {
@@ -201,14 +221,18 @@ impl RuntimeConfig {
                             .serialize_to_base58()
                             .expect("Failed to serialize own keys");
                         if let Some(vault) = &vault {
-                            vault.store(&endpoint.to_string(), "own_keys", &serialized_keys);
+                            vault.store(
+                                &endpoint.to_string(),
+                                "own_keys",
+                                &serialized_keys,
+                            );
                         }
                         keys
                     }
                 }
             }
         };
-        
+
         // also store the endpoint and keys in the config for future use
         self.endpoint = Some(endpoint.clone());
         self.keys = Some(keys.clone());
@@ -220,7 +244,9 @@ impl RuntimeConfig {
 #[cfg(test)]
 pub mod tests {
     use crate::{
-        network::com_hub::InterfacePriority,
+        network::com_hub::{
+            InterfacePriority, key_manager::own_endpoint_keys::OwnEndpointKeys,
+        },
         prelude::*,
         runtime::{Runtime, RuntimeConfig, RuntimeConfigInterface},
         traits::{
@@ -233,7 +259,6 @@ pub mod tests {
         },
     };
     use datex_macros_internal::Datex;
-    use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 
     #[derive(Datex, Clone)]
     #[datex(structural)]
@@ -346,7 +371,8 @@ pub mod tests {
             pri_key: [2u8; 32],
         };
 
-        let config_source = format!(r#"{{
+        let config_source = format!(
+            r#"{{
             endpoint: @test,
             name: "Example",
             keys: {},
@@ -359,7 +385,9 @@ pub mod tests {
             ],
             env: null,
             vault_location: "./vault"
-        }}"#, serde_json::to_string(&keys).unwrap());
+        }}"#,
+            serde_json::to_string(&keys).unwrap()
+        );
 
         let config =
             RuntimeConfig::try_from_script(&config_source, &Runtime::stub());

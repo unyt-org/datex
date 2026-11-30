@@ -9,5 +9,5 @@ extern crate alloc;
 #[cfg(doctest)]
 pub struct ReadmeDoctests;
 
-pub mod vault;
 pub mod crypto;
+pub mod vault;

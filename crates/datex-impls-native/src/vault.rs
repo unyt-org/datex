@@ -1,6 +1,5 @@
-use std::path::{PathBuf};
 use datex_facades::vault::Vault;
-use std::fs;
+use std::{fs, path::PathBuf};
 
 /// A native implementation of the Vault trait that stores data in the local file system.
 pub struct VaultNative {
@@ -16,7 +15,7 @@ impl VaultNative {
             .join(endpoint_sanitized)
             .join(key_sanitized)
     }
-    
+
     fn sanitize_path_component(component: &str) -> String {
         component
             .replace("/", "_")
@@ -32,7 +31,6 @@ impl VaultNative {
             .replace(" ", "_")
     }
 }
-
 
 impl Vault for VaultNative {
     /// Creates a new instance of `VaultNative` with a storage directory.

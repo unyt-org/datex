@@ -17,7 +17,7 @@ impl List {
 }
 
 impl FromIterator<NormalExpression> for List {
-    fn from_iter<T: IntoIterator<Item =NormalExpression>>(iter: T) -> Self {
+    fn from_iter<T: IntoIterator<Item = NormalExpression>>(iter: T) -> Self {
         let items = iter.into_iter().collect();
         List { items }
     }

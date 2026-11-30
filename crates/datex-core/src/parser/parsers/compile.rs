@@ -1,6 +1,8 @@
 use crate::{
     ast::{
-        expressions::{CompileExpression, NormalExpression, NormalExpressionData},
+        expressions::{
+            CompileExpression, NormalExpression, NormalExpressionData,
+        },
         spanned::Spanned,
     },
     parser::{Parser, SpannedParserError, lexer::Token},
@@ -66,8 +68,10 @@ mod tests {
                         operator: BinaryOperator::Arithmetic(
                             ArithmeticOperator::Add
                         ),
-                        right: (NormalExpressionData::Integer(Integer::from(2))
-                            .with_default_span()),
+                        right: (NormalExpressionData::Integer(Integer::from(
+                            2
+                        ))
+                        .with_default_span()),
                         ty: None,
                     }
                 )

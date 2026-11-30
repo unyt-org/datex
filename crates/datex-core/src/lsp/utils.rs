@@ -1,6 +1,6 @@
 use crate::{
     ast::expressions::{
-        NormalExpression, NormalExpressionData, List, Map, Statements,
+        List, Map, NormalExpression, NormalExpressionData, Statements,
         VariableAccess, VariableAssignment, VariableDeclaration,
     },
     compiler::{

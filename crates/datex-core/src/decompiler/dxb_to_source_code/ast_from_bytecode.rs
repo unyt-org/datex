@@ -1,9 +1,9 @@
 use crate::{
     ast::{
         expressions::{
-            Apply, BinaryOperation, NormalExpression, NormalExpressionData,
-            InterfaceMethodCall, List, Map, PropertyAssignment, Statements,
-            TypeExpression, TypeExpressionData, UnaryOperation,
+            Apply, BinaryOperation, InterfaceMethodCall, List, Map,
+            NormalExpression, NormalExpressionData, PropertyAssignment,
+            Statements, TypeExpression, TypeExpressionData, UnaryOperation,
             UnboundedStatement, VariableAssignment, expression::Expression,
         },
         spanned::Spanned,
@@ -99,7 +99,9 @@ impl
     }
 
     /// Pops a NormalExpression from the collected results.
-    fn try_extract_value(result: CollectedAstResult) -> Option<NormalExpression> {
+    fn try_extract_value(
+        result: CollectedAstResult,
+    ) -> Option<NormalExpression> {
         match result {
             CollectedAstResult::Expression(expr) => Some(expr),
             _ => None,
@@ -128,7 +130,9 @@ impl
 }
 
 // TODO: don't convert to AST directly, first generate disassembler tree, then convert to AST?
-pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError> {
+pub fn ast_from_bytecode(
+    dxb: &[u8],
+) -> Result<NormalExpression, DXBParserError> {
     let mut collector = InstructionCollector::<CollectedAstResult>::default();
 
     let mut next_stack_index = StackIndex(0);
@@ -1324,10 +1328,14 @@ mod tests {
             ast,
             NormalExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::TypedInteger(TypedInteger::from(42u8))
-                        .with_default_span(),
-                    NormalExpressionData::TypedInteger(TypedInteger::from(21u8))
-                        .with_default_span(),
+                    NormalExpressionData::TypedInteger(TypedInteger::from(
+                        42u8
+                    ))
+                    .with_default_span(),
+                    NormalExpressionData::TypedInteger(TypedInteger::from(
+                        21u8
+                    ))
+                    .with_default_span(),
                 ],
                 is_terminated: true,
                 unbounded: None,

@@ -7,8 +7,8 @@ mod map;
 use crate::{
     ast::{
         expressions::{
-            Intersection, RangeTypeExpression, TypeExpression, TypeExpressionData,
-            TypeVariantAccess, Union,
+            Intersection, RangeTypeExpression, TypeExpression,
+            TypeExpressionData, TypeVariantAccess, Union,
         },
         spanned::Spanned,
     },

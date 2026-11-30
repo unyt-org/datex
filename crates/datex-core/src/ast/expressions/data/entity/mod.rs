@@ -1,6 +1,7 @@
 //! This module defines the representation for entity value expressions in the AST.
 use crate::{
-    ast::expressions::NormalExpression, prelude::*, shared_values::PointerAddress,
+    ast::expressions::NormalExpression, prelude::*,
+    shared_values::PointerAddress,
 };
 
 #[cfg(feature = "compiler")]

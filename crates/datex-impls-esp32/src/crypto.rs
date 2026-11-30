@@ -1,4 +1,3 @@
-
 use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
 use datex_facades::{
     crypto::{AsyncCryptoResult, Crypto},
@@ -8,15 +7,13 @@ use datex_facades::{
 use aes::cipher::{KeyIvInit, StreamCipher};
 use aes_kw::KekAes256;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use esp_hal::sha::Sha256Context;
 use hkdf::Hkdf;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
-use esp_hal::sha::Sha256Context;
 
 mod hal {
-    use esp_hal::peripherals::SHA;
-    use esp_hal::rng::Rng;
-    use esp_hal::sha::ShaBackend;
+    use esp_hal::{peripherals::SHA, rng::Rng, sha::ShaBackend};
     use spin::{Mutex, MutexGuard, Once, Spin};
     use static_cell::StaticCell;
 
@@ -126,7 +123,7 @@ impl Crypto for CryptoEsp32 {
     }
 
     fn gen_ed25519<'a>()
-        -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
+    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
         Box::pin(async move {
             let key: [u8; 32] =
                 Self::random_bytes(32).try_into().map_err(|_| {
@@ -243,7 +240,7 @@ impl Crypto for CryptoEsp32 {
     }
 
     fn gen_x25519<'a>()
-        -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
+    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
         Box::pin(async move {
             let key: [u8; 32] =
                 Self::random_bytes(32).try_into().map_err(|_| {

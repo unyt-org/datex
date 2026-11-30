@@ -1,6 +1,6 @@
 use crate::{
     ast::{
-        expressions::{NormalExpression, NormalExpressionData, List},
+        expressions::{List, NormalExpression, NormalExpressionData},
         spanned::Spanned,
     },
     parser::{Parser, SpannedParserError, lexer::Token},
@@ -8,7 +8,9 @@ use crate::{
 
 use crate::prelude::*;
 impl Parser {
-    pub fn parse_list(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse_list(
+        &mut self,
+    ) -> Result<NormalExpression, SpannedParserError> {
         let start = self.expect(Token::LeftBracket)?.span.start;
         let mut items = Vec::new();
 
@@ -35,7 +37,7 @@ mod tests {
 
     use crate::{
         ast::{
-            expressions::{NormalExpressionData, List, expression::Expression},
+            expressions::{List, NormalExpressionData, expression::Expression},
             spanned::Spanned,
         },
         parser::{

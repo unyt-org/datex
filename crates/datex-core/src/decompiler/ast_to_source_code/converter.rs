@@ -1,12 +1,12 @@
 use crate::{
     ast::expressions::{
         Apply, BinaryOperation, CallableDeclaration, CallableTypeExpression,
-        ComparisonOperation, Conditional, NormalExpression, NormalExpressionData,
-        List, Map, PropertyAccess, PropertyAssignment, RangeDeclaration,
-        RemoteExecution, StackAssignment, TypeDeclarationExpression,
-        TypeExpression, TypeExpressionData, TypeVariantAccess, UnboxAssignment,
-        VariableAccess, VariableAssignment, VariableDeclaration, VariantAccess,
-        expression::Expression,
+        ComparisonOperation, Conditional, List, Map, NormalExpression,
+        NormalExpressionData, PropertyAccess, PropertyAssignment,
+        RangeDeclaration, RemoteExecution, StackAssignment,
+        TypeDeclarationExpression, TypeExpression, TypeExpressionData,
+        TypeVariantAccess, UnboxAssignment, VariableAccess, VariableAssignment,
+        VariableDeclaration, VariantAccess, expression::Expression,
     },
     values::core_values::text::Text,
 };
@@ -648,11 +648,13 @@ impl AstToSourceCodeConverter {
                     args_source.join(",")
                 )
             }
-            NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall {
-                target: base,
-                method_name,
-                arguments,
-            }) => {
+            NormalExpressionData::InterfaceMethodCall(
+                InterfaceMethodCall {
+                    target: base,
+                    method_name,
+                    arguments,
+                },
+            ) => {
                 let mut args_source = vec![];
 
                 for arg in arguments {
@@ -734,13 +736,15 @@ impl AstToSourceCodeConverter {
                 }
                 code
             }
-            NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                id: _,
-                kind,
-                name,
-                init_expression,
-                type_annotation,
-            }) => {
+            NormalExpressionData::VariableDeclaration(
+                VariableDeclaration {
+                    id: _,
+                    kind,
+                    name,
+                    init_expression,
+                    type_annotation,
+                },
+            ) => {
                 let mut code = String::new();
                 code.push_str(&kind.to_string());
                 code.push(' ');
@@ -770,7 +774,8 @@ impl AstToSourceCodeConverter {
                 code
             }
             NormalExpressionData::VariableAccess(VariableAccess {
-                name, ..
+                name,
+                ..
             }) => name.to_string(),
             NormalExpressionData::TypeDeclaration(
                 TypeDeclarationExpression {
@@ -895,16 +900,18 @@ impl AstToSourceCodeConverter {
                     self.format_child(expression)
                 )
             }
-            NormalExpressionData::StackListAssignment(StackListAssignment {
-                expression,
-            }) => {
+            NormalExpressionData::StackListAssignment(
+                StackListAssignment { expression },
+            ) => {
                 ast_fmt!(&self, "{{...}}%s=%s{}", self.format_child(expression))
             }
-            NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                operator,
-                left,
-                right,
-            }) => {
+            NormalExpressionData::ComparisonOperation(
+                ComparisonOperation {
+                    operator,
+                    left,
+                    right,
+                },
+            ) => {
                 ast_fmt!(
                     &self,
                     "{}%s{operator}%s{}",
@@ -928,11 +935,13 @@ impl AstToSourceCodeConverter {
                     self.format_child(assigned_expression)
                 )
             }
-            NormalExpressionData::UnboxSlotAssignment(UnboxSlotAssignment {
-                operator,
-                stack_index: slot,
-                assigned_expression,
-            }) => {
+            NormalExpressionData::UnboxSlotAssignment(
+                UnboxSlotAssignment {
+                    operator,
+                    stack_index: slot,
+                    assigned_expression,
+                },
+            ) => {
                 let unbox_prefix = "*";
                 ast_fmt!(
                     &self,
@@ -1035,7 +1044,7 @@ mod tests {
     use crate::{
         ast::{
             expressions::{
-                Apply, NormalExpression, NormalExpressionData, List, Map,
+                Apply, List, Map, NormalExpression, NormalExpressionData,
                 PropertyAccess, RangeDeclaration, TypeExpressionData, Unbox,
                 UnboxAssignment, ValueAccessType, VariableAccess,
                 VariableDeclaration, VariableKind,
@@ -1172,7 +1181,8 @@ mod tests {
         assert_eq!(compact().format(&null_ast.with_default_span()), "null");
 
         let range_ast = NormalExpressionData::Range(RangeDeclaration {
-            start: (NormalExpressionData::Integer(11.into()).with_default_span()),
+            start: (NormalExpressionData::Integer(11.into())
+                .with_default_span()),
             end: (NormalExpressionData::Integer(13.into()).with_default_span()),
         });
 
@@ -1258,11 +1268,13 @@ mod tests {
     #[test]
     fn unbox() {
         let unbox_ast = NormalExpressionData::Unbox(Unbox {
-            expression: (NormalExpressionData::VariableAccess(VariableAccess {
-                id: 0,
-                name: "ptr".to_string(),
-                access_type: ValueAccessType::MoveOrCopy,
-            })
+            expression: (NormalExpressionData::VariableAccess(
+                VariableAccess {
+                    id: 0,
+                    name: "ptr".to_string(),
+                    access_type: ValueAccessType::MoveOrCopy,
+                },
+            )
             .with_default_span()),
         });
         assert_eq!(compact().format(&unbox_ast.with_default_span()), "*ptr");
