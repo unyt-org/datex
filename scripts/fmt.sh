@@ -19,6 +19,7 @@ cargo clippy \
 cargo clippy \
   --workspace \
   --exclude datex-core \
+  --exclude datex-impls-esp32 \
   --fix \
   --allow-dirty
 
@@ -26,4 +27,4 @@ cargo clippy \
 cargo fmt --all
 
 # commit changes
-git commit -a -m "fmt"
+# git commit -a -m "fmt"

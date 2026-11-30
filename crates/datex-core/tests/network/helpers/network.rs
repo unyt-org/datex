@@ -1,6 +1,7 @@
 use core::{
     fmt::{self, Debug, Display},
     str::FromStr,
+    time::Duration,
 };
 use datex_core::{
     channel::mpsc::{
@@ -18,6 +19,7 @@ use datex_core::{
         },
     },
     runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner},
+    task::sleep,
     values::core_values::endpoint::Endpoint,
 };
 use log::info;
@@ -552,7 +554,8 @@ impl Network {
             let runtime_runner = RuntimeRunner::new(
                 RuntimeConfig::new_with_endpoint(node.endpoint.clone()),
                 CustomRuntimeInfo::default(),
-            );
+            )
+            .await;
 
             let runtime = runtime_runner.runtime.clone();
             node.runtime = Some(runtime.clone());
@@ -580,6 +583,8 @@ impl Network {
                 }
             }
         }
+
+        sleep(Duration::from_millis(1000)).await;
 
         // iterate over all connection pairs and set up
         let mut iterator = channel_pairs.iter();
