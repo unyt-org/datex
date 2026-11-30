@@ -1,15 +1,16 @@
 pub mod dxb_builder;
-pub mod dxb_id;
+pub mod global_block_id;
 pub mod dxb_parsed;
 pub mod dxb_raw;
-pub mod dxb_trait;
+pub mod dxb_common;
 pub mod error;
 pub mod incoming_section;
+pub mod unaddressed_dxb_block;
 
-use dxb_id::BlockId;
+use global_block_id::GlobalBlockId;
 use dxb_parsed::ParsedDXBBlock;
 use dxb_raw::RawDXBBlock;
-use dxb_trait::DxB;
+use dxb_common::DXBCommon;
 
 use error::{DXBBlockParseError, DxbHeaderParsingError};
 use incoming_section::IncomingEndpointContextId;
@@ -35,28 +36,8 @@ use crate::prelude::*;
 const SIZE_BYTE_POSITION: usize = 3; // magic number (2 bytes) + version (1 byte)
 const SIZE_BYTES: usize = 2;
 
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
-pub enum DXB {
-    RawDXB(RawDXBBlock),
-    ParsedDXB(ParsedDXBBlock),
-}
-
-impl DXB {
-    fn to_bytes(self) -> Vec<u8> {
-        match self {
-            DXB::RawDXB(block) => block.to_bytes(),
-            DXB::ParsedDXB(block) => block.to_bytes(),
-        }
-    }
-}
-
-impl Default for DXB {
-    fn default() -> Self {
-        DXB::RawDXB(RawDXBBlock::default())
-    }
-}
-
 // TODO #110: RawDXBBlock that is received in com_hub, only containing RoutingHeader, BlockHeader and raw bytes
+#[deprecated]
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct DXBBlock {
     pub routing_header: RoutingHeader,
@@ -177,7 +158,7 @@ impl DXBBlock {
                 })?;
                 Some(signature)
             }
-            SignatureType::Unsigned => None,
+            SignatureType::None => None,
         };
 
         let decrypted_bytes = match routing_header.flags.encryption_type() {
@@ -274,8 +255,8 @@ impl DXBBlock {
         }
     }
 
-    pub fn get_block_id(&self) -> BlockId {
-        BlockId {
+    pub fn get_block_id(&self) -> GlobalBlockId {
+        GlobalBlockId {
             endpoint_context_id: self.get_endpoint_context_id(),
             timestamp: self
                 .block_header
@@ -341,12 +322,12 @@ mod tests {
             .to_owned();
         routing_header
             .flags
-            .set_signature_type(SignatureType::Unsigned);
+            .set_signature_type(SignatureType::None);
         routing_header.set_size(420);
         let mut block = DXBBlock {
             body: vec![0x01, 0x02, 0x03],
             encrypted_header: EncryptedHeader {
-                flags: encrypted_header::Flags::default()
+                flags: encrypted_header::EncryptedFlags::default()
                     .with_user_agent(encrypted_header::UserAgent::Unused11),
                 ..Default::default()
             },

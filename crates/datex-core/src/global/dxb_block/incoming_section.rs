@@ -2,6 +2,7 @@ use crate::{
     channel::mpsc::UnboundedReceiver, global::dxb_block::DXBBlock, prelude::*,
     values::core_values::endpoint::Endpoint,
 };
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 
 pub type IncomingContextId = u32;
 pub type IncomingSectionIndex = u16;
@@ -14,19 +15,19 @@ pub type OutgoingBlockNumber = u16;
 #[derive(Debug)]
 pub enum IncomingSection {
     /// a single block
-    SingleBlock((Option<DXBBlock>, IncomingEndpointContextSectionId)),
+    SingleBlock((Option<ParsedDXBBlock>, IncomingEndpointContextSectionId)),
     /// a stream of blocks
     /// the stream is finished when a block has the end_of_section flag set
     BlockStream(
         (
-            Option<UnboundedReceiver<DXBBlock>>,
+            Option<UnboundedReceiver<ParsedDXBBlock>>,
             IncomingEndpointContextSectionId,
         ),
     ),
 }
 
 impl IncomingSection {
-    pub async fn next(&mut self) -> Option<DXBBlock> {
+    pub async fn next(&mut self) -> Option<ParsedDXBBlock> {
         match self {
             IncomingSection::SingleBlock((block, _)) => block.take(),
             IncomingSection::BlockStream((blocks, _)) => {
@@ -39,7 +40,7 @@ impl IncomingSection {
         }
     }
 
-    pub async fn drain(&mut self) -> Vec<DXBBlock> {
+    pub async fn drain(&mut self) -> Vec<ParsedDXBBlock> {
         let mut blocks = Vec::new();
         while let Some(block) = self.next().await {
             blocks.push(block);

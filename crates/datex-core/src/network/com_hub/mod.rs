@@ -68,7 +68,7 @@ use strum_macros::Display;
 use crate::{
     collections::HashSet,
     crypto::CryptoImpl,
-    global::dxb_block::{dxb_id::BlockId, incoming_section::IncomingSection},
+    global::dxb_block::{global_block_id::GlobalBlockId, incoming_section::IncomingSection},
     network::{
         block_handler::IncomingSectionSender,
         com_hub::{
@@ -106,6 +106,12 @@ use datex_facades::crypto::Crypto;
 use datex_macros_internal::Datex;
 use futures::channel::{oneshot, oneshot::Sender};
 use futures_util::FutureExt;
+use crate::global::dxb_block::dxb_builder::DXBBuilder;
+use crate::global::dxb_block::dxb_common::DXBCommon;
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::dxb_block::dxb_raw::RawDXBBlock;
+use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
+use crate::global::protocol_structures::routing_header::Receivers;
 
 /// Represents the direction of a block, either incoming or outgoing, used in the block interceptor callback.
 #[derive(Datex, Debug, Clone, Copy, Display)]
@@ -142,7 +148,7 @@ impl BlockInterceptor {
     /// Captures a block and invokes the interceptor's callback if the block is not a debug block or if debug blocks are included.
     pub fn capture_block(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
         socket_uuid: &ComInterfaceSocketUUID,
         direction: BlockDirection,
     ) {
@@ -266,9 +272,9 @@ impl Default for InterfacePriority {
 }
 
 pub struct ReceiveBlockPreprocessResult {
-    relayed_block: Option<DXBBlock>,
-    own_received_block: Option<DXBBlock>,
-    block_id_for_history: Option<BlockId>,
+    relayed_block: Option<RawDXBBlock>,
+    own_received_block: Option<ParsedDXBBlock>,
+    block_id_for_history: Option<GlobalBlockId>,
     is_for_own: bool,
 }
 
@@ -282,7 +288,7 @@ pub type PrepareOwnBlockResult<'a> =
     MaybeAsyncResult<DXBBlock, ComHubError, PrepareOwnBlockFuture<'a>>;
 
 pub type ReceiveBlockResult =
-    Result<Option<DXBBlock>, SignatureValidationError>;
+    Result<Option<ParsedDXBBlock>, SignatureValidationError>;
 
 impl ComHub {
     pub fn create(
@@ -647,7 +653,7 @@ impl ComHub {
     /// Handles an incoming block from a socket (async)
     async fn handle_incoming_block_async(
         self: Rc<Self>,
-        block: DXBBlock,
+        block: RawDXBBlock,
         socket_uuid: ComInterfaceSocketUUID,
     ) {
         // handle incoming block
@@ -697,123 +703,9 @@ impl ComHub {
         self.block_interceptors.borrow_mut().remove(uuid)
     }
 
-    /// Validates the signature of a dxblock based on the signature type specified in the routing header.
-    /// Returns Ok(dxb) if the signature is valid, or a SignatureValidationError if the signature is missing, cannot be parsed, or is invalid.
-    pub fn validate_signature(
-        dxb: DXBBlock,
-        #[allow(unused_variables)] pub_key: [u8; 32],
-    ) -> MaybeAsync<
-        Result<DXBBlock, SignatureValidationError>,
-        impl Future<Output = Result<DXBBlock, SignatureValidationError>>,
-    > {
-        cfg_select! {
-            // if allow_unsigned_blocks is set, just return Ok(()) for all blocks, as signature validation is not possible
-            feature = "allow_unsigned_blocks" => {
-                log::warn!(
-                    "Crypto and signature validation are disabled, allowing block without signature validation"
-                );
-                MaybeAsync::<
-                    Result<DXBBlock, SignatureValidationError>,
-                    core::future::Ready<
-                        Result<DXBBlock, SignatureValidationError>,
-                    >,
-                >::Sync(Ok(dxb))
-            }
-
-            // if crypto is enabled, perform signature validation based on the signature type specified in the routing header
-            _ => {
-                use crate::crypto::CryptoImpl;
-                use datex_facades::crypto::Crypto;
-
-                // TODO #179 check for creation time, withdraw if too old (TBD) or in the future
-                match dxb.routing_header.flags.signature_type() {
-                    // TODO #180: verify signature and abort if invalid
-                    // Check if signature is following in some later block and add them to
-                    // a pool of incoming blocks awaiting some signature
-                    signature_type @ (SignatureType::CryptedSigned
-                    | SignatureType::Signed) => MaybeAsync::Async(async move {
-                        let is_valid = match signature_type {
-                            SignatureType::CryptedSigned => {
-                                unimplemented!(
-                                    "Encrypted signatures not yet implemented"
-                                );
-                            }
-
-                            SignatureType::Signed => {
-                                info!("val unencrypted against: {:?}", pub_key);
-                                let signature = dxb.signature.as_ref().ok_or(
-                                    SignatureValidationError::MissingSignature,
-                                )?;
-
-                                let raw_signed =
-                                    [pub_key.to_vec(), dxb.body.clone()]
-                                        .concat();
-                                let hashed_signed = CryptoImpl::hash_sha256(
-                                        &raw_signed,
-                                    )
-                                    .await
-                                    .map_err(|_| {
-                                        SignatureValidationError::SignatureParseError
-                                    })?;
-
-                                CryptoImpl::ver_ed25519(
-                                        &pub_key,
-                                        signature,
-                                        &hashed_signed,
-                                    )
-                                    .await
-                                    .map_err(|_| {
-                                        SignatureValidationError::InvalidSignature
-                                    })?
-                            }
-
-                            _ => unreachable!(),
-                        };
-
-                        match is_valid {
-                            true => Ok(dxb),
-                            false => {
-                                Err(SignatureValidationError::InvalidSignature)
-                            }
-                        }
-                    }),
-
-                    SignatureType::Unsigned => {
-                        let is_valid = {
-                            cfg_if::cfg_if! {
-                                // if unsigned blocks are allowed, return true
-                                if #[cfg(feature = "allow_unsigned_blocks")] {
-                                    log::warn!("Signature validation is disabled, allowing block without signature validation");
-                                    true
-                                }
-                                // otherwise, only allow unsigned Trace and TraceBack blocks,
-                                // as they are used for debugging and should not be used in production with real data
-                                // ItsAMe blocks are also allowed to be unsigned since the keys are only known after the ItsAMe block was received
-                                else {
-                                    match dxb.block_type() {
-                                        BlockType::Trace | BlockType::TraceBack | BlockType::ItsAMe => true,
-                                        // TODO #181 Check if the sender is trusted (endpoint + interface) connection
-                                        _ => return MaybeAsync::Sync(Err(SignatureValidationError::MissingSignature))
-                                    }
-                                }
-                            }
-                        };
-
-                        MaybeAsync::Sync(match is_valid {
-                            true => Ok(dxb),
-                            false => {
-                                Err(SignatureValidationError::InvalidSignature)
-                            }
-                        })
-                    }
-                }
-            }
-        }
-    }
-
     pub fn handle_receive_block_with_endpoint_keys(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
     ) -> Result<(), ()> {
         let peer_endpoint = block.sender().clone();
         info!(
@@ -836,23 +728,19 @@ impl ComHub {
     }
 
     /// Receives a block from a socket and handles it accordingly
-    /// Returns a MaybeAsync which is async in the following cases:
-    /// * the block signature is validated because the block is for own endpoint and signature is set
-    /// * the block needs to be relayed to other endpoints or is a trace block, which requires async handling for the relay/trace logic
-    ///   The MaybeAsync returns the own received block if the block is for own endpoint and signature is valid, otherwise None
     // FIXME #732: this seams to generate a very big future which causes heap allocation to fail on embedded targets (!?)
-    pub(crate) fn receive_block(
+    pub(crate) async fn receive_block(
         self: Rc<Self>,
-        block: DXBBlock,
+        block: RawDXBBlock,
         socket_uuid: ComInterfaceSocketUUID,
-    ) -> MaybeAsync<ReceiveBlockResult, impl Future<Output = ReceiveBlockResult>>
+    ) -> ReceiveBlockResult
     {
         // preprocess the block and get relay receivers and own received block if any
         let preprocess_result =
-            self.receive_block_preprocess(&socket_uuid, block);
+            self.receive_block_preprocess(&socket_uuid, block).await;
 
         // validate block signature if sent to own endpoint
-        let validation_result = match preprocess_result.own_received_block {
+        let validated_received_block = match preprocess_result.own_received_block {
             // if block is for own endpoint, validate signature if set
             Some(block) => {
                 let block_type = block.block_type();
@@ -861,8 +749,8 @@ impl ComHub {
                     // send back an ItsAMe block with own public key if a WhoAreYou block is received
                     BlockType::WhoAreYou => {
                         let sender = block.sender().clone();
-                        let context_id = block.block_header.context_id;
-                        let section_index = block.block_header.section_index;
+                        let context_id = block.block_header.block_id.context_id;
+                        let section_index = block.block_header.block_id.section_index;
                         let self_clone = self.clone();
                         let challenge = block.body.clone();
                         self.task_manager.register_task(async move {
@@ -876,40 +764,24 @@ impl ComHub {
                                 .await
                                 .expect("Failed to send ItsAMe block");
                         });
-                        return MaybeAsync::Sync(
-                            if self
-                                .handle_receive_block_with_endpoint_keys(&block)
-                                .is_err()
-                            {
-                                Err(SignatureValidationError::InvalidSignature)
-                            } else {
-                                Ok(None)
-                            },
-                        );
+                        return self
+                            .handle_receive_block_with_endpoint_keys(&block)
+                            .map(|_| None)
+                            .map_err(|_| SignatureValidationError::InvalidSignature);
                     }
                     // register the public key of the sender endpoint if an ItsAMe block is received
-                    BlockType::ItsAMe => MaybeAsync::Sync(
-                        if self
+                    BlockType::ItsAMe =>
+                        self
                             .handle_receive_block_with_endpoint_keys(&block)
-                            .is_err()
-                        {
-                            Err(SignatureValidationError::InvalidSignature)
-                        } else {
-                            Ok(Some(block))
-                        },
-                    ),
+                            .map(|_| Some(block))
+                            .map_err(|_| SignatureValidationError::InvalidSignature)?
+                    ,
                     // register the public key of the sender endpoint if a Hello block is received
                     BlockType::Hello => {
-                        return MaybeAsync::Sync(
-                            if self
-                                .handle_receive_block_with_endpoint_keys(&block)
-                                .is_err()
-                            {
-                                Err(SignatureValidationError::InvalidSignature)
-                            } else {
-                                Ok(None)
-                            },
-                        );
+                        return self
+                            .handle_receive_block_with_endpoint_keys(&block)
+                            .map(|_| None)
+                            .map_err(|_| SignatureValidationError::InvalidSignature)
                     }
                     // Find the public key of the sender endpoint in the peer vault if a block with endpoint keys is received
                     // If the public key is not found, send a WhoAreYou block to the sender endpoint and wait for a response with the public key
@@ -918,111 +790,90 @@ impl ComHub {
                         let peer_pub_key = if self.endpoint() == block.sender()
                         {
                             // check if it's a loopback
-                            MaybeAsync::Sync(Some(*self.key_manager.pub_key()))
+                            Some(*self.key_manager.pub_key())
                         } else {
                             let sender = block.sender();
                             // check hashmap in com hub
                             match self.key_manager.get_endpoint_key(sender) {
-                                Some(key) => MaybeAsync::Sync(Some(key)),
+                                Some(key) => Some(key),
                                 None => {
                                     let sender = sender.clone();
                                     let self_clone = self.clone();
-                                    MaybeAsync::Async(async move {
-                                        self_clone.send_who_are_you_block(sender.clone())
-                                            .await
-                                            .expect("Failed to send WhoAreYou block");
-                                        Some(
-                                            self_clone
-                                                .key_manager
-                                                .get_endpoint_key(&sender)
-                                                .unwrap(),
-                                        )
-                                    })
+                                    self_clone.send_who_are_you_block(sender.clone())
+                                        .await
+                                        .expect("Failed to send WhoAreYou block");
+                                    Some(
+                                        self_clone
+                                            .key_manager
+                                            .get_endpoint_key(&sender)
+                                            .unwrap(),
+                                    )
                                 }
                             }
                         };
 
-                        peer_pub_key
-                            .map(move |peer_pub_key| {
-                                if let Some(peer_pub_key) = peer_pub_key {
-                                    ComHub::validate_signature(
-                                        block,
-                                        peer_pub_key,
-                                    )
-                                    .map(|validation| validation.map(Some))
-                                } else {
-                                    MaybeAsync::Sync(Ok(None))
-                                }
-                            })
-                            .flatten()
+                        Some(block)
                     }
                 }
             }
-            None => MaybeAsync::Sync(Ok(None)),
+            None => None,
         };
 
-        validation_result
-            .map(move |validation_result| {
-                // handle async logic for received blocks if needed
-                let own_received_block = match validation_result {
-                    Ok(block) => block,
-                    Err(e) => return MaybeAsync::Sync(Err(e)),
-                };
-
-                let (trace_block, own_block) = match own_received_block {
-                    Some(block) => {
-                        let block_type = block.block_type();
-                        match block_type {
-                            BlockType::Trace | BlockType::TraceBack => {
-                                (Some(block), None)
-                            }
-                            _ => (None, Some(block)),
-                        }
+        let (trace_block, own_block) = match validated_received_block {
+            Some(block) => {
+                let block_type = block.block_type();
+                match block_type {
+                    BlockType::Trace | BlockType::TraceBack => {
+                        (Some(block), None)
                     }
-                    None => (None, None),
-                };
-
-                if preprocess_result.relayed_block.is_some()
-                    || trace_block.is_some()
-                {
-                    let self_clone = self.clone();
-                    MaybeAsync::Async(async move {
-                        self_clone
-                            .receive_block_async(
-                                trace_block,
-                                preprocess_result.relayed_block,
-                                preprocess_result.block_id_for_history,
-                                socket_uuid,
-                                preprocess_result.is_for_own,
-                            )
-                            .await;
-
-                        Ok(own_block)
-                    })
+                    _ => (None, Some(block)),
                 }
-                // otherwise, return directly without async handler
-                else {
-                    MaybeAsync::Sync(Ok(own_block))
-                }
-            })
-            .flatten()
+            }
+            None => (None, None),
+        };
+
+        if preprocess_result.relayed_block.is_some()
+            || trace_block.is_some()
+        {
+            let self_clone = self.clone();
+            self_clone
+                .receive_block_async(
+                    trace_block,
+                    preprocess_result.relayed_block,
+                    preprocess_result.block_id_for_history,
+                    socket_uuid,
+                    preprocess_result.is_for_own,
+                )
+                .await;
+
+            Ok(own_block)
+        }
+        // otherwise, return directly without async handler
+        else {
+            Ok(own_block)
+        }
     }
 
     /// Preprocesses a received block and returns relay receivers and own received block if any
-    fn receive_block_preprocess(
+    async fn receive_block_preprocess(
         &self,
         socket_uuid: &ComInterfaceSocketUUID,
-        block: DXBBlock,
+        block: RawDXBBlock,
     ) -> ReceiveBlockPreprocessResult {
         info!("{} received block: {}", self.endpoint(), block);
 
-        for interceptor in self.block_interceptors.borrow().values() {
-            interceptor.capture_block(
-                &block,
-                socket_uuid,
-                BlockDirection::Incoming,
-            );
+        if !self.block_interceptors.borrow().is_empty() {
+            let dxb_block = block.decrypt_and_validate().await;
+            for interceptor in self.block_interceptors.borrow().values() {
+                interceptor.capture_block(
+                    &block,
+                    socket_uuid,
+                    BlockDirection::Incoming,
+                );
+            }
         }
+
+
 
         let block_type = block.block_header.flags_and_timestamp.block_type();
 
@@ -1102,9 +953,9 @@ impl ComHub {
     /// Handles async logic for received blocks (trace blocks, redirects to other endpoints)
     pub(crate) async fn receive_block_async(
         self: Rc<Self>,
-        trace_block: Option<DXBBlock>,
-        relayed_block: Option<DXBBlock>,
-        block_id_for_history: Option<BlockId>,
+        trace_block: Option<ParsedDXBBlock>,
+        relayed_block: Option<RawDXBBlock>,
+        block_id_for_history: Option<GlobalBlockId>,
         socket_uuid: ComInterfaceSocketUUID,
         is_for_own: bool,
     ) {
@@ -1210,7 +1061,7 @@ impl ComHub {
     /// The routing distance is incremented by 1.
     pub(crate) async fn redirect_block(
         &self,
-        mut block: DXBBlock,
+        mut block: RawDXBBlock,
         incoming_socket: ComInterfaceSocketUUID,
         // only for debugging traces
         forked: bool,
@@ -1406,7 +1257,7 @@ impl ComHub {
 
         match block.routing_header.flags.signature_type() {
             // SignatureType::None can be handled synchronously
-            SignatureType::Unsigned => MaybeAsyncResult::Sync(
+            SignatureType::None => MaybeAsyncResult::Sync(
                 update_sender_and_timestamp(block, self.endpoint().clone()),
             ),
 
@@ -1442,7 +1293,7 @@ impl ComHub {
                             unimplemented!("Not yet implemented");
                         }
 
-                        SignatureType::Unsigned => {
+                        SignatureType::None => {
                             unreachable!("handled above")
                         }
                     };
@@ -1457,7 +1308,7 @@ impl ComHub {
     /// Public method to send an outgoing block from this endpoint. Called by the runtime.
     pub async fn send_own_block_async(
         &self,
-        mut block: DXBBlock,
+        mut block: RawDXBBlock,
     ) -> Result<(), Vec<Endpoint>> {
         block = self
             .prepare_own_block(block)
@@ -1478,17 +1329,10 @@ impl ComHub {
     /// Otherwise, Ok with optional list of responses is returned.
     pub fn send_own_block(
         &self,
-        mut block: DXBBlock,
+        mut block: RawDXBBlock,
     ) -> Result<Option<Vec<Vec<u8>>>, Vec<Endpoint>> {
-        let receivers = block.receiver_endpoints();
-        block = match self.prepare_own_block(block) {
-            MaybeAsyncResult::Sync(res) => res.unwrap_or_else(|e| {
-                panic!("Error preparing own block for sending: {:?}", e)
-            }),
-            MaybeAsyncResult::Async(_) => {
-                return Err(receivers);
-            }
-        };
+        let receivers = block.routing_header.receiver_endpoints();
+      
         self.block_handler
             .add_block_id_to_history(block.get_block_id(), None);
         match self.send_block(block, vec![], false) {
@@ -1501,20 +1345,20 @@ impl ComHub {
     /// Fix number of exact endpoints -> Expected responses are known at send time.
     /// TODO #189: make sure that mutating blocks are always send to specific endpoint instances (@jonas/0001), not generic endpoints like @jonas.
     /// @jonas -> response comes from a specific instance of @jonas/0001
-    pub async fn send_own_block_await_response(
+    pub async fn send_own_block_await_response<'a>(
         &self,
-        block: DXBBlock,
+        block: RawDXBBlock,
         options: ResponseOptions,
     ) -> Vec<Result<Response, ResponseError>> {
-        let context_id = block.block_header.context_id;
-        let section_index = block.block_header.section_index;
+        let context_id = block.block_header.block_id.context_id;
+        let section_index = block.block_header.block_id.section_index;
 
         let mut rx = self
             .block_handler
             .register_incoming_block_observer(context_id, section_index);
 
         let has_exact_receiver_count = block.has_exact_receiver_count();
-        let receivers = block.receiver_endpoints();
+        let receivers = block.routing_header.receiver_endpoints();
 
         let res = self.send_own_block_async(block).await;
         let failed_endpoints = res.err().unwrap_or_default();
@@ -1703,7 +1547,7 @@ impl ComHub {
     /// See `send_block` for details.
     pub async fn send_block_async(
         &self,
-        block: DXBBlock,
+        block: RawDXBBlock,
         exclude_sockets: Vec<ComInterfaceSocketUUID>,
         forked: bool,
     ) -> Result<(), Vec<Endpoint>> {
@@ -1726,7 +1570,7 @@ impl ComHub {
     ///  - if any block was sent via an async interface, returns Async with a Future that resolves to Ok(()) or Err with a list of unreachable endpoints
     pub fn send_block(
         &self,
-        mut block: DXBBlock,
+        mut block: RawDXBBlock,
         exclude_sockets: Vec<ComInterfaceSocketUUID>,
         forked: bool,
     ) -> BlockSendSyncOrAsyncResult<
@@ -1735,7 +1579,7 @@ impl ComHub {
         let outbound_receiver_groups =
             self.socket_manager.get_outbound_receiver_groups(
                 self.endpoint(),
-                &block.receiver_endpoints(),
+                &block.routing_header.receiver_endpoints(),
                 exclude_sockets,
             );
 
@@ -1854,27 +1698,21 @@ impl ComHub {
 
     /// Sends a block via a socket to a list of endpoints.
     /// Before the block is sent, it is modified to include the list of endpoints as receivers.
-    fn send_block_to_endpoints_via_socket(
+    async fn send_block_to_endpoints_via_socket(
         &self,
-        mut block: DXBBlock,
+        mut block: RawDXBBlock,
         socket_uuid: ComInterfaceSocketUUID,
-        endpoints: Vec<Endpoint>,
+        endpoints: Receivers,
         // currently only used for trace debugging (TODO: put behind debug flag)
         fork_count: Option<usize>,
-    ) -> MaybeAsyncResult<
-        Option<Vec<u8>>,
-        SendFailure,
-        impl Future<Output = Result<Option<Vec<u8>>, SendFailure>>,
-    > {
-        block.set_receivers(&endpoints);
+    ) -> Result<Option<Vec<u8>>, SendFailure> {
+        block.routing_header.set_receivers(endpoints);
 
         let socket_data =
             match self.socket_manager.get_socket_by_uuid(&socket_uuid) {
                 Some(socket_data) => socket_data,
                 None => {
-                    return MaybeAsyncResult::Sync(Err(SendFailure(Box::new(
-                        block,
-                    ))));
+                    return Err(SendFailure(Box::new(block)));
                 }
             };
 
@@ -1921,7 +1759,7 @@ impl ComHub {
                 &socket_data.socket_properties.direct_endpoint
             && self.is_local_endpoint_exact(direct_endpoint)
         {
-            return MaybeAsyncResult::Sync(Ok(None));
+            return Ok(None);
         }
         for interceptor in self.block_interceptors.borrow().values() {
             interceptor.capture_block(

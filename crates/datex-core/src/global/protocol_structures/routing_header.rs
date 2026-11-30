@@ -13,9 +13,9 @@ use modular_bitfield::prelude::*;
 )]
 #[bits = 2]
 pub enum SignatureType {
-    Unsigned = 0b00,
+    None = 0b00,
     Signed = 0b10,
-    CryptedSigned = 0b11,
+    CryptedSigned = 0b11, // TODO: is this still needed?
 }
 
 #[allow(clippy::derivable_impls)]
@@ -46,7 +46,7 @@ pub enum EncryptionType {
 #[derive(BinWrite, BinRead, Clone, Copy, Debug, PartialEq)]
 #[bw(map = |&x| Self::into_bytes(x))]
 #[br(map = Self::from_bytes)]
-pub struct Flags {
+pub struct RoutingHeaderFlags {
     pub signature_type: SignatureType,   // 2 bit
     pub encryption_type: EncryptionType, // 1 bit
     pub receiver_type: ReceiverType,     // 2 bit
@@ -57,9 +57,9 @@ pub struct Flags {
     unused_2: bool,
 }
 
-impl Default for Flags {
+impl Default for RoutingHeaderFlags {
     fn default() -> Self {
-        Flags::new()
+        RoutingHeaderFlags::new()
             .with_signature_type(SignatureType::default())
             .with_encryption_type(EncryptionType::default())
             .with_receiver_type(ReceiverType::default())
@@ -70,7 +70,7 @@ impl Default for Flags {
 
 mod flags_serde {
     use super::*;
-    use crate::global::protocol_structures::routing_header::Flags;
+    use crate::global::protocol_structures::routing_header::RoutingHeaderFlags;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
     #[derive(Serialize, Deserialize)]
     struct FlagsHelper {
@@ -81,7 +81,7 @@ mod flags_serde {
         has_checksum: bool,
     }
 
-    impl Serialize for Flags {
+    impl Serialize for RoutingHeaderFlags {
         fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
         where
             S: Serializer,
@@ -97,13 +97,13 @@ mod flags_serde {
         }
     }
 
-    impl<'de> Deserialize<'de> for Flags {
+    impl<'de> Deserialize<'de> for RoutingHeaderFlags {
         fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
         where
             D: Deserializer<'de>,
         {
             let helper = FlagsHelper::deserialize(deserializer)?;
-            Ok(Flags::new()
+            Ok(RoutingHeaderFlags::new()
                 .with_signature_type(helper.signature_type)
                 .with_encryption_type(helper.encryption_type)
                 .with_receiver_type(helper.receiver_type)
@@ -176,7 +176,7 @@ pub struct ReceiverEndpointsWithKeys {
     count: u8,
     #[br(count = count)]
     #[serde(rename = "receivers_with_keys")]
-    pub endpoints_with_keys: Vec<(Endpoint, Key512)>,
+    pub endpoints_with_keys: Vec<(Endpoint, WrappedSymmetricKey)>,
 }
 
 #[derive(
@@ -188,22 +188,29 @@ pub struct ReceiverEndpointsWithKeys {
     BinRead,
     PartialEq,
 )]
-pub struct Key512(#[serde(with = "serde_big_array::BigArray")] [u8; 512]);
-impl Default for Key512 {
+pub struct WrappedSymmetricKey(#[serde(with = "serde_big_array::BigArray")] pub [u8; 40]);
+impl Default for WrappedSymmetricKey {
     fn default() -> Self {
-        Key512([0u8; 512])
+        WrappedSymmetricKey([0u8; 40])
     }
 }
-impl From<[u8; 512]> for Key512 {
-    fn from(arr: [u8; 512]) -> Self {
-        Key512(arr)
+impl From<[u8; 40]> for WrappedSymmetricKey {
+    fn from(arr: [u8; 40]) -> Self {
+        WrappedSymmetricKey(arr)
     }
 }
+
+impl From<WrappedSymmetricKey> for [u8; 40] {
+    fn from(wrapped_key: WrappedSymmetricKey) -> Self {
+        wrapped_key.0
+    }
+}
+
 
 impl ReceiverEndpointsWithKeys {
     pub fn new<T>(endpoints_with_keys: Vec<(Endpoint, T)>) -> Self
     where
-        T: Into<Key512>,
+        T: Into<WrappedSymmetricKey>,
     {
         let count = endpoints_with_keys.len() as u8;
         ReceiverEndpointsWithKeys {
@@ -230,7 +237,7 @@ impl ReceiverEndpointsWithKeys {
 pub struct RoutingHeader {
     pub version: u8,
     pub block_size: u16,
-    pub flags: Flags,
+    pub flags: RoutingHeaderFlags,
 
     #[brw(if(flags.has_checksum()))]
     checksum: Option<u32>,
@@ -256,7 +263,7 @@ impl Serializable for RoutingHeader {}
 impl RoutingHeader {
     pub fn unsigned() -> Self {
         RoutingHeader {
-            flags: Flags::new().with_signature_type(SignatureType::Unsigned),
+            flags: RoutingHeaderFlags::new().with_signature_type(SignatureType::None),
             ..RoutingHeader::default()
         }
     }
@@ -268,7 +275,7 @@ impl Default for RoutingHeader {
             version: 1,
             distance: 0,
             ttl: 42,
-            flags: Flags::default(),
+            flags: RoutingHeaderFlags::default(),
             checksum: None,
             block_size: 0,
             sender: Endpoint::default(),
@@ -285,7 +292,7 @@ pub enum Receivers {
     // TODO #431 rename to PointerAddress
     PointerId(RemotePointerAddress),
     Endpoints(Vec<Endpoint>),
-    EndpointsWithKeys(Vec<(Endpoint, Key512)>),
+    EndpointsWithKeys(Vec<(Endpoint, WrappedSymmetricKey)>),
 }
 impl Display for Receivers {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
@@ -344,7 +351,7 @@ impl From<&[Endpoint]> for Receivers {
 }
 impl<T> From<Vec<(Endpoint, T)>> for Receivers
 where
-    T: Into<Key512>,
+    T: Into<WrappedSymmetricKey>,
 {
     fn from(endpoints_with_keys: Vec<(Endpoint, T)>) -> Self {
         if endpoints_with_keys.is_empty() {
@@ -361,24 +368,28 @@ where
 }
 
 impl RoutingHeader {
-    pub fn with_sender(&mut self, sender: Endpoint) -> &mut Self {
-        self.sender = sender;
-        self
+    pub fn with_sender(self, sender: Endpoint) -> Self {
+        Self {
+            sender,
+            ..self
+        }
     }
-    pub fn with_receivers(&mut self, receivers: Receivers) -> &mut Self {
+    pub fn with_receivers(mut self, receivers: Receivers) -> Self {
         self.set_receivers(receivers);
         self
     }
-    pub fn with_ttl(&mut self, ttl: u8) -> &mut Self {
-        self.ttl = ttl;
-        self
+    pub fn with_ttl(self, ttl: u8) -> Self {
+        Self {
+            ttl,
+            ..self
+        }
     }
 }
 
 impl RoutingHeader {
     pub fn new(
         ttl: u8,
-        flags: Flags,
+        flags: RoutingHeaderFlags,
         sender: Endpoint,
         receivers: Receivers,
     ) -> Self {
@@ -444,6 +455,18 @@ impl RoutingHeader {
             )
         } else {
             Receivers::None
+        }
+    }
+
+    /// Get a list of all receiver endpoints from the routing header.
+    pub fn receiver_endpoints(&self) -> Vec<Endpoint> {
+        match self.receivers() {
+            Receivers::Endpoints(endpoints) => endpoints,
+            Receivers::EndpointsWithKeys(endpoints_with_keys) => {
+                endpoints_with_keys.into_iter().map(|(e, _)| e).collect()
+            }
+            Receivers::PointerId(_) => unimplemented!(),
+            _ => Vec::new(),
         }
     }
 }

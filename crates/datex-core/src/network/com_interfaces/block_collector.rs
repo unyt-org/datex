@@ -8,6 +8,7 @@ use crate::{
 use crate::prelude::*;
 use core::async_iter::AsyncIterator;
 use log::{error, info};
+use crate::global::dxb_block::dxb_raw::RawDXBBlock;
 
 #[derive(Debug)]
 pub struct BlockCollector {
@@ -20,14 +21,14 @@ pub struct BlockCollector {
 
 /// Implements the logic to collect DXB blocks from incoming byte slices.
 impl BlockCollector {
-    async fn receive_slice(&mut self, slice: &[u8]) -> Option<DXBBlock> {
+    async fn receive_slice(&mut self, slice: &[u8]) -> Option<RawDXBBlock> {
         // Add the received data to the current block.
         self.current_partial_block.extend_from_slice(slice);
 
         while !self.current_partial_block.is_empty() {
             // Extract the block length from the header if it is not already known.
             if self.current_block_specified_length.is_none() {
-                let length_result = DXBBlock::extract_dxb_block_length(
+                let length_result = RawDXBBlock::extract_dxb_block_length(
                     &self.current_partial_block,
                 );
 
@@ -58,7 +59,7 @@ impl BlockCollector {
                         .drain(0..specified_length as usize)
                         .collect::<Vec<u8>>();
 
-                    let block_result = DXBBlock::from_bytes(&block_slice);
+                    let block_result = RawDXBBlock::from_bytes(&block_slice);
 
                     match block_result {
                         Ok(block) => {
@@ -87,7 +88,7 @@ impl BlockCollector {
     /// an async iterator that yields DXB blocks collected from incoming byte slices.
     pub fn create() -> (
         UnboundedSender<Vec<u8>>,
-        impl AsyncIterator<Item = DXBBlock>,
+        impl AsyncIterator<Item = RawDXBBlock>,
     ) {
         let (bytes_in_sender, bytes_in_receiver) = create_unbounded_channel();
         let block_collector = BlockCollector {
@@ -105,7 +106,7 @@ impl BlockCollector {
 pub fn run_block_collector_task(
     mut block_collector: BlockCollector,
     mut bytes_in_receiver: UnboundedReceiver<Vec<u8>>,
-) -> impl AsyncIterator<Item = DXBBlock> {
+) -> impl AsyncIterator<Item = RawDXBBlock> {
     async gen move {
         info!("BlockCollector task started");
         while let Some(slice) = bytes_in_receiver.next().await {
@@ -133,7 +134,7 @@ mod tests {
         block
             .routing_header
             .flags
-            .set_signature_type(SignatureType::Unsigned);
+            .set_signature_type(SignatureType::None);
         let block_bytes = block.to_bytes();
 
         let received_block = block_collector.receive_slice(&block_bytes).await;
@@ -152,7 +153,7 @@ mod tests {
         block
             .routing_header
             .flags
-            .set_signature_type(SignatureType::Unsigned);
+            .set_signature_type(SignatureType::None);
         let block_bytes = block.to_bytes();
         let part1 = &block_bytes[0..5]; // contains full magic number and block length
         let part2 = &block_bytes[5..];
@@ -181,7 +182,7 @@ mod tests {
         block
             .routing_header
             .flags
-            .set_signature_type(SignatureType::Unsigned);
+            .set_signature_type(SignatureType::None);
         let block_bytes = block.to_bytes();
 
         let part1 = &block_bytes[0..2]; // smaller than header
@@ -214,7 +215,7 @@ mod tests {
         block
             .routing_header
             .flags
-            .set_signature_type(SignatureType::Unsigned);
+            .set_signature_type(SignatureType::None);
 
         let valid_block_bytes = block.to_bytes();
         let received_block =

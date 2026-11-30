@@ -5,7 +5,7 @@ use crate::{
     collections::HashMap,
     global::dxb_block::{
         DXBBlock,
-        dxb_id::BlockId,
+        global_block_id::GlobalBlockId,
         incoming_section::{
             IncomingBlockNumber, IncomingContextId, IncomingEndpointContextId,
             IncomingEndpointContextSectionId, IncomingSection,
@@ -21,6 +21,9 @@ use crate::{disassembler::print_disassembled, prelude::*};
 use core::{cell::RefCell, fmt::Debug};
 use log::{info, warn};
 use ringmap::RingMap;
+use crate::global::dxb_block::dxb_common::DXBCommon;
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::dxb_block::dxb_raw::RawDXBBlock;
 
 // TODO #170: store scope memory
 #[derive(Debug)]
@@ -32,9 +35,9 @@ pub struct ScopeContext {
     /// TODO #171: implement dispose of scope context
     pub keep_alive_timestamp: u64,
     // a reference to the sender for the current section
-    pub current_queue_sender: Option<UnboundedSender<DXBBlock>>,
+    pub current_queue_sender: Option<UnboundedSender<ParsedDXBBlock>>,
     // a cache for all blocks indexed by their block number
-    pub cached_blocks: BTreeMap<IncomingBlockNumber, DXBBlock>,
+    pub cached_blocks: BTreeMap<IncomingBlockNumber, ParsedDXBBlock>,
 }
 
 /// A scope context storing scopes of incoming DXB blocks
@@ -126,7 +129,7 @@ pub struct BlockHandler {
 
     /// history of all incoming blocks
     pub incoming_blocks_history:
-        RefCell<RingMap<BlockId, BlockHistoryData, RandomState>>,
+        RefCell<RingMap<GlobalBlockId, BlockHistoryData, RandomState>>,
 }
 
 impl Debug for BlockHandler {
@@ -165,7 +168,7 @@ impl BlockHandler {
     /// returns true if the block was added and not already in the history
     pub fn add_block_id_to_history(
         &self,
-        block_id: BlockId,
+        block_id: GlobalBlockId,
         original_socket_uuid: Option<ComInterfaceSocketUUID>,
     ) {
         let mut history = self.incoming_blocks_history.borrow_mut();
@@ -179,7 +182,7 @@ impl BlockHandler {
     }
 
     /// Checks if a block is already in the history
-    pub fn is_block_in_history(&self, block: &DXBBlock) -> bool {
+    pub fn is_block_in_history(&self, block: &RawDXBBlock) -> bool {
         let history = self.incoming_blocks_history.borrow();
         let block_id = block.get_block_id();
         history.contains_key(&block_id)
@@ -187,7 +190,7 @@ impl BlockHandler {
 
     pub fn get_block_data_from_history(
         &self,
-        block: &DXBBlock,
+        block: &RawDXBBlock,
     ) -> Option<BlockHistoryData> {
         let history = self.incoming_blocks_history.borrow();
         let block_id = block.get_block_id();
@@ -196,11 +199,11 @@ impl BlockHandler {
 
     /// Handles an incoming block by either putting it into the request queue
     /// or calling the observer for the block if it is a response block
-    pub fn handle_incoming_block(&self, block: DXBBlock) {
+    pub fn handle_incoming_block(&self, block: ParsedDXBBlock) {
         info!("Handling incoming block...");
-        let context_id = block.block_header.context_id;
-        let section_index = block.block_header.section_index;
-        let block_number = block.block_header.block_number;
+        let context_id = block.block_header.block_id.context_id;
+        let section_index = block.block_header.block_id.section_index;
+        let block_number = block.block_header.block_id.block_number;
         let is_response = block
             .block_header
             .flags_and_timestamp
@@ -221,7 +224,7 @@ impl BlockHandler {
     }
 
     // Handles incoming request blocks by putting them into the request queue
-    fn handle_incoming_request_block(&self, block: DXBBlock) {
+    fn handle_incoming_request_block(&self, block: ParsedDXBBlock) {
         let new_sections =
             self.extract_complete_sections_with_new_incoming_block(block);
         // put into request queue
@@ -233,8 +236,8 @@ impl BlockHandler {
 
     /// Handles incoming response blocks by calling the observer if an observer is registered
     /// Returns true when the observer has consumed all blocks and should be removed
-    fn handle_incoming_response_block(&self, block: DXBBlock) {
-        let context_id = block.block_header.context_id;
+    fn handle_incoming_response_block(&self, block: ParsedDXBBlock) {
+        let context_id = block.block_header.block_id.context_id;
         let endpoint_context_id = IncomingEndpointContextId {
             sender: block.routing_header.sender.clone(),
             context_id,
@@ -265,10 +268,10 @@ impl BlockHandler {
     /// for the block's scope
     fn extract_complete_sections_with_new_incoming_block(
         &self,
-        block: DXBBlock,
+        block: ParsedDXBBlock,
     ) -> Vec<IncomingSection> {
-        let section_index = block.block_header.section_index;
-        let block_number = block.block_header.block_number;
+        let section_index = block.block_header.block_id.section_index;
+        let block_number = block.block_header.block_id.block_number;
         let skip_after_block = block.block_header.skip_after_block;
         let is_end_of_section =
             block.block_header.flags_and_timestamp.is_end_of_section();
@@ -276,7 +279,7 @@ impl BlockHandler {
             block.block_header.flags_and_timestamp.is_end_of_context();
         let endpoint_context_id = IncomingEndpointContextId {
             sender: block.routing_header.sender.clone(),
-            context_id: block.block_header.context_id,
+            context_id: block.block_header.block_id.context_id,
         };
         let section_context_id = IncomingEndpointContextSectionId::new(
             endpoint_context_id.clone(),
@@ -413,7 +416,7 @@ impl BlockHandler {
                     next_block = next_cached_block;
 
                     // update section index from next block
-                    section_index = next_block.block_header.section_index;
+                    section_index = next_block.block_header.block_id.section_index;
                 }
                 // no more blocks in cache, break
                 else {
@@ -519,6 +522,7 @@ mod tests {
     use core::str::FromStr;
     #[cfg(feature = "std")]
     use ntest_timeout::timeout;
+    use crate::global::protocol_structures::block_header::BlockId;
 
     lazy_static::lazy_static! {
         pub static ref TEST_ENDPOINT_ORIGIN: Endpoint = Endpoint::from_str("@origin").unwrap();
@@ -540,7 +544,11 @@ mod tests {
         // Create a single DXB block
         let block = DXBBlock {
             block_header: BlockHeader {
-                context_id,
+                block_id: BlockId {
+                    context_id,
+                    section_index: 0,
+                    block_number: 0,
+                },
                 flags_and_timestamp: FlagsAndTimestamp::new()
                     .with_is_end_of_section(true)
                     .with_is_end_of_context(true),

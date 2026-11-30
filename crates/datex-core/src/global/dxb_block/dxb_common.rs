@@ -1,7 +1,7 @@
 use crate::{
     global::{
         dxb_block::{
-            BlockId, DXB,
+            GlobalBlockId,
             error::{DXBBlockParseError, DxbHeaderParsingError},
             incoming_section::IncomingEndpointContextId,
         },
@@ -14,7 +14,7 @@ use crate::{
 
 use crate::prelude::*;
 
-pub trait DxB {
+pub trait DXBCommon {
     fn has_dxb_magic_number(dxb: &[u8]) -> bool {
         dxb.len() >= 2 && dxb[0] == 0x01 && dxb[1] == 0x64
     }
@@ -28,30 +28,15 @@ pub trait DxB {
             .any(|e| e.instance_is_broadcast() || e.is_any())
     }
 
-    fn to_bytes(&self) -> Vec<u8>;
-    fn from_bytes(bytes: &[u8]) -> Result<DXB, DXBBlockParseError>;
-
     fn recalculate_struct(&mut self) -> &mut Self;
 
     fn adjust_block_length(bytes: Vec<u8>) -> Vec<u8>;
-    fn extract_dxb_block_length(
-        dxb: &[u8],
-    ) -> Result<u16, DxbHeaderParsingError>;
 
     fn sender(&self) -> &Endpoint;
     fn receivers(&self) -> Receivers;
-    fn receiver_endpoints(&self) -> Vec<Endpoint>;
-
-    /// Update the receivers list in the routing header.
-    fn set_receivers<T>(&mut self, endpoints: T)
-    where
-        T: Into<Receivers>;
-    fn clone_with_new_receivers<T>(&self, new_receivers: T) -> DXB
-    where
-        T: Into<Receivers>;
 
     fn block_type(&self) -> BlockType;
-    fn get_block_id(&self) -> BlockId;
+    fn get_block_id(&self) -> GlobalBlockId;
     fn get_endpoint_context_id(&self) -> IncomingEndpointContextId;
 
     fn is_bounce_back(&self) -> bool;

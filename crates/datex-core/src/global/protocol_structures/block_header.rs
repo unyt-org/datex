@@ -189,6 +189,36 @@ impl Default for FlagsAndTimestamp {
     }
 }
 
+/// An id that uniquely identifies a block for a given endpoint.
+/// It is not globally unique, as multiple endpoints can create blocks with the same block id.
+#[derive(
+    serde::Serialize,
+    serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    BinWrite,
+    BinRead,
+    PartialEq,
+)]
+#[brw(little)]
+pub struct BlockId {
+    /// A unique id that defines the context in which this block lives
+    /// A context has a persistent state that can e.g. contain DATEX variables
+    pub context_id: u32,
+    /// A section is a collection of multiple sequential blocks inside the same context
+    /// (each with an incrementing block number)
+    /// When a new section starts, the block number is not reset but continues to increment
+    pub section_index: u16,
+    /// A unique number that identifies a block inside a block context
+    /// The context_id combined with the block_number define a unique block from a specific endpoint
+    /// the block id (endpoint, context_id, block_number) defines a globally unique block
+    /// Note: blocks ids are not completely unique, when the block_number or section_index overflows,
+    /// it starts from 0 again, leading to duplicate block ids after a while
+    pub block_number: u16,
+}
+
+
 // min: 16 byte
 // max 8 + 8 byte + 4 byte + 21 byte + 16 byte = 57 byte
 #[derive(
@@ -203,19 +233,7 @@ impl Default for FlagsAndTimestamp {
 )]
 #[brw(little)]
 pub struct BlockHeader {
-    /// A unique id that defines the context in which this block lives
-    /// A context has a persistent state that can e.g. contain DATEX variables
-    pub context_id: u32,
-    /// A section is a collection of multiple sequential blocks inside the same context
-    /// (each with an incrementing block number)
-    /// When a new section starts, the block number is not reset but continues to increment
-    pub section_index: u16,
-    /// A unique number that identifies a block inside a block context
-    /// The context_id combined with the block_number define a unique block from a specific endpoint
-    /// the block id (endpoint, context_id, block_number) defines a globally unique block
-    /// Note: blocks ids are not completely unique, when the block_number or section_index overflows,
-    /// it starts from 0 again, leading to duplicate block ids after a while
-    pub block_number: u16,
+    pub block_id: BlockId,
 
     pub flags_and_timestamp: FlagsAndTimestamp,
 

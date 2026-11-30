@@ -1,9 +1,8 @@
 use datex_facades::{
     crypto::Crypto,
-    error::{BackendError, RandomBytesError},
 };
 
-use super::{DXB, dxb_parsed::ParsedDXBBlock, dxb_raw::RawDXBBlock};
+use super::{dxb_raw::RawDXBBlock};
 
 use crate::global::protocol_structures::{
     block_header::BlockHeader,
@@ -12,330 +11,192 @@ use crate::global::protocol_structures::{
 };
 
 use crate::prelude::*;
-use core::pin::Pin;
-
-#[cfg(feature = "compiler")]
-use crate::{
-    compiler::{
-        CompileOptions, compile_script, error::SimpleOrDetailedCompilerError,
-    },
-    runtime::Runtime,
-};
 
 use crate::crypto::CryptoImpl;
+use crate::global::dxb_block::unaddressed_dxb_block::{UnaddressedDXBBlock, UnaddressedRoutingHeader};
+use crate::global::protocol_structures::block_header::{BlockId, FlagsAndTimestamp};
+use crate::global::protocol_structures::encrypted_header::{EncryptedFlags, UserAgent};
+use crate::global::protocol_structures::routing_header::RoutingHeaderFlags;
+use crate::global::protocol_structures::serializable::Serializable;
+use crate::time::now_ms;
+use crate::values::core_values::endpoint::Endpoint;
+
+pub const SIGNATURE_SIZE: usize = 64;
 
 #[derive(Debug)]
 pub enum BlockBuilderError {
     SignatureError,
     MissingSignature,
     MissingBody,
-    Placeholder,
 }
 
+#[derive(Debug, Default)]
+pub struct EncryptionKeys {
+    pub(crate) symmetric_encryption_key: [u8; 32],
+    pub(crate) encryption_private_key: [u8; 32],
+}
+
+#[derive(Debug, Default)]
 pub struct Keys {
-    data_key: [u8; 32],
+    pub signature_private_key: Option<[u8; 32]>,
+    pub encryption_keys: Option<EncryptionKeys>,
 }
 
-impl Keys {
-    fn new() -> Result<Self, RandomBytesError> {
-        let data_key: [u8; 32] =
-            CryptoImpl::random_bytes(32).try_into().map_err(|_| {
-                RandomBytesError::Backend(BackendError::Unavailable(
-                    "Random Bytes didn't return exact number of bytes needed",
-                ))
-            })?;
-        Ok(Keys { data_key })
-    }
 
-    async fn derive_kek_and_wrap_data_key(
-        &self,
-        own_pri_cry_key: [u8; 32],
-        peer_pub_cry_key: [u8; 32],
-    ) -> Result<[u8; 40], BlockBuilderError> {
-        // derive kek
-        let shared_sec =
-            CryptoImpl::derive_x25519(&own_pri_cry_key, &peer_pub_cry_key)
-                .await
-                .map_err(|_| BlockBuilderError::Placeholder)?;
-        let kek = CryptoImpl::hkdf_sha256(&shared_sec, &[0u8; 16])
-            .await
-            .map_err(|_| BlockBuilderError::Placeholder)?;
-
-        // wrap key
-        let wrapped_key = CryptoImpl::key_wrap_rfc3394(&kek, &self.data_key)
-            .await
-            .map_err(|_| BlockBuilderError::Placeholder)?;
-
-        Ok(wrapped_key)
-    }
+#[derive(Debug)]
+pub struct DXBBuilder<'a> {
+    keys: Keys,
+    sender: Endpoint,
+    block_id: BlockId,
+    user_agent: Option<UserAgent>,
+    body: &'a [u8],
 }
 
-pub struct DXBBuilder {
-    // always assumed
-    pub routing_header: RoutingHeader,
-    pub block_header: BlockHeader,
 
-    pub keys: Option<Keys>,
 
-    // ParsedDXB
-    pub encrypted_header: Option<EncryptedHeader>,
-    pub signature: Option<Vec<u8>>,
-    pub body: Option<Vec<u8>>,
+/// Structure of a DXB Block:
+///
+/// RoutingHeader
+/// Signature
+/// ----- Signed --------------------------
+/// BlockHeader                           |
+/// ----- Encrypted ----------------+     |
+/// EncryptedHeader                 |     |
+/// Body                            |     |
+/// --------------------------------+-----|
+impl<'a> DXBBuilder<'a> {
 
-    // RawDXB
-    pub raw_bytes: Option<Vec<u8>>,
-}
-
-pub trait DXBBuilderTrait {
-    fn new_from_defaults() -> DXBBuilder;
-    fn new_encrypted() -> DXBBuilder;
-
-    fn build(&self) -> DXB;
-    fn build_raw(&self, raw_bytes: &[u8]) -> RawDXBBlock;
-
-    fn gen_data_key(self) -> DXBBuilder;
-    fn build_parsed(
-        self,
-        own_pri_sig_key: Option<[u8; 32]>,
-        own_pri_cry_key: Option<[u8; 32]>,
-        peer_pub_cry_key: Option<[u8; 32]>,
-    ) -> Pin<Box<dyn Future<Output = Result<ParsedDXBBlock, BlockBuilderError>>>>;
-
-    fn set_compiled_body(self, body: &[u8]) -> DXBBuilder;
-
-    fn create_signature(
-        self,
-        pri_sig_key: [u8; 32],
-    ) -> Pin<Box<dyn Future<Output = Result<DXBBuilder, BlockBuilderError>>>>;
-
-    #[cfg(feature = "compiler")]
-    fn compile_body_from_script(
-        datex_script: &str,
-        runtime: Runtime,
-    ) -> Result<Vec<u8>, SimpleOrDetailedCompilerError>;
-
-    #[cfg(feature = "compiler")]
-    fn set_and_compile_body_from_script(
-        self,
-        dxscript: &str,
-        runtime: Runtime,
-    ) -> Result<DXBBuilder, BlockBuilderError>;
-}
-
-impl DXBBuilderTrait for DXBBuilder {
-    fn new_from_defaults() -> DXBBuilder {
-        let routing_header = RoutingHeader::default();
-        let block_header = BlockHeader::default();
-
+    pub fn new(
+        sender: Endpoint,
+        block_id: BlockId,
+    ) -> DXBBuilder<'a> {
         DXBBuilder {
-            routing_header,
-            block_header,
-
-            keys: None,
-
-            encrypted_header: None,
-            signature: None,
-            body: None,
-
-            raw_bytes: None,
+            sender,
+            block_id,
+            keys: Keys::default(),
+            user_agent: None,
+            body: &[],
         }
     }
 
-    fn new_encrypted() -> DXBBuilder {
-        let mut routing_header = RoutingHeader::default();
-        routing_header
-            .flags
-            .set_encryption_type(EncryptionType::Encrypted);
-        let block_header = BlockHeader::default();
-
-        DXBBuilder {
-            routing_header,
-            block_header,
-
-            keys: None,
-
-            encrypted_header: None,
-            signature: None,
-            body: None,
-
-            raw_bytes: None,
-        }
-    }
-
-    fn build(&self) -> DXB {
-        unimplemented!();
-    }
-
-    fn build_raw(&self, body: &[u8]) -> RawDXBBlock {
-        RawDXBBlock {
-            routing_header: self.routing_header.clone(),
-            block_header: self.block_header.clone(),
-            raw_bytes: body.to_vec(),
-        }
-    }
-
-    fn gen_data_key(mut self) -> DXBBuilder {
-        self.keys = Some(Keys::new().unwrap());
+    pub fn with_signature(mut self, own_pri_sig_key: [u8; 32]) -> DXBBuilder<'a> {
+        self.keys.signature_private_key = Some(own_pri_sig_key);
         self
     }
 
-    fn build_parsed(
-        self,
-        own_pri_sig_key: Option<[u8; 32]>,
-        own_pri_cry_key: Option<[u8; 32]>,
-        peer_pub_cry_key: Option<[u8; 32]>,
-    ) -> Pin<Box<dyn Future<Output = Result<ParsedDXBBlock, BlockBuilderError>>>>
-    {
-        Box::pin(async move {
-            match self.routing_header.flags.encryption_type() {
-                // if encryption is set, recreate the signature on the ciphertext.
-                EncryptionType::Encrypted => {
-                    // error in case variables are missing
-                    if self.keys.is_none() {
-                        return Err(BlockBuilderError::Placeholder);
-                    }
-                    if own_pri_cry_key.is_none()
-                        | peer_pub_cry_key.is_none()
-                        | own_pri_sig_key.is_none()
-                    {
-                        return Err(BlockBuilderError::Placeholder);
-                    }
-
-                    // derive key encryption key and wrap data key
-                    let keys = self.keys.unwrap();
-                    let data_key = keys.data_key;
-                    let wrapped_key = keys
-                        .derive_kek_and_wrap_data_key(
-                            own_pri_cry_key.unwrap(),
-                            peer_pub_cry_key.unwrap(),
-                        )
-                        .await?;
-
-                    if let Some(body) = self.body {
-                        // Encrypt body with data key
-                        let encrypted_body = CryptoImpl::aes_ctr_encrypt(
-                            &data_key, &[0u8; 16], &body,
-                        )
-                        .await
-                        .map_err(|_| BlockBuilderError::Placeholder)?;
-
-                        // recrate signature
-                        let hashed_encrypted_body =
-                            CryptoImpl::hash_sha256(&encrypted_body)
-                                .await
-                                .map_err(|_| BlockBuilderError::Placeholder)?;
-
-                        let signature = CryptoImpl::sig_ed25519(
-                            own_pri_sig_key.unwrap().as_slice(),
-                            hashed_encrypted_body.as_slice(),
-                        )
-                        .await
-                        .map_err(|_| BlockBuilderError::Placeholder)?;
-
-                        Ok(ParsedDXBBlock {
-                            routing_header: self.routing_header.clone(),
-                            block_header: self.block_header.clone(),
-                            keys: Some(wrapped_key.to_vec()),
-                            encrypted_header: self
-                                .encrypted_header
-                                .unwrap_or_default()
-                                .clone(),
-                            signature: Some(signature.to_vec()),
-                            body: encrypted_body,
-                        })
-                    } else {
-                        Err(BlockBuilderError::MissingBody)
-                    }
-                }
-                // if encryption is not set, assume signature was created in prior build step.
-                EncryptionType::None => {
-                    let signature =
-                        match self.routing_header.flags.signature_type() {
-                            SignatureType::Signed
-                            | SignatureType::CryptedSigned => {
-                                if self.signature.is_none() {
-                                    return Err(
-                                        BlockBuilderError::MissingSignature,
-                                    );
-                                }
-                                self.signature
-                            }
-                            SignatureType::Unsigned => None,
-                        };
-
-                    if let Some(body) = self.body {
-                        Ok(ParsedDXBBlock {
-                            routing_header: self.routing_header.clone(),
-                            block_header: self.block_header.clone(),
-                            keys: None,
-                            encrypted_header: self
-                                .encrypted_header
-                                .unwrap_or_default()
-                                .clone(),
-                            signature,
-                            body: body.clone(),
-                        })
-                    } else {
-                        Err(BlockBuilderError::MissingBody)
-                    }
-                }
-            }
-        })
-    }
-
-    fn set_compiled_body(mut self, body: &[u8]) -> DXBBuilder {
-        self.body = Some(body.to_vec());
+    pub fn with_encryption(mut self, own_pri_enc_key: [u8; 32]) -> DXBBuilder<'a> {
+        self.keys.encryption_keys = Some(EncryptionKeys {
+            symmetric_encryption_key: CryptoImpl::random_bytes(32).try_into().unwrap(),
+            encryption_private_key: own_pri_enc_key,
+        });
         self
     }
 
-    fn create_signature(
-        mut self,
-        pri_sig_key: [u8; 32],
-    ) -> Pin<Box<dyn Future<Output = Result<DXBBuilder, BlockBuilderError>>>>
+    pub fn with_raw_body(mut self, body: &'a [u8]) -> DXBBuilder<'a> {
+        self.body = body;
+        self
+    }
+
+    pub fn with_user_agent(mut self, user_agent: UserAgent) -> DXBBuilder<'a> {
+        self.user_agent = Some(user_agent);
+        self
+    }
+
+    /// Builds a new [UnaddressedDXBBlock] with the given parameters.
+    pub async fn build(
+        self,
+    ) -> (UnaddressedDXBBlock, EncryptionKeys)
     {
-        Box::pin(async move {
-            let body = match self.body.clone() {
-                Some(body) => body,
-                None => return Err(BlockBuilderError::MissingBody),
-            };
-            let hashed = CryptoImpl::hash_sha256(&body)
+        let now = now_ms();
+
+        let iv = [0u8; 16];
+
+        let mut encrypted_flags = EncryptedFlags::default();
+        if let Some(user_agent) = self.user_agent {
+            encrypted_flags.set_user_agent(user_agent);
+        }
+
+        let encrypted_header = EncryptedHeader {
+            flags: encrypted_flags,
+            on_behalf_of: None,
+        };
+
+        let mut encrypted_part = encrypted_header.to_bytes();
+        encrypted_part.extend(self.body);
+
+        let encrypted_part = if let Some(enc_key) = &self.keys.encryption_keys {
+            // Encrypt body with data key
+            CryptoImpl::aes_ctr_encrypt(
+                &enc_key.symmetric_encryption_key, &iv, &encrypted_part,
+            )
                 .await
-                .map_err(|_| BlockBuilderError::SignatureError)?;
-            let signature =
-                CryptoImpl::sig_ed25519(pri_sig_key.as_slice(), &hashed)
-                    .await
-                    .map_err(|_| BlockBuilderError::SignatureError)?;
-            self.signature = Some(signature.to_vec());
-            Ok(self)
-        })
+                .unwrap()
+        }
+        else {
+            encrypted_part
+        };
+
+        let block_header = BlockHeader {
+            block_id: self.block_id,
+            flags_and_timestamp: FlagsAndTimestamp::new()
+                .with_creation_timestamp(now),
+            skip_after_block: None,
+            lifetime: None,
+            represented_by: None,
+            iv: Some(iv),
+        };
+
+        let mut signed_part = block_header.to_bytes();
+        signed_part.extend(encrypted_part);
+
+        let final_bytes = if let Some(sig_key) = self.keys.signature_private_key {
+            let mut buffer = Vec::with_capacity(signed_part.len() + SIGNATURE_SIZE);
+            let signature = DXBBuilder::create_signature(signed_part.as_slice(), sig_key).await;
+            buffer.extend(signature);
+            buffer.extend(signed_part);
+            buffer
+        } else {
+            signed_part
+        };
+
+
+        UnaddressedDXBBlock::new(
+            UnaddressedRoutingHeader {
+                distance: 0, // TODO: pass from builder
+                ttl: 42,
+                sender: self.sender,
+                flags: RoutingHeaderFlags::new()
+                    .with_signature_type(if self.keys.signature_private_key.is_some() {
+                        SignatureType::Signed
+                    } else {
+                        SignatureType::None
+                    })
+                    .with_encryption_type(if self.keys.encryption_keys.is_some() {
+                        EncryptionType::Encrypted
+                    } else {
+                        EncryptionType::None
+                    })
+                    .with_is_bounce_back(false) // TODO: pass from builder
+            },
+            final_bytes,
+        )
     }
 
-    // usage:
-    // let body = builder::compile_body_from_script(dxscript)
-    // builder.set_compiled_body(body)
-    #[cfg(feature = "compiler")]
-    fn compile_body_from_script(
-        datex_script: &str,
-        runtime: Runtime,
-    ) -> Result<Vec<u8>, SimpleOrDetailedCompilerError> {
-        let (body, _) =
-            compile_script(datex_script, CompileOptions::default(), runtime)?;
 
-        Ok(body)
-    }
-
-    // usage:
-    // builder.set_and_compile_body_from_script(dxscript)
-    #[cfg(feature = "compiler")]
-    fn set_and_compile_body_from_script(
-        mut self,
-        dxscript: &str,
-        runtime: Runtime,
-    ) -> Result<DXBBuilder, BlockBuilderError> {
-        let compiled_body = Self::compile_body_from_script(dxscript, runtime)
-            .map_err(|_| BlockBuilderError::Placeholder)?;
-        self.body = Some(compiled_body);
-        Ok(self)
+    /// Creates a signature for the given body using the provided private signature key.
+    async fn create_signature(
+        data: &'a [u8],
+        pri_sig_key: [u8; 32],
+    ) -> [u8; SIGNATURE_SIZE]
+    {
+        let hashed = CryptoImpl::hash_sha256(data)
+            .await
+            .unwrap();
+        let signature =
+            CryptoImpl::sig_ed25519(pri_sig_key.as_slice(), &hashed)
+                .await
+                .unwrap();
+        signature
     }
 }
 
@@ -350,7 +211,7 @@ mod tests {
     };
 
     use crate::{
-        global::dxb_block::dxb_trait::DxB,
+        global::dxb_block::dxb_common::DXBCommon,
         runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner},
     };
 
@@ -389,7 +250,7 @@ mod tests {
             .create_signature(pri_sig_key)
             .await
             .unwrap()
-            .build_parsed(None, None, None)
+            .build(None, None, None)
             .await
             .unwrap();
 
@@ -434,7 +295,7 @@ mod tests {
         let parsed_dxb_block = DXBBuilder::new_encrypted()
             .set_compiled_body(&body)
             .gen_data_key()
-            .build_parsed(Some(pri_sig_key), Some(pri_key), Some(peer_pub_key))
+            .build(Some(pri_sig_key), Some(pri_key), Some(peer_pub_key))
             .await
             .unwrap();
 
@@ -445,8 +306,8 @@ mod tests {
         // peer receives block and reads from bytes
         let raw_dxb_from_parsed =
             match RawDXBBlock::from_bytes(&parsed_dxb_block_bytes).unwrap() {
-                DXB::ParsedDXB(_) => panic!("shouldn't happen"),
-                DXB::RawDXB(block) => block,
+                PartialBlock::ParsedDXB(_) => panic!("shouldn't happen"),
+                PartialBlock::RawDXB(block) => block,
             };
         let raw_dxb_from_parsed_decrypted = raw_dxb_from_parsed
             .clone()

@@ -24,7 +24,7 @@ pub fn parse_encrypted_header() {
     };
     let encrypted_header = EncryptedHeader {
         on_behalf_of: Some(endpoint.clone()),
-        flags: encrypted_header::Flags::new().with_has_on_behalf_of(true),
+        flags: encrypted_header::EncryptedFlags::new().with_has_on_behalf_of(true),
     };
     let mut writer = Cursor::new(Vec::new());
     encrypted_header.write(&mut writer).unwrap();

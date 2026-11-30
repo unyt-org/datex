@@ -21,6 +21,7 @@ use crate::{
 use core::{async_iter::AsyncIterator, fmt::Debug, pin::Pin};
 use futures::channel::oneshot::Sender;
 use futures_core::future::LocalBoxFuture;
+use crate::global::dxb_block::dxb_raw::RawDXBBlock;
 
 pub type NewSocketsIterator = Pin<
     Box<dyn AsyncIterator<Item = Result<SocketConfiguration, ()>> + 'static>,
@@ -262,7 +263,7 @@ pub enum SendSuccess {
 }
 
 #[derive(Debug, Clone)]
-pub struct SendFailure(pub Box<DXBBlock>);
+pub struct SendFailure(pub Box<RawDXBBlock>);
 
 impl SendCallback {
     pub fn new_sync(

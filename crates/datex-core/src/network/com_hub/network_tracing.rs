@@ -48,6 +48,9 @@ use datex_macros_internal::Datex;
 use log::error;
 use serde::{Deserialize, Serialize};
 use serde_with::{DurationMilliSeconds, serde_as};
+use crate::global::dxb_block::dxb_common::DXBCommon;
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::protocol_structures::block_header::BlockId;
 
 #[derive(Datex, Serialize, Deserialize, Debug, Clone)]
 #[datex(structural)]
@@ -397,7 +400,7 @@ impl ComHub {
     /// A new trace block is created and sent back to the sender.
     pub(crate) async fn handle_trace_block(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
         original_socket: ComInterfaceSocketUUID,
     ) -> Option<()> {
         let sender = block.routing_header.sender.clone();
@@ -443,7 +446,7 @@ impl ComHub {
 
     pub(crate) fn handle_trace_back_block(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
         original_socket: ComInterfaceSocketUUID,
     ) -> Option<()> {
         let socket_data =
@@ -536,7 +539,11 @@ impl ComHub {
             block_header: BlockHeader {
                 flags_and_timestamp: FlagsAndTimestamp::default()
                     .with_block_type(block_type),
-                context_id,
+                block_id: BlockId {
+                    context_id,
+                    section_index: 0,
+                    block_number: 0,
+                },
                 ..BlockHeader::default()
             },
             ..DXBBlock::default()
@@ -557,7 +564,7 @@ impl ComHub {
 
     pub(crate) fn get_trace_data_from_block(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
     ) -> Option<Vec<NetworkTraceHop>> {
         // convert DATEX to hops
         let dxb = block.body.clone();
@@ -592,7 +599,7 @@ impl ComHub {
     /// current fork_nr = '1', fork_count = 1 -> '11'
     pub(crate) fn calculate_fork_nr(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
         fork_count: Option<usize>,
     ) -> String {
         let current_fork_nr = self
@@ -616,7 +623,7 @@ impl ComHub {
 
     pub(crate) fn get_current_fork_from_trace_block(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
     ) -> String {
         self.get_trace_data_from_block(block)
             .unwrap_or_default()
@@ -627,7 +634,7 @@ impl ComHub {
 
     pub(crate) fn set_trace_data_of_block(
         &self,
-        block: &mut DXBBlock,
+        block: &mut ParsedDXBBlock,
         hops: Vec<NetworkTraceHop>,
     ) {
         // convert hops to DATEX
@@ -653,7 +660,7 @@ impl ComHub {
 
     pub(crate) fn add_hop_to_block_trace_data(
         &self,
-        block: &mut DXBBlock,
+        block: &mut ParsedDXBBlock,
         hop: NetworkTraceHop,
     ) {
         // get hops from block
