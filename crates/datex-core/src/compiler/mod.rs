@@ -561,7 +561,7 @@ pub mod tests {
         },
         instruction::{
             instruction_codes::InstructionCode,
-            instruction_data::CallableSignatureData,
+            instruction_data::{CallableSignatureData, TextData},
             regular_instruction::RegularInstruction,
             type_instruction::TypeInstruction,
         },
@@ -614,12 +614,14 @@ pub mod tests {
     use core::{assert_matches, ops::DerefMut};
     use log::*;
 
+    /// Compiles a DATEX script and unwraps the result, panicking on error.
     fn compile_unwrap(script: &str) -> Vec<u8> {
         compile_script(script, CompileOptions::default(), Runtime::stub())
             .unwrap()
             .0
     }
 
+    /// Compiles a DATEX script and logs the resulting instructions for debugging purposes.
     fn compile_and_log(datex_script: &str) -> Vec<u8> {
         let (result, _) = compile_script(
             datex_script,
@@ -638,6 +640,7 @@ pub mod tests {
         result
     }
 
+    /// Compiles a DATEX script and returns the compilation result, including the DXB and shared values.
     fn get_compilation_result(script: &'_ str) -> CompilationResult {
         let mut options = CompileOptions::default();
         let runtime = Runtime::stub();
@@ -663,6 +666,7 @@ pub mod tests {
             .unwrap()
     }
 
+    /// Compiles a DATEX script in unbounded execution mode and returns an iterator over the resulting DXB blocks.
     fn compile_datex_script_debug_unbounded(
         datex_script_parts: impl Iterator<Item = &'static str>,
     ) -> impl Iterator<Item = Vec<u8>> {
@@ -690,6 +694,7 @@ pub mod tests {
         }
     }
 
+    /// Asserts that the input DATEX script parts compile to the expected DXB output blocks in unbounded execution mode.
     fn assert_unbounded_input_matches_output(
         input: Vec<&'static str>,
         expected_output: Vec<Vec<u8>>,
@@ -698,7 +703,7 @@ pub mod tests {
         let expected_output = expected_output.into_iter();
         for (result, expected) in
             compile_datex_script_debug_unbounded(input.into_iter())
-                .zip(expected_output.into_iter())
+                .zip(expected_output)
         {
             assert_eq!(result, expected);
         }
@@ -710,15 +715,13 @@ pub mod tests {
         let rhs: u8 = 2;
         let datex_script = format!("{lhs}u8 * {rhs}u8"); // 1 * 2
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::MULTIPLY.into(),
-                InstructionCode::UINT_8.into(),
-                lhs,
-                InstructionCode::UINT_8.into(),
-                rhs,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (
+                RegularInstruction::Multiply,
+                RegularInstruction::uint8(lhs),
+                RegularInstruction::uint8(rhs),
+            )
         );
     }
 
@@ -728,18 +731,16 @@ pub mod tests {
         let rhs: u8 = 2;
         let datex_script = format!("{lhs}u8 * {rhs}u8;"); // 1 * 2
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_STATEMENTS.into(),
-                1,
-                1, // terminated
-                InstructionCode::MULTIPLY.into(),
-                InstructionCode::UINT_8.into(),
-                lhs,
-                InstructionCode::UINT_8.into(),
-                rhs,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::statements_with_children(
+                true,
+                instructions!(
+                    RegularInstruction::Multiply,
+                    RegularInstruction::uint8(lhs),
+                    RegularInstruction::uint8(rhs),
+                )
+            ),)
         );
     }
 
@@ -771,49 +772,37 @@ pub mod tests {
         // TODO #151: compare refs
         let datex_script = "1u8 is 2u8".to_string();
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::IS.into(),
-                InstructionCode::UINT_8.into(),
-                1,
-                InstructionCode::UINT_8.into(),
-                2
-            ]
+        assert_instructions_equal!(
+            &result,
+            (
+                RegularInstruction::Is,
+                RegularInstruction::uint8(1),
+                RegularInstruction::uint8(2),
+            )
         );
 
         let datex_script =
             "const a = shared mut 42u8; const b = 'mut 69u8; a is b"
                 .to_string(); // a is b
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_STATEMENTS.into(),
-                3,
-                0, // not terminated
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::CREATE_SHARED_MUT.into(),
-                InstructionCode::UINT_8.into(),
-                42,
-                // val b = 69;
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::DERIVE_SHARED_REF_MUT.into(),
-                InstructionCode::UINT_8.into(),
-                69,
-                // a is b
-                InstructionCode::IS.into(),
-                InstructionCode::BORROW_STACK_VALUE.into(),
-                0,
-                0,
-                0,
-                0, // slot address for a
-                InstructionCode::BORROW_STACK_VALUE.into(),
-                1,
-                0,
-                0,
-                0, // slot address for b
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
+                    RegularInstruction::PushToStack,
+                    RegularInstruction::CreateSharedMut,
+                    RegularInstruction::uint8(42),
+                    // val b = 69;
+                    RegularInstruction::PushToStack,
+                    RegularInstruction::DeriveSharedReferenceMut,
+                    RegularInstruction::uint8(69),
+                    // a is b
+                    RegularInstruction::Is,
+                    RegularInstruction::BorrowStackValue(StackIndex(0)), // slot address for a
+                    RegularInstruction::BorrowStackValue(StackIndex(1)), // slot address for b
+                )
+            ),)
         );
     }
 
@@ -821,55 +810,48 @@ pub mod tests {
     fn equality_operator() {
         let lhs: u8 = 1;
         let rhs: u8 = 2;
-        let datex_script = format!("{lhs}u8 == {rhs}u8"); // 1 == 2
+        let datex_script = format!("{lhs}u8 == {rhs}u8"); // 1 == 2 -> structural equality
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::STRUCTURAL_EQUAL.into(),
-                InstructionCode::UINT_8.into(),
-                lhs,
-                InstructionCode::UINT_8.into(),
-                rhs,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (
+                RegularInstruction::StructuralEqual,
+                RegularInstruction::uint8(lhs),
+                RegularInstruction::uint8(rhs),
+            )
         );
 
-        let datex_script = format!("{lhs}u8 === {rhs}u8"); // 1 === 2
+        let datex_script = format!("{lhs}u8 === {rhs}u8"); // 1 === 2 -> equality
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::EQUAL.into(),
-                InstructionCode::UINT_8.into(),
-                lhs,
-                InstructionCode::UINT_8.into(),
-                rhs,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (
+                RegularInstruction::Equal,
+                RegularInstruction::uint8(lhs),
+                RegularInstruction::uint8(rhs),
+            )
         );
 
-        let datex_script = format!("{lhs}u8 != {rhs}u8"); // 1 != 2
+        let datex_script = format!("{lhs}u8 != {rhs}u8"); // 1 != 2 -> not structural equality
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::NOT_STRUCTURAL_EQUAL.into(),
-                InstructionCode::UINT_8.into(),
-                lhs,
-                InstructionCode::UINT_8.into(),
-                rhs,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (
+                RegularInstruction::NotStructuralEqual,
+                RegularInstruction::uint8(lhs),
+                RegularInstruction::uint8(rhs),
+            )
         );
-        let datex_script = format!("{lhs}u8 !== {rhs}u8"); // 1 !== 2
+
+        let datex_script = format!("{lhs}u8 !== {rhs}u8"); // 1 !== 2 -> not equality
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::NOT_EQUAL.into(),
-                InstructionCode::UINT_8.into(),
-                lhs,
-                InstructionCode::UINT_8.into(),
-                rhs,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (
+                RegularInstruction::NotEqual,
+                RegularInstruction::uint8(lhs),
+                RegularInstruction::uint8(rhs),
+            )
         );
     }
 
@@ -879,85 +861,74 @@ pub mod tests {
         let rhs: u8 = 2;
         let datex_script = format!("{lhs}u8 + {rhs}u8"); // 1 + 2
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                lhs,
-                InstructionCode::UINT_8.into(),
-                rhs
-            ]
+        assert_instructions_equal!(
+            &result,
+            (
+                RegularInstruction::Add,
+                RegularInstruction::uint8(lhs),
+                RegularInstruction::uint8(rhs),
+            )
         );
 
         let datex_script = format!("{lhs}u8 + {rhs}u8;"); // 1 + 2;
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_STATEMENTS.into(),
-                1,
-                1, // terminated
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                lhs,
-                InstructionCode::UINT_8.into(),
-                rhs,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::statements_with_children(
+                true,
+                instructions!(
+                    RegularInstruction::Add,
+                    RegularInstruction::uint8(lhs),
+                    RegularInstruction::uint8(rhs),
+                )
+            ),)
         );
     }
 
     #[test]
     fn multi_addition() {
-        let op1: u8 = 1;
-        let op2: u8 = 2;
-        let op3: u8 = 3;
-        let op4: u8 = 4;
+        let a: u8 = 1;
+        let b: u8 = 2;
+        let c: u8 = 3;
+        let d: u8 = 4;
 
-        let datex_script = format!("{op1}u8 + {op2}u8 + {op3}u8 + {op4}u8"); // 1 + 2 + 3 + 4
+        let datex_script = format!("{a}u8 + {b}u8 + {c}u8 + {d}u8"); // 1 + 2 + 3 + 4
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::ADD.into(),
-                InstructionCode::ADD.into(),
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                op1,
-                InstructionCode::UINT_8.into(),
-                op2,
-                InstructionCode::UINT_8.into(),
-                op3,
-                InstructionCode::UINT_8.into(),
-                op4,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::Add.with_children(instructions!(
+                RegularInstruction::Add.with_children(instructions!(
+                    RegularInstruction::Add,
+                    RegularInstruction::uint8(a),
+                    RegularInstruction::uint8(b),
+                )),
+                RegularInstruction::uint8(c),
+                RegularInstruction::uint8(d),
+            )),)
         );
     }
 
     #[test]
     fn mixed_calculation() {
-        let op1: u8 = 1;
-        let op2: u8 = 2;
-        let op3: u8 = 3;
-        let op4: u8 = 4;
+        let a: u8 = 1;
+        let b: u8 = 2;
+        let c: u8 = 3;
+        let d: u8 = 4;
 
-        let datex_script = format!("{op1}u8 * {op2}u8 + {op3}u8 * {op4}u8"); // 1 + 2 + 3 + 4
+        let datex_script = format!("{a}u8 * {b}u8 + {c}u8 * {d}u8"); // 1 * 2 + 3 * 4
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::ADD.into(),
-                InstructionCode::MULTIPLY.into(),
-                InstructionCode::UINT_8.into(),
-                op1,
-                InstructionCode::UINT_8.into(),
-                op2,
-                InstructionCode::MULTIPLY.into(),
-                InstructionCode::UINT_8.into(),
-                op3,
-                InstructionCode::UINT_8.into(),
-                op4,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::Add.with_children(instructions!(
+                RegularInstruction::Multiply.with_children(instructions!(
+                    RegularInstruction::uint8(a),
+                    RegularInstruction::uint8(b),
+                )),
+                RegularInstruction::Multiply.with_children(instructions!(
+                    RegularInstruction::uint8(c),
+                    RegularInstruction::uint8(d),
+                )),
+            )),)
         );
     }
 
@@ -969,18 +940,15 @@ pub mod tests {
         let datex_script = format!("{a}u8 + ({b}u8 + {c}u8)"); // 1 + (2 + 3)
         let result = compile_and_log(&datex_script);
 
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                a,
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                b,
-                InstructionCode::UINT_8.into(),
-                c,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::Add.with_children(instructions!(
+                RegularInstruction::uint8(a),
+                RegularInstruction::Add.with_children(instructions!(
+                    RegularInstruction::uint8(b),
+                    RegularInstruction::uint8(c),
+                )),
+            )),)
         );
     }
 
@@ -991,18 +959,15 @@ pub mod tests {
         let c: u8 = 3;
         let datex_script = format!("{a}u8 + ({b}u8 - {c}u8)"); // 1 + (2 - 3)
         let result = compile_and_log(&datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                a,
-                InstructionCode::SUBTRACT.into(),
-                InstructionCode::UINT_8.into(),
-                b,
-                InstructionCode::UINT_8.into(),
-                c,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::Add.with_children(instructions!(
+                RegularInstruction::uint8(a),
+                RegularInstruction::Subtract.with_children(instructions!(
+                    RegularInstruction::uint8(b),
+                    RegularInstruction::uint8(c),
+                )),
+            )),)
         );
     }
 
@@ -1011,7 +976,7 @@ pub mod tests {
         let val = 42;
         let datex_script = format!("{val}u8"); // 42
         let result = compile_and_log(&datex_script);
-        assert_eq!(result, vec![InstructionCode::UINT_8.into(), val,]);
+        assert_instructions_equal!(&result, (RegularInstruction::uint8(val),));
     }
 
     #[test]
@@ -1035,270 +1000,261 @@ pub mod tests {
         )
     }
 
-    // Test for decimal
     #[test]
     fn decimal() {
-        let datex_script = "42.0";
+        let datex_script = "42.5";
         let result = compile_and_log(datex_script);
-        let bytes = 42_i16.to_le_bytes();
 
-        let mut expected: Vec<u8> =
-            vec![InstructionCode::DECIMAL_AS_INT_16.into()];
-        expected.extend(bytes);
+        assert_instructions_equal!(
+            &result,
+            (Instruction::Regular(RegularInstruction::Decimal(
+                42.5.into()
+            )),)
+        );
 
-        assert_eq!(result, expected);
+        let datex_script = "42.5f32";
+        let result = compile_and_log(datex_script);
+        assert_instructions_equal!(
+            &result,
+            (Instruction::Regular(RegularInstruction::DecimalF32(
+                42.5.into()
+            )),)
+        );
+
+        let datex_script = "42.5f64";
+        let result = compile_and_log(datex_script);
+        assert_instructions_equal!(
+            &result,
+            (Instruction::Regular(RegularInstruction::DecimalF64(
+                42.5.into()
+            )),)
+        );
     }
 
     /// Test for test that is less than 256 characters
     #[test]
     fn short_text() {
         let val = "unyt";
-        let datex_script = format!("\"{val}\""); // "unyt"
+        let datex_script = format!("\"{val}\"");
         let result = compile_and_log(&datex_script);
-        let mut expected: Vec<u8> =
-            vec![InstructionCode::SHORT_TEXT.into(), val.len() as u8];
-        expected.extend(val.bytes());
-        assert_eq!(result, expected);
-    }
-
-    // Test empty list
-    #[test]
-    fn empty_list() {
-        // TODO #437: support list constructor (apply on type)
-        let datex_script = "[]";
-        // const x = mut 42;
-        let result = compile_and_log(datex_script);
-        let expected: Vec<u8> = vec![
-            InstructionCode::SHORT_LIST.into(),
-            0, // length
-        ];
-        assert_eq!(result, expected);
-    }
-
-    // Test list with single element
-    #[test]
-    fn single_element_list() {
-        // TODO #438: support list constructor (apply on type)
-        let datex_script = "[42u8]";
-        let result = compile_and_log(datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_LIST.into(),
-                1, // length
-                InstructionCode::UINT_8.into(),
-                42,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::ShortText(ShortTextData(
+                val.to_string()
+            )),)
         );
     }
 
-    // Test list with multiple elements
+    #[test]
+    fn empty_list() {
+        let datex_script = "[]";
+        let result = compile_and_log(datex_script);
+        assert_instructions_equal!(&result, (RegularInstruction::list(0),));
+    }
+
+    #[test]
+    fn single_element_list() {
+        let datex_script = "[42u8]";
+        let result = compile_and_log(datex_script);
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::list(1)
+                .with_children(instructions!(RegularInstruction::uint8(42),)),)
+        );
+    }
+
     #[test]
     fn multi_element_list() {
         let datex_script = "[1u8, 2u8, 3u8]";
         let result = compile_and_log(datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_LIST.into(),
-                3, // length
-                InstructionCode::UINT_8.into(),
-                1,
-                InstructionCode::UINT_8.into(),
-                2,
-                InstructionCode::UINT_8.into(),
-                3,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::list(3).with_children(instructions!(
+                RegularInstruction::uint8(1),
+                RegularInstruction::uint8(2),
+                RegularInstruction::uint8(3),
+            )),)
         );
 
         // trailing comma
         let datex_script = "[1u8, 2u8, 3u8,]";
         let result = compile_and_log(datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_LIST.into(),
-                3, // length
-                InstructionCode::UINT_8.into(),
-                1,
-                InstructionCode::UINT_8.into(),
-                2,
-                InstructionCode::UINT_8.into(),
-                3,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::list(3).with_children(instructions!(
+                RegularInstruction::uint8(1),
+                RegularInstruction::uint8(2),
+                RegularInstruction::uint8(3),
+            )),)
         );
     }
 
-    // Test list with expressions inside
     #[test]
     fn list_with_expressions() {
         let datex_script = "[1u8 + 2u8, 3u8 * 4u8]";
         let result = compile_and_log(datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_LIST.into(),
-                2, // length
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                1,
-                InstructionCode::UINT_8.into(),
-                2,
-                InstructionCode::MULTIPLY.into(),
-                InstructionCode::UINT_8.into(),
-                3,
-                InstructionCode::UINT_8.into(),
-                4,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::list(2).with_children(instructions!(
+                RegularInstruction::Add.with_children(instructions!(
+                    RegularInstruction::uint8(1),
+                    RegularInstruction::uint8(2),
+                )),
+                RegularInstruction::Multiply.with_children(instructions!(
+                    RegularInstruction::uint8(3),
+                    RegularInstruction::uint8(4),
+                )),
+            )),)
         );
     }
 
-    // Nested lists
     #[test]
     fn nested_lists() {
         let datex_script = "[1u8, [2u8, 3u8], 4u8]";
         let result = compile_and_log(datex_script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_LIST.into(),
-                3, // length
-                InstructionCode::UINT_8.into(),
-                1,
-                InstructionCode::SHORT_LIST.into(),
-                2, // length
-                InstructionCode::UINT_8.into(),
-                2,
-                InstructionCode::UINT_8.into(),
-                3,
-                InstructionCode::UINT_8.into(),
-                4,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::list(3).with_children(instructions!(
+                RegularInstruction::uint8(1),
+                RegularInstruction::list(2).with_children(instructions!(
+                    RegularInstruction::uint8(2),
+                    RegularInstruction::uint8(3),
+                )),
+                RegularInstruction::uint8(4),
+            )),)
         );
     }
 
-    // map with text key
     #[test]
     fn map_with_text_key() {
         let datex_script = "{\"key\": 42u8}";
         let result = compile_and_log(datex_script);
-        let expected = vec![
-            InstructionCode::SHORT_MAP.into(),
-            1, // length
-            1,
-            InstructionCode::KEY_VALUE_SHORT_TEXT.into(),
-            3, // length of "key"
-            b'k',
-            b'e',
-            b'y',
-            InstructionCode::UINT_8.into(),
-            42,
-        ];
-        assert_eq!(result, expected);
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::ShortMap(ShortMapData {
+                element_count: 1,
+                allow_only_text_keys: true,
+            })
+            .with_children(instructions!(
+                RegularInstruction::KeyValueShortText(ShortTextData(
+                    "key".to_string()
+                ))
+                .with_children(instructions!(RegularInstruction::uint8(42))),
+            )),)
+        );
     }
 
-    // map with integer key
     #[test]
     fn map_integer_key() {
         let datex_script = "{(10u8): 42u8}";
         let result = compile_and_log(datex_script);
-        let expected = vec![
-            InstructionCode::SHORT_MAP.into(),
-            1, // length
-            0,
-            InstructionCode::KEY_VALUE_DYNAMIC.into(),
-            InstructionCode::UINT_8.into(),
-            10,
-            InstructionCode::UINT_8.into(),
-            42,
-        ];
-        assert_eq!(result, expected);
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::ShortMap(ShortMapData {
+                element_count: 1,
+                allow_only_text_keys: false,
+            })
+            .with_children(instructions!(
+                RegularInstruction::KeyValueDynamic.with_children(
+                    instructions!(
+                        RegularInstruction::uint8(10),
+                        RegularInstruction::uint8(42),
+                    )
+                ),
+            )),)
+        );
     }
 
-    // map with long text key (>255 bytes)
     #[test]
     fn map_with_long_text_key() {
         let long_key = "a".repeat(300);
         let datex_script = format!("{{\"{long_key}\": 42u8}}");
         let result = compile_and_log(&datex_script);
-        let mut expected: Vec<u8> = vec![
-            InstructionCode::SHORT_MAP.into(),
-            1, // length
-            1,
-            InstructionCode::KEY_VALUE_DYNAMIC.into(),
-            InstructionCode::TEXT.into(),
-        ];
-        expected.extend((long_key.len() as u32).to_le_bytes());
-        expected.extend(long_key.as_bytes());
-        expected.extend(vec![InstructionCode::UINT_8.into(), 42]);
-        assert_eq!(result, expected);
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::ShortMap(ShortMapData {
+                element_count: 1,
+                allow_only_text_keys: true,
+            })
+            .with_children(instructions!(
+                RegularInstruction::KeyValueDynamic.with_children(
+                    instructions!(
+                        RegularInstruction::Text(TextData(long_key.clone())),
+                        RegularInstruction::uint8(42),
+                    )
+                ),
+            )),)
+        );
     }
 
-    // map with dynamic key (expression)
     #[test]
     fn map_with_dynamic_key() {
         let datex_script = "{(1u8 + 2u8): 42u8}";
         let result = compile_and_log(datex_script);
-        let expected = [
-            InstructionCode::SHORT_MAP.into(),
-            1, // length
-            0,
-            InstructionCode::KEY_VALUE_DYNAMIC.into(),
-            InstructionCode::ADD.into(),
-            InstructionCode::UINT_8.into(),
-            1,
-            InstructionCode::UINT_8.into(),
-            2,
-            InstructionCode::UINT_8.into(),
-            42,
-        ];
-        assert_eq!(result, expected);
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::map_short(1, false).with_children(
+                instructions!(
+                    RegularInstruction::KeyValueDynamic.with_children(
+                        instructions!(
+                            RegularInstruction::Add.with_children(
+                                instructions!(
+                                    RegularInstruction::uint8(1),
+                                    RegularInstruction::uint8(2),
+                                )
+                            ),
+                            RegularInstruction::uint8(42),
+                        )
+                    ),
+                )
+            ),)
+        );
     }
 
-    // map with multiple keys (text, integer, expression)
     #[test]
     fn map_with_multiple_keys() {
         let datex_script = "{key: 42u8, (4u8): 43u8, (1u8 + 2u8): 44u8}";
         let result = compile_and_log(datex_script);
-        let expected = vec![
-            InstructionCode::SHORT_MAP.into(),
-            3, // length
-            0,
-            InstructionCode::KEY_VALUE_SHORT_TEXT.into(),
-            3, // length of "key"
-            b'k',
-            b'e',
-            b'y',
-            InstructionCode::UINT_8.into(),
-            42,
-            InstructionCode::KEY_VALUE_DYNAMIC.into(),
-            InstructionCode::UINT_8.into(),
-            4,
-            InstructionCode::UINT_8.into(),
-            43,
-            InstructionCode::KEY_VALUE_DYNAMIC.into(),
-            InstructionCode::ADD.into(),
-            InstructionCode::UINT_8.into(),
-            1,
-            InstructionCode::UINT_8.into(),
-            2,
-            InstructionCode::UINT_8.into(),
-            44,
-        ];
-        assert_eq!(result, expected);
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::map_short(3, false).with_children(
+                instructions!(
+                    RegularInstruction::KeyValueShortText(ShortTextData(
+                        "key".to_string()
+                    ))
+                    .with_children(instructions!(
+                        RegularInstruction::uint8(42)
+                    )),
+                    RegularInstruction::KeyValueDynamic.with_children(
+                        instructions!(
+                            RegularInstruction::uint8(4),
+                            RegularInstruction::uint8(43),
+                        )
+                    ),
+                    RegularInstruction::KeyValueDynamic.with_children(
+                        instructions!(
+                            RegularInstruction::Add.with_children(
+                                instructions!(
+                                    RegularInstruction::uint8(1),
+                                    RegularInstruction::uint8(2),
+                                )
+                            ),
+                            RegularInstruction::uint8(44),
+                        )
+                    ),
+                )
+            ),)
+        );
     }
 
-    // empty map
     #[test]
     fn empty_map() {
         let datex_script = "{}";
         let result = compile_and_log(datex_script);
-        let expected: Vec<u8> = vec![
-            InstructionCode::SHORT_MAP.into(),
-            0, // length
-            1,
-        ];
-        assert_eq!(result, expected);
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::map_short(0, true),)
+        );
     }
 
     #[test]
@@ -1391,13 +1347,10 @@ pub mod tests {
     fn allocate_variable() {
         let script = "const a = 42u8";
         let result = compile_and_log(script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                42,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::PushToStack
+                .with_children(instructions!(RegularInstruction::uint8(42),)),)
         );
     }
 
@@ -1405,25 +1358,20 @@ pub mod tests {
     fn allocate_and_access_variable() {
         let script = "const a = 42u8; a + 1u8";
         let result = compile_and_log(script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_STATEMENTS.into(),
-                2,
-                0, // not terminated
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                42,
-                InstructionCode::ADD.into(),
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                // slot index as u32
-                0,
-                0,
-                0,
-                0,
-                InstructionCode::UINT_8.into(),
-                1,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
+                    RegularInstruction::PushToStack.with_children(
+                        instructions!(RegularInstruction::uint8(42),)
+                    ),
+                    RegularInstruction::Add.with_children(instructions!(
+                        RegularInstruction::take_stack_value(StackIndex(0)),
+                        RegularInstruction::uint8(1),
+                    )),
+                ),
+            ),)
         );
     }
 
@@ -1431,33 +1379,26 @@ pub mod tests {
     fn allocate_scoped_variables() {
         let script = "const a = 42u8; (const a = 43u8; a); a";
         let result = compile_and_log(script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_STATEMENTS.into(),
-                3,
-                0, // not terminated
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                42,
-                InstructionCode::SHORT_STATEMENTS.into(),
-                2,
-                0, // not terminated
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                43,
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                1,
-                0,
-                0,
-                0,
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                // slot index as u32
-                0,
-                0,
-                0,
-                0,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
+                    RegularInstruction::PushToStack.with_children(
+                        instructions!(RegularInstruction::uint8(42),)
+                    ),
+                    RegularInstruction::statements_with_children(
+                        false,
+                        instructions!(
+                            RegularInstruction::PushToStack.with_children(
+                                instructions!(RegularInstruction::uint8(43),)
+                            ),
+                            RegularInstruction::take_stack_value(StackIndex(1)),
+                        ),
+                    ),
+                    RegularInstruction::take_stack_value(StackIndex(0)),
+                ),
+            ),)
         );
     }
 
@@ -1466,41 +1407,30 @@ pub mod tests {
         let script =
             "const a = 42u8; const b = 41u8; (const a = 43u8; a; b); a";
         let result = compile_and_log(script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::SHORT_STATEMENTS.into(),
-                4,
-                0, // not terminated
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                42,
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                41,
-                InstructionCode::SHORT_STATEMENTS.into(),
-                3,
-                0, // not terminated
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                43,
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                2,
-                0,
-                0,
-                0,
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                1,
-                0,
-                0,
-                0,
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                // slot index as u32
-                0,
-                0,
-                0,
-                0,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
+                    RegularInstruction::PushToStack.with_children(
+                        instructions!(RegularInstruction::uint8(42),)
+                    ),
+                    RegularInstruction::PushToStack.with_children(
+                        instructions!(RegularInstruction::uint8(41),)
+                    ),
+                    RegularInstruction::statements_with_children(
+                        false,
+                        instructions!(
+                            RegularInstruction::PushToStack.with_children(
+                                instructions!(RegularInstruction::uint8(43),)
+                            ),
+                            RegularInstruction::take_stack_value(StackIndex(2)),
+                            RegularInstruction::take_stack_value(StackIndex(1)),
+                        ),
+                    ),
+                    RegularInstruction::take_stack_value(StackIndex(0)),
+                ),
+            ),)
         );
     }
 
@@ -1508,14 +1438,13 @@ pub mod tests {
     fn allocate_shared() {
         let script = "const a = shared 42u8";
         let result = compile_and_log(script);
-        assert_eq!(
-            result,
-            vec![
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::CREATE_SHARED.into(),
-                InstructionCode::UINT_8.into(),
-                42,
-            ]
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::PushToStack.with_children(instructions!(
+                RegularInstruction::CreateShared.with_children(instructions!(
+                    RegularInstruction::uint8(42),
+                )),
+            )),)
         );
     }
 
