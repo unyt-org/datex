@@ -19,6 +19,7 @@ cargo clippy \
 cargo clippy \
   --workspace \
   --exclude datex-core \
+  --exclude datex-impls-esp32 \
   --fix \
   --allow-dirty
 
