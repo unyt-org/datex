@@ -560,7 +560,6 @@ pub mod tests {
             DXBWithSharedValues, default_compile_input,
         },
         instruction::{
-            instruction_codes::InstructionCode,
             instruction_data::{CallableSignatureData, TextData},
             regular_instruction::RegularInstruction,
             type_instruction::TypeInstruction,
@@ -684,21 +683,6 @@ pub mod tests {
                 compilation_scope = new_compilation_scope;
                 yield result;
             }
-        }
-    }
-
-    /// Asserts that the input DATEX script parts compile to the expected DXB output blocks in unbounded execution mode.
-    fn assert_unbounded_input_matches_output(
-        input: Vec<&'static str>,
-        expected_output: Vec<Vec<u8>>,
-    ) {
-        let input = input.into_iter();
-        let expected_output = expected_output.into_iter();
-        for (result, expected) in
-            compile_datex_script_debug_unbounded(input.into_iter())
-                .zip(expected_output)
-        {
-            assert_eq!(result, expected);
         }
     }
 
@@ -2324,71 +2308,71 @@ pub mod tests {
     #[test]
     fn compile_continuous_terminated_script() {
         let input = vec!["1u8", "2u8", "3u8;"];
-        let expected_output = vec![
-            vec![
-                InstructionCode::UNBOUNDED_STATEMENTS.into(),
-                InstructionCode::UINT_8.into(),
-                1,
-            ],
-            vec![InstructionCode::UINT_8.into(), 2],
-            vec![
-                InstructionCode::UINT_8.into(),
-                3,
-                InstructionCode::UNBOUNDED_STATEMENTS_END.into(),
-                1, // terminated
-            ],
-        ];
 
-        assert_unbounded_input_matches_output(input, expected_output);
+        let result = compile_datex_script_debug_unbounded(input.into_iter())
+            .flatten()
+            .collect::<Vec<u8>>();
+
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::unbounded_statements().with_children(
+                instructions!(
+                    RegularInstruction::uint8(1),
+                    RegularInstruction::uint8(2),
+                    RegularInstruction::uint8(3),
+                    RegularInstruction::unbounded_statements_end(true),
+                )
+            ),)
+        );
     }
 
     #[test]
     fn compile_continuous_unterminated_script() {
         let input = vec!["1u8", "2u8 + 3u8", "3u8"];
-        let expected_output = vec![
-            vec![
-                InstructionCode::UNBOUNDED_STATEMENTS.into(),
-                InstructionCode::UINT_8.into(),
-                1,
-            ],
-            vec![
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                2,
-                InstructionCode::UINT_8.into(),
-                3,
-            ],
-            vec![
-                InstructionCode::UINT_8.into(),
-                3,
-                InstructionCode::UNBOUNDED_STATEMENTS_END.into(),
-                0, // unterminated
-            ],
-        ];
 
-        assert_unbounded_input_matches_output(input, expected_output);
+        let result = compile_datex_script_debug_unbounded(input.into_iter())
+            .flatten()
+            .collect::<Vec<u8>>();
+
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::unbounded_statements().with_children(
+                instructions!(
+                    RegularInstruction::uint8(1),
+                    RegularInstruction::Add.with_children(instructions!(
+                        RegularInstruction::uint8(2),
+                        RegularInstruction::uint8(3),
+                    )),
+                    RegularInstruction::uint8(3),
+                    RegularInstruction::unbounded_statements_end(false),
+                )
+            ),)
+        );
     }
 
     #[test]
     fn compile_continuous_complex() {
         let input = vec!["1u8", "integer"];
-        let expected_output = vec![
-            vec![
-                InstructionCode::UNBOUNDED_STATEMENTS.into(),
-                InstructionCode::UINT_8.into(),
-                1,
-            ],
-            vec![
-                InstructionCode::GET_CORE_LIB_VALUE.into(),
-                // pointer id for integer
-                3,
-                0,
-                InstructionCode::UNBOUNDED_STATEMENTS_END.into(),
-                0, // unterminated
-            ],
-        ];
 
-        assert_unbounded_input_matches_output(input, expected_output);
+        let result = compile_datex_script_debug_unbounded(input.into_iter())
+            .flatten()
+            .collect::<Vec<u8>>();
+
+        assert_instructions_equal!(
+            &result,
+            (RegularInstruction::unbounded_statements().with_children(
+                instructions!(
+                    RegularInstruction::uint8(1),
+                    RegularInstruction::GetCoreLibValue(
+                        CoreLibId::Type(CoreLibTypeId::Base(
+                            CoreLibBaseTypeId::Integer
+                        ))
+                        .into()
+                    ),
+                    RegularInstruction::unbounded_statements_end(false),
+                )
+            ),)
+        );
     }
 
     #[test]
