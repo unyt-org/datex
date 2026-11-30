@@ -188,21 +188,17 @@ pub struct ReceiverEndpointsWithKeys {
     BinRead,
     PartialEq,
 )]
-pub struct WrappedSymmetricKey(#[serde(with = "serde_big_array::BigArray")] pub [u8; 40]);
+pub struct WrappedSymmetricKey {
+    #[serde(with = "serde_big_array::BigArray")]
+    pub wrapped_key: [u8; 40],
+    pub eph_pub_key: [u8; 32]
+}
 impl Default for WrappedSymmetricKey {
     fn default() -> Self {
-        WrappedSymmetricKey([0u8; 40])
-    }
-}
-impl From<[u8; 40]> for WrappedSymmetricKey {
-    fn from(arr: [u8; 40]) -> Self {
-        WrappedSymmetricKey(arr)
-    }
-}
-
-impl From<WrappedSymmetricKey> for [u8; 40] {
-    fn from(wrapped_key: WrappedSymmetricKey) -> Self {
-        wrapped_key.0
+        WrappedSymmetricKey {
+            wrapped_key: [0u8; 40],
+            eph_pub_key: [0u8; 32],
+        }
     }
 }
 
@@ -318,6 +314,26 @@ impl Display for Receivers {
                         .join(", ")
                 )
             }
+        }
+    }
+}
+
+impl Receivers {
+    pub fn new_single(endpoint: Endpoint) -> Self {
+        Receivers::Endpoints(vec![endpoint])
+    }
+    
+    pub fn endpoints(&self) -> Vec<Endpoint> {
+        match self {
+            Receivers::Endpoints(endpoints) => endpoints.clone(),
+            Receivers::EndpointsWithKeys(endpoints_with_keys) => {
+                let endpoints: Vec<Endpoint> = endpoints_with_keys
+                    .iter()
+                    .map(|(ep, _key)| ep.clone())
+                    .collect();
+                endpoints
+            }
+            _ => Vec::new(),
         }
     }
 }

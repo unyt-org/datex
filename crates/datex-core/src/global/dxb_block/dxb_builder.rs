@@ -14,7 +14,7 @@ use crate::prelude::*;
 
 use crate::crypto::CryptoImpl;
 use crate::global::dxb_block::unaddressed_dxb_block::{UnaddressedDXBBlock, UnaddressedRoutingHeader};
-use crate::global::protocol_structures::block_header::{BlockId, FlagsAndTimestamp};
+use crate::global::protocol_structures::block_header::{BlockId, BlockType, FlagsAndTimestamp};
 use crate::global::protocol_structures::encrypted_header::{EncryptedFlags, UserAgent};
 use crate::global::protocol_structures::routing_header::RoutingHeaderFlags;
 use crate::global::protocol_structures::serializable::Serializable;
@@ -30,16 +30,13 @@ pub enum BlockBuilderError {
     MissingBody,
 }
 
-#[derive(Debug, Default)]
-pub struct EncryptionKeys {
-    pub(crate) symmetric_encryption_key: [u8; 32],
-    pub(crate) encryption_private_key: [u8; 32],
-}
+#[derive(Debug, Clone, Default)]
+pub struct SymmetricEncryptionKey(pub [u8; 32]);
 
 #[derive(Debug, Default)]
 pub struct Keys {
     pub signature_private_key: Option<[u8; 32]>,
-    pub encryption_keys: Option<EncryptionKeys>,
+    pub symmetric_encryption_key: Option<SymmetricEncryptionKey>,
 }
 
 
@@ -49,6 +46,10 @@ pub struct DXBBuilder<'a> {
     sender: Endpoint,
     block_id: BlockId,
     user_agent: Option<UserAgent>,
+    block_type: Option<BlockType>,
+    ttl: Option<u8>,
+    distance: Option<i8>,
+    is_bounce_back: Option<bool>,
     body: &'a [u8],
 }
 
@@ -75,6 +76,10 @@ impl<'a> DXBBuilder<'a> {
             block_id,
             keys: Keys::default(),
             user_agent: None,
+            block_type: None,
+            ttl: None,
+            distance: None,
+            is_bounce_back: None,
             body: &[],
         }
     }
@@ -85,10 +90,7 @@ impl<'a> DXBBuilder<'a> {
     }
 
     pub fn with_encryption(mut self, own_pri_enc_key: [u8; 32]) -> DXBBuilder<'a> {
-        self.keys.encryption_keys = Some(EncryptionKeys {
-            symmetric_encryption_key: CryptoImpl::random_bytes(32).try_into().unwrap(),
-            encryption_private_key: own_pri_enc_key,
-        });
+        self.keys.symmetric_encryption_key = Some(SymmetricEncryptionKey(CryptoImpl::random_bytes(32).try_into().unwrap()));
         self
     }
 
@@ -102,15 +104,29 @@ impl<'a> DXBBuilder<'a> {
         self
     }
 
-    /// Builds a new [UnaddressedDXBBlock] with the given parameters.
-    pub async fn build(
-        self,
-    ) -> (UnaddressedDXBBlock, EncryptionKeys)
-    {
-        let now = now_ms();
+    pub fn with_block_type(mut self, block_type: BlockType) -> DXBBuilder<'a> {
+        self.block_type = Some(block_type);
+        self
+    }
 
-        let iv = [0u8; 16];
+    pub fn with_ttl(mut self, ttl: u8) -> DXBBuilder<'a> {
+        self.ttl = Some(ttl);
+        self
+    }
 
+    pub fn with_distance(mut self, distance: i8) -> DXBBuilder<'a> {
+        self.distance = Some(distance);
+        self
+    }
+
+    pub fn with_bounce_back(mut self, is_bounce_back: bool) -> DXBBuilder<'a> {
+        self.is_bounce_back = Some(is_bounce_back);
+        self
+    }
+
+    /// Builds the (potentially) encrypted part of the DXB block, which includes the encrypted header and the body.
+    /// The returned bytes are not encrypted yet.
+    fn build_maybe_encrypted_part(&self) -> (Vec<u8>, BlockHeader, [u8; 16]) {
         let mut encrypted_flags = EncryptedFlags::default();
         if let Some(user_agent) = self.user_agent {
             encrypted_flags.set_user_agent(user_agent);
@@ -124,21 +140,13 @@ impl<'a> DXBBuilder<'a> {
         let mut encrypted_part = encrypted_header.to_bytes();
         encrypted_part.extend(self.body);
 
-        let encrypted_part = if let Some(enc_key) = &self.keys.encryption_keys {
-            // Encrypt body with data key
-            CryptoImpl::aes_ctr_encrypt(
-                &enc_key.symmetric_encryption_key, &iv, &encrypted_part,
-            )
-                .await
-                .unwrap()
-        }
-        else {
-            encrypted_part
-        };
+        let now = now_ms();
+        let iv = [0u8; 16];
 
         let block_header = BlockHeader {
             block_id: self.block_id,
             flags_and_timestamp: FlagsAndTimestamp::new()
+                .with_block_type(self.block_type.unwrap_or_default())
                 .with_creation_timestamp(now),
             skip_after_block: None,
             lifetime: None,
@@ -146,9 +154,66 @@ impl<'a> DXBBuilder<'a> {
             iv: Some(iv),
         };
 
-        let mut signed_part = block_header.to_bytes();
-        signed_part.extend(encrypted_part);
+        (
+            encrypted_part,
+            block_header,
+            iv,
+        )
+    }
 
+    fn build_signed_part(&self, block_header: BlockHeader, maybe_encrypted_part: Vec<u8>) -> (Vec<u8>, UnaddressedRoutingHeader) {
+        let mut signed_part = block_header.to_bytes();
+        signed_part.extend(maybe_encrypted_part);
+
+        let routing_header = UnaddressedRoutingHeader {
+            distance: self.distance.unwrap_or(0),
+            ttl: self.ttl.unwrap_or(42),
+            sender: self.sender,
+            flags: RoutingHeaderFlags::new()
+                .with_signature_type(if self.keys.signature_private_key.is_some() {
+                    SignatureType::Signed
+                } else {
+                    SignatureType::None
+                })
+                .with_encryption_type(if self.keys.symmetric_encryption_key.is_some() {
+                    EncryptionType::Encrypted
+                } else {
+                    EncryptionType::None
+                })
+                .with_is_bounce_back(self.is_bounce_back.unwrap_or(false))
+        };
+
+        (
+            signed_part,
+            routing_header,
+        )
+    }
+
+    /// Builds a new [UnaddressedDXBBlock] with the given parameters.
+    pub async fn build(
+        self,
+    ) -> (UnaddressedDXBBlock, Option<SymmetricEncryptionKey>)
+    {
+        // build encrypted part
+        let (maybe_encrypted_part, block_header, iv) = self.build_maybe_encrypted_part();
+
+        // encrypt the encrypted part if a symmetric encryption key is provided
+        let maybe_encrypted_part = if let Some(enc_key) = &self.keys.symmetric_encryption_key {
+            // Encrypt body with data key
+            CryptoImpl::aes_ctr_encrypt(
+                &enc_key.0, &iv, &maybe_encrypted_part,
+            )
+                .await
+                .unwrap()
+        }
+        else {
+            maybe_encrypted_part
+        };
+
+        // build signed part
+        let (signed_part, routing_header) = self.build_signed_part(block_header, maybe_encrypted_part);
+
+        // create signature for the signed part if a private signature key is provided
         let final_bytes = if let Some(sig_key) = self.keys.signature_private_key {
             let mut buffer = Vec::with_capacity(signed_part.len() + SIGNATURE_SIZE);
             let signature = DXBBuilder::create_signature(signed_part.as_slice(), sig_key).await;
@@ -159,26 +224,32 @@ impl<'a> DXBBuilder<'a> {
             signed_part
         };
 
+        (
+            UnaddressedDXBBlock::new(
+                routing_header,
+                final_bytes,
+            ),
+            self.keys.symmetric_encryption_key,
+        )
+    }
 
+    /// Builds a new [UnaddressedDXBBlock] without encryption or signature.
+    /// Since no cryptographic operations are performed, this function is synchronous in contrast to [DXBBuilder::build].
+    /// If a signature or encryption key is provided, this function will panic.
+    pub fn build_unencrypted(self) -> UnaddressedDXBBlock {
+        if self.keys.signature_private_key.is_some() {
+            panic!("Cannot build unencrypted block with signature");
+        }
+        if self.keys.symmetric_encryption_key.is_some() {
+            panic!("Cannot build unencrypted block with encryption");
+        }
+
+        let (maybe_encrypted_part, block_header, iv) = self.build_maybe_encrypted_part();
+        let (signed_part, routing_header) = self.build_signed_part(block_header, maybe_encrypted_part);
+        
         UnaddressedDXBBlock::new(
-            UnaddressedRoutingHeader {
-                distance: 0, // TODO: pass from builder
-                ttl: 42,
-                sender: self.sender,
-                flags: RoutingHeaderFlags::new()
-                    .with_signature_type(if self.keys.signature_private_key.is_some() {
-                        SignatureType::Signed
-                    } else {
-                        SignatureType::None
-                    })
-                    .with_encryption_type(if self.keys.encryption_keys.is_some() {
-                        EncryptionType::Encrypted
-                    } else {
-                        EncryptionType::None
-                    })
-                    .with_is_bounce_back(false) // TODO: pass from builder
-            },
-            final_bytes,
+            routing_header,
+            signed_part,
         )
     }
 

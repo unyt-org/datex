@@ -1,7 +1,6 @@
 use crate::{
     global::{
         dxb_block::{
-            SIZE_BYTE_POSITION, SIZE_BYTES,
             global_block_id::GlobalBlockId,
             dxb_parsed::ParsedDXBBlock,
             dxb_common::DXBCommon,
@@ -31,6 +30,7 @@ use datex_facades::crypto::Crypto;
 
 use crate::crypto::CryptoImpl;
 use crate::global::dxb_block::dxb_builder::SIGNATURE_SIZE;
+use crate::global::dxb_block::unaddressed_dxb_block::{SIZE_BYTES, SIZE_BYTE_POSITION};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct RawDXBBlock {
@@ -65,7 +65,6 @@ impl RawDXBBlock {
         receiver_endpoint: &Endpoint,
         pub_key: [u8; 32],
         own_pri_cry_key: [u8; 32],
-        peer_pub_cry_key: [u8; 32],
     ) -> Result<ParsedDXBBlock, DXBBlockParseError>
     {
         let mut reader = Cursor::new(self.raw_bytes);
@@ -153,9 +152,12 @@ impl RawDXBBlock {
                         _ => encrypted_part,
                     },
                     Some(wrapped_key) => {
+                        let eph_pub_key = wrapped_key.eph_pub_key;
+                        let wrapped_key = wrapped_key.wrapped_key;
+
                         let shared_sec = CryptoImpl::derive_x25519(
                             &own_pri_cry_key,
-                            &peer_pub_cry_key,
+                            &eph_pub_key,
                         )
                             .await
                             .map_err(|_| DXBBlockParseError::IllegalState)?;
@@ -163,8 +165,7 @@ impl RawDXBBlock {
                             .await
                             .map_err(|_| DXBBlockParseError::IllegalState)?;
 
-                        let key: &[u8; 40] = &wrapped_key.0;
-                        let data_key = CryptoImpl::key_unwrap_rfc3394(&kek, key)
+                        let data_key = CryptoImpl::key_unwrap_rfc3394(&kek, &wrapped_key)
                             .await
                             .map_err(|_| DXBBlockParseError::IllegalState)?;
 
@@ -262,7 +263,7 @@ impl DXBCommon for RawDXBBlock {
     fn get_endpoint_context_id(&self) -> IncomingEndpointContextId {
         IncomingEndpointContextId {
             sender: self.routing_header.sender.clone(),
-            context_id: self.block_header.context_id,
+            context_id: self.block_header.block_id.context_id,
         }
     }
 
@@ -282,6 +283,7 @@ impl DXBCommon for RawDXBBlock {
     /// without wildcard instances, and no @@any receiver.
     fn has_exact_receiver_count(&self) -> bool {
         !self
+            .routing_header
             .receiver_endpoints()
             .iter()
             .any(|e| e.instance_is_broadcast() || e.is_any())

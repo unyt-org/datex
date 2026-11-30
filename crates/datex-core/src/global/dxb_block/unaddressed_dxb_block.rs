@@ -2,15 +2,13 @@ use binrw::BinWrite;
 use futures_util::io::Cursor;
 use datex_facades::crypto::Crypto;
 use crate::crypto::CryptoImpl;
-use crate::global::dxb_block::dxb_builder::{BlockBuilderError, EncryptionKeys};
-use crate::global::dxb_block::dxb_raw::RawDXBBlock;
-use crate::global::protocol_structures::routing_header::{RoutingHeaderFlags, Receivers, RoutingHeader};
+use crate::global::protocol_structures::routing_header::{RoutingHeaderFlags, Receivers, RoutingHeader, WrappedSymmetricKey};
 use crate::global::protocol_structures::serializable::Serializable;
 use crate::utils::buffers::write_u16;
 use crate::values::core_values::endpoint::Endpoint;
 
-const SIZE_BYTE_POSITION: usize = 3; // magic number (2 bytes) + version (1 byte)
-const SIZE_BYTES: usize = 2;
+pub const SIZE_BYTE_POSITION: usize = 3; // magic number (2 bytes) + version (1 byte)
+pub const SIZE_BYTES: usize = 2;
 
 #[derive(Debug)]
 pub struct UnaddressedRoutingHeader {
@@ -37,7 +35,7 @@ impl UnaddressedDXBBlock {
         }
     }
 
-    pub async fn build_addressed_block(
+    pub fn build_addressed_block(
         &self,
         receivers: Receivers,
     ) -> Vec<u8> {
@@ -58,15 +56,21 @@ impl UnaddressedDXBBlock {
 
         bytes
     }
-    async fn derive_kek_and_wrap_data_key(
+
+
+    // TODO: move to Receivers
+    /// Derives a Key Encryption Key (KEK) using the provided peer's public key and wraps the symmetric encryption key.
+    /// Returns a tuple containing the wrapped key and the ephemeral public key.
+    async fn derive_wrapped_symmetric_key(
         &self,
-        own_pri_cry_key: &[u8; 32],
         peer_pub_cry_key: &[u8; 32],
         symmetric_encryption_key: &[u8; 32],
-    ) -> Result<[u8; 40], BlockBuilderError> {
+    ) -> WrappedSymmetricKey {
+        let (eph_priv_key, eph_pub_key) = CryptoImpl::gen_x25519().await.unwrap();
+
         // derive kek
         let shared_sec =
-            CryptoImpl::derive_x25519(&own_pri_cry_key, peer_pub_cry_key)
+            CryptoImpl::derive_x25519(&eph_priv_key, peer_pub_cry_key)
                 .await
                 .expect("Failed to derive shared secret");
         let kek = CryptoImpl::hkdf_sha256(&shared_sec, &[0u8; 16])
@@ -78,6 +82,9 @@ impl UnaddressedDXBBlock {
             .await
             .expect("Failed to wrap data key");
 
-        Ok(wrapped_key)
+        WrappedSymmetricKey {
+            wrapped_key,
+            eph_pub_key
+        }
     }
 }

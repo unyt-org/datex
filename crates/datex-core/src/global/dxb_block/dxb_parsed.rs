@@ -1,10 +1,6 @@
 use crate::{
     global::{
         dxb_block::{
-            GlobalBlockId, IncomingEndpointContextId, SIZE_BYTE_POSITION,
-            SIZE_BYTES,
-            dxb_common::DXBCommon,
-            error::{DXBBlockParseError, DxbHeaderParsingError},
         },
         protocol_structures::{
             block_header::{BlockHeader, BlockType},
@@ -32,6 +28,17 @@ pub struct ParsedDXBBlock {
     pub encrypted_header: EncryptedHeader,
     pub body: Vec<u8>,
 }
+
+impl ParsedDXBBlock {
+    pub(crate) fn sender(&self) -> &Endpoint {
+        &self.routing_header.sender
+    }
+
+    pub(crate) fn block_type(&self) -> BlockType {
+        self.block_header.flags_and_timestamp.block_type()
+    }
+}
+
 
 impl PartialEq for ParsedDXBBlock {
     fn eq(&self, other: &Self) -> bool {

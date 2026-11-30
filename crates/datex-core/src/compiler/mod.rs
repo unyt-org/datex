@@ -18,7 +18,6 @@ use crate::{
         CompileInput, DXBWithSharedValues,
     },
     global::{
-        dxb_block::DXBBlock,
         protocol_structures::{
             block_header::BlockHeader, encrypted_header::EncryptedHeader,
             routing_header::RoutingHeader,
@@ -44,6 +43,7 @@ use precompiler::{
     precompile_ast,
     precompiled_ast::{AstMetadata, RichAst, VariableMetadata},
 };
+use crate::global::dxb_block::dxb_builder::DXBBuilder;
 
 pub mod ast_node_to_instructions;
 pub mod compilation_result;
@@ -170,26 +170,6 @@ impl Variable {
     }
 }
 
-/// Compiles a DATEX script text into a single DXB block including routing and block headers.
-/// This function is used to create a block that can be sent over the network.
-pub fn compile_block(
-    datex_script: &str,
-    runtime: Runtime,
-) -> Result<Vec<u8>, SimpleOrDetailedCompilerError> {
-    let (body, _) =
-        compile_script(datex_script, CompileOptions::default(), runtime)?;
-
-    let routing_header = RoutingHeader::default();
-
-    let block_header = BlockHeader::default();
-    let encrypted_header = EncryptedHeader::default();
-
-    let block =
-        DXBBlock::new(routing_header, block_header, encrypted_header, body);
-
-    let bytes = block.to_bytes();
-    Ok(bytes)
-}
 
 /// Compiles a DATEX script text into a DXB body
 /// As there can be no potential shared values injected, and we plan to resolve a literal

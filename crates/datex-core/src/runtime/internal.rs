@@ -77,6 +77,8 @@ use datex_macros_internal::Datex;
 use futures_util::future::join_all;
 use indexmap::IndexMap;
 use log::{debug, error, info};
+use crate::global::dxb_block::dxb_builder::DXBBuilder;
+use crate::global::protocol_structures::block_header::BlockId;
 
 pub type RemoteExecutionResult = Result<Option<ValueContainer>, ExecutionError>;
 

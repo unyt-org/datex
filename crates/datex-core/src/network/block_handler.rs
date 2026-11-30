@@ -4,7 +4,6 @@ use crate::{
     },
     collections::HashMap,
     global::dxb_block::{
-        DXBBlock,
         global_block_id::GlobalBlockId,
         incoming_section::{
             IncomingBlockNumber, IncomingContextId, IncomingEndpointContextId,

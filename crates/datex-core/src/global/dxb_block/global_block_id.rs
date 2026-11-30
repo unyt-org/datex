@@ -1,7 +1,7 @@
 use crate::global::dxb_block::{
-    IncomingEndpointContextId,
     incoming_section::{IncomingBlockNumber, IncomingSectionIndex},
 };
+use crate::global::dxb_block::incoming_section::IncomingEndpointContextId;
 
 /// An identifier that defines a globally unique block
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
