@@ -609,7 +609,6 @@ pub mod tests {
     };
     use alloc::format;
     use core::{assert_matches, ops::DerefMut};
-    use log::*;
 
     /// Compiles a DATEX script and unwraps the result, panicking on error.
     fn compile_unwrap(script: &str) -> Vec<u8> {
@@ -632,25 +631,6 @@ pub mod tests {
         .expect("Failed to compile template")
         .dxb_with_shared_values
         .dxb
-    }
-
-    /// Compiles a DATEX script and logs the resulting instructions for debugging purposes.
-    fn compile_and_log(datex_script: &str) -> Vec<u8> {
-        let (result, _) = compile_script(
-            datex_script,
-            CompileOptions::default(),
-            Runtime::stub(),
-        )
-        .unwrap();
-        info!(
-            "{:?}",
-            result
-                .iter()
-                .map(|x| InstructionCode::try_from(*x).map(|x| x.to_string()))
-                .map(|x| x.unwrap_or_else(|_| "Unknown".to_string()))
-                .collect::<Vec<_>>()
-        );
-        result
     }
 
     /// Compiles a DATEX script and returns the compilation result, including the DXB and shared values.
@@ -727,7 +707,7 @@ pub mod tests {
         let lhs: u8 = 1;
         let rhs: u8 = 2;
         let datex_script = format!("{lhs}u8 * {rhs}u8"); // 1 * 2
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -743,7 +723,7 @@ pub mod tests {
         let lhs: u8 = 1;
         let rhs: u8 = 2;
         let datex_script = format!("{lhs}u8 * {rhs}u8;"); // 1 * 2
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -760,7 +740,7 @@ pub mod tests {
     #[test]
     fn shared_value() {
         let datex_script = "shared null";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::CreateShared, RegularInstruction::Null)
@@ -770,7 +750,7 @@ pub mod tests {
     #[test]
     fn shared_mut_value() {
         let datex_script = "shared mut null";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -784,7 +764,7 @@ pub mod tests {
     fn is_operator() {
         // TODO #151: compare refs
         let datex_script = "1u8 is 2u8".to_string();
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -797,7 +777,7 @@ pub mod tests {
         let datex_script =
             "const a = shared mut 42u8; const b = 'mut 69u8; a is b"
                 .to_string(); // a is b
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -824,7 +804,7 @@ pub mod tests {
         let lhs: u8 = 1;
         let rhs: u8 = 2;
         let datex_script = format!("{lhs}u8 == {rhs}u8"); // 1 == 2 -> structural equality
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -835,7 +815,7 @@ pub mod tests {
         );
 
         let datex_script = format!("{lhs}u8 === {rhs}u8"); // 1 === 2 -> equality
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -846,7 +826,7 @@ pub mod tests {
         );
 
         let datex_script = format!("{lhs}u8 != {rhs}u8"); // 1 != 2 -> not structural equality
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -857,7 +837,7 @@ pub mod tests {
         );
 
         let datex_script = format!("{lhs}u8 !== {rhs}u8"); // 1 !== 2 -> not equality
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -873,7 +853,7 @@ pub mod tests {
         let lhs: u8 = 1;
         let rhs: u8 = 2;
         let datex_script = format!("{lhs}u8 + {rhs}u8"); // 1 + 2
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -884,7 +864,7 @@ pub mod tests {
         );
 
         let datex_script = format!("{lhs}u8 + {rhs}u8;"); // 1 + 2;
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -906,7 +886,7 @@ pub mod tests {
         let d: u8 = 4;
 
         let datex_script = format!("{a}u8 + {b}u8 + {c}u8 + {d}u8"); // 1 + 2 + 3 + 4
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::Add.with_children(instructions!(
@@ -929,7 +909,7 @@ pub mod tests {
         let d: u8 = 4;
 
         let datex_script = format!("{a}u8 * {b}u8 + {c}u8 * {d}u8"); // 1 * 2 + 3 * 4
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::Add.with_children(instructions!(
@@ -951,7 +931,7 @@ pub mod tests {
         let b: u8 = 2;
         let c: u8 = 3;
         let datex_script = format!("{a}u8 + ({b}u8 + {c}u8)"); // 1 + (2 + 3)
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
 
         assert_instructions_equal!(
             &result,
@@ -971,7 +951,7 @@ pub mod tests {
         let b: u8 = 2;
         let c: u8 = 3;
         let datex_script = format!("{a}u8 + ({b}u8 - {c}u8)"); // 1 + (2 - 3)
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::Add.with_children(instructions!(
@@ -988,7 +968,7 @@ pub mod tests {
     fn integer_u8() {
         let val = 42;
         let datex_script = format!("{val}u8"); // 42
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(&result, (RegularInstruction::uint8(val),));
     }
 
@@ -997,7 +977,7 @@ pub mod tests {
         let start = 128i64;
         let end = 256i64;
         let datex_script = format!("{start}..{end}");
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
 
         assert_instructions_equal!(
             &result,
@@ -1016,7 +996,7 @@ pub mod tests {
     #[test]
     fn decimal() {
         let datex_script = "42.5";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
 
         assert_instructions_equal!(
             &result,
@@ -1026,7 +1006,7 @@ pub mod tests {
         );
 
         let datex_script = "42.5f32";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (Instruction::Regular(RegularInstruction::DecimalF32(
@@ -1035,7 +1015,7 @@ pub mod tests {
         );
 
         let datex_script = "42.5f64";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (Instruction::Regular(RegularInstruction::DecimalF64(
@@ -1049,7 +1029,7 @@ pub mod tests {
     fn short_text() {
         let val = "unyt";
         let datex_script = format!("\"{val}\"");
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::ShortText(ShortTextData(
@@ -1061,14 +1041,14 @@ pub mod tests {
     #[test]
     fn empty_list() {
         let datex_script = "[]";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(&result, (RegularInstruction::list(0),));
     }
 
     #[test]
     fn single_element_list() {
         let datex_script = "[42u8]";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::list(1)
@@ -1079,7 +1059,7 @@ pub mod tests {
     #[test]
     fn multi_element_list() {
         let datex_script = "[1u8, 2u8, 3u8]";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::list(3).with_children(instructions!(
@@ -1091,7 +1071,7 @@ pub mod tests {
 
         // trailing comma
         let datex_script = "[1u8, 2u8, 3u8,]";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::list(3).with_children(instructions!(
@@ -1105,7 +1085,7 @@ pub mod tests {
     #[test]
     fn list_with_expressions() {
         let datex_script = "[1u8 + 2u8, 3u8 * 4u8]";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::list(2).with_children(instructions!(
@@ -1124,7 +1104,7 @@ pub mod tests {
     #[test]
     fn nested_lists() {
         let datex_script = "[1u8, [2u8, 3u8], 4u8]";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::list(3).with_children(instructions!(
@@ -1141,7 +1121,7 @@ pub mod tests {
     #[test]
     fn map_with_text_key() {
         let datex_script = "{\"key\": 42u8}";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::ShortMap(ShortMapData {
@@ -1160,7 +1140,7 @@ pub mod tests {
     #[test]
     fn map_integer_key() {
         let datex_script = "{(10u8): 42u8}";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::ShortMap(ShortMapData {
@@ -1182,7 +1162,7 @@ pub mod tests {
     fn map_with_long_text_key() {
         let long_key = "a".repeat(300);
         let datex_script = format!("{{\"{long_key}\": 42u8}}");
-        let result = compile_and_log(&datex_script);
+        let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::ShortMap(ShortMapData {
@@ -1203,7 +1183,7 @@ pub mod tests {
     #[test]
     fn map_with_dynamic_key() {
         let datex_script = "{(1u8 + 2u8): 42u8}";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::map_short(1, false).with_children(
@@ -1227,7 +1207,7 @@ pub mod tests {
     #[test]
     fn map_with_multiple_keys() {
         let datex_script = "{key: 42u8, (4u8): 43u8, (1u8 + 2u8): 44u8}";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::map_short(3, false).with_children(
@@ -1263,7 +1243,7 @@ pub mod tests {
     #[test]
     fn empty_map() {
         let datex_script = "{}";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::map_short(0, true),)
@@ -1273,7 +1253,7 @@ pub mod tests {
     #[test]
     fn empty_tag() {
         let datex_script = "#Example";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::ClassifiedValue(ClassifiedValueData {
@@ -1290,7 +1270,7 @@ pub mod tests {
     #[test]
     fn tag_with_map() {
         let datex_script = "#Example {a: true}";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -1317,7 +1297,7 @@ pub mod tests {
     #[test]
     fn tag_with_single_value() {
         let datex_script = "#Example (\"test\")";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -1339,7 +1319,7 @@ pub mod tests {
     #[test]
     fn tag_with_null_value() {
         let datex_script = "#Example (null)";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -1359,7 +1339,7 @@ pub mod tests {
     #[test]
     fn allocate_variable() {
         let script = "const a = 42u8";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::PushToStack
@@ -1370,7 +1350,7 @@ pub mod tests {
     #[test]
     fn allocate_and_access_variable() {
         let script = "const a = 42u8; a + 1u8";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -1391,7 +1371,7 @@ pub mod tests {
     #[test]
     fn allocate_scoped_variables() {
         let script = "const a = 42u8; (const a = 43u8; a); a";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -1419,7 +1399,7 @@ pub mod tests {
     fn allocate_scoped_variables_with_parent_variables() {
         let script =
             "const a = 42u8; const b = 41u8; (const a = 43u8; a; b); a";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -1450,7 +1430,7 @@ pub mod tests {
     #[test]
     fn allocate_shared() {
         let script = "const a = shared 42u8";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::PushToStack.with_children(instructions!(
@@ -1464,7 +1444,7 @@ pub mod tests {
     #[test]
     fn read_shared() {
         let script = "const a = shared 42u8; a";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -2414,7 +2394,7 @@ pub mod tests {
     #[test]
     fn get_property_text() {
         let datex_script = r#""test".example"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::GetEntryText(ShortTextData(
@@ -2431,7 +2411,7 @@ pub mod tests {
     #[test]
     fn get_property_text_quoted() {
         let datex_script = r#""test"."example""#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::GetEntryText(ShortTextData(
@@ -2448,7 +2428,7 @@ pub mod tests {
     #[test]
     fn get_property_index() {
         let datex_script = r#""test".42"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::get_entry_index(42).with_children(
@@ -2462,7 +2442,7 @@ pub mod tests {
     #[test]
     fn get_property_dynamic() {
         let datex_script = r#""test".(1u8 + 2u8)"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -2484,7 +2464,7 @@ pub mod tests {
     #[test]
     fn set_property_text() {
         let datex_script = r#""test".example = 42u8"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::SetEntryText(ShortTextData(
@@ -2502,7 +2482,7 @@ pub mod tests {
     #[test]
     fn set_property_index() {
         let datex_script = r#""test".42 = 43u8"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::set_entry_index(42).with_children(
@@ -2519,7 +2499,7 @@ pub mod tests {
     #[test]
     fn set_property_dynamic() {
         let datex_script = r#""test".(1u8 + 2u8) = 43u8"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (
@@ -2577,7 +2557,7 @@ pub mod tests {
     #[test]
     fn apply_no_arguments() {
         let datex_script = r#""test"()"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::apply(0).with_children(instructions!(
@@ -2591,7 +2571,7 @@ pub mod tests {
     #[test]
     fn apply_one_argument() {
         let datex_script = r#""test" 42u8"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::apply(1).with_children(instructions!(
@@ -2606,7 +2586,7 @@ pub mod tests {
     #[test]
     fn apply_multiple_arguments() {
         let datex_script = r#""test"(1u8, 2u8, 3u8)"#;
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::apply(3).with_children(instructions!(
@@ -2623,7 +2603,7 @@ pub mod tests {
     #[test]
     fn clone_local_value() {
         let datex_script = "var x = 10u8; var y = clone x; x";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -2647,7 +2627,7 @@ pub mod tests {
     fn variable_shadowing() {
         let datex_script =
             "var x = 42u8; (var x = 43u8;); (var y = 43u8; y); x";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -2683,7 +2663,7 @@ pub mod tests {
     #[test]
     fn variable_shadowing_2() {
         let datex_script = "var x = 1u8; var y = (var x = 2u8; x); [x, y]";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -2715,7 +2695,7 @@ pub mod tests {
     #[test]
     fn interface_method_calls() {
         let datex_script = "var x = []; x->append(true);";
-        let result = compile_and_log(datex_script);
+        let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
@@ -2745,7 +2725,7 @@ pub mod tests {
                 else (
                     123u32
                 )";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
 
         assert_instructions_equal!(
             &result,
@@ -2764,7 +2744,7 @@ pub mod tests {
     #[test]
     fn conditional_with_variable() {
         let script = "const x = 10u8; if (true) (x) else (0u8)";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
 
         assert_instructions_equal!(
             &result,
@@ -2790,7 +2770,7 @@ pub mod tests {
     #[test]
     fn conditional_if_only() {
         let script = "if (true) (42u8)";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
 
         assert_instructions_equal!(
             &result,
@@ -2817,7 +2797,7 @@ pub mod tests {
                 else (
                     0u8
                 )";
-        let result = compile_and_log(script);
+        let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
             (
