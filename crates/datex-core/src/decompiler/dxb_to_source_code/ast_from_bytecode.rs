@@ -48,19 +48,16 @@ use crate::{
         regular_instruction::RegularInstruction,
         type_instruction::TypeInstruction,
     },
-    libs::core::{
-        core_lib_id::CoreLibIdIndex,
-        type_id::CoreLibVariantTypeId,
-    },
+    libs::core::{core_lib_id::CoreLibIdIndex, type_id::CoreLibVariantTypeId},
     prelude::*,
     shared_values::{
         PointerAddress, ReferenceMutability, SharedContainerMutability,
     },
+    types::type_definition_with_metadata::TypeMetadata,
     values::core_values::integer::typed_integer::IntegerTypeVariant,
 };
 use alloc::format;
 use core::cell::RefCell;
-use crate::types::type_definition_with_metadata::TypeMetadata;
 
 #[derive(Debug)]
 enum CollectedAstResult {

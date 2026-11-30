@@ -16,18 +16,20 @@ pub struct ModuleGeneratorContext<Code> {
     imports: IndexMap<String, Code>,
 }
 impl<Code> ModuleGeneratorContext<Code> {
-    pub fn new() -> Self {
-        Self {
-            imports: IndexMap::new(),
-        }
-    }
-
     pub fn add_import(&mut self, uuid: String, code: Code) {
         self.imports.insert(uuid, code);
     }
 
     pub fn imports(&self) -> &IndexMap<String, Code> {
         &self.imports
+    }
+}
+
+impl<Code> Default for ModuleGeneratorContext<Code> {
+    fn default() -> Self {
+        Self {
+            imports: IndexMap::default(),
+        }
     }
 }
 
@@ -77,7 +79,7 @@ pub trait CodeGenerator {
         name: &str,
         map: Map,
     ) {
-        let mut module_context = ModuleGeneratorContext::<Self::Code>::new();
+        let mut module_context = ModuleGeneratorContext::<Self::Code>::default();
         let mut module_items = Vec::<Self::Code>::new();
 
         for (key, value) in map.iter() {

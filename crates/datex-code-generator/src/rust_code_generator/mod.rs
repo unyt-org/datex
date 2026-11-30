@@ -37,7 +37,7 @@ impl CodeGenerator for RustCodeGenerator {
 
     fn fold_callable(
         &mut self,
-        module_context: &mut ModuleGeneratorContext<Self::Code>,
+        _module_context: &mut ModuleGeneratorContext<Self::Code>,
         name: &str,
         callable: SharedRef<Callable>,
     ) -> Self::Code {
@@ -127,7 +127,7 @@ impl CodeGenerator for RustCodeGenerator {
                     CoreLibBaseTypeId::Boolean => quote! { bool },
                     _ => todo!(),
                 },
-                CoreLibTypeId::Variant(variant_id) => {
+                CoreLibTypeId::Variant(_variant_id) => {
                     todo!()
                 }
             },

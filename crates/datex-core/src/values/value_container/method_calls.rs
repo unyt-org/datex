@@ -2,11 +2,15 @@ use crate::{
     core_compiler::instruction_input::InstructionInput,
     instruction::regular_instruction::RegularInstruction,
     prelude::*,
-    runtime::{Runtime, execution::ExecutionError},
+    runtime::{
+        Runtime,
+        execution::{ExecutionError, InvalidProgramError},
+    },
     shared_values::collapsed_container_value::CollapsedContainerValue,
     traits::{
         apply::{Apply, ApplyArgument},
         classification::Classification,
+        convert_value_container::ConvertValueContainer,
     },
     types::{
         entities::entity_impls::EntityImplMethod, entity_type::EntityType,
@@ -20,8 +24,6 @@ use core::{
     ops::{Deref, DerefMut},
 };
 use log::info;
-use crate::runtime::execution::InvalidProgramError;
-use crate::traits::convert_value_container::ConvertValueContainer;
 
 // TODO: move somewhere else, this is an impl of ApplyArgument
 impl ApplyArgument {
@@ -64,7 +66,9 @@ impl ApplyArgument {
         let val = self.value.collapsed_value();
         let entity_type = Self::try_get_entity_type(val, runtime);
         let method = match &entity_type {
-            Ok(entity_type) => Self::try_get_method_data(entity_type, method_name),
+            Ok(entity_type) => {
+                Self::try_get_method_data(entity_type, method_name)
+            }
             Err(_) => Err(ExecutionError::ExpectedEntityValue),
         };
 
@@ -81,7 +85,9 @@ impl ApplyArgument {
                     .is_local_or_equals_endpoint(runtime.endpoint());
                 if is_owned {
                     // fallback to builtin methods if not found in entity type
-                    return self.call_builtin_method(method_name, runtime).await;
+                    return self
+                        .call_builtin_method(method_name, runtime)
+                        .await;
                 }
 
                 // FIXME: only temp test, method should always be declared in the type
@@ -147,14 +153,16 @@ impl ApplyArgument {
         self,
         name: &str,
         runtime: &Runtime,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError>
+    {
         match name {
             // The entries method returns all endpoint properties of an endpoint value as a map.
             // TODO: implement generally for all values, currently only implemented for endpoints
             "entries" => {
                 // get local endpoint entries
                 if let Ok(endpoint) = self.value.try_into_value::<Endpoint>() {
-                    if endpoint.is_local_or_equals_endpoint(runtime.endpoint()) {
+                    if endpoint.is_local_or_equals_endpoint(runtime.endpoint())
+                    {
                         let entries = runtime.endpoint_properties().clone();
                         Ok((Some(entries.to_value_container()), vec![]))
                     } else {
@@ -165,25 +173,27 @@ impl ApplyArgument {
                                 vec![
                                     RegularInstruction::call_method(
                                         "entries".to_string(), // FIXME: don't use method name here
-                                        0
+                                        0,
                                     )
-                                        .into(),
-                                    InstructionInput::ValueContainer(Endpoint::LOCAL.to_value_container()),
+                                    .into(),
+                                    InstructionInput::ValueContainer(
+                                        Endpoint::LOCAL.to_value_container(),
+                                    ),
                                 ],
                                 false,
                             )
                             .await?;
                         Ok((res, vec![]))
                     }
-                }
-                else {
-                    Err(ExecutionError::InvalidProgram(Box::new(InvalidProgramError::InvalidType)))
+                } else {
+                    Err(ExecutionError::InvalidProgram(Box::new(
+                        InvalidProgramError::InvalidType,
+                    )))
                 }
             }
             _ => Err(ExecutionError::MethodNotFound(name.to_string())),
         }
     }
-
 
     async fn try_call_method_on_owner(
         owner_endpoint: Endpoint,
