@@ -1,8 +1,6 @@
 use crate::{
     global::{
         dxb_block::{
-            GlobalBlockId,
-            error::{DXBBlockParseError, DxbHeaderParsingError},
             incoming_section::IncomingEndpointContextId,
         },
         protocol_structures::{
@@ -11,7 +9,7 @@ use crate::{
     },
     values::core_values::endpoint::Endpoint,
 };
-
+use crate::global::dxb_block::global_block_id::GlobalBlockId;
 use crate::prelude::*;
 
 pub trait DXBCommon {

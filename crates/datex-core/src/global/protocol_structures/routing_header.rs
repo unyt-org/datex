@@ -322,7 +322,7 @@ impl Receivers {
     pub fn new_single(endpoint: Endpoint) -> Self {
         Receivers::Endpoints(vec![endpoint])
     }
-    
+
     pub fn endpoints(&self) -> Vec<Endpoint> {
         match self {
             Receivers::Endpoints(endpoints) => endpoints.clone(),
@@ -335,6 +335,15 @@ impl Receivers {
             }
             _ => Vec::new(),
         }
+    }
+
+    /// Returns true if this is a fixed number of receivers
+    /// without wildcard instances, and no @@any receiver.
+    pub fn has_exact_receiver_count(&self) -> bool {
+        !self
+            .endpoints()
+            .iter()
+            .any(|e| e.instance_is_broadcast() || e.is_any())
     }
 }
 
@@ -484,6 +493,17 @@ impl RoutingHeader {
             Receivers::PointerId(_) => unimplemented!(),
             _ => Vec::new(),
         }
+    }
+
+    pub fn get_receiver_key(&self, endpoint: &Endpoint) -> Option<WrappedSymmetricKey> {
+        if let Some(endpoints_with_keys) = &self.receivers_endpoints_with_keys {
+            for (ep, key) in &endpoints_with_keys.endpoints_with_keys {
+                if ep == endpoint {
+                    return Some(key.clone());
+                }
+            }
+        }
+        None
     }
 }
 

@@ -30,18 +30,47 @@ use datex_facades::crypto::Crypto;
 
 use crate::crypto::CryptoImpl;
 use crate::global::dxb_block::dxb_builder::SIGNATURE_SIZE;
-use crate::global::dxb_block::unaddressed_dxb_block::{SIZE_BYTES, SIZE_BYTE_POSITION};
+use crate::global::dxb_block::unaddressed_dxb_block::{UnaddressedDXBBlock, SIZE_BYTES, SIZE_BYTE_POSITION, UnaddressedRoutingHeader};
+use crate::global::protocol_structures::serializable::Serializable;
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct RawDXBBlock {
     pub routing_header: RoutingHeader,
     pub block_header: BlockHeader,
 
+    pub signature: Option<Vec<u8>>,
+
     #[serde(skip)]
     pub raw_bytes: Vec<u8>,
 }
 
 impl RawDXBBlock {
+    pub fn to_unaddressed_block(self) -> UnaddressedDXBBlock {
+        // create a new UnaddressedRoutingHeader from the routing header, without the receivers list
+        let routing_header = UnaddressedRoutingHeader {
+            distance: self.routing_header.distance,
+            ttl: self.routing_header.ttl,
+            sender: self.routing_header.sender,
+            flags: self.routing_header.flags,
+        };
+
+        // restore the full bytes of the block (signature + block header + raw bytes)
+        let mut remaining_bytes = if let Some(mut signature) = self.signature {
+            signature.extend(self.block_header.to_bytes());
+            signature
+        } else {
+            self.block_header.to_bytes()
+        };
+        remaining_bytes.extend(self.raw_bytes);
+
+        UnaddressedDXBBlock::new(routing_header, remaining_bytes)
+    }
+
+    pub fn to_unaddressed_block_and_receivers(self) -> (UnaddressedDXBBlock, Receivers) {
+        let receivers = self.routing_header.receivers();
+        (self.to_unaddressed_block(), receivers)
+    }
+
     pub(crate) fn extract_dxb_block_length(
         dxb: &[u8],
     ) -> Result<u16, DxbHeaderParsingError> {
@@ -193,11 +222,7 @@ impl RawDXBBlock {
 
         Ok(block)
     }
-}
 
-
-
-impl RawDXBBlock {
     pub(crate) fn from_bytes(bytes: &[u8]) -> Result<RawDXBBlock, DXBBlockParseError> {
         let mut reader = Cursor::new(bytes);
         let routing_header = RoutingHeader::read(&mut reader)?;
@@ -210,9 +235,13 @@ impl RawDXBBlock {
         let mut raw_bytes = Vec::with_capacity(bytes.len() - reader.position() as usize);
 
         // skip signature bytes if present
-        if is_signed {
-            reader.set_position(reader.position() + (SIGNATURE_SIZE as u64));
-        }
+        let signature = if is_signed {
+            let mut sig = vec![0u8; SIGNATURE_SIZE];
+            reader.read_exact(&mut sig).map_err(|e| e.to_string())?;
+            Some(sig)
+        } else {
+            None
+        };
 
         let block_header = BlockHeader::read(&mut reader)?;
 
@@ -221,6 +250,7 @@ impl RawDXBBlock {
         let block = RawDXBBlock {
             routing_header,
             block_header,
+            signature,
             raw_bytes,
         };
 
