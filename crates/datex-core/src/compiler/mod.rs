@@ -1699,37 +1699,28 @@ pub mod tests {
         );
     }
 
-    // TODO
     #[test]
     fn remote_execution_expression() {
         let script = "42u8 :: 1u8 + 2u8";
         let res = compile_unwrap(script);
-        assert_eq!(
-            res,
-            vec![
-                InstructionCode::REMOTE_EXECUTION.into(),
-                // --- start of block
-                // block size (5 bytes)
-                5,
-                0,
-                0,
-                0,
-                // injected slots (0)
-                0,
-                0,
-                0,
-                0,
-                // expression: 1 + 2
-                InstructionCode::ADD.into(),
-                InstructionCode::UINT_8.into(),
-                1,
-                InstructionCode::UINT_8.into(),
-                2,
-                // --- end of block
-                // caller (literal value 42 for test)
-                InstructionCode::UINT_8.into(),
-                42,
-            ]
+        assert_instructions_equal!(
+            &res,
+            (
+                RegularInstruction::_RemoteExecutionDebugTree(
+                    InstructionBlockDataDebugTree {
+                        length: 5,
+                        injected_variable_count: 0,
+                        injected_values: vec![],
+                        body: RegularInstruction::Add
+                            .with_children(instructions!(
+                                RegularInstruction::uint8(1),
+                                RegularInstruction::uint8(2),
+                            ))
+                            .into(),
+                    }
+                ),
+                RegularInstruction::uint8(42),
+            )
         );
     }
 
@@ -2000,75 +1991,50 @@ pub mod tests {
         );
     }
 
-    // TODO
     #[test]
     fn remote_execution_nested() {
         let script = "const x = 42u8; (1u8 :: (2u8 :: x))";
         let res = compile_unwrap(script);
 
-        assert_eq!(
-            res,
-            vec![
-                InstructionCode::SHORT_STATEMENTS.into(),
-                2,
-                0, // not terminated
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                42,
-                InstructionCode::REMOTE_EXECUTION.into(),
-                // --- start of block 1
-                // block size (20 bytes)
-                21,
-                0,
-                0,
-                0,
-                // injected slots (1)
-                1,
-                0,
-                0,
-                0,
-                // slot 0
-                0,
-                0,
-                0,
-                0,
-                // FIXME
-                InjectedValueType::Shared(SharedInjectedValueType::Move).into(),
-                // nested remote execution
-                InstructionCode::REMOTE_EXECUTION.into(),
-                // --- start of block 2
-                // block size (5 bytes)
-                5,
-                0,
-                0,
-                0,
-                // injected slots (1)
-                1,
-                0,
-                0,
-                0,
-                // slot 0
-                0,
-                0,
-                0,
-                0,
-                // FIXME
-                InjectedValueType::Shared(SharedInjectedValueType::Move).into(),
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                // slot index as u32
-                0,
-                0,
-                0,
-                0,
-                // --- end of block 2
-                // caller (literal value 2 for test)
-                InstructionCode::UINT_8.into(),
-                2,
-                // -- end of block 1
-                // caller (literal value 1 for test)
-                InstructionCode::UINT_8.into(),
-                1,
-            ]
+        assert_instructions_equal!(
+            &res,
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
+                    RegularInstruction::PushToStack.with_children(instructions!(
+                        RegularInstruction::uint8(42),
+                    )),
+                    RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
+                        length: 21,
+                        injected_variable_count: 1,
+                        injected_values: vec![InjectedValueDeclaration {
+                            index: StackIndex(0),
+                            ty: InjectedValueType::Shared(SharedInjectedValueType::Move),
+                        }],
+                        body: instructions_with_span!(
+                            Instruction::Regular(
+                                RegularInstruction::_RemoteExecutionDebugFlat(
+                                    InstructionBlockDataDebugFlat {
+                                        length: 5,
+                                        injected_variable_count: 1,
+                                        injected_values: vec![InjectedValueDeclaration {
+                                            index: StackIndex(0),
+                                            ty: InjectedValueType::Shared(
+                                                SharedInjectedValueType::Move,
+                                            ),
+                                        }],
+                                        body: instructions_with_span!(Instruction::Regular(
+                                            RegularInstruction::take_stack_value(StackIndex(0)),
+                                        )),
+                                    },
+                                ),
+                            ),
+                            Instruction::Regular(RegularInstruction::uint8(2)),
+                        ),
+                    }),
+                    RegularInstruction::uint8(1),
+                ),
+            ),)
         );
     }
 
@@ -2077,82 +2043,56 @@ pub mod tests {
         let script = "const x = 42u8; const y = 43u8; (1u8 :: (y :: x))";
         let res = compile_unwrap(script);
 
-        assert_eq!(
-            res,
-            vec![
-                InstructionCode::SHORT_STATEMENTS.into(),
-                3,
-                0, // not terminated
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                42,
-                InstructionCode::PUSH_TO_STACK.into(),
-                InstructionCode::UINT_8.into(),
-                43,
-                InstructionCode::REMOTE_EXECUTION.into(),
-                // --- start of block 1
-                // block size (24 bytes)
-                24,
-                0,
-                0,
-                0,
-                // injected slots (2)
-                2,
-                0,
-                0,
-                0,
-                // slot 1
-                0,
-                0,
-                0,
-                0,
-                // FIXME
-                InjectedValueType::Shared(SharedInjectedValueType::Move).into(),
-                // slot 0
-                1,
-                0,
-                0,
-                0,
-                // FIXME
-                InjectedValueType::Shared(SharedInjectedValueType::Move).into(),
-                // nested remote execution
-                InstructionCode::REMOTE_EXECUTION.into(),
-                // --- start of block 2
-                // block size (5 bytes)
-                5,
-                0,
-                0,
-                0,
-                // injected slots (1)
-                1,
-                0,
-                0,
-                0,
-                // slot 0
-                0,
-                0,
-                0,
-                0,
-                // FIXME
-                InjectedValueType::Shared(SharedInjectedValueType::Move).into(),
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                // slot index as u32
-                0,
-                0,
-                0,
-                0,
-                // --- end of block 2
-                // caller (literal value 2 for test)
-                InstructionCode::TAKE_STACK_VALUE.into(),
-                1,
-                0,
-                0,
-                0,
-                // --- end of block 1
-                // caller (literal value 1 for test)
-                InstructionCode::UINT_8.into(),
-                1,
-            ]
+        assert_instructions_equal!(
+            &res,
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
+                    RegularInstruction::PushToStack.with_children(instructions!(
+                        RegularInstruction::uint8(42),
+                    )),
+                    RegularInstruction::PushToStack.with_children(instructions!(
+                        RegularInstruction::uint8(43),
+                    )),
+                    RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
+                        length: 24,
+                        injected_variable_count: 2,
+                        injected_values: vec![
+                            InjectedValueDeclaration {
+                                index: StackIndex(0),
+                                ty: InjectedValueType::Shared(SharedInjectedValueType::Move),
+                            },
+                            InjectedValueDeclaration {
+                                index: StackIndex(1),
+                                ty: InjectedValueType::Shared(SharedInjectedValueType::Move),
+                            },
+                        ],
+                        body: instructions_with_span!(
+                            Instruction::Regular(
+                                RegularInstruction::_RemoteExecutionDebugFlat(
+                                    InstructionBlockDataDebugFlat {
+                                        length: 5,
+                                        injected_variable_count: 1,
+                                        injected_values: vec![InjectedValueDeclaration {
+                                            index: StackIndex(0),
+                                            ty: InjectedValueType::Shared(
+                                                SharedInjectedValueType::Move,
+                                            ),
+                                        }],
+                                        body: instructions_with_span!(Instruction::Regular(
+                                            RegularInstruction::take_stack_value(StackIndex(0)),
+                                        )),
+                                    },
+                                ),
+                            ),
+                            Instruction::Regular(
+                                RegularInstruction::take_stack_value(StackIndex(1)),
+                            ),
+                        ),
+                    }),
+                    RegularInstruction::uint8(1),
+                ),
+            ),)
         );
     }
 
@@ -2878,7 +2818,6 @@ pub mod tests {
                     0u8
                 )";
         let result = compile_and_log(script);
-
         assert_instructions_equal!(
             &result,
             (
