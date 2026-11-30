@@ -79,7 +79,8 @@ pub trait CodeGenerator {
         name: &str,
         map: Map,
     ) {
-        let mut module_context = ModuleGeneratorContext::<Self::Code>::default();
+        let mut module_context =
+            ModuleGeneratorContext::<Self::Code>::default();
         let mut module_items = Vec::<Self::Code>::new();
 
         for (key, value) in map.iter() {
