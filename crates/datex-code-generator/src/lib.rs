@@ -6,11 +6,11 @@ use datex_core::values::core_values::endpoint::Endpoint;
 
 pub trait CodeGenerator {
     /// Folds a static map definition, a.k.a. "module"
-    fn fold_static_map(map: MapTypeDefinition) {
+    fn fold_static_map(_map: MapTypeDefinition) {
 
     }
 
-    fn fold_callable(callable: CallableDeclaration, access_path: Vec<String>) {
+    fn fold_callable(_callable: CallableDeclaration, _access_path: Vec<String>) {
 
     }
 }
@@ -28,15 +28,15 @@ pub enum CodeGenError {
 
 
 pub fn generate_glue_code_for_endpoint(
-    endpoint: Endpoint, 
-    generator: &mut impl CodeGenerator
+    _endpoint: Endpoint, 
+    _generator: &mut impl CodeGenerator
 ) -> Result<Vec<SourceFile>, CodeGenError> {
     todo!("get type definition for endpoint and generate glue code")
 }
 
 pub fn generate_glue_code_for_module(
-    map: MapTypeDefinition, 
-    generator: &mut impl CodeGenerator
+    _map: MapTypeDefinition, 
+    _generator: &mut impl CodeGenerator
 ) -> Result<Vec<SourceFile>, CodeGenError> {
     todo!()
 }
