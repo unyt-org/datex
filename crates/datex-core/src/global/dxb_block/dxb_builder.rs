@@ -1,11 +1,9 @@
 use datex_facades::{
     crypto::Crypto,
-    error::{BackendError, RandomBytesError, X25519DeriveError},
+    error::{BackendError, RandomBytesError},
 };
 
-use super::{
-    DXB, dxb_parsed::ParsedDXBBlock, dxb_raw::RawDXBBlock, dxb_trait::DxB,
-};
+use super::{DXB, dxb_parsed::ParsedDXBBlock, dxb_raw::RawDXBBlock};
 
 use crate::global::protocol_structures::{
     block_header::BlockHeader,
@@ -278,10 +276,10 @@ impl DXBBuilderTrait for DXBBuilder {
                             body: body.clone(),
                         });
                     } else {
-                        return Err(BlockBuilderError::MissingBody);
+                        Err(BlockBuilderError::MissingBody)
                     }
                 }
-            };
+            }
         })
     }
 

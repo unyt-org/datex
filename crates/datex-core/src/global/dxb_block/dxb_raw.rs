@@ -2,7 +2,6 @@ use crate::{
     global::{
         dxb_block::{
             DXB, SIZE_BYTE_POSITION, SIZE_BYTES,
-            dxb_builder::DXBBuilder,
             dxb_id::BlockId,
             dxb_parsed::ParsedDXBBlock,
             dxb_trait::DxB,
@@ -140,12 +139,9 @@ impl RawDXBBlock {
                         .await
                         .map_err(|_| DXBBlockParseError::IllegalState)?;
 
-                    let decrypted_body = CryptoImpl::aes_ctr_decrypt(
-                        &data_key, &[0u8; 16], &body,
-                    )
-                    .await
-                    .map_err(|_| DXBBlockParseError::IllegalState)?;
-                    decrypted_body
+                    CryptoImpl::aes_ctr_decrypt(&data_key, &[0u8; 16], &body)
+                        .await
+                        .map_err(|_| DXBBlockParseError::IllegalState)?
                 }
             };
 
