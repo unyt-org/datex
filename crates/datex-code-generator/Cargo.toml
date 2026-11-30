@@ -30,4 +30,5 @@ prettyplease = { version = "0.2", optional = true }
 
 
 [features]
+default = ["rust_codegen"]
 rust_codegen = ["dep:quote", "dep:proc-macro2", "dep:syn", "dep:prettyplease"]
