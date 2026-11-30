@@ -349,7 +349,10 @@ mod tests {
         global::protocol_structures::serializable::Serializable,
     };
 
-    use crate::runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner};
+    use crate::{
+        global::dxb_block::dxb_trait::DxB,
+        runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner},
+    };
 
     async fn get_runner() -> RuntimeRunner {
         RuntimeRunner::new(
