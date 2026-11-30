@@ -232,7 +232,7 @@ impl DXBBuilderTrait for DXBBuilder {
                         .await
                         .map_err(|_| BlockBuilderError::Placeholder)?;
 
-                        return Ok(ParsedDXBBlock {
+                        Ok(ParsedDXBBlock {
                             routing_header: self.routing_header.clone(),
                             block_header: self.block_header.clone(),
                             keys: Some(wrapped_key.to_vec()),
@@ -242,9 +242,9 @@ impl DXBBuilderTrait for DXBBuilder {
                                 .clone(),
                             signature: Some(signature.to_vec()),
                             body: encrypted_body,
-                        });
+                        })
                     } else {
-                        return Err(BlockBuilderError::MissingBody);
+                        Err(BlockBuilderError::MissingBody)
                     }
                 }
                 // if encryption is not set, assume signature was created in prior build step.
@@ -264,7 +264,7 @@ impl DXBBuilderTrait for DXBBuilder {
                         };
 
                     if let Some(body) = self.body {
-                        return Ok(ParsedDXBBlock {
+                        Ok(ParsedDXBBlock {
                             routing_header: self.routing_header.clone(),
                             block_header: self.block_header.clone(),
                             keys: None,
@@ -274,7 +274,7 @@ impl DXBBuilderTrait for DXBBuilder {
                                 .clone(),
                             signature,
                             body: body.clone(),
-                        });
+                        })
                     } else {
                         Err(BlockBuilderError::MissingBody)
                     }
