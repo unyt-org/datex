@@ -50,7 +50,7 @@ use crate::{
     },
     libs::core::{
         core_lib_id::CoreLibIdIndex,
-        type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId},
+        type_id::CoreLibVariantTypeId,
     },
     prelude::*,
     shared_values::{
@@ -60,12 +60,7 @@ use crate::{
 };
 use alloc::format;
 use core::cell::RefCell;
-use crate::runtime::execution::ExecutionError;
-use crate::shared_values::SharedContainerOwnership;
-use crate::types::entity_type::EntityType;
-use crate::types::r#type::Type;
-use crate::types::type_definition_with_metadata::{TypeDefinitionWithMetadata, TypeMetadata};
-use crate::values::value_container::ValueContainer;
+use crate::types::type_definition_with_metadata::TypeMetadata;
 
 #[derive(Debug)]
 enum CollectedAstResult {
@@ -1157,8 +1152,8 @@ pub fn ast_from_bytecode(
                                     let definition = collected_results.pop_type_definition();
                                     match metadata {
                                         TypeMetadata::Shared {
-                                            mutability,
-                                            ownership,
+                                            mutability: _,
+                                            ownership: _,
                                         } => {
                                             // TODO: mut prefix etc
                                             TypeExpressionData::Shared(Box::new(definition))
