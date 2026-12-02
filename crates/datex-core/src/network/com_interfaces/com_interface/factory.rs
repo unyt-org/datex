@@ -1,7 +1,6 @@
 pub use crate::network::com_hub::managers::com_interface_manager::ComInterfaceAsyncFactoryResult;
 use crate::{
     channel::mpsc::{UnboundedReceiver, create_unbounded_channel},
-    global::dxb_block::DXBBlock,
     network::{
         com_hub::errors::ComInterfaceCreateError,
         com_interfaces::com_interface::{

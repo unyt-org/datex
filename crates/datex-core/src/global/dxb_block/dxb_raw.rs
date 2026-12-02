@@ -30,10 +30,11 @@ use datex_facades::crypto::Crypto;
 
 use crate::crypto::CryptoImpl;
 use crate::global::dxb_block::dxb_builder::SIGNATURE_SIZE;
+use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, OwnPublicSignatureKey, PeerPublicSignatureKey};
 use crate::global::dxb_block::unaddressed_dxb_block::{UnaddressedDXBBlock, SIZE_BYTES, SIZE_BYTE_POSITION, UnaddressedRoutingHeader};
 use crate::global::protocol_structures::serializable::Serializable;
 
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
 pub struct RawDXBBlock {
     pub routing_header: RoutingHeader,
     pub block_header: BlockHeader,
@@ -42,6 +43,10 @@ pub struct RawDXBBlock {
 
     #[serde(skip)]
     pub raw_bytes: Vec<u8>,
+}
+
+fn has_dxb_magic_number(dxb: &[u8]) -> bool {
+    dxb.len() >= 2 && dxb[0] == 0x01 && dxb[1] == 0x64
 }
 
 impl RawDXBBlock {
@@ -79,7 +84,7 @@ impl RawDXBBlock {
         }
 
         // make sure magic number is correct
-        if !RawDXBBlock::has_dxb_magic_number(dxb) {
+        if !has_dxb_magic_number(dxb) {
             return Err(DxbHeaderParsingError::InvalidMagicNumber);
         }
 
@@ -92,8 +97,8 @@ impl RawDXBBlock {
     pub async fn decrypt_and_validate(
         self,
         receiver_endpoint: &Endpoint,
-        pub_key: [u8; 32],
-        own_pri_cry_key: [u8; 32],
+        peer_pub_sig_key: PeerPublicSignatureKey,
+        own_pri_enc_key: OwnPrivateEncryptionKey,
     ) -> Result<ParsedDXBBlock, DXBBlockParseError>
     {
         let mut reader = Cursor::new(self.raw_bytes);
@@ -141,7 +146,7 @@ impl RawDXBBlock {
 
         let valid = match signature.clone() {
             Some(sig) => CryptoImpl::ver_ed25519(
-                pub_key.as_slice(),
+                peer_pub_sig_key.as_slice(),
                 &sig,
                 hashed.as_slice(),
             )
@@ -185,7 +190,7 @@ impl RawDXBBlock {
                         let wrapped_key = wrapped_key.wrapped_key;
 
                         let shared_sec = CryptoImpl::derive_x25519(
-                            &own_pri_cry_key,
+                            &own_pri_enc_key,
                             &eph_pub_key,
                         )
                             .await
@@ -223,7 +228,7 @@ impl RawDXBBlock {
         Ok(block)
     }
 
-    pub(crate) fn from_bytes(bytes: &[u8]) -> Result<RawDXBBlock, DXBBlockParseError> {
+    pub fn from_bytes(bytes: &[u8]) -> Result<RawDXBBlock, DXBBlockParseError> {
         let mut reader = Cursor::new(bytes);
         let routing_header = RoutingHeader::read(&mut reader)?;
 
@@ -256,75 +261,53 @@ impl RawDXBBlock {
 
         Ok(block)
     }
-}
 
-impl DXBCommon for RawDXBBlock {
-    fn adjust_block_length(mut bytes: Vec<u8>) -> Vec<u8> {
-        let size = bytes.len() as u32;
-        write_u16(&mut bytes, &mut SIZE_BYTE_POSITION.clone(), size as u16);
+    /// Converts the [RawDXBBlock] back into its original DXB representation, including the routing header, signature (if present), block header, and raw bytes.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend(self.routing_header.to_bytes());
+        if let Some(signature) = &self.signature {
+            bytes.extend(signature);
+        }
+        bytes.extend(self.block_header.to_bytes());
+        bytes.extend(&self.raw_bytes);
         bytes
     }
 
-
-    /// Update the receivers list in the routing header.
-    fn set_receivers<T>(&mut self, endpoints: T)
-    where
-        T: Into<Receivers>,
-    {
-        self.routing_header.set_receivers(endpoints.into());
-    }
-
-    fn set_bounce_back(&mut self, bounce_back: bool) {
+    pub fn set_bounce_back(&mut self, bounce_back: bool) {
         self.routing_header.flags.set_is_bounce_back(bounce_back);
     }
 
-    fn is_bounce_back(&self) -> bool {
+    pub fn is_bounce_back(&self) -> bool {
         self.routing_header.flags.is_bounce_back()
     }
 
-    fn sender(&self) -> &Endpoint {
+    pub fn sender(&self) -> &Endpoint {
         &self.routing_header.sender
     }
 
-    fn block_type(&self) -> BlockType {
+    pub fn block_type(&self) -> BlockType {
         self.block_header.flags_and_timestamp.block_type()
     }
 
-    fn get_endpoint_context_id(&self) -> IncomingEndpointContextId {
-        IncomingEndpointContextId {
-            sender: self.routing_header.sender.clone(),
-            context_id: self.block_header.block_id.context_id,
-        }
+    pub fn endpoint_context_id(&self) -> IncomingEndpointContextId {
+        IncomingEndpointContextId::from_headers(&self.routing_header, &self.block_header)
     }
 
-    fn get_block_id(&self) -> GlobalBlockId {
-        GlobalBlockId {
-            endpoint_context_id: self.get_endpoint_context_id(),
-            timestamp: self
-                .block_header
-                .flags_and_timestamp
-                .creation_timestamp(),
-            current_section_index: self.block_header.block_id.section_index,
-            current_block_number: self.block_header.block_id.block_number,
-        }
-    }
-
-    /// Returns true if the block has a fixed number of receivers
-    /// without wildcard instances, and no @@any receiver.
-    fn has_exact_receiver_count(&self) -> bool {
-        !self
-            .routing_header
-            .receiver_endpoints()
-            .iter()
-            .any(|e| e.instance_is_broadcast() || e.is_any())
+    pub fn block_id(&self) -> GlobalBlockId {
+        GlobalBlockId::from_headers(
+            &self.routing_header,
+            &self.block_header,
+        )
     }
 }
+
 
 impl Display for RawDXBBlock {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         let block_type = self.block_header.flags_and_timestamp.block_type();
         let sender = &self.routing_header.sender;
-        let receivers = self.receivers();
+        let receivers = self.routing_header.receivers();
         core::write!(f, "[{block_type}] {sender} -> {receivers}")?;
 
         Ok(())

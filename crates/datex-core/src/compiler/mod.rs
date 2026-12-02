@@ -43,7 +43,7 @@ use precompiler::{
     precompile_ast,
     precompiled_ast::{AstMetadata, RichAst, VariableMetadata},
 };
-use crate::global::dxb_block::dxb_builder::DXBBuilder;
+use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 
 pub mod ast_node_to_instructions;
 pub mod compilation_result;

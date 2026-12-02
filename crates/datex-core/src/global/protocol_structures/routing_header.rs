@@ -4,8 +4,11 @@ use crate::values::core_values::endpoint::Endpoint;
 use crate::{prelude::*, shared_values::RemotePointerAddress};
 use binrw::{BinRead, BinWrite};
 use core::fmt::Display;
+use futures_util::future::join_all;
 use itertools::Itertools;
 use modular_bitfield::prelude::*;
+use crate::crypto::CryptoImpl;
+use crate::global::dxb_block::keys::{PeerPublicEncryptionKey, SymmetricEncryptionKey};
 
 // 2 bit
 #[derive(
@@ -43,7 +46,7 @@ pub enum EncryptionType {
 
 // 2 bit + 1 bit + 2 bit + 1 bit + 1 bit + 1 bit = 1 byte
 #[bitfield]
-#[derive(BinWrite, BinRead, Clone, Copy, Debug, PartialEq)]
+#[derive(BinWrite, BinRead, Clone, Copy, Debug, PartialEq, Eq)]
 #[bw(map = |&x| Self::into_bytes(x))]
 #[br(map = Self::from_bytes)]
 pub struct RoutingHeaderFlags {
@@ -143,6 +146,7 @@ pub enum ReceiverType {
     BinWrite,
     BinRead,
     PartialEq,
+    Eq,
 )]
 pub struct ReceiverEndpoints {
     #[serde(rename = "number_of_receivers")]
@@ -170,6 +174,7 @@ impl ReceiverEndpoints {
     BinWrite,
     BinRead,
     PartialEq,
+    Eq,
 )]
 pub struct ReceiverEndpointsWithKeys {
     #[serde(rename = "number_of_receivers")]
@@ -187,6 +192,7 @@ pub struct ReceiverEndpointsWithKeys {
     BinWrite,
     BinRead,
     PartialEq,
+    Eq,
 )]
 pub struct WrappedSymmetricKey {
     #[serde(with = "serde_big_array::BigArray")]
@@ -228,6 +234,7 @@ impl ReceiverEndpointsWithKeys {
     BinWrite,
     BinRead,
     PartialEq,
+    Eq,
 )]
 #[brw(little, magic = b"\x01\x64")]
 pub struct RoutingHeader {
@@ -319,8 +326,31 @@ impl Display for Receivers {
 }
 
 impl Receivers {
+    pub fn new_endpoints(endpoints: Vec<Endpoint>) -> Self {
+        if endpoints.is_empty() {
+            Receivers::None
+        } else {
+            Receivers::Endpoints(endpoints)
+        }
+    }
+
     pub fn new_single(endpoint: Endpoint) -> Self {
         Receivers::Endpoints(vec![endpoint])
+    }
+
+    /// Creates a new Receivers instance with derived symmetric keys for each endpoint.
+    pub async fn new_endpoints_with_derived_keys(
+        endpoints: &[(Endpoint, PeerPublicEncryptionKey)],
+        symmetric_key: SymmetricEncryptionKey,
+    ) -> Self {
+        let key = &symmetric_key;
+        let wrapped = join_all(endpoints.iter().map(|(ep, peer_pub_key)| async move {
+            let wrapped_key = key.derive_wrapped_symmetric_key(peer_pub_key).await;
+            (ep.clone(), wrapped_key)
+        }))
+            .await;
+
+        Self::EndpointsWithKeys(wrapped.into())
     }
 
     pub fn endpoints(&self) -> Vec<Endpoint> {

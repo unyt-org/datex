@@ -13,23 +13,6 @@ use crate::global::dxb_block::global_block_id::GlobalBlockId;
 use crate::prelude::*;
 
 pub trait DXBCommon {
-    fn has_dxb_magic_number(dxb: &[u8]) -> bool {
-        dxb.len() >= 2 && dxb[0] == 0x01 && dxb[1] == 0x64
-    }
-
-    /// Returns true if the block has a fixed number of receivers
-    /// without wildcard instances, and no @@any receiver.
-    fn has_exact_receiver_count(&self) -> bool {
-        !self
-            .receiver_endpoints()
-            .iter()
-            .any(|e| e.instance_is_broadcast() || e.is_any())
-    }
-
-    fn recalculate_struct(&mut self) -> &mut Self;
-
-    fn adjust_block_length(bytes: Vec<u8>) -> Vec<u8>;
-
     fn sender(&self) -> &Endpoint;
     fn receivers(&self) -> Receivers;
 

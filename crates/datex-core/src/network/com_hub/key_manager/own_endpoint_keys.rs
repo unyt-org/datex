@@ -2,25 +2,26 @@ use crate::{crypto::CryptoImpl, prelude::*};
 use binrw::{BinRead, BinWrite, io::Cursor};
 use datex_facades::crypto::Crypto;
 use serde::{Deserialize, Serialize};
+use crate::global::dxb_block::keys::{OwnPrivateSignatureKey, OwnPublicSignatureKey};
 
 /// Contains the endpoint's own public/private key pair
 #[derive(Clone, Debug, BinRead, BinWrite, PartialEq, Eq, Hash)]
 #[brw(little)]
 pub struct OwnEndpointKeys {
-    pub pub_key: [u8; 32],
-    pub pri_key: [u8; 32],
+    pub pub_sig_key: OwnPublicSignatureKey,
+    pub pri_sig_key: OwnPrivateSignatureKey,
 }
 
 impl OwnEndpointKeys {
     pub fn stub() -> Self {
         OwnEndpointKeys {
-            pub_key: [0; 32],
-            pri_key: [0; 32],
+            pub_sig_key: OwnPublicSignatureKey::default(),
+            pri_sig_key: OwnPrivateSignatureKey::default(),
         }
     }
     pub async fn new() -> Self {
         let (pub_key, pri_key) = CryptoImpl::gen_ed25519().await.unwrap();
-        Self { pub_key, pri_key }
+        Self { pub_sig_key: OwnPublicSignatureKey(pub_key), pri_sig_key: OwnPrivateSignatureKey(pri_key) }
     }
 }
 

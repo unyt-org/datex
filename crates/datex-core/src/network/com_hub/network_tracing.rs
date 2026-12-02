@@ -47,7 +47,7 @@ use datex_macros_internal::Datex;
 use log::error;
 use serde::{Deserialize, Serialize};
 use serde_with::{DurationMilliSeconds, serde_as};
-use crate::global::dxb_block::dxb_builder::DXBBuilder;
+use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 use crate::global::dxb_block::dxb_common::DXBCommon;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use crate::global::dxb_block::dxb_raw::RawDXBBlock;
@@ -536,7 +536,7 @@ impl ComHub {
         context_id: OutgoingContextId,
         max_hops: Option<u8>,
     ) -> UnaddressedDXBBlock {
-        DXBBuilder::new(
+        DXBBlockBuilder::new(
             self.endpoint().clone(), 
                 BlockId {
                 context_id,

@@ -2,6 +2,7 @@ use binrw::BinWrite;
 use futures_util::io::Cursor;
 use datex_facades::crypto::Crypto;
 use crate::crypto::CryptoImpl;
+use crate::global::dxb_block::global_block_id::GlobalBlockId;
 use crate::global::protocol_structures::routing_header::{RoutingHeaderFlags, Receivers, RoutingHeader, WrappedSymmetricKey};
 use crate::global::protocol_structures::serializable::Serializable;
 use crate::utils::buffers::write_u16;
@@ -55,36 +56,5 @@ impl UnaddressedDXBBlock {
         write_u16(&mut bytes, &mut SIZE_BYTE_POSITION.clone(), size as u16);
 
         bytes
-    }
-
-
-    // TODO: move to Receivers
-    /// Derives a Key Encryption Key (KEK) using the provided peer's public key and wraps the symmetric encryption key.
-    /// Returns a tuple containing the wrapped key and the ephemeral public key.
-    async fn derive_wrapped_symmetric_key(
-        &self,
-        peer_pub_cry_key: &[u8; 32],
-        symmetric_encryption_key: &[u8; 32],
-    ) -> WrappedSymmetricKey {
-        let (eph_priv_key, eph_pub_key) = CryptoImpl::gen_x25519().await.unwrap();
-
-        // derive kek
-        let shared_sec =
-            CryptoImpl::derive_x25519(&eph_priv_key, peer_pub_cry_key)
-                .await
-                .expect("Failed to derive shared secret");
-        let kek = CryptoImpl::hkdf_sha256(&shared_sec, &[0u8; 16])
-            .await
-            .expect("Failed to hash shared secret");
-
-        // wrap key
-        let wrapped_key = CryptoImpl::key_wrap_rfc3394(&kek, symmetric_encryption_key)
-            .await
-            .expect("Failed to wrap data key");
-
-        WrappedSymmetricKey {
-            wrapped_key,
-            eph_pub_key
-        }
     }
 }

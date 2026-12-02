@@ -183,7 +183,7 @@ impl BlockHandler {
     /// Checks if a block is already in the history
     pub fn is_block_in_history(&self, block: &RawDXBBlock) -> bool {
         let history = self.incoming_blocks_history.borrow();
-        let block_id = block.get_block_id();
+        let block_id = block.block_id();
         history.contains_key(&block_id)
     }
 
@@ -192,7 +192,7 @@ impl BlockHandler {
         block: &RawDXBBlock,
     ) -> Option<BlockHistoryData> {
         let history = self.incoming_blocks_history.borrow();
-        let block_id = block.get_block_id();
+        let block_id = block.block_id();
         history.get(&block_id).cloned()
     }
 
@@ -510,7 +510,7 @@ mod tests {
     use super::*;
     use crate::{
         global::{
-            dxb_block::{DXBBlock, incoming_section::IncomingSection},
+            dxb_block::{incoming_section::IncomingSection},
             protocol_structures::{
                 block_header::{BlockHeader, FlagsAndTimestamp},
                 routing_header::{Receivers, RoutingHeader},

@@ -12,7 +12,6 @@ use crate::{
     },
     global::{
         dxb_block::{
-            DXBBlock,
             incoming_section::{
                 IncomingEndpointContextSectionId, IncomingSection,
                 OutgoingContextId,
@@ -77,8 +76,11 @@ use datex_macros_internal::Datex;
 use futures_util::future::join_all;
 use indexmap::IndexMap;
 use log::{debug, error, info};
-use crate::global::dxb_block::dxb_builder::DXBBuilder;
+use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
 use crate::global::protocol_structures::block_header::BlockId;
+use crate::global::protocol_structures::routing_header::Receivers;
 
 pub type RemoteExecutionResult = Result<Option<ValueContainer>, ExecutionError>;
 
@@ -688,23 +690,27 @@ impl RuntimeInternal {
                 id
             })
         };
-        let block_header = BlockHeader {
+
+        let block_id = BlockId {
             context_id,
-            flags_and_timestamp: FlagsAndTimestamp::default()
-                .with_is_end_of_context(options.is_end_of_context)
-                .with_is_debug_block(options.mark_as_debug),
-            ..BlockHeader::default()
+            section_index: 0,
+            block_number: 0,
         };
-        let encrypted_header = EncryptedHeader::default();
 
-        let mut block = DXBBlock::new(
-            routing_header,
-            block_header,
-            encrypted_header,
-            input.dxb,
-        );
+        let (block, symmetric_key) =
+            DXBBlockBuilder::new(self.endpoint().clone(), block_id)
+                .with_is_end_of_context(options.is_end_of_context)
+                .with_is_debug_block(options.mark_as_debug)
+                .with_raw_body(&input.dxb)
+                .with_signature(self.com_hub.key_manager.pri_sig_key().clone()) // TODO: enable encryption
+                .build()
+                .await;
 
-        block.set_receivers(remote_execution_target.endpoints());
+        let receivers = match symmetric_key {
+            Some(symmetric_key) => Receivers::new_endpoints_with_derived_keys().await,
+            None => Receivers::new_endpoints(remote_execution_target.endpoints().to_vec()),
+        };
+
         // TODO: ensure in remote_execution_context that endpoints are never empty
         unsafe {
             self.clone().register_shared_containers_for_endpoints(
@@ -718,7 +724,7 @@ impl RuntimeInternal {
 
         let responses = self
             .com_hub
-            .send_own_block_await_response(block, ResponseOptions::default())
+            .send_own_block_await_response(&block, receivers, ResponseOptions::default())
             .await;
 
         let self_clone = self.clone();
@@ -855,7 +861,7 @@ impl RuntimeInternal {
                     return (
                         Err(err),
                         block.sender().clone(),
-                        block.block_header.context_id,
+                        block.block_header.block_id.context_id,
                         block.block_header.flags_and_timestamp.is_debug_block(),
                     );
                 }
@@ -871,7 +877,7 @@ impl RuntimeInternal {
         }
         let last_block = last_block.unwrap();
         let sender_endpoint = last_block.sender().clone();
-        let context_id = last_block.block_header.context_id;
+        let context_id = last_block.block_header.block_id.context_id;
         let is_end_of_context = last_block
             .block_header
             .flags_and_timestamp
@@ -891,7 +897,7 @@ impl RuntimeInternal {
 
     async fn execute_dxb_block_local(
         self: Rc<RuntimeInternal>,
-        block: DXBBlock,
+        block: ParsedDXBBlock,
         execution_context: Option<&mut ExecutionContext>,
         shared_values: Option<Vec<SharedContainer>>,
     ) -> Result<Option<ValueContainer>, ExecutionError> {

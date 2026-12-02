@@ -62,7 +62,7 @@ impl BlockType {
 /// has_side_effects: If set, the block can have side effects that change external state. Default is true
 /// has_only_data: If set, the block does only contain data and no executable instructions. Default is false
 #[bitfield]
-#[derive(BinWrite, BinRead, Clone, Copy, Debug, PartialEq)]
+#[derive(BinWrite, BinRead, Clone, Copy, Debug, PartialEq, Eq)]
 #[bw(map = |&x| Self::into_bytes(x))]
 #[br(map = Self::from_bytes)]
 #[brw(little)]
@@ -200,6 +200,7 @@ impl Default for FlagsAndTimestamp {
     BinWrite,
     BinRead,
     PartialEq,
+    Eq,
 )]
 #[brw(little)]
 pub struct BlockId {
@@ -230,6 +231,7 @@ pub struct BlockId {
     BinWrite,
     BinRead,
     PartialEq,
+    Eq,
 )]
 #[brw(little)]
 pub struct BlockHeader {

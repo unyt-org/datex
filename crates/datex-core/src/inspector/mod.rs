@@ -71,7 +71,7 @@ mod datex_inspector {
                     BlockInterceptor::new(
                         move |block| {
                             let captured_block = CapturedBlockData {
-                                block: block.block.to_bytes(),
+                                block: block.block.to_vec(),
                                 socket_uuid: block.socket_uuid.to_string(),
                                 direction: block.direction,
                             };

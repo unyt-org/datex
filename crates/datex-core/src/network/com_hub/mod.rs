@@ -105,12 +105,14 @@ use datex_facades::crypto::Crypto;
 use datex_macros_internal::Datex;
 use futures::channel::{oneshot, oneshot::Sender};
 use futures_util::FutureExt;
-use crate::global::dxb_block::dxb_builder::DXBBuilder;
+use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 use crate::global::dxb_block::dxb_common::DXBCommon;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use crate::global::dxb_block::dxb_raw::RawDXBBlock;
+use crate::global::dxb_block::error::DXBBlockParseError;
+use crate::global::dxb_block::keys::PeerPublicSignatureKey;
 use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
-use crate::global::protocol_structures::block_header::BlockId;
+use crate::global::protocol_structures::block_header::{BlockHeader, BlockId};
 use crate::global::protocol_structures::routing_header::Receivers;
 
 /// Represents the direction of a block, either incoming or outgoing, used in the block interceptor callback.
@@ -124,7 +126,7 @@ pub enum BlockDirection {
 /// Represents a captured block along with its associated socket UUID and direction (incoming or outgoing).
 #[derive(Debug, Clone)]
 pub struct CapturedBlock<'a> {
-    pub block: &'a ParsedDXBBlock,
+    pub block: &'a [u8],
     pub socket_uuid: &'a ComInterfaceSocketUUID,
     pub direction: BlockDirection,
 }
@@ -148,12 +150,13 @@ impl BlockInterceptor {
     /// Captures a block and invokes the interceptor's callback if the block is not a debug block or if debug blocks are included.
     pub fn capture_block(
         &self,
-        block: &ParsedDXBBlock,
+        block: &[u8],
+        block_header: &BlockHeader,
         socket_uuid: &ComInterfaceSocketUUID,
         direction: BlockDirection,
     ) {
         if !self.include_debug_blocks
-            && block.block_header.flags_and_timestamp.is_debug_block()
+            && block_header.flags_and_timestamp.is_debug_block()
         {
             return;
         }
@@ -715,10 +718,20 @@ impl ComHub {
             }
             _ => block.body.clone(),
         };
-        let peer_pub_sig_key: [u8; 32] = peer_pub_key.try_into().unwrap();
+        let peer_pub_sig_key = PeerPublicSignatureKey(peer_pub_key.try_into().unwrap());
 
         self.key_manager
             .register_endpoint_key(peer_endpoint.clone(), peer_pub_sig_key)
+    }
+
+    /// Decrypts and validates a received block, returning the parsed block if successful
+    pub async fn decrypt_and_validate_block(
+        &self,
+        block: RawDXBBlock,
+    ) -> Result<ParsedDXBBlock, DXBBlockParseError> {
+        // FIXME: handle actual endpoint public keys, no unwrap_or_default
+        let peer_pub_key = self.key_manager.get_endpoint_pub_sig_key(block.sender()).unwrap_or_default();
+        block.decrypt_and_validate(self.endpoint(), peer_pub_key, self.key_manager.pri_enc_key().clone()).await
     }
 
     /// Receives a block from a socket and handles it accordingly
@@ -784,11 +797,11 @@ impl ComHub {
                         let peer_pub_key = if self.endpoint() == block.sender()
                         {
                             // check if it's a loopback
-                            Some(*self.key_manager.pub_key())
+                            Some(*self.key_manager.pub_sig_key())
                         } else {
                             let sender = block.sender();
                             // check hashmap in com hub
-                            match self.key_manager.get_endpoint_key(sender) {
+                            match self.key_manager.get_endpoint_pub_sig_key(sender) {
                                 Some(key) => Some(key),
                                 None => {
                                     let sender = sender.clone();
@@ -799,7 +812,7 @@ impl ComHub {
                                     Some(
                                         self_clone
                                             .key_manager
-                                            .get_endpoint_key(&sender)
+                                            .get_endpoint_pub_sig_key(&sender)
                                             .unwrap(),
                                     )
                                 }
@@ -857,15 +870,14 @@ impl ComHub {
         info!("{} received block: {}", self.endpoint(), block);
 
         if !self.block_interceptors.borrow().is_empty() {
-            let dxb_block = block.decrypt_and_validate().await;
-            if let Ok(dxb_block) = dxb_block {
-                for interceptor in self.block_interceptors.borrow().values() {
-                    interceptor.capture_block(
-                        &dxb_block,
-                        socket_uuid,
-                        BlockDirection::Incoming,
-                    );
-                }
+            let bytes = block.to_bytes();
+            for interceptor in self.block_interceptors.borrow().values() {
+                interceptor.capture_block(
+                    &bytes,
+                    &block.block_header,
+                    socket_uuid,
+                    BlockDirection::Incoming,
+                );
             }
         }
 
@@ -877,7 +889,7 @@ impl ComHub {
 
         // assign endpoint to socket if none is assigned
         // only if a new block and the sender in not the local endpoint
-        let block_id = block.get_block_id();
+        let block_id = block.block_id();
         if is_new_block
             && !self.is_local_endpoint_exact(&block.routing_header.sender)
         {
@@ -973,7 +985,7 @@ impl ComHub {
         if let Some(block) = relayed_block {
             match block.block_type() {
                 BlockType::Trace | BlockType::TraceBack => {
-                    if let Ok(parsed_block) = block.decrypt_and_validate().await {
+                    if let Ok(parsed_block) = self.decrypt_and_validate_block(block).await {
                         self.redirect_trace_block(
                             parsed_block,
                             socket_uuid.clone(),
@@ -1228,7 +1240,7 @@ impl ComHub {
     ) -> Result<(), Vec<Endpoint>> {
         // add own outgoing block to history
         self.block_handler
-            .add_block_id_to_history(block.get_block_id(), None);
+            .add_block_id_to_history(block_id, None);
         self.send_block_async(block, receivers, vec![], false).await
     }
 
@@ -1250,7 +1262,7 @@ impl ComHub {
             .register_incoming_block_observer(context_id, section_index);
 
         let has_exact_receiver_count = receivers.has_exact_receiver_count();
-        
+
         let receiver_endpoints = receivers.endpoints();
 
         let res = self.send_own_block_async(block, receivers).await;
@@ -1648,7 +1660,7 @@ impl ComHub {
             .any(|e| e == &Endpoint::ANY_ALL_INSTANCES || e == &Endpoint::ANY);
 
         let addressed_block = block.build_addressed_block(receivers);
-        
+
         // Break loop and don't relay broadcast blocks back to socket with direct endpoint set to self
         if is_broadcast
             && let Some(direct_endpoint) =
@@ -1697,14 +1709,14 @@ impl ComHub {
     }
 
     /// Creates a new default block builder for the com hub, with the sender and keys of the com hub's endpoint.
-    pub fn new_default_block_builder(&self) -> DXBBuilder {
-        DXBBuilder::new(self.endpoint().clone(), BlockId::default())
-            .with_signature(self.key_manager.own_keys().pri_key)
+    pub fn new_default_block_builder(&self) -> DXBBlockBuilder {
+        DXBBlockBuilder::new(self.endpoint().clone(), BlockId::default())
+            .with_signature(self.key_manager.own_keys().pri_sig_key)
         // TODO: encryption keys
     }
 
-    pub fn new_default_unencrypted_block_builder(&self) -> DXBBuilder {
-        DXBBuilder::new(self.endpoint().clone(), BlockId::default())
+    pub fn new_default_unencrypted_block_builder(&self) -> DXBBlockBuilder {
+        DXBBlockBuilder::new(self.endpoint().clone(), BlockId::default())
     }
 
 
@@ -1907,7 +1919,7 @@ impl ComHub {
     ) -> Result<(), ()> {
         info!("Sending ItsAMe block to {}", endpoint);
         let (block, _) =
-            DXBBuilder::new(
+            DXBBlockBuilder::new(
                 self.endpoint().clone(),
                 BlockId {
                     context_id,
@@ -1949,7 +1961,7 @@ pub mod tests {
             UnboundedReceiver, UnboundedSender, create_unbounded_channel,
         },
         global::{
-            dxb_block::{DXBBlock, incoming_section::IncomingSection},
+            dxb_block::{incoming_section::IncomingSection},
             protocol_structures::{
                 block_header::{BlockHeader, FlagsAndTimestamp},
                 routing_header::RoutingHeader,

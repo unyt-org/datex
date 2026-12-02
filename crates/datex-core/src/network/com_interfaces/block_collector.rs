@@ -2,7 +2,7 @@ use crate::{
     channel::mpsc::{
         UnboundedReceiver, UnboundedSender, create_unbounded_channel,
     },
-    global::dxb_block::{DXBBlock, error::DxbHeaderParsingError},
+    global::dxb_block::{error::DxbHeaderParsingError},
 };
 
 use crate::prelude::*;
@@ -119,8 +119,10 @@ pub fn run_block_collector_task(
 
 #[cfg(test)]
 mod tests {
-    use crate::global::protocol_structures::routing_header::SignatureType;
-
+    use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
+    use crate::global::protocol_structures::block_header::BlockId;
+    use crate::global::protocol_structures::routing_header::{Receivers, SignatureType};
+    use crate::values::core_values::endpoint::Endpoint;
     use super::*;
 
     #[tokio::test]
@@ -129,17 +131,16 @@ mod tests {
             current_partial_block: Vec::new(),
             current_block_specified_length: None,
         };
-
-        let mut block = DXBBlock::new_with_body(b"TestBody");
-        block
-            .routing_header
-            .flags
-            .set_signature_type(SignatureType::None);
-        let block_bytes = block.to_bytes();
+        
+        let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_raw_body(b"TestBody")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None);
+        let raw_block = RawDXBBlock::from_bytes(&block_bytes).unwrap();
 
         let received_block = block_collector.receive_slice(&block_bytes).await;
         assert!(received_block.is_some());
-        assert_eq!(received_block.unwrap().body, b"TestBody");
+        assert_eq!(received_block.unwrap(), raw_block);
     }
 
     #[tokio::test]
@@ -149,12 +150,11 @@ mod tests {
             current_block_specified_length: None,
         };
 
-        let mut block = DXBBlock::new_with_body(b"TestBody");
-        block
-            .routing_header
-            .flags
-            .set_signature_type(SignatureType::None);
-        let block_bytes = block.to_bytes();
+        let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_raw_body(b"TestBody")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None);
+        let raw_block = RawDXBBlock::from_bytes(&block_bytes).unwrap();
         let part1 = &block_bytes[0..5]; // contains full magic number and block length
         let part2 = &block_bytes[5..];
 
@@ -168,7 +168,7 @@ mod tests {
 
         let received_block = block_collector.receive_slice(part2).await;
         assert!(received_block.is_some());
-        assert_eq!(received_block.unwrap().body, b"TestBody");
+        assert_eq!(received_block.unwrap(), raw_block);
     }
 
     #[tokio::test]
@@ -178,12 +178,11 @@ mod tests {
             current_block_specified_length: None,
         };
 
-        let mut block = DXBBlock::new_with_body(b"TestBody");
-        block
-            .routing_header
-            .flags
-            .set_signature_type(SignatureType::None);
-        let block_bytes = block.to_bytes();
+        let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_raw_body(b"TestBody")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None);
+        let raw_block = RawDXBBlock::from_bytes(&block_bytes).unwrap();
 
         let part1 = &block_bytes[0..2]; // smaller than header
         let part2 = &block_bytes[2..];
@@ -195,7 +194,7 @@ mod tests {
 
         let received_block = block_collector.receive_slice(part2).await;
         assert!(received_block.is_some());
-        assert_eq!(received_block.unwrap().body, b"TestBody");
+        assert_eq!(received_block.unwrap(), raw_block);
     }
 
     #[tokio::test]
@@ -211,16 +210,15 @@ mod tests {
         assert!(block_collector.current_partial_block.is_empty());
         assert!(block_collector.current_block_specified_length.is_none());
 
-        let mut block = DXBBlock::new_with_body(b"ValidBody");
-        block
-            .routing_header
-            .flags
-            .set_signature_type(SignatureType::None);
+        let valid_block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_raw_body(b"TestBody")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None);
+        let raw_block = RawDXBBlock::from_bytes(&valid_block_bytes).unwrap();
 
-        let valid_block_bytes = block.to_bytes();
         let received_block =
             block_collector.receive_slice(&valid_block_bytes).await;
         assert!(received_block.is_some());
-        assert_eq!(received_block.unwrap().body, b"ValidBody");
+        assert_eq!(received_block.unwrap(), raw_block);
     }
 }

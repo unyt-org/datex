@@ -259,6 +259,7 @@ pub mod tests {
         },
     };
     use datex_macros_internal::Datex;
+    use crate::global::dxb_block::keys::{OwnPrivateSignatureKey, OwnPublicSignatureKey};
 
     #[derive(Datex, Clone)]
     #[datex(structural)]
@@ -367,8 +368,8 @@ pub mod tests {
     #[cfg(feature = "compiler")]
     fn read_runtime_config_from_datex_source() {
         let keys = OwnEndpointKeys {
-            pub_key: [1u8; 32],
-            pri_key: [2u8; 32],
+            pub_sig_key: OwnPublicSignatureKey([1u8; 32]),
+            pri_sig_key: OwnPrivateSignatureKey([2u8; 32]),
         };
 
         let config_source = format!(

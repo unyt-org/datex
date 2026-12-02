@@ -2,7 +2,6 @@ use crate::{
     core_compiler::{core_compilation_context::CompileInput, panic::Panic},
     global::{
         dxb_block::{
-            DXBBlock,
             incoming_section::{IncomingSection, OutgoingContextId},
         },
         protocol_structures::{
@@ -22,6 +21,7 @@ use crate::{
 };
 use core::result::Result;
 use log::info;
+use crate::global::protocol_structures::block_header::BlockId;
 
 impl RuntimeInternal {
     pub(crate) async fn handle_incoming_sections_task(
@@ -121,7 +121,11 @@ impl RuntimeInternal {
             .with_sender(self.endpoint().clone())
             .to_owned();
         let block_header = BlockHeader {
-            context_id,
+            block_id: BlockId {
+                context_id,
+                section_index: 0,
+                block_number: 0,
+            },
             flags_and_timestamp: FlagsAndTimestamp::new()
                 .with_block_type(BlockType::Response)
                 .with_is_end_of_section(true)

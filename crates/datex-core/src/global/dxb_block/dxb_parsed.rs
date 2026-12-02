@@ -67,7 +67,6 @@ mod tests {
 
     use crate::{
         global::{
-            dxb_block::ParsedDXBBlock,
             protocol_structures::{
                 encrypted_header::{self, EncryptedHeader},
                 routing_header::{RoutingHeader, SignatureType},
