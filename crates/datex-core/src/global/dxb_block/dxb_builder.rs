@@ -13,11 +13,11 @@ use crate::global::protocol_structures::{
 use crate::prelude::*;
 
 use crate::crypto::CryptoImpl;
-use crate::global::dxb_block::keys::{OwnPrivateSignatureKey, SymmetricEncryptionKey};
+use crate::global::dxb_block::keys::{OwnPrivateSignatureKey, PeerPublicEncryptionKey, SymmetricEncryptionKey};
 use crate::global::dxb_block::unaddressed_dxb_block::{UnaddressedDXBBlock, UnaddressedRoutingHeader};
 use crate::global::protocol_structures::block_header::{BlockId, BlockType, FlagsAndTimestamp};
 use crate::global::protocol_structures::encrypted_header::{EncryptedFlags, UserAgent};
-use crate::global::protocol_structures::routing_header::{RoutingHeaderFlags, WrappedSymmetricKey};
+use crate::global::protocol_structures::routing_header::{EndpointReceivers, Receivers, RoutingHeaderFlags, WrappedSymmetricKey};
 use crate::global::protocol_structures::serializable::Serializable;
 use crate::time::now_ms;
 use crate::values::core_values::endpoint::Endpoint;
@@ -50,6 +50,7 @@ pub struct DXBBlockBuilder<'a> {
     distance: Option<i8>,
     is_bounce_back: bool,
     is_end_of_context: bool,
+    is_end_of_section: bool,
     is_debug_block: bool,
     body: &'a [u8],
 }
@@ -82,6 +83,7 @@ impl<'a> DXBBlockBuilder<'a> {
             distance: None,
             is_bounce_back: false,
             is_end_of_context: false,
+            is_end_of_section: false,
             is_debug_block: false,
             body: &[],
         }
@@ -131,6 +133,11 @@ impl<'a> DXBBlockBuilder<'a> {
         self.is_end_of_context = is_end_of_context;
         self
     }
+    
+    pub fn with_is_end_of_section(mut self, is_end_of_section: bool) -> DXBBlockBuilder<'a> {
+        self.is_end_of_section = is_end_of_section;
+        self
+    }
 
     pub fn with_is_debug_block(mut self, is_debug_block: bool) -> DXBBlockBuilder<'a> {
         self.is_debug_block = is_debug_block;
@@ -162,6 +169,7 @@ impl<'a> DXBBlockBuilder<'a> {
                 .with_block_type(self.block_type.unwrap_or_default())
                 .with_creation_timestamp(now)
                 .with_is_end_of_context(self.is_end_of_context)
+                .with_is_end_of_section(self.is_end_of_section)
                 .with_is_debug_block(self.is_debug_block),
             skip_after_block: None,
             lifetime: None,
@@ -176,7 +184,7 @@ impl<'a> DXBBlockBuilder<'a> {
         )
     }
 
-    fn build_signed_part(&self, block_header: BlockHeader, maybe_encrypted_part: Vec<u8>) -> (Vec<u8>, UnaddressedRoutingHeader) {
+    fn build_signed_part(&self, block_header: &BlockHeader, maybe_encrypted_part: Vec<u8>) -> (Vec<u8>, UnaddressedRoutingHeader) {
         let mut signed_part = block_header.to_bytes();
         signed_part.extend(maybe_encrypted_part);
 
@@ -226,7 +234,7 @@ impl<'a> DXBBlockBuilder<'a> {
         };
 
         // build signed part
-        let (signed_part, routing_header) = self.build_signed_part(block_header, maybe_encrypted_part);
+        let (signed_part, routing_header) = self.build_signed_part(&block_header, maybe_encrypted_part);
 
         // create signature for the signed part if a private signature key is provided
         let final_bytes = if let Some(sig_key) = self.keys.signature_private_key {
@@ -242,9 +250,33 @@ impl<'a> DXBBlockBuilder<'a> {
         (
             UnaddressedDXBBlock::new(
                 routing_header,
+                block_header,
                 final_bytes,
             ),
             self.keys.symmetric_encryption_key,
+        )
+    }
+
+    /// Builds a new [UnaddressedDXBBlock] with the given parameters and returns the endpoint receivers.
+    /// When encryption is enabled, the endpoint receivers will be [EndpointReceivers::EndpointsWithKeys], otherwise they will be [EndpointReceivers::Endpoints].
+    /// FIXME: pass peer encryption keys
+    pub async fn build_for_receivers(self, receivers: &[Endpoint]) -> (UnaddressedDXBBlock, EndpointReceivers) {
+        let (unaddressed_block, symmetric_key) = self.build().await;
+
+        let receivers = match symmetric_key {
+            Some(symmetric_key) => {
+                let endpoints_with_keys = receivers
+                    .iter()
+                    .map(|endpoint| (endpoint.clone(), PeerPublicEncryptionKey::default())) // FIXME: pass actual peer encryption key
+                    .collect::<Vec<_>>();
+                EndpointReceivers::new_with_derived_keys(&endpoints_with_keys, symmetric_key).await
+            },
+            None => EndpointReceivers::Endpoints(receivers.to_vec()),
+        };
+
+        (
+            unaddressed_block,
+            receivers,
         )
     }
 
@@ -260,10 +292,11 @@ impl<'a> DXBBlockBuilder<'a> {
         }
 
         let (maybe_encrypted_part, block_header, iv) = self.build_maybe_encrypted_part();
-        let (signed_part, routing_header) = self.build_signed_part(block_header, maybe_encrypted_part);
+        let (signed_part, routing_header) = self.build_signed_part(&block_header, maybe_encrypted_part);
 
         UnaddressedDXBBlock::new(
             routing_header,
+            block_header,
             signed_part,
         )
     }

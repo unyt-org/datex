@@ -24,6 +24,7 @@ use crate::{
     },
     values::core_values::endpoint::{Endpoint, EndpointInstance},
 };
+use crate::global::protocol_structures::routing_header::{EndpointReceivers, EndpointWithWrappedSymmetricKey, WrappedSymmetricKey};
 
 #[derive(Debug, Clone, Default)]
 pub struct EndpointIterateOptions<'a> {
@@ -724,13 +725,16 @@ impl ComInterfaceSocketManager {
         // TODO #187: do we need the block here for additional information (match conditions),
         // otherwise receivers are enough
         local_endpoint: &Endpoint,
-        receiver_endpoints: &[Endpoint],
+        receiver_endpoints: &EndpointReceivers,
         mut exclude_sockets: Vec<ComInterfaceSocketUUID>,
-    ) -> Option<Vec<(Option<ComInterfaceSocketUUID>, Vec<Endpoint>)>> {
+    ) -> Option<Vec<(Option<ComInterfaceSocketUUID>, EndpointReceivers)>> {
+
         if !receiver_endpoints.is_empty() {
+            let receivers_have_keys = matches!(receiver_endpoints, EndpointReceivers::EndpointsWithKeys(_));
+
             let endpoint_sockets = receiver_endpoints
                 .iter()
-                .map(|endpoint: &Endpoint| {
+                .map(|(endpoint, key)| {
                     // add sockets from endpoint blacklist
                     if let Some(blacklist) =
                         self.endpoint_sockets_blacklist.borrow().get(endpoint)
@@ -742,18 +746,42 @@ impl ComInterfaceSocketManager {
                         endpoint,
                         &exclude_sockets,
                     );
-                    (socket, endpoint)
+
+                    (socket, (endpoint, key))
                 })
                 .chunk_by(|(socket, _)| socket.clone())
                 .into_iter()
                 .map(|(socket, group)| {
                     let endpoints = group
-                        .map(|(_, endpoint)| endpoint.clone())
+                        .map(|(_, (endpoint, key))| (endpoint.clone(), key.clone()))
                         .collect::<Vec<_>>();
                     (socket, endpoints)
                 })
                 .collect::<Vec<_>>();
-            Some(endpoint_sockets)
+
+            if !receivers_have_keys {
+                let endpoint_sockets = endpoint_sockets
+                    .into_iter()
+                    .map(|(socket, endpoints)| {
+                        (socket, EndpointReceivers::Endpoints(endpoints.into_iter().map(|(e, _)| e).collect()))
+                    })
+                    .collect::<Vec<_>>();
+                Some(endpoint_sockets)
+            } else {
+                let endpoint_sockets = endpoint_sockets
+                    .into_iter()
+                    .map(|(socket, endpoints)| {
+                        (socket, EndpointReceivers::EndpointsWithKeys(endpoints
+                            .into_iter()
+                            .map(|(e, k)| EndpointWithWrappedSymmetricKey {
+                                endpoint: e,
+                                // Note: can be unwrapped because we know that all receivers have keys
+                                key: k.unwrap().clone(),
+                            }).collect()))
+                    })
+                    .collect::<Vec<_>>();
+                Some(endpoint_sockets)
+            }
         } else {
             None
         }

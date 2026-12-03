@@ -78,6 +78,7 @@ use indexmap::IndexMap;
 use log::{debug, error, info};
 use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::dxb_block::keys::PeerPublicEncryptionKey;
 use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
 use crate::global::protocol_structures::block_header::BlockId;
 use crate::global::protocol_structures::routing_header::Receivers;
@@ -697,19 +698,14 @@ impl RuntimeInternal {
             block_number: 0,
         };
 
-        let (block, symmetric_key) =
+        let (block, receivers) =
             DXBBlockBuilder::new(self.endpoint().clone(), block_id)
                 .with_is_end_of_context(options.is_end_of_context)
                 .with_is_debug_block(options.mark_as_debug)
                 .with_raw_body(&input.dxb)
                 .with_signature(self.com_hub.key_manager.pri_sig_key().clone()) // TODO: enable encryption
-                .build()
+                .build_for_receivers(remote_execution_target.endpoints())
                 .await;
-
-        let receivers = match symmetric_key {
-            Some(symmetric_key) => Receivers::new_endpoints_with_derived_keys().await,
-            None => Receivers::new_endpoints(remote_execution_target.endpoints().to_vec()),
-        };
 
         // TODO: ensure in remote_execution_context that endpoints are never empty
         unsafe {
@@ -724,7 +720,7 @@ impl RuntimeInternal {
 
         let responses = self
             .com_hub
-            .send_own_block_await_response(&block, receivers, ResponseOptions::default())
+            .send_own_block_await_response(&block, receivers.into(), ResponseOptions::default())
             .await;
 
         let self_clone = self.clone();

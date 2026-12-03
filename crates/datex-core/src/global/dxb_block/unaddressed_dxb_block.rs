@@ -1,9 +1,9 @@
-use binrw::BinWrite;
-use futures_util::io::Cursor;
-use datex_facades::crypto::Crypto;
-use crate::crypto::CryptoImpl;
-use crate::global::dxb_block::global_block_id::GlobalBlockId;
-use crate::global::protocol_structures::routing_header::{RoutingHeaderFlags, Receivers, RoutingHeader, WrappedSymmetricKey};
+use binrw::io::Cursor;
+use binrw::{BinRead, BinWrite};
+use crate::global::dxb_block::dxb_builder::SIGNATURE_SIZE;
+use crate::global::protocol_structures::block_header::{BlockHeader, BlockType};
+use crate::global::protocol_structures::encrypted_header::EncryptedHeader;
+use crate::global::protocol_structures::routing_header::{RoutingHeaderFlags, Receivers, RoutingHeader, WrappedSymmetricKey, EncryptionType, SignatureType};
 use crate::global::protocol_structures::serializable::Serializable;
 use crate::utils::buffers::write_u16;
 use crate::values::core_values::endpoint::Endpoint;
@@ -19,22 +19,86 @@ pub struct UnaddressedRoutingHeader {
     pub flags: RoutingHeaderFlags,
 }
 
+/// An immutable, assembled DXB block with an unaddressed routing header.
+/// Can be built into a final DXB block with an addressed routing header using the [UnaddressedDXBBlock::build_addressed_block] method.
 #[derive(Debug)]
 pub struct UnaddressedDXBBlock {
+    /// The unaddressed routing header of the block, which contains the sender and other routing information.
     routing_header: UnaddressedRoutingHeader,
+    /// The remaining raw bytes of the block, containing the signature, block header, encrypted header and body
     raw_bytes: Vec<u8>,
+
+    /// The [BlockHeader] of the block, only kept as meta information, this is already contained inside the raw bytes.
+    block_header: BlockHeader,
 }
 
 impl UnaddressedDXBBlock {
     pub fn new(
         routing_header: UnaddressedRoutingHeader,
+        block_header: BlockHeader,
         raw_bytes: Vec<u8>,
     ) -> Self {
         Self {
             routing_header,
+            block_header,
             raw_bytes,
         }
     }
+
+    pub fn block_header(&self) -> &BlockHeader {
+        &self.block_header
+    }
+
+    pub fn routing_header(&self) -> &UnaddressedRoutingHeader {
+        &self.routing_header
+    }
+
+    /// Updates the [RoutingHeaderFlags::is_bounce_back] flag in the routing header of the block.
+    pub fn set_bounce_back(&mut self, bounce_back: bool) {
+        self.routing_header.flags.set_is_bounce_back(bounce_back);
+    }
+
+    pub fn is_bounce_back(&self) -> bool {
+        self.routing_header.flags.is_bounce_back()
+    }
+
+    /// Get the body of the block. This only returns the body if the block is not encrypted. If the block is encrypted, it returns None.
+    pub fn get_body(&self) -> Option<&[u8]> {
+        if self.routing_header.flags.encryption_type() == EncryptionType::Encrypted {
+            return None;
+        }
+        Some(&self.raw_bytes[self.body_offset()?..])
+    }
+
+    /// Sets the body of the block. This only works if the block is not encrypted or signed. If the block is encrypted or signed, it returns an error.
+    pub fn set_body(&mut self, body: &[u8]) -> Result<(), ()> {
+        if self.routing_header.flags.encryption_type() == EncryptionType::Encrypted {
+            return Err(());
+        }
+        if self.routing_header.flags.signature_type() != SignatureType::None {
+            return Err(());
+        }
+        let start = self.body_offset().ok_or(())?;
+        self.raw_bytes.truncate(start);
+        self.raw_bytes.extend_from_slice(body);
+        Ok(())
+    }
+
+
+    /// Byte offset where the body starts in raw_bytes, or None if it can't be parsed.
+    fn body_offset(&self) -> Option<usize> {
+        let sig_len = if self.routing_header.flags.signature_type() != SignatureType::None {
+            SIGNATURE_SIZE
+        } else {
+            0
+        };
+        let mut reader = std::io::Cursor::new(&self.raw_bytes);
+        reader.set_position(sig_len as u64);
+        BlockHeader::read(&mut reader).ok()?;
+        EncryptedHeader::read(&mut reader).ok()?;
+        Some(reader.position() as usize)
+    }
+
 
     pub fn build_addressed_block(
         &self,

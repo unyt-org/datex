@@ -82,13 +82,13 @@ pub struct IncomingEndpointContextId {
 
 impl IncomingEndpointContextId {
     /// Creates a new [IncomingEndpointContextId] from the given routing header and block header.
-    pub fn from_headers(
-        routing_header: &RoutingHeader,
-        block_header: &BlockHeader,
+    pub fn new(
+        sender: Endpoint,
+        context_id: IncomingContextId,
     ) -> Self {
         IncomingEndpointContextId {
-            sender: routing_header.sender.clone(),
-            context_id: block_header.block_id.context_id,
+            sender,
+            context_id,
         }
     }
 }

@@ -25,13 +25,13 @@ use binrw::{
     io::{Cursor, Read},
 };
 use core::{fmt::Display, pin::Pin};
-use std::io::Seek;
 use datex_facades::crypto::Crypto;
 
 use crate::crypto::CryptoImpl;
 use crate::global::dxb_block::dxb_builder::SIGNATURE_SIZE;
 use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, OwnPublicSignatureKey, PeerPublicSignatureKey};
 use crate::global::dxb_block::unaddressed_dxb_block::{UnaddressedDXBBlock, SIZE_BYTES, SIZE_BYTE_POSITION, UnaddressedRoutingHeader};
+use crate::global::protocol_structures::routing_header::EndpointReceivers;
 use crate::global::protocol_structures::serializable::Serializable;
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, PartialEq, Eq)]
@@ -42,6 +42,7 @@ pub struct RawDXBBlock {
     pub signature: Option<Vec<u8>>,
 
     #[serde(skip)]
+    /// The raw bytes of the block, containing the optionally encrypted parts: [EncryptedHeader] and the body of the block.
     pub raw_bytes: Vec<u8>,
 }
 
@@ -68,7 +69,7 @@ impl RawDXBBlock {
         };
         remaining_bytes.extend(self.raw_bytes);
 
-        UnaddressedDXBBlock::new(routing_header, remaining_bytes)
+        UnaddressedDXBBlock::new(routing_header, self.block_header, remaining_bytes)
     }
 
     pub fn to_unaddressed_block_and_receivers(self) -> (UnaddressedDXBBlock, Receivers) {
@@ -106,11 +107,11 @@ impl RawDXBBlock {
             match self.routing_header.flags.encryption_type() {
                 EncryptionType::Encrypted => {
                     match self.routing_header.receivers() {
-                        Receivers::EndpointsWithKeys(endpoints_with_keys) => {
+                        Receivers::EndpointReceivers(EndpointReceivers::EndpointsWithKeys(endpoints_with_keys)) => {
                             let key = endpoints_with_keys
                                 .into_iter()
-                                .find(|(e, _)| e == receiver_endpoint) // TODO: match instances
-                                .map(|(_, k)| k);
+                                .find(|e| &e.endpoint == receiver_endpoint) // TODO: match instances
+                                .map(|e| e.key);
                             if key.is_none() {
                                 return Err(DXBBlockParseError::IllegalState);
                             }
@@ -274,6 +275,36 @@ impl RawDXBBlock {
         bytes
     }
 
+    /// Get the body of the block. This only returns the body if the block is not encrypted. If the block is encrypted, it returns None.
+    pub fn get_body(&self) -> Option<&[u8]> {
+        if self.routing_header.flags.encryption_type() == EncryptionType::Encrypted {
+            return None;
+        }
+        Some(&self.raw_bytes[self.body_offset()?..])
+    }
+
+    /// Sets the body of the block. This only works if the block is not encrypted or signed. If the block is encrypted or signed, it returns an error.
+    pub fn set_body(&mut self, body: &[u8]) -> Result<(), ()> {
+        if self.routing_header.flags.encryption_type() == EncryptionType::Encrypted {
+            return Err(());
+        }
+        if self.routing_header.flags.signature_type() != SignatureType::None {
+            return Err(());
+        }
+
+        let start = self.body_offset().ok_or(())?;
+        self.raw_bytes.truncate(start);
+        self.raw_bytes.extend_from_slice(body);
+        Ok(())
+    }
+
+    /// Byte offset where the body starts in raw_bytes, or None if it can't be parsed.
+    fn body_offset(&self) -> Option<usize> {
+        let mut reader = Cursor::new(&self.raw_bytes);
+        EncryptedHeader::read(&mut reader).ok()?;
+        Some(reader.position() as usize)
+    }
+
     pub fn set_bounce_back(&mut self, bounce_back: bool) {
         self.routing_header.flags.set_is_bounce_back(bounce_back);
     }
@@ -291,14 +322,25 @@ impl RawDXBBlock {
     }
 
     pub fn endpoint_context_id(&self) -> IncomingEndpointContextId {
-        IncomingEndpointContextId::from_headers(&self.routing_header, &self.block_header)
+        IncomingEndpointContextId::new(self.routing_header.sender.clone(), self.block_header.block_id.context_id)
     }
 
     pub fn block_id(&self) -> GlobalBlockId {
-        GlobalBlockId::from_headers(
-            &self.routing_header,
+        GlobalBlockId::new(
+            self.routing_header.sender.clone(),
             &self.block_header,
         )
+    }
+
+    pub fn clone_with_new_receivers(&self, new_receivers: Receivers) -> Self {
+        let mut new_routing_header = self.routing_header.clone();
+        new_routing_header.set_receivers(new_receivers);
+        Self {
+            routing_header: new_routing_header,
+            block_header: self.block_header.clone(),
+            signature: self.signature.clone(),
+            raw_bytes: self.raw_bytes.clone(),
+        }
     }
 }
 

@@ -53,7 +53,7 @@ use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use crate::global::dxb_block::dxb_raw::RawDXBBlock;
 use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
 use crate::global::protocol_structures::block_header::BlockId;
-use crate::global::protocol_structures::routing_header::Receivers;
+use crate::global::protocol_structures::routing_header::{EndpointReceivers, Receivers};
 
 #[derive(Datex, Serialize, Deserialize, Debug, Clone)]
 #[datex(structural)]
@@ -328,7 +328,7 @@ impl ComHub {
         let responses = self
             .send_own_block_await_response(
                 &trace_block,
-                Receivers::Endpoints(endpoints),
+                EndpointReceivers::new(endpoints).into(),
                 options.response_options,
             )
             .await;
@@ -443,7 +443,7 @@ impl ComHub {
         // TODO #380: handle error and resend error and stuff
         let _ = self.send_own_block_async(
             &trace_back_block,
-            Receivers::new_single(sender)
+            EndpointReceivers::new_single(sender).into()
         ).await;
 
         Some(())
@@ -467,8 +467,8 @@ impl ComHub {
         let fork_nr = self.get_current_fork_from_trace_block(&block.body);
         let bounce_back = block.routing_header.flags.is_bounce_back();
 
-        self.add_hop_to_block_trace_data(
-            &mut block,
+        block.body = self.add_hop_to_block_trace_data(
+            &block.body,
             NetworkTraceHop {
                 endpoint: self.endpoint().clone(),
                 distance,
@@ -489,27 +489,27 @@ impl ComHub {
 
     pub(crate) async fn redirect_trace_block(
         &self,
-        block: ParsedDXBBlock,
+        mut block: RawDXBBlock,
         original_socket: ComInterfaceSocketUUID,
         forked: bool,
     ) -> Option<()> {
-        let mut block = block.clone();
         let sender = block.routing_header.sender.clone();
+        let body = block.get_body().unwrap();
         log_info!("Redirecting trace block from {sender}");
         let socket_data =
             self.socket_manager.get_socket_by_uuid(&original_socket)?;
 
-        let hops = self.get_trace_data_from_block_body(&block.body).unwrap_or_default();
+        let hops = self.get_trace_data_from_block_body(&body).unwrap_or_default();
         log_info!("{}", NetworkTraceResult::from_hops(hops));
 
         // add incoming socket hop
         let distance = block.routing_header.distance;
         // fork_nr stays the same
-        let fork_nr = self.get_current_fork_from_trace_block(&block.body);
+        let fork_nr = self.get_current_fork_from_trace_block(&body);
         let bounce_back = block.routing_header.flags.is_bounce_back();
-
-        self.add_hop_to_block_trace_data(
-            &mut block,
+        
+        let new_body = self.add_hop_to_block_trace_data(
+            &body,
             NetworkTraceHop {
                 endpoint: self.endpoint().clone(),
                 distance,
@@ -522,6 +522,7 @@ impl ComHub {
                 bounce_back,
             },
         );
+        block.set_body(&new_body).unwrap();
 
         // resend trace block
         let _ = self.redirect_block(block, original_socket, forked).await; // FIXME result handling
@@ -595,11 +596,11 @@ impl ComHub {
     /// current fork_nr = '1', fork_count = 1 -> '11'
     pub(crate) fn calculate_fork_nr(
         &self,
-        block: &ParsedDXBBlock,
+        body: &[u8],
         fork_count: Option<usize>,
     ) -> String {
         let current_fork_nr = self
-            .get_trace_data_from_block_body(&block.body)
+            .get_trace_data_from_block_body(body)
             .unwrap_or_default()
             .last()
             .map(|hop| hop.fork_nr.clone())
@@ -651,16 +652,16 @@ impl ComHub {
 
     pub(crate) fn add_hop_to_block_trace_data(
         &self,
-        block: &mut ParsedDXBBlock,
+        block_body: &[u8],
         hop: NetworkTraceHop,
-    ) {
+    ) -> Vec<u8> {
         // get hops from block
         let mut hops =
-            self.get_trace_data_from_block_body(&block.body).unwrap_or_default();
+            self.get_trace_data_from_block_body(block_body).unwrap_or_default();
         // add hop to hops
         hops.push(hop);
-        // set hops to block
-        block.body = self.generate_trace_data_body(hops);
+        // set hops to block body
+        self.generate_trace_data_body(hops)
     }
 }
 

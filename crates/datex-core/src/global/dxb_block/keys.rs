@@ -23,6 +23,11 @@ impl Deref for OwnPublicSignatureKey {
         &self.0
     }
 }
+impl OwnPublicSignatureKey {
+    pub fn as_peer_public_signature_key(&self) -> PeerPublicSignatureKey {
+        PeerPublicSignatureKey(self.0)
+    }
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, BinRead, BinWrite)]
 pub struct OwnPrivateEncryptionKey(pub [u8; 32]);

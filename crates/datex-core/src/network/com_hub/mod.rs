@@ -94,7 +94,6 @@ use crate::{
     time::now_ms,
     utils::{
         async_iterators::async_next_pin_box,
-        maybe_async::{MaybeAsync, MaybeAsyncResult},
         task_manager::TaskManager,
         uuid::UUID,
     },
@@ -113,7 +112,7 @@ use crate::global::dxb_block::error::DXBBlockParseError;
 use crate::global::dxb_block::keys::PeerPublicSignatureKey;
 use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
 use crate::global::protocol_structures::block_header::{BlockHeader, BlockId};
-use crate::global::protocol_structures::routing_header::Receivers;
+use crate::global::protocol_structures::routing_header::{EndpointReceivers, Receivers};
 
 /// Represents the direction of a block, either incoming or outgoing, used in the block interceptor callback.
 #[derive(Datex, Debug, Clone, Copy, Display)]
@@ -281,11 +280,25 @@ pub struct ReceiveBlockPreprocessResult {
     is_for_own: bool,
 }
 
-pub type BlockSendSyncOrAsyncResult<F> =
-    MaybeAsyncResult<Option<Vec<Vec<u8>>>, Vec<Endpoint>, F>;
+#[derive(Debug)]
+pub enum ReceiveBlockError {
+    SignatureValidationError(SignatureValidationError),
+    BlockParseError(DXBBlockParseError),
+}
+
+impl From<SignatureValidationError> for ReceiveBlockError {
+    fn from(value: SignatureValidationError) -> Self {
+        ReceiveBlockError::SignatureValidationError(value)
+    }
+}
+impl From<DXBBlockParseError> for ReceiveBlockError {
+    fn from(value: DXBBlockParseError) -> Self {
+        ReceiveBlockError::BlockParseError(value)
+    }
+}
 
 pub type ReceiveBlockResult =
-    Result<Option<ParsedDXBBlock>, SignatureValidationError>;
+    Result<Option<ParsedDXBBlock>, ReceiveBlockError>;
 
 impl ComHub {
     pub fn create(
@@ -744,7 +757,7 @@ impl ComHub {
     {
         // preprocess the block and get relay receivers and own received block if any
         let preprocess_result =
-            self.receive_block_preprocess(&socket_uuid, block).await;
+            self.receive_block_preprocess(&socket_uuid, block).await?;
 
         // validate block signature if sent to own endpoint
         let validated_received_block = match preprocess_result.own_received_block {
@@ -774,7 +787,7 @@ impl ComHub {
                         return self
                             .handle_receive_block_with_endpoint_keys(&block)
                             .map(|_| None)
-                            .map_err(|_| SignatureValidationError::InvalidSignature);
+                            .map_err(|_| SignatureValidationError::InvalidSignature.into());
                     }
                     // register the public key of the sender endpoint if an ItsAMe block is received
                     BlockType::ItsAMe =>
@@ -788,16 +801,17 @@ impl ComHub {
                         return self
                             .handle_receive_block_with_endpoint_keys(&block)
                             .map(|_| None)
-                            .map_err(|_| SignatureValidationError::InvalidSignature)
+                            .map_err(|_| SignatureValidationError::InvalidSignature.into())
                     }
                     // Find the public key of the sender endpoint in the peer vault if a block with endpoint keys is received
                     // If the public key is not found, send a WhoAreYou block to the sender endpoint and wait for a response with the public key
                     _ => {
                         // if block is not hello assume knowing public key already
+                        // FIXME: what to do with peer_pub_key here?
                         let peer_pub_key = if self.endpoint() == block.sender()
                         {
                             // check if it's a loopback
-                            Some(*self.key_manager.pub_sig_key())
+                            Some(self.key_manager.pub_sig_key().as_peer_public_signature_key())
                         } else {
                             let sender = block.sender();
                             // check hashmap in com hub
@@ -861,12 +875,12 @@ impl ComHub {
         }
     }
 
-    /// Preprocesses a received block and returns relay receivers and own received block if any
+    /// Preprocesses a received block and returns relay receivers and own received block if any.
     async fn receive_block_preprocess(
         &self,
         socket_uuid: &ComInterfaceSocketUUID,
         block: RawDXBBlock,
-    ) -> ReceiveBlockPreprocessResult {
+    ) -> Result<ReceiveBlockPreprocessResult, DXBBlockParseError> {
         info!("{} received block: {}", self.endpoint(), block);
 
         if !self.block_interceptors.borrow().is_empty() {
@@ -899,10 +913,10 @@ impl ComHub {
             );
         }
 
-        let all_receivers = block.routing_header.receiver_endpoints();
+        let all_receivers = block.routing_header.receivers().into_endpoint_receivers();
         let (relayed_block, own_received_block, is_for_own) =
             if !all_receivers.is_empty() {
-                let is_for_own = all_receivers.iter().any(|e| {
+                let is_for_own = all_receivers.iter().any(|(e, _)| {
                     self.is_local_endpoint_exact(e)
                         || e == &Endpoint::ANY
                         || e == &Endpoint::ANY_ALL_INSTANCES
@@ -935,10 +949,15 @@ impl ComHub {
                 };
 
                 let relayed_block = relay_receivers
-                    .map(|receivers| block.clone_with_new_receivers(receivers));
+                    .map(|receivers| block.clone_with_new_receivers(receivers.into()));
                 // handle blocks for own endpoint
                 let own_received_block =
-                    if is_for_own { Some(block) } else { None };
+                    if is_for_own {
+                        let parsed_block = self.decrypt_and_validate_block(block).await?;
+                        Some(parsed_block)
+                    } else {
+                        None
+                    };
 
                 (relayed_block, own_received_block, is_for_own)
             } else {
@@ -949,12 +968,12 @@ impl ComHub {
         let block_id_for_history =
             if is_new_block { Some(block_id) } else { None };
 
-        ReceiveBlockPreprocessResult {
+        Ok(ReceiveBlockPreprocessResult {
             relayed_block,
             own_received_block,
             block_id_for_history,
             is_for_own,
-        }
+        })
     }
 
     /// Handles async logic for received blocks (trace blocks, redirects to other endpoints)
@@ -985,14 +1004,11 @@ impl ComHub {
         if let Some(block) = relayed_block {
             match block.block_type() {
                 BlockType::Trace | BlockType::TraceBack => {
-                    if let Ok(parsed_block) = self.decrypt_and_validate_block(block).await {
-                        self.redirect_trace_block(
-                            parsed_block,
-                            socket_uuid.clone(),
-                            is_for_own,
-                        )
-                        .await;
-                    }
+                    self.redirect_trace_block(
+                        block,
+                        socket_uuid.clone(),
+                        is_for_own,
+                    ).await;
                 }
                 _ => {
                     if let Err(e) = self
@@ -1013,17 +1029,16 @@ impl ComHub {
         }
     }
 
-    /// Returns a list of all receivers from a given ReceiverEndpoints
-    /// excluding the local endpoint
+    /// Filters the given [EndpointReceivers] and returns new [EndpointReceivers] containing only the endpoints that are not local to this hub.
     fn get_remote_receivers(
         &self,
-        receiver_endpoints: &[Endpoint],
-    ) -> Vec<Endpoint> {
+        receiver_endpoints: &EndpointReceivers,
+    ) -> EndpointReceivers {
         receiver_endpoints
             .iter()
-            .filter(|e| !self.is_local_endpoint_exact(e))
-            .cloned()
-            .collect::<Vec<_>>()
+            .filter(|(e, _)| !self.is_local_endpoint_exact(e))
+            .map(|(e, key)| (e.clone(), key.cloned()))
+            .collect()
     }
 
     /// Registers the socket endpoint from an incoming block
@@ -1074,15 +1089,16 @@ impl ComHub {
         incoming_socket: ComInterfaceSocketUUID,
         // only for debugging traces
         forked: bool,
-    ) -> Result<(), Vec<Endpoint>> {
-        let receivers = block.routing_header.receiver_endpoints();
+    ) -> Result<(), EndpointReceivers> {
+        let receivers = block.routing_header.receivers();
+        let is_bounce_back = block.is_bounce_back();
 
         // check if block has already passed this endpoint (-> bounced back block)
         // and add to blacklist for all receiver endpoints
         let history_block_data =
             self.block_handler.get_block_data_from_history(&block);
         if history_block_data.is_some() {
-            for receiver in &receivers {
+            for receiver in &receivers.endpoints() {
                 if !self.is_local_endpoint_exact(receiver) {
                     info!(
                         "{}: Adding socket {} to blacklist for receiver {}",
@@ -1117,15 +1133,18 @@ impl ComHub {
             return Ok(());
         }
 
+        let sender = block.routing_header.sender.clone();
+        let is_bounce_back = block.is_bounce_back();
+        let unaddressed_block = block.to_unaddressed_block();
+
         let mut prefer_incoming_socket_for_bounce_back = false;
         // if we are the original sender of the block, don't send again (prevent loop) and send
         // bounce back block with all receivers
         let res = {
-            if self.is_local_endpoint_exact(&block.routing_header.sender) {
+            if self.is_local_endpoint_exact(&sender) {
                 // if not bounce back block, directly send back to incoming socket (prevent loop)
-                prefer_incoming_socket_for_bounce_back =
-                    !block.is_bounce_back();
-                Err(receivers.to_vec())
+                prefer_incoming_socket_for_bounce_back = !is_bounce_back;
+                Err(receivers.clone().into_endpoint_receivers())
             } else {
                 let mut excluded_sockets = vec![incoming_socket.clone()];
                 if let Some(BlockHistoryData {
@@ -1134,15 +1153,14 @@ impl ComHub {
                 {
                     excluded_sockets.push(original_socket_uuid.clone())
                 }
-                let (unaddressed_block, receivers) =
-                    block.to_unaddressed_block_and_receivers();
-                self.send_block_async(&unaddressed_block, receivers, excluded_sockets, forked)
+                self.send_block(&unaddressed_block, receivers.clone(), excluded_sockets, forked)
                     .await
+                    .map(|_| ()) // TODO: handle
             }
         };
 
         // send block for unreachable endpoints back to the sender
-        let res = if let Err(unreachable_endpoints) = res {
+        let res = if let Err(unreachable_receivers) = res {
             // try to send back to original socket
             // if already in history, get original socket from history
             // otherwise, directly send back to the incoming socket
@@ -1158,7 +1176,7 @@ impl ComHub {
             // so we can send it back to the original socket
             if let Some(send_back_socket_uuid) = send_back_socket {
                 // never send a bounce back block back again to the incoming socket
-                if block.is_bounce_back()
+                if is_bounce_back
                     && send_back_socket_uuid == incoming_socket
                 {
                     warn!(
@@ -1175,16 +1193,13 @@ impl ComHub {
                     block.set_bounce_back(true);
                     info!(
                         "Sending undeliverable block for receivers {:?} back to original incoming socket {}",
-                        unreachable_endpoints, send_back_socket_uuid
+                        unreachable_receivers, send_back_socket_uuid
                     );
                     self
                         .send_block_to_endpoints_via_socket(
-                            &block.to_unaddressed_block(),
+                            &unaddressed_block,
                             send_back_socket_uuid.clone(),
-                            Receivers::EndpointsWithKeys(
-                                unreachable_endpoints.iter()
-                                    .map(|e| (e.clone(), block.routing_header.get_receiver_key(e).unwrap())).collect() // FIXME: no unwrap
-                            ),
+                            unreachable_receivers.clone().into(),
                             if forked { Some(0) } else { None },
                         )
                         .await
@@ -1193,13 +1208,13 @@ impl ComHub {
                             "{}: Failed to send bounce back block to socket: {:?}",
                             self.endpoint(), e
                         );
-                        Err(unreachable_endpoints)
+                        Err(unreachable_receivers)
                     })
                 } else {
                     error!(
                         "Tried to send bounce back block, but cannot send back to incoming socket"
                     );
-                    Err(unreachable_endpoints)
+                    Err(unreachable_receivers)
                 }
             }
             // Otherwise, the block originated from this endpoint, we can just call send again
@@ -1207,12 +1222,12 @@ impl ComHub {
             // block receiver
             else {
                 let (unaddressed_block, receivers) = block.to_unaddressed_block_and_receivers();
-                self.send_block_async(&unaddressed_block, receivers, vec![], forked).await.map_or(Ok(()), |e| {
+                self.send_block(&unaddressed_block, receivers, vec![], forked).await.map_or(Ok(()), |e| {
                     error!(
                         "{}: Failed to send bounce back block to socket: {:?}",
                         self.endpoint(), e
                     );
-                    Err(unreachable_endpoints)
+                    Err(unreachable_receivers)
                 })
             }
         } else {
@@ -1220,7 +1235,7 @@ impl ComHub {
         };
 
         // clear socket from endpoint blacklists again
-        for receiver in &receivers {
+        for receiver in &receivers.endpoints() {
             if !self.is_local_endpoint_exact(receiver) {
                 self.socket_manager.remove_socket_from_endpoint_blocklist(
                     receiver,
@@ -1235,13 +1250,14 @@ impl ComHub {
     /// Public method to send an outgoing block from this endpoint. Called by the runtime.
     pub async fn send_own_block_async(
         &self,
-        mut block: &UnaddressedDXBBlock,
+        block: &UnaddressedDXBBlock,
         receivers: Receivers,
-    ) -> Result<(), Vec<Endpoint>> {
+    ) -> Result<(), EndpointReceivers> {
         // add own outgoing block to history
         self.block_handler
-            .add_block_id_to_history(block_id, None);
-        self.send_block_async(block, receivers, vec![], false).await
+            .add_block_id_to_history(GlobalBlockId::new(block.routing_header().sender.clone(), block.block_header()), None);
+        self.send_block(block, receivers, vec![], false).await
+            .map(|_| ()) // TODO: handle
     }
 
     /// Sends a block and wait for a response block.
@@ -1254,8 +1270,8 @@ impl ComHub {
         receivers: Receivers,
         options: ResponseOptions,
     ) -> Vec<Result<Response, ResponseError>> {
-        let context_id = block.block_header.block_id.context_id;
-        let section_index = block.block_header.block_id.section_index;
+        let context_id = block.block_header().block_id.context_id;
+        let section_index = block.block_header().block_id.section_index;
 
         let mut rx = self
             .block_handler
@@ -1266,7 +1282,7 @@ impl ComHub {
         let receiver_endpoints = receivers.endpoints();
 
         let res = self.send_own_block_async(block, receivers).await;
-        let failed_endpoints = res.err().unwrap_or_default();
+        let failed_receivers = res.err().unwrap_or_default();
 
         let timeout = options
             .timeout
@@ -1279,13 +1295,13 @@ impl ComHub {
                 == ResponseResolutionStrategy::ReturnOnAnyError
                 || options.resolution_strategy
                     == ResponseResolutionStrategy::ReturnOnFirstResult)
-                && !failed_endpoints.is_empty()
+                && !failed_receivers.is_empty()
             {
                 // for each failed endpoint, set NotReachable error, for all others EarlyAbort
                 return receiver_endpoints
                     .iter()
                     .map(|receiver| {
-                        if failed_endpoints.contains(receiver) {
+                        if failed_receivers.contains_endpoint(receiver) {
                             Err(ResponseError::NotReachable(receiver.clone()))
                         } else {
                             Err(ResponseError::EarlyAbort(receiver.clone()))
@@ -1300,7 +1316,7 @@ impl ComHub {
             for receiver in &receiver_endpoints {
                 responses.insert(
                     receiver.clone(),
-                    if failed_endpoints.contains(receiver) {
+                    if failed_receivers.contains_endpoint(receiver) {
                         Err(ResponseError::NotReachable(receiver.clone()))
                     } else {
                         Err(ResponseError::NoResponseAfterTimeout(
@@ -1311,7 +1327,7 @@ impl ComHub {
                 );
             }
             // directly subtract number of already failed endpoints from missing responses
-            missing_response_count -= failed_endpoints.len();
+            missing_response_count -= failed_receivers.len();
 
             info!(
                 "Waiting for responses from receivers {}",
@@ -1447,24 +1463,6 @@ impl ComHub {
         None
     }
 
-    /// Sends a block to all endpoints specified in the block header.
-    /// Awaits the result if any block was sent via an async interface.
-    /// See `send_block` for details.
-    pub async fn send_block_async(
-        &self,
-        block: &UnaddressedDXBBlock,
-        receivers: Receivers,
-        exclude_sockets: Vec<ComInterfaceSocketUUID>,
-        forked: bool,
-    ) -> Result<(), Vec<Endpoint>> {
-        match self.send_block(block, receivers, exclude_sockets, forked) {
-            MaybeAsyncResult::Sync(res) => {
-                // TODO #735: handle received blocks
-                res.map(|_| ())
-            }
-            MaybeAsyncResult::Async(fut) => fut.await.map(|_| ()),
-        }
-    }
 
     /// Sends a block to all endpoints specified in the block header.
     /// The routing algorithm decides which sockets are used to send the block, based on the endpoint.
@@ -1474,30 +1472,35 @@ impl ComHub {
     /// Returns a SyncOrAsyncResult:
     ///  - if all blocks were sent via sync interfaces, returns Sync with Ok containing an optional vector of received blocks (if any), or Err with a list of unreachable endpoints
     ///  - if any block was sent via an async interface, returns Async with a Future that resolves to Ok(()) or Err with a list of unreachable endpoints
-    pub fn send_block(
+    pub async fn send_block(
         &self,
         block: &UnaddressedDXBBlock,
         receivers: Receivers,
         exclude_sockets: Vec<ComInterfaceSocketUUID>,
         forked: bool,
-    ) -> BlockSendSyncOrAsyncResult<
-        impl Future<Output = Result<Option<Vec<Vec<u8>>>, Vec<Endpoint>>>,
-    > {
+    ) -> Result<Option<Vec<Vec<u8>>>, EndpointReceivers> {
+        let endpoint_receivers = receivers.into_endpoint_receivers();
         let outbound_receiver_groups =
             self.socket_manager.get_outbound_receiver_groups(
                 self.endpoint(),
-                &receivers.endpoints(),
+                &endpoint_receivers,
                 exclude_sockets,
             );
 
         if outbound_receiver_groups.is_none() {
             error!("No outbound receiver groups found for block");
-            return MaybeAsyncResult::Sync(Err(vec![]));
+            return Err(EndpointReceivers::none());
         }
 
         let outbound_receiver_groups = outbound_receiver_groups.unwrap();
+        // if one receiver has keys, assert that all receivers have keys
+        let receivers_have_keys = outbound_receiver_groups.iter().any(|(_, e)| matches!(e, EndpointReceivers::EndpointsWithKeys(_)));
 
-        let mut unreachable_endpoints = vec![];
+        let mut unreachable_endpoints = if receivers_have_keys {
+            EndpointReceivers::EndpointsWithKeys(vec![])
+        } else {
+            EndpointReceivers::Endpoints(vec![])
+        };
 
         // currently only used for trace debugging (TODO: put behind debug flag)
         // if more than one addressed block is sent, the block is forked, thus the fork count is set to 0
@@ -1518,9 +1521,9 @@ impl ComHub {
                 results.push((
                     endpoints.clone(),
                     self.send_block_to_endpoints_via_socket(
-                        block.clone(),
+                        block,
                         socket_uuid,
-                        endpoints,
+                        endpoints.into(),
                         fork_count,
                     ),
                 ));
@@ -1528,7 +1531,7 @@ impl ComHub {
                 error!(
                     "{}: cannot send block, no receiver sockets found for endpoints {:?}",
                     self.endpoint(),
-                    endpoints.iter().map(|e| e.to_string()).collect::<Vec<_>>()
+                    endpoints.iter().map(|(e, _)| e.to_string()).collect::<Vec<_>>()
                 );
                 unreachable_endpoints.extend(endpoints);
             }
@@ -1540,66 +1543,26 @@ impl ComHub {
 
         // return error if any unreachable endpoints
         if !unreachable_endpoints.is_empty() {
-            return MaybeAsyncResult::Sync(Err(unreachable_endpoints));
+            return Err(unreachable_endpoints);
         }
 
-        // if all results are sync, return sync
-        if results
-            .iter()
-            .all(|(_, res)| matches!(res, MaybeAsyncResult::Sync(_)))
-        {
-            let mut received_blocks = Vec::new();
-            for (endpoints, res) in results {
-                match res {
-                    MaybeAsyncResult::Sync(r) => {
-                        match r {
-                            Ok(Some(data)) => {
-                                received_blocks.push(data); // TODO #736: already DXBBlocks here?
-                            }
-                            Ok(None) => { /* no data */ }
-                            Err(_) => {
-                                unreachable_endpoints.extend(endpoints);
-                            }
-                        }
-                    }
-                    _ => unreachable!(),
-                }
-            }
-            if !unreachable_endpoints.is_empty() {
-                MaybeAsyncResult::Sync(Err(unreachable_endpoints))
-            } else {
-                MaybeAsyncResult::Sync(Ok(Some(received_blocks)))
-            }
-        }
-        // otherwise return async
-        else {
-            MaybeAsyncResult::Async(async move {
-                let futures =
-                    results.into_iter().map(|(endpoints, res)| async move {
-                        match res {
-                            MaybeAsyncResult::Sync(r) => {
-                                // TODO #737 directly process received blocks
-                                r.map(|_data| ()).map_err(|_| endpoints)
-                            }
-                            MaybeAsyncResult::Async(fut) => {
-                                fut.await.map(|_data| ()).map_err(|_| endpoints)
-                            }
-                        }
-                    });
+        let futures =
+            results.into_iter().map(|(endpoints, res)| async move {
+                res.await.map(|_data| ()).map_err(|_| endpoints)
+            });
 
-                let res = futures::future::join_all(futures).await;
-                // merge all unreachable endpoints and return err if any
-                let all_unreachable_endpoints = res
-                    .into_iter()
-                    .filter_map(|r| r.err())
-                    .flatten()
-                    .collect::<Vec<_>>();
-                if !all_unreachable_endpoints.is_empty() {
-                    Err(all_unreachable_endpoints)
-                } else {
-                    Ok(None)
-                }
-            })
+        let res = futures::future::join_all(futures).await;
+        // merge all unreachable endpoints and return err if any
+        let all_unreachable_endpoints = EndpointReceivers::flatten(
+            res
+                .into_iter()
+                .filter_map(|r| r.err())
+                .collect::<Vec<_>>()
+        );
+        if !all_unreachable_endpoints.is_empty() {
+            Err(all_unreachable_endpoints)
+        } else {
+            Ok(None)
         }
     }
 
@@ -1607,7 +1570,7 @@ impl ComHub {
     /// Before the block is sent, it is modified to include the list of endpoints as receivers.
     async fn send_block_to_endpoints_via_socket(
         &self,
-        block: &UnaddressedDXBBlock,
+        mut block: &UnaddressedDXBBlock,
         socket_uuid: ComInterfaceSocketUUID,
         receivers: Receivers,
         // currently only used for trace debugging (TODO: put behind debug flag)
@@ -1617,7 +1580,7 @@ impl ComHub {
             match self.socket_manager.get_socket_by_uuid(&socket_uuid) {
                 Some(socket_data) => socket_data,
                 None => {
-                    return Err(SendFailure(Box::new(block)));
+                    return Err(SendFailure(Box::new(block.build_addressed_block(receivers))));
                 }
             };
 
@@ -1629,33 +1592,33 @@ impl ComHub {
 
         // if type is Trace or TraceBack, add the outgoing socket to the hops
         // NOTE: the block body is modified here for trace blocks, which would invalidate any signature
-        // generated for the block. However, trace blocks are only used for debugging purposes and not expected to be signed.
-        match block.block_header.flags_and_timestamp.block_type() {
-            BlockType::Trace | BlockType::TraceBack => {
-                let distance = block.routing_header.distance;
-                let new_fork_nr = self.calculate_fork_nr(&block, fork_count);
-                let bounce_back = block.is_bounce_back();
+        // generated for the block. However, trace blocks are only used for debugging purposes and not expected to be signed (or encrypted)
+        if block.block_header().block_type().is_tracing_block() {
+            let distance = block.routing_header().distance;
+            let new_fork_nr = self.calculate_fork_nr(block.get_body().unwrap(), fork_count);
+            let bounce_back = block.is_bounce_back();
 
-                self.add_hop_to_block_trace_data(
-                    &mut block,
-                    NetworkTraceHop {
-                        endpoint: self.endpoint().clone(),
-                        distance,
-                        socket: NetworkTraceHopSocket::new(
-                            &socket_data.interface_properties,
-                            socket_uuid.clone(),
-                        ),
-                        direction: NetworkTraceHopDirection::Outgoing,
-                        fork_nr: new_fork_nr,
-                        bounce_back,
-                    },
-                );
-            }
-            _ => {}
+            let mut cloned_block = block.clone();
+            cloned_block.set_body(&self.add_hop_to_block_trace_data(
+                block.get_body().unwrap(),
+                NetworkTraceHop {
+                    endpoint: self.endpoint().clone(),
+                    distance,
+                    socket: NetworkTraceHopSocket::new(
+                        &socket_data.interface_properties,
+                        socket_uuid.clone(),
+                    ),
+                    direction: NetworkTraceHopDirection::Outgoing,
+                    fork_nr: new_fork_nr,
+                    bounce_back,
+                },
+            )).unwrap();
+            block = cloned_block;
         }
 
-        let is_broadcast = receivers
-            .endpoints()
+        let receiver_endpoints = receivers.endpoints();
+
+        let is_broadcast = receiver_endpoints
             .iter()
             .any(|e| e == &Endpoint::ANY_ALL_INSTANCES || e == &Endpoint::ANY);
 
@@ -1672,6 +1635,7 @@ impl ComHub {
         for interceptor in self.block_interceptors.borrow().values() {
             interceptor.capture_block(
                 &addressed_block,
+                block.block_header(),
                 &socket_uuid,
                 BlockDirection::Outgoing,
             );
@@ -1679,7 +1643,7 @@ impl ComHub {
         info!(
             "Sending block to socket {} ({})",
             socket_uuid,
-            receivers.endpoints().iter().map(|e| e.to_string()).join(", ")
+            receiver_endpoints.iter().map(|e| e.to_string()).join(", ")
         );
 
         // TODO #190: resend block if socket failed to send
@@ -1711,7 +1675,7 @@ impl ComHub {
     /// Creates a new default block builder for the com hub, with the sender and keys of the com hub's endpoint.
     pub fn new_default_block_builder(&self) -> DXBBlockBuilder {
         DXBBlockBuilder::new(self.endpoint().clone(), BlockId::default())
-            .with_signature(self.key_manager.own_keys().pri_sig_key)
+            .with_signature(self.key_manager.pri_sig_key().clone())
         // TODO: encryption keys
     }
 
@@ -1860,7 +1824,7 @@ impl ComHub {
         self.send_block_to_endpoints_via_socket(
             &block,
             socket_uuid.clone(),
-            Receivers::Endpoints(vec![Endpoint::ANY]),
+            EndpointReceivers::Endpoints(vec![Endpoint::ANY]).into(),
             None,
         )
         .into_future()
@@ -1874,21 +1838,19 @@ impl ComHub {
         endpoint: Endpoint,
     ) -> Result<(), ()> {
         info!("Sending WhoAreYou block to {}", endpoint);
-        let (block, _) =
+        let challenge = CryptoImpl::random_bytes(32);
+
+        let (block, receivers) =
             self.new_default_unencrypted_block_builder()
                 .with_block_type(BlockType::WhoAreYou)
-                .build()
+                .with_raw_body(&challenge)
+                .build_for_receivers(&[endpoint.clone()])
                 .await;
 
-        let context_id = block.block_header.context_id;
-        let section_index = block.block_header.section_index;
+        let context_id = block.block_header().block_id.context_id;
+        let section_index = block.block_header().block_id.section_index;
 
-        block.set_receivers(vec![endpoint.clone()]);
-
-        let challenge = CryptoImpl::random_bytes(32);
-        block.body = challenge;
-
-        self.send_own_block_async(block).await.map_err(|_| ())?;
+        self.send_own_block_async(&block, receivers.into()).await.map_err(|_| ())?;
 
         let mut incoming_receiver = self
             .block_handler
@@ -1918,7 +1880,7 @@ impl ComHub {
         challenge: Vec<u8>,
     ) -> Result<(), ()> {
         info!("Sending ItsAMe block to {}", endpoint);
-        let (block, _) =
+        let (block, receivers) =
             DXBBlockBuilder::new(
                 self.endpoint().clone(),
                 BlockId {
@@ -1929,12 +1891,12 @@ impl ComHub {
             )
                 .with_block_type(BlockType::ItsAMe)
                 .with_raw_body(&challenge)
-                .build()
+                .build_for_receivers(&[endpoint.clone()])
                 .await;
 
         self.send_own_block_async(
             &block,
-            Receivers::Endpoints(vec![endpoint.clone()])
+            receivers.into()
         ).await.map_err(|_| ())
     }
 

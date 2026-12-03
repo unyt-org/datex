@@ -256,3 +256,9 @@ pub struct BlockHeader {
 }
 
 impl Serializable for BlockHeader {}
+
+impl BlockHeader {
+    pub fn block_type(&self) -> BlockType {
+        self.flags_and_timestamp.block_type()
+    }
+}

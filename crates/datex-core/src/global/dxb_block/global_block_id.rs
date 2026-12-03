@@ -4,6 +4,7 @@ use crate::global::dxb_block::{
 use crate::global::dxb_block::incoming_section::IncomingEndpointContextId;
 use crate::global::protocol_structures::block_header::BlockHeader;
 use crate::global::protocol_structures::routing_header::RoutingHeader;
+use crate::values::core_values::endpoint::Endpoint;
 
 /// An identifier that defines a globally unique block
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -17,11 +18,11 @@ pub struct GlobalBlockId {
 
 impl GlobalBlockId {
     /// Creates a new [GlobalBlockId] from the given routing and block headers
-    pub fn from_headers(
-        routing_header: &RoutingHeader,
+    pub fn new(
+        sender: Endpoint,
         block_header: &BlockHeader,
     ) -> Self {
-        let endpoint_context_id = IncomingEndpointContextId::from_headers(routing_header, block_header);
+        let endpoint_context_id = IncomingEndpointContextId::new(sender, block_header.block_id.context_id);
 
         GlobalBlockId {
             endpoint_context_id,

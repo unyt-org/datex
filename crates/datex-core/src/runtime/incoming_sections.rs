@@ -21,7 +21,9 @@ use crate::{
 };
 use core::result::Result;
 use log::info;
+use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 use crate::global::protocol_structures::block_header::BlockId;
+use crate::global::protocol_structures::routing_header::EndpointReceivers;
 
 impl RuntimeInternal {
     pub(crate) async fn handle_incoming_sections_task(
@@ -116,30 +118,12 @@ impl RuntimeInternal {
         receiver_endpoint: Endpoint,
         context_id: OutgoingContextId,
         mark_debug: bool,
-    ) -> Result<(), Vec<Endpoint>> {
-        let routing_header: RoutingHeader = RoutingHeader::default()
-            .with_sender(self.endpoint().clone())
-            .to_owned();
-        let block_header = BlockHeader {
-            block_id: BlockId {
-                context_id,
-                section_index: 0,
-                block_number: 0,
-            },
-            flags_and_timestamp: FlagsAndTimestamp::new()
-                .with_block_type(BlockType::Response)
-                .with_is_end_of_section(true)
-                .with_is_end_of_context(true)
-                .with_is_debug_block(mark_debug),
-            ..BlockHeader::default()
-        };
-        let encrypted_header = EncryptedHeader::default();
-
+    ) -> Result<(), EndpointReceivers> {
         info!(
             "send response, context_id: {context_id:?}, receiver: {receiver_endpoint}"
         );
 
-        let block = {
+        let (block, receivers) = {
             let lookup = self.pointer_availability_lookup();
             let receivers = vec![receiver_endpoint.clone()];
             let compile_input = CompileInput::new(&lookup, &receivers);
@@ -175,17 +159,23 @@ impl RuntimeInternal {
                         .to_bytes(compile_input, &mut cache)
                 }
             };
-
-            let mut block = DXBBlock::new(
-                routing_header,
-                block_header,
-                encrypted_header,
-                dxb,
-            );
-            block.set_receivers(core::slice::from_ref(&receiver_endpoint));
-            block
+            
+            let block_id = BlockId {
+                context_id,
+                section_index: 0,
+                block_number: 0,
+            };
+            
+            DXBBlockBuilder::new(self.endpoint().clone(), block_id)
+                .with_block_type(BlockType::Response)
+                .with_is_end_of_context(true)
+                .with_is_end_of_section(true)
+                .with_is_debug_block(mark_debug)
+                .with_raw_body(&dxb)
+                .build_for_receivers(core::slice::from_ref(&receiver_endpoint))
+                .await
         };
 
-        self.com_hub().send_own_block_async(block).await
+        self.com_hub().send_own_block_async(&block, receivers.into()).await
     }
 }
