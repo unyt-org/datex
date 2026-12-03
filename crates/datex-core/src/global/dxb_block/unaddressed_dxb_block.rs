@@ -11,7 +11,7 @@ use crate::values::core_values::endpoint::Endpoint;
 pub const SIZE_BYTE_POSITION: usize = 3; // magic number (2 bytes) + version (1 byte)
 pub const SIZE_BYTES: usize = 2;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct UnaddressedRoutingHeader {
     pub distance: i8,
     pub ttl: u8,
@@ -21,7 +21,7 @@ pub struct UnaddressedRoutingHeader {
 
 /// An immutable, assembled DXB block with an unaddressed routing header.
 /// Can be built into a final DXB block with an addressed routing header using the [UnaddressedDXBBlock::build_addressed_block] method.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct UnaddressedDXBBlock {
     /// The unaddressed routing header of the block, which contains the sender and other routing information.
     routing_header: UnaddressedRoutingHeader,
@@ -103,10 +103,12 @@ impl UnaddressedDXBBlock {
     pub fn build_addressed_block(
         &self,
         receivers: Receivers,
+        distance_change: u8,
     ) -> Vec<u8> {
         let routing_header = RoutingHeader::new(
             self.routing_header.ttl,
             self.routing_header.flags,
+            self.routing_header.distance - distance_change as i8,
             self.routing_header.sender.clone(),
             receivers,
         );

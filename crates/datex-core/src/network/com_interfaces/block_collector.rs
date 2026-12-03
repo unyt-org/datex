@@ -2,7 +2,7 @@ use crate::{
     channel::mpsc::{
         UnboundedReceiver, UnboundedSender, create_unbounded_channel,
     },
-    global::dxb_block::{error::DxbHeaderParsingError},
+    global::dxb_block::{error::DXBHeaderParsingError},
 };
 
 use crate::prelude::*;
@@ -36,10 +36,10 @@ impl BlockCollector {
                     Ok(length) => {
                         self.current_block_specified_length = Some(length);
                     }
-                    Err(DxbHeaderParsingError::InsufficientLength) => {
+                    Err(DXBHeaderParsingError::InsufficientLength) => {
                         break;
                     }
-                    Err(DxbHeaderParsingError::InvalidMagicNumber) => {
+                    Err(DXBHeaderParsingError::InvalidMagicNumber) => {
                         error!(
                             "Received invalid block header: Invalid Magic Number"
                         );

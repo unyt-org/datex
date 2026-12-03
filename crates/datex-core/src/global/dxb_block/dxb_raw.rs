@@ -4,7 +4,7 @@ use crate::{
             global_block_id::GlobalBlockId,
             dxb_parsed::ParsedDXBBlock,
             dxb_common::DXBCommon,
-            error::{DXBBlockParseError, DxbHeaderParsingError},
+            error::{DXBBlockParseError, DXBHeaderParsingError},
             incoming_section::IncomingEndpointContextId,
         },
         protocol_structures::{
@@ -79,14 +79,14 @@ impl RawDXBBlock {
 
     pub(crate) fn extract_dxb_block_length(
         dxb: &[u8],
-    ) -> Result<u16, DxbHeaderParsingError> {
+    ) -> Result<u16, DXBHeaderParsingError> {
         if dxb.len() < SIZE_BYTE_POSITION + SIZE_BYTES {
-            return Err(DxbHeaderParsingError::InsufficientLength);
+            return Err(DXBHeaderParsingError::InsufficientLength);
         }
 
         // make sure magic number is correct
         if !has_dxb_magic_number(dxb) {
-            return Err(DxbHeaderParsingError::InvalidMagicNumber);
+            return Err(DXBHeaderParsingError::InvalidMagicNumber);
         }
 
         // block size is u16 at SIZE_BYTE_POSITION
@@ -180,12 +180,7 @@ impl RawDXBBlock {
         let decrypted_part = match self.routing_header.flags.encryption_type() {
             EncryptionType::Encrypted => {
                 match wrapped_cry_key {
-                    None => match self.routing_header.flags.encryption_type() {
-                        EncryptionType::Encrypted => {
-                            return Err(DXBBlockParseError::IllegalState);
-                        }
-                        _ => encrypted_part,
-                    },
+                    None => return Err(DXBBlockParseError::IllegalState),
                     Some(wrapped_key) => {
                         let eph_pub_key = wrapped_key.eph_pub_key;
                         let wrapped_key = wrapped_key.wrapped_key;

@@ -613,6 +613,7 @@ impl RoutingHeader {
     pub fn new(
         ttl: u8,
         flags: RoutingHeaderFlags,
+        distance: i8,
         sender: Endpoint,
         receivers: Receivers,
     ) -> Self {
@@ -620,6 +621,7 @@ impl RoutingHeader {
             sender,
             ttl,
             flags,
+            distance,
             ..RoutingHeader::default()
         };
         routing_header.set_receivers(receivers);

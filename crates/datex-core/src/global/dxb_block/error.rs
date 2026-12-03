@@ -3,7 +3,7 @@ use strum::Display;
 use thiserror::Error;
 
 #[derive(Debug, Display, Error)]
-pub enum DxbHeaderParsingError {
+pub enum DXBHeaderParsingError {
     InsufficientLength,
     InvalidMagicNumber,
 }
@@ -13,6 +13,7 @@ pub enum DXBBlockParseError {
     IOError(String),
     ParseError(binrw::Error),
     IllegalState,
+    MissingSignature
 }
 
 impl From<binrw::Error> for DXBBlockParseError {

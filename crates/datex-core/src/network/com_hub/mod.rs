@@ -742,8 +742,22 @@ impl ComHub {
         &self,
         block: RawDXBBlock,
     ) -> Result<ParsedDXBBlock, DXBBlockParseError> {
-        // FIXME: handle actual endpoint public keys, no unwrap_or_default
-        let peer_pub_key = self.key_manager.get_endpoint_pub_sig_key(block.sender()).unwrap_or_default();
+        let sender = block.sender().clone();
+        let peer_pub_key = match self.key_manager.get_endpoint_pub_sig_key(&sender) {
+            Some(key) => key,
+            None => {
+                let self_clone = self.clone();
+                self_clone.send_who_are_you_block(sender.clone())
+                    .await
+                    .expect("Failed to send WhoAreYou block");
+
+                    self_clone
+                        .key_manager
+                        .get_endpoint_pub_sig_key(&sender)
+                        .ok_or(DXBBlockParseError::MissingSignature)?
+            }
+        };
+
         block.decrypt_and_validate(self.endpoint(), peer_pub_key, self.key_manager.pri_enc_key().clone()).await
     }
 
@@ -756,11 +770,34 @@ impl ComHub {
     ) -> ReceiveBlockResult
     {
         // preprocess the block and get relay receivers and own received block if any
+        // also validates the signature
         let preprocess_result =
             self.receive_block_preprocess(&socket_uuid, block).await?;
 
+        let trace_block = if let Some(own_block) = &preprocess_result.own_received_block && own_block.block_type().is_tracing_block() {
+            Some(own_block)
+        } else {
+            None
+        };
+
+        if preprocess_result.relayed_block.is_some()
+            || trace_block.is_some()
+        {
+            let self_clone = self.clone();
+            self_clone
+                .receive_block_async(
+                    trace_block.cloned(),
+                    preprocess_result.relayed_block,
+                    preprocess_result.block_id_for_history,
+                    socket_uuid,
+                    preprocess_result.is_for_own,
+                )
+                .await;
+        }
+
+
         // validate block signature if sent to own endpoint
-        let validated_received_block = match preprocess_result.own_received_block {
+        Ok(match preprocess_result.own_received_block {
             // if block is for own endpoint, validate signature if set
             Some(block) => {
                 let block_type = block.block_type();
@@ -789,13 +826,6 @@ impl ComHub {
                             .map(|_| None)
                             .map_err(|_| SignatureValidationError::InvalidSignature.into());
                     }
-                    // register the public key of the sender endpoint if an ItsAMe block is received
-                    BlockType::ItsAMe =>
-                        self
-                            .handle_receive_block_with_endpoint_keys(&block)
-                            .map(|_| Some(block))
-                            .map_err(|_| SignatureValidationError::InvalidSignature)?
-                    ,
                     // register the public key of the sender endpoint if a Hello block is received
                     BlockType::Hello => {
                         return self
@@ -803,76 +833,19 @@ impl ComHub {
                             .map(|_| None)
                             .map_err(|_| SignatureValidationError::InvalidSignature.into())
                     }
-                    // Find the public key of the sender endpoint in the peer vault if a block with endpoint keys is received
-                    // If the public key is not found, send a WhoAreYou block to the sender endpoint and wait for a response with the public key
+                    // register the public key of the sender endpoint if an ItsAMe block is received
+                    BlockType::ItsAMe =>
+                        self
+                            .handle_receive_block_with_endpoint_keys(&block)
+                            .map(|_| Some(block))
+                            .map_err(|_| SignatureValidationError::InvalidSignature)?,
                     _ => {
-                        // if block is not hello assume knowing public key already
-                        // FIXME: what to do with peer_pub_key here?
-                        let peer_pub_key = if self.endpoint() == block.sender()
-                        {
-                            // check if it's a loopback
-                            Some(self.key_manager.pub_sig_key().as_peer_public_signature_key())
-                        } else {
-                            let sender = block.sender();
-                            // check hashmap in com hub
-                            match self.key_manager.get_endpoint_pub_sig_key(sender) {
-                                Some(key) => Some(key),
-                                None => {
-                                    let sender = sender.clone();
-                                    let self_clone = self.clone();
-                                    self_clone.send_who_are_you_block(sender.clone())
-                                        .await
-                                        .expect("Failed to send WhoAreYou block");
-                                    Some(
-                                        self_clone
-                                            .key_manager
-                                            .get_endpoint_pub_sig_key(&sender)
-                                            .unwrap(),
-                                    )
-                                }
-                            }
-                        };
-
                         Some(block)
                     }
                 }
             }
             None => None,
-        };
-
-        let (trace_block, own_block) = match validated_received_block {
-            Some(block) => {
-                let block_type = block.block_type();
-                match block_type {
-                    BlockType::Trace | BlockType::TraceBack => {
-                        (Some(block), None)
-                    }
-                    _ => (None, Some(block)),
-                }
-            }
-            None => (None, None),
-        };
-
-        if preprocess_result.relayed_block.is_some()
-            || trace_block.is_some()
-        {
-            let self_clone = self.clone();
-            self_clone
-                .receive_block_async(
-                    trace_block,
-                    preprocess_result.relayed_block,
-                    preprocess_result.block_id_for_history,
-                    socket_uuid,
-                    preprocess_result.is_for_own,
-                )
-                .await;
-
-            Ok(own_block)
-        }
-        // otherwise, return directly without async handler
-        else {
-            Ok(own_block)
-        }
+        })
     }
 
     /// Preprocesses a received block and returns relay receivers and own received block if any.
@@ -1190,7 +1163,6 @@ impl ComHub {
                     && socket.socket_properties.direction.can_send()
                 {
                     drop(socket);
-                    block.set_bounce_back(true);
                     info!(
                         "Sending undeliverable block for receivers {:?} back to original incoming socket {}",
                         unreachable_receivers, send_back_socket_uuid
@@ -1200,6 +1172,7 @@ impl ComHub {
                             &unaddressed_block,
                             send_back_socket_uuid.clone(),
                             unreachable_receivers.clone().into(),
+                            true,
                             if forked { Some(0) } else { None },
                         )
                         .await
@@ -1512,8 +1485,6 @@ impl ComHub {
             None
         };
 
-        block.set_bounce_back(false);
-
         let mut results = Vec::new();
 
         for (receiver_socket, endpoints) in outbound_receiver_groups {
@@ -1524,6 +1495,7 @@ impl ComHub {
                         block,
                         socket_uuid,
                         endpoints.into(),
+                        false,
                         fork_count,
                     ),
                 ));
@@ -1573,6 +1545,7 @@ impl ComHub {
         mut block: &UnaddressedDXBBlock,
         socket_uuid: ComInterfaceSocketUUID,
         receivers: Receivers,
+        is_bounce_back: bool,
         // currently only used for trace debugging (TODO: put behind debug flag)
         fork_count: Option<usize>,
     ) -> Result<Option<Vec<u8>>, SendFailure> {
@@ -1580,20 +1553,24 @@ impl ComHub {
             match self.socket_manager.get_socket_by_uuid(&socket_uuid) {
                 Some(socket_data) => socket_data,
                 None => {
-                    return Err(SendFailure(Box::new(block.build_addressed_block(receivers))));
+                    return Err(SendFailure(Box::new(block.build_addressed_block(receivers, 0))));
                 }
             };
 
         // assuming the distance was already increment during redirect, we
         // effectively decrement the block distance by 1 if it is a bounce back
-        if block.is_bounce_back() {
-            block.routing_header.distance -= 2;
-        }
+        let distance_change = if block.is_bounce_back() || is_bounce_back {
+            2
+        } else {
+            0
+        };
+
+        let receiver_endpoints = receivers.endpoints();
 
         // if type is Trace or TraceBack, add the outgoing socket to the hops
         // NOTE: the block body is modified here for trace blocks, which would invalidate any signature
         // generated for the block. However, trace blocks are only used for debugging purposes and not expected to be signed (or encrypted)
-        if block.block_header().block_type().is_tracing_block() {
+        let addressed_block = if block.block_header().block_type().is_tracing_block() {
             let distance = block.routing_header().distance;
             let new_fork_nr = self.calculate_fork_nr(block.get_body().unwrap(), fork_count);
             let bounce_back = block.is_bounce_back();
@@ -1612,17 +1589,15 @@ impl ComHub {
                     fork_nr: new_fork_nr,
                     bounce_back,
                 },
-            )).unwrap();
-            block = cloned_block;
-        }
-
-        let receiver_endpoints = receivers.endpoints();
+            )).expect("trace block should be unsigned and unencrypted");
+            cloned_block.build_addressed_block(receivers, distance_change)
+        } else {
+            block.build_addressed_block(receivers, distance_change)
+        };
 
         let is_broadcast = receiver_endpoints
             .iter()
             .any(|e| e == &Endpoint::ANY_ALL_INSTANCES || e == &Endpoint::ANY);
-
-        let addressed_block = block.build_addressed_block(receivers);
 
         // Break loop and don't relay broadcast blocks back to socket with direct endpoint set to self
         if is_broadcast
@@ -1825,6 +1800,7 @@ impl ComHub {
             &block,
             socket_uuid.clone(),
             EndpointReceivers::Endpoints(vec![Endpoint::ANY]).into(),
+            false,
             None,
         )
         .into_future()
