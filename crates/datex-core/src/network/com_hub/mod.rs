@@ -1064,14 +1064,14 @@ impl ComHub {
         forked: bool,
     ) -> Result<(), EndpointReceivers> {
         let receivers = block.routing_header.receivers();
-        let is_bounce_back = block.is_bounce_back();
+        let receiver_endpoints = receivers.endpoints();
 
         // check if block has already passed this endpoint (-> bounced back block)
         // and add to blacklist for all receiver endpoints
         let history_block_data =
             self.block_handler.get_block_data_from_history(&block);
         if history_block_data.is_some() {
-            for receiver in &receivers.endpoints() {
+            for receiver in &receiver_endpoints {
                 if !self.is_local_endpoint_exact(receiver) {
                     info!(
                         "{}: Adding socket {} to blacklist for receiver {}",
@@ -1194,7 +1194,6 @@ impl ComHub {
             // and try to send it via other remaining sockets that are not on the blacklist for the
             // block receiver
             else {
-                let (unaddressed_block, receivers) = block.to_unaddressed_block_and_receivers();
                 self.send_block(&unaddressed_block, receivers, vec![], forked).await.map_or(Ok(()), |e| {
                     error!(
                         "{}: Failed to send bounce back block to socket: {:?}",
@@ -1208,7 +1207,7 @@ impl ComHub {
         };
 
         // clear socket from endpoint blacklists again
-        for receiver in &receivers.endpoints() {
+        for receiver in &receiver_endpoints {
             if !self.is_local_endpoint_exact(receiver) {
                 self.socket_manager.remove_socket_from_endpoint_blocklist(
                     receiver,
@@ -1542,7 +1541,7 @@ impl ComHub {
     /// Before the block is sent, it is modified to include the list of endpoints as receivers.
     async fn send_block_to_endpoints_via_socket(
         &self,
-        mut block: &UnaddressedDXBBlock,
+        block: &UnaddressedDXBBlock,
         socket_uuid: ComInterfaceSocketUUID,
         receivers: Receivers,
         is_bounce_back: bool,
@@ -1941,6 +1940,12 @@ pub mod tests {
     use datex_macros_internal::Datex;
     use futures_util::FutureExt;
     use log::info;
+    use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
+    use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+    use crate::global::dxb_block::dxb_raw::RawDXBBlock;
+    use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
+    use crate::global::protocol_structures::block_header::BlockId;
+    use crate::global::protocol_structures::routing_header::EndpointReceivers;
 
     /// Creates a mock ComHub for testing without a connected channel
     async fn run_with_com_hub<AppReturn, AppFuture>(
@@ -1976,7 +1981,7 @@ pub mod tests {
     async fn add_proxy_interface_to_com_hub(
         com_hub: Rc<ComHub>,
         endpoint: Endpoint,
-    ) -> (UnboundedSender<Vec<u8>>, UnboundedReceiver<DXBBlock>) {
+    ) -> (UnboundedSender<Vec<u8>>, UnboundedReceiver<Vec<u8>>) {
         let (outgoing_block_sender, outgoing_block_receiver) =
             create_unbounded_channel();
         let (incoming_data_sender, mut incoming_data_receiver) =
@@ -2032,7 +2037,7 @@ pub mod tests {
         app_logic: impl FnOnce(
             Rc<ComHub>,
             UnboundedSender<Vec<u8>>,
-            UnboundedReceiver<DXBBlock>,
+            UnboundedReceiver<Vec<u8>>,
             IncomingSectionReceiver,
             UnboundedReceiver<ComInterfaceReconnectRequest>,
         ) -> AppFuture,
@@ -2067,18 +2072,10 @@ pub mod tests {
         com_hub: Rc<ComHub>,
         incoming_data_sender: &mut UnboundedSender<Vec<u8>>,
         endpoint: Endpoint,
-        blocks: &mut Vec<DXBBlock>,
+        blocks: &[UnaddressedDXBBlock],
     ) {
         for block in blocks {
-            block.set_receivers(vec![endpoint.clone()]);
-
-            *block = com_hub
-                .prepare_own_block(block.clone())
-                .into_result()
-                .await
-                .unwrap();
-
-            let block_bytes = block.to_bytes();
+            let block_bytes = block.build_addressed_block(EndpointReceivers::new(vec![endpoint.clone()]).into(), 0);
             incoming_data_sender
                 .start_send(block_bytes.as_slice().to_vec())
                 .unwrap();
@@ -2111,7 +2108,7 @@ pub mod tests {
         sections_receiver: &mut IncomingSectionReceiver,
         collected_type: CollectedBlockType,
         count: usize,
-    ) -> Vec<DXBBlock> {
+    ) -> Vec<ParsedDXBBlock> {
         let mut blocks = vec![];
 
         let mut received_count = 0;
@@ -2287,9 +2284,13 @@ pub mod tests {
         run_with_com_hub_and_proxy_interface(
             async move |com_hub, _, mut outgoing_block_receiver, _, _| {
                 // send block via com hub to proxy interface
-                let mut block = DXBBlock::new_with_body(b"Hello world!");
-                block.set_receivers(vec![TEST_ENDPOINT_B.clone()]);
-                com_hub.send_own_block_async(block).await.unwrap();
+                let (block, _) = com_hub.new_default_block_builder()
+                    .with_is_end_of_context(true)
+                    .with_is_end_of_section(true)
+                    .with_raw_body(b"Hello world!")
+                    .build()
+                    .await;
+                com_hub.send_own_block_async(&block, EndpointReceivers::new(vec![TEST_ENDPOINT_B.clone()]).into()).await.unwrap();
 
                 // hello block, skip
                 outgoing_block_receiver.next().await.unwrap();
@@ -2297,7 +2298,9 @@ pub mod tests {
                 // get next outgoing block that was sent via the proxy interface
                 let outgoing_block =
                     outgoing_block_receiver.next().await.unwrap();
-                assert_eq!(outgoing_block.body, b"Hello world!");
+                let raw_block = RawDXBBlock::try_from_bytes(&outgoing_block).unwrap();
+                let parsed_block = raw_block.to_parsed_block_unchecked().await;
+                assert_eq!(parsed_block.body, b"Hello world!");
             },
         )
         .await;
@@ -2307,9 +2310,13 @@ pub mod tests {
     pub async fn send_between_com_hubs() {
         run_with_coupled_com_hubs(async |a, mut b| {
             // send block via com hub to proxy interface
-            let mut block = DXBBlock::new_with_body(b"Hello world!");
-            block.set_receivers(vec![TEST_ENDPOINT_B.clone()]);
-            a.com_hub.send_own_block_async(block).await.unwrap();
+            let (block, _) = a.com_hub.new_default_block_builder()
+                .with_is_end_of_context(true)
+                .with_is_end_of_section(true)
+                .with_raw_body(b"Hello world!")
+                .build()
+                .await;
+            a.com_hub.send_own_block_async(&block, EndpointReceivers::new(vec![TEST_ENDPOINT_B.clone()]).into()).await.unwrap();
 
             // get received single block on com hub b
             let next_block = b.incoming_sections_receiver.next().await.unwrap();
@@ -2326,10 +2333,16 @@ pub mod tests {
     pub async fn send_block_to_invalid_receiver() {
         run_with_com_hub_and_proxy_interface(
             async move |com_hub, _, _, _, _| {
-                let mut block = DXBBlock::new_with_body(b"Hello world!");
+                let (block, _) = com_hub.new_default_block_builder()
+                    .with_is_end_of_context(true)
+                    .with_is_end_of_section(true)
+                    .with_raw_body(b"Hello world!")
+                    .build()
+                    .await;
                 // cannot send to endpoint c, since only interface is not a fallback interface and only knows endpoint b
-                block.set_receivers(vec![TEST_ENDPOINT_C.clone()]);
-                let res = com_hub.send_own_block_async(block).await;
+
+                let res = com_hub
+                    .send_own_block_async(&block, EndpointReceivers::new(vec![TEST_ENDPOINT_C.clone()]).into()).await;
                 assert!(res.is_err());
             },
         )
@@ -2353,12 +2366,14 @@ pub mod tests {
                 .await;
             com_hub.print_metadata();
 
-            let mut block = DXBBlock::new_with_body(b"Hello world!");
-            block.set_receivers(vec![
-                TEST_ENDPOINT_B.clone(),
-                TEST_ENDPOINT_C.clone(),
-            ]);
-            com_hub.send_own_block_async(block).await.unwrap();
+            let (block, _) = com_hub.new_default_block_builder()
+                .with_is_end_of_context(true)
+                .with_is_end_of_section(true)
+                .with_raw_body(b"Hello world!")
+                .build()
+                .await;
+
+            com_hub.send_own_block_async(&block, EndpointReceivers::new(vec![TEST_ENDPOINT_B.clone(), TEST_ENDPOINT_C.clone()]).into()).await.unwrap();
 
             // skip hello blocks
             outgoing_block_receiver_b.next().await.unwrap();
@@ -2367,13 +2382,16 @@ pub mod tests {
             // block should be sent via both interfaces
             let outgoing_block_b =
                 outgoing_block_receiver_b.next().await.unwrap();
+            let outgoing_block_b_raw = RawDXBBlock::try_from_bytes(&outgoing_block_b).unwrap();
+            let parsed_block_b = outgoing_block_b_raw.to_parsed_block_unchecked().await;
+
             let outgoing_block_c =
                 outgoing_block_receiver_c.next().await.unwrap();
+            let outgoing_block_c_raw = RawDXBBlock::try_from_bytes(&outgoing_block_c).unwrap();
+            let parsed_block_c = outgoing_block_c_raw.to_parsed_block_unchecked().await;
 
-            info!("block sender b: {}", outgoing_block_b.sender());
-            info!("block sender c: {}", outgoing_block_c.sender());
-            assert_eq!(outgoing_block_b.body, b"Hello world!");
-            assert_eq!(outgoing_block_c.body, b"Hello world!");
+            assert_eq!(parsed_block_b.body, b"Hello world!");
+            assert_eq!(parsed_block_c.body, b"Hello world!");
         })
         .await
     }
@@ -2388,16 +2406,13 @@ pub mod tests {
                         mut incoming_sections_receiver,
                         _| {
                 // create block and send it via the incoming data sender to the com hub
-                let mut block = DXBBlock::new_with_body(b"Hello world!");
-                block.set_receivers(vec![TEST_ENDPOINT_A.clone()]);
-
-                let block = com_hub
-                    .prepare_own_block(block)
-                    .into_result()
-                    .await
-                    .unwrap();
-
-                let block_bytes = block.to_bytes();
+                let (mut block, _) = com_hub.new_default_block_builder()
+                    .with_is_end_of_context(true)
+                    .with_is_end_of_section(true)
+                    .with_raw_body(b"Hello world!")
+                    .build()
+                    .await;
+                let block_bytes = block.build_addressed_block(EndpointReceivers::new(vec![TEST_ENDPOINT_A.clone()]).into(), 0);
                 incoming_data_sender
                     .start_send(block_bytes.as_slice().to_vec())
                     .unwrap();
@@ -2407,7 +2422,7 @@ pub mod tests {
                 if let IncomingSection::SingleBlock((Some(block), _)) =
                     incoming_section
                 {
-                    assert_eq!(block.raw_bytes.clone().unwrap(), block_bytes);
+                    assert_eq!(block.body.clone(), b"Hello world!");
                 } else {
                     panic!("Expected single block section");
                 }
@@ -2424,43 +2439,36 @@ pub mod tests {
                         _,
                         mut incoming_sections_receiver,
                         _| {
-                let mut blocks = vec![
-                    DXBBlock {
-                        routing_header: RoutingHeader::default(),
-                        block_header: BlockHeader {
-                            section_index: 0,
-                            block_number: 0,
-                            flags_and_timestamp: FlagsAndTimestamp::new()
-                                .with_is_end_of_section(false)
-                                .with_is_end_of_context(false),
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    },
-                    DXBBlock {
-                        routing_header: RoutingHeader::default(),
-                        block_header: BlockHeader {
-                            section_index: 0,
-                            block_number: 1,
-                            flags_and_timestamp: FlagsAndTimestamp::new()
-                                .with_is_end_of_section(false)
-                                .with_is_end_of_context(false),
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    },
-                    DXBBlock {
-                        routing_header: RoutingHeader::default(),
-                        block_header: BlockHeader {
-                            section_index: 0,
-                            block_number: 2,
-                            flags_and_timestamp: FlagsAndTimestamp::new()
-                                .with_is_end_of_section(true)
-                                .with_is_end_of_context(true),
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    },
+                let blocks = vec![
+                    DXBBlockBuilder::new(com_hub.endpoint().clone(), BlockId {
+                        context_id: 0,
+                        section_index: 0,
+                        block_number: 0,
+                    })
+                        .with_raw_body(b"a")
+                        .build()
+                        .await
+                        .0,
+                    DXBBlockBuilder::new(com_hub.endpoint().clone(), BlockId {
+                        context_id: 0,
+                        section_index: 0,
+                        block_number: 1,
+                    })
+                        .with_raw_body(b"b")
+                        .build()
+                        .await
+                        .0,
+                    DXBBlockBuilder::new(com_hub.endpoint().clone(), BlockId {
+                        context_id: 0,
+                        section_index: 0,
+                        block_number: 2,
+                    })
+                        .with_raw_body(b"c")
+                        .with_is_end_of_context(true)
+                        .with_is_end_of_section(true)
+                        .build()
+                        .await
+                        .0,
                 ];
                 let blocks_count = blocks.len();
 
@@ -2468,7 +2476,7 @@ pub mod tests {
                     com_hub.clone(),
                     &mut incoming_data_sender,
                     TEST_ENDPOINT_A.clone(),
-                    &mut blocks,
+                    &blocks,
                 )
                 .await;
 
@@ -2484,8 +2492,8 @@ pub mod tests {
                     incoming_blocks.iter().zip(blocks.iter())
                 {
                     assert_eq!(
-                        incoming_block.raw_bytes.clone().unwrap(),
-                        block.to_bytes()
+                        incoming_block.body.clone(),
+                        block.get_body().unwrap()
                     );
                 }
             },
@@ -2501,42 +2509,49 @@ pub mod tests {
                         _,
                         mut incoming_sections_receiver,
                         _| {
-                let mut blocks = vec![
-                    DXBBlock {
-                        routing_header: RoutingHeader::default(),
-                        block_header: BlockHeader {
-                            section_index: 1,
-                            block_number: 0,
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    },
-                    DXBBlock {
-                        routing_header: RoutingHeader::default(),
-                        block_header: BlockHeader {
-                            section_index: 2,
-                            block_number: 0,
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    },
-                    DXBBlock {
-                        routing_header: RoutingHeader::default(),
-                        block_header: BlockHeader {
-                            section_index: 3,
-                            block_number: 0,
-                            ..Default::default()
-                        },
-                        ..Default::default()
-                    },
+                let blocks = vec![
+                    DXBBlockBuilder::new(com_hub.endpoint().clone(), BlockId {
+                        context_id: 0,
+                        section_index: 1,
+                        block_number: 0,
+                    })
+                        .with_is_end_of_context(true)
+                        .with_is_end_of_section(true)
+                        .with_raw_body(b"a")
+                        .build()
+                        .await
+                        .0,
+                    DXBBlockBuilder::new(com_hub.endpoint().clone(), BlockId {
+                        context_id: 0,
+                        section_index: 2,
+                        block_number: 0,
+                    })
+                        .with_is_end_of_context(true)
+                        .with_is_end_of_section(true)
+                        .with_raw_body(b"b")
+                        .build()
+                        .await
+                        .0,
+                    DXBBlockBuilder::new(com_hub.endpoint().clone(), BlockId {
+                        context_id: 0,
+                        section_index: 3,
+                        block_number: 0,
+                    })
+                        .with_raw_body(b"c")
+                        .with_is_end_of_context(true)
+                        .with_is_end_of_section(true)
+                        .build()
+                        .await
+                        .0,
                 ];
+
                 let blocks_count = blocks.len();
 
                 send_blocks_to_endpoint(
                     com_hub.clone(),
                     &mut incoming_data_sender,
                     TEST_ENDPOINT_A.clone(),
-                    &mut blocks,
+                    &blocks,
                 )
                 .await;
 
@@ -2552,8 +2567,8 @@ pub mod tests {
                     incoming_blocks.iter().zip(blocks.iter())
                 {
                     assert_eq!(
-                        incoming_block.raw_bytes.clone().unwrap(),
-                        block.to_bytes()
+                        incoming_block.body.clone(),
+                        block.get_body().unwrap()
                     );
                 }
             },

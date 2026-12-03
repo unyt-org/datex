@@ -94,6 +94,19 @@ impl RawDXBBlock {
             &dxb[SIZE_BYTE_POSITION..SIZE_BYTE_POSITION + SIZE_BYTES];
         Ok(u16::from_le_bytes(block_size_bytes.try_into().unwrap()))
     }
+    
+    #[cfg(test)]
+    /// Returns a [ParsedDXBBlock] from the given [RawDXBBlock] without performing any decryption or validation.
+    /// Assumes the block is not signed or encrypted, and will panic if it is. This is only for testing purposes.
+    pub(crate) async fn to_parsed_block_unchecked(self) -> ParsedDXBBlock {
+        self.decrypt_and_validate(
+            &Endpoint::LOCAL,
+            PeerPublicSignatureKey::default(),
+            OwnPrivateEncryptionKey::default(),
+        )
+        .await
+        .unwrap()
+    }
 
     pub async fn decrypt_and_validate(
         self,
@@ -224,7 +237,7 @@ impl RawDXBBlock {
         Ok(block)
     }
 
-    pub fn from_bytes(bytes: &[u8]) -> Result<RawDXBBlock, DXBBlockParseError> {
+    pub fn try_from_bytes(bytes: &[u8]) -> Result<RawDXBBlock, DXBBlockParseError> {
         let mut reader = Cursor::new(bytes);
         let routing_header = RoutingHeader::read(&mut reader)?;
 
@@ -359,7 +372,7 @@ mod tests {
     pub fn raw_dxb_from_to_bytes_roundtrip() {
         let original_dxb = RawDXBBlock::default();
         let bytes = original_dxb.to_bytes();
-        let bytes_copy = RawDXBBlock::from_bytes(&bytes).unwrap().to_bytes();
+        let bytes_copy = RawDXBBlock::try_from_bytes(&bytes).unwrap().to_bytes();
 
         assert_eq!(bytes, bytes_copy)
     }

@@ -4,7 +4,6 @@ use binrw::{
 };
 use datex_core::{
     global::{
-        dxb_block::DXBBlock,
         protocol_structures::{
             block_header::BlockHeader,
             encrypted_header::{self, EncryptedHeader},

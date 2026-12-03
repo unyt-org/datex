@@ -521,7 +521,9 @@ mod tests {
     use core::str::FromStr;
     #[cfg(feature = "std")]
     use ntest_timeout::timeout;
+    use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
     use crate::global::protocol_structures::block_header::BlockId;
+    use crate::global::protocol_structures::routing_header::EndpointReceivers;
 
     lazy_static::lazy_static! {
         pub static ref TEST_ENDPOINT_ORIGIN: Endpoint = Endpoint::from_str("@origin").unwrap();
@@ -541,38 +543,34 @@ mod tests {
         let context_id = block_handler.get_new_context_id();
 
         // Create a single DXB block
-        let block = DXBBlock {
-            block_header: BlockHeader {
-                block_id: BlockId {
-                    context_id,
-                    section_index: 0,
-                    block_number: 0,
-                },
-                flags_and_timestamp: FlagsAndTimestamp::new()
-                    .with_is_end_of_section(true)
-                    .with_is_end_of_context(true),
-                ..BlockHeader::default()
-            },
-            routing_header: RoutingHeader::default()
-                .with_sender(TEST_ENDPOINT_A.clone())
-                .with_receivers(Receivers::Endpoints(vec![
-                    TEST_ENDPOINT_ORIGIN.clone(),
-                ]))
-                .to_owned(),
-            ..DXBBlock::default()
-        };
-        let block_endpoint_context_id = block.get_endpoint_context_id();
+        let (block, _) = DXBBlockBuilder::new(
+            TEST_ENDPOINT_A.clone(),
+            BlockId {
+                context_id,
+                section_index: 0,
+                block_number: 0,
+            })
+            .with_is_end_of_section(true)
+            .with_is_end_of_context(true)
+            .build()
+            .await;
+        
+        let outgoing_block = block.build_addressed_block(EndpointReceivers::new(vec![
+            TEST_ENDPOINT_ORIGIN.clone(),
+        ]).into(), 0);
+        let raw_block = RawDXBBlock::try_from_bytes(&outgoing_block).unwrap();
+        let parsed_block = raw_block.to_parsed_block_unchecked().await;
 
         // Send incoming block to block handler
-        block_handler.handle_incoming_block(block);
+        block_handler.handle_incoming_block(parsed_block);
 
         // block must be in incoming_sections_receiver
         let incoming_block = incoming_sections_receiver.next().await.unwrap();
         match &incoming_block {
             IncomingSection::SingleBlock((Some(received_block), ..)) => {
                 assert_eq!(
-                    received_block.get_endpoint_context_id(),
-                    block_endpoint_context_id
+                    received_block.block_header.block_id.context_id,
+                    context_id
                 );
             }
             _ => panic!("Expected a SingleBlock section"),

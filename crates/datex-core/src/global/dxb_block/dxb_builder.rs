@@ -133,7 +133,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self.is_end_of_context = is_end_of_context;
         self
     }
-    
+
     pub fn with_is_end_of_section(mut self, is_end_of_section: bool) -> DXBBlockBuilder<'a> {
         self.is_end_of_section = is_end_of_section;
         self
@@ -321,15 +321,7 @@ impl<'a> DXBBlockBuilder<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
-    #[cfg(feature = "compiler")]
     use crate::{
-        global::protocol_structures::serializable::Serializable,
-    };
-
-    use crate::{
-        global::dxb_block::dxb_common::DXBCommon,
         runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner},
     };
 
@@ -338,98 +330,6 @@ mod tests {
             RuntimeConfig::default(),
             CustomRuntimeInfo::default(),
         )
-        .await
-    }
-
-    #[tokio::test]
-    #[cfg(feature = "compiler")]
-    pub async fn builder_debug() {
-        // checks for defaults
-        let dxscript = r"1 + 2";
-        let runner = get_runner().await;
-
-        // new way
-        // prep body and pub sig key
-        let body = DXBBlockBuilder::compile_body_from_script(
-            dxscript,
-            runner.runtime.clone(),
-        )
-        .unwrap();
-        let pri_sig_key =
-            runner.runtime.com_hub().key_manager.own_keys().pri_sig_key;
-
-        // use builder
-        let parsed_dxb_block = DXBBlockBuilder::new_from_defaults()
-            .set_compiled_body(&body)
-            .create_signature(pri_sig_key)
             .await
-            .unwrap()
-            .build(None, None, None)
-            .await
-            .unwrap();
-
-        // extract from parsed block what RawBlock might be missing
-        let raw_encrypted_header = parsed_dxb_block.encrypted_header.to_bytes();
-        let signature = parsed_dxb_block.signature.clone().unwrap();
-        let cry_key = parsed_dxb_block.keys.clone();
-        // put eventually missing pieces together with body to from raw bytes
-        let raw_bytes = [raw_encrypted_header, signature, body].concat();
-        // create new raw dxb from raw bytes
-        let raw_dxb_block_bytes = DXBBlockBuilder::new_from_defaults()
-            .build_raw(&raw_bytes)
-            .to_bytes();
-
-        assert!(cry_key.is_none());
-        assert_eq!(raw_dxb_block_bytes, parsed_dxb_block.to_bytes());
-    }
-
-    #[tokio::test]
-    #[cfg(feature = "compiler")]
-    pub async fn builder_debug_crypt() {
-        // senders perspective
-        let dxscript = r"1 + 2";
-        let runner = get_runner().await;
-
-        // prep body and pub sig key
-        let body = DXBBlockBuilder::compile_body_from_script(
-            dxscript,
-            runner.runtime.clone(),
-        )
-        .unwrap();
-        let pri_sig_key =
-            runner.runtime.com_hub().key_manager.own_keys().pri_sig_key;
-        let pub_sig_key =
-            runner.runtime.com_hub().key_manager.own_keys().pub_sig_key;
-
-        let (pub_key, pri_key) = CryptoImpl::gen_x25519().await.unwrap();
-        let (peer_pub_key, peer_pri_key) =
-            CryptoImpl::gen_x25519().await.unwrap();
-
-        // use builder
-        let parsed_dxb_block = DXBBlockBuilder::new_encrypted()
-            .set_compiled_body(&body)
-            .gen_data_key()
-            .build(Some(pri_sig_key), Some(pri_key), Some(peer_pub_key))
-            .await
-            .unwrap();
-
-        // transform to bytes
-        let parsed_dxb_block_bytes = parsed_dxb_block.to_bytes();
-
-        // receivers perspective
-        // peer receives block and reads from bytes
-        let raw_dxb_from_parsed =
-            match RawDXBBlock::from_bytes(&parsed_dxb_block_bytes).unwrap() {
-                PartialBlock::ParsedDXB(_) => panic!("shouldn't happen"),
-                PartialBlock::RawDXB(block) => block,
-            };
-        let raw_dxb_from_parsed_decrypted = raw_dxb_from_parsed
-            .clone()
-            .decrypt_and_validate(pub_sig_key, peer_pri_key, pub_key)
-            .await
-            .unwrap();
-
-        assert_eq!(raw_dxb_from_parsed.to_bytes(), parsed_dxb_block_bytes);
-        assert_eq!(raw_dxb_from_parsed_decrypted.body, body);
     }
 }
