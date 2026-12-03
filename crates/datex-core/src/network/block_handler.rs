@@ -510,10 +510,12 @@ mod tests {
     use super::*;
     use crate::{
         global::{
-            dxb_block::{incoming_section::IncomingSection},
+            dxb_block::{
+                dxb_builder::DXBBlockBuilder, incoming_section::IncomingSection,
+            },
             protocol_structures::{
-                block_header::{BlockHeader, FlagsAndTimestamp},
-                routing_header::{Receivers, RoutingHeader},
+                block_header::{BlockId, BlockType},
+                routing_header::EndpointReceivers,
             },
         },
         values::core_values::endpoint::Endpoint,
@@ -521,14 +523,61 @@ mod tests {
     use core::str::FromStr;
     #[cfg(feature = "std")]
     use ntest_timeout::timeout;
-    use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
-    use crate::global::protocol_structures::block_header::BlockId;
-    use crate::global::protocol_structures::routing_header::EndpointReceivers;
 
     lazy_static::lazy_static! {
         pub static ref TEST_ENDPOINT_ORIGIN: Endpoint = Endpoint::from_str("@origin").unwrap();
         pub static ref TEST_ENDPOINT_A: Endpoint = Endpoint::from_str("@test-a").unwrap();
         pub static ref TEST_ENDPOINT_B: Endpoint = Endpoint::from_str("@test-b").unwrap();
+    }
+
+    /// Builds a block from the given builder, addresses it to TEST_ENDPOINT_ORIGIN
+    /// and parses it back, like a block arriving over the wire.
+    async fn build_parsed_block(builder: DXBBlockBuilder<'_>) -> ParsedDXBBlock {
+        let (block, _) = builder.build().await;
+        let outgoing_block = block.build_addressed_block(
+            EndpointReceivers::new(vec![TEST_ENDPOINT_ORIGIN.clone()]).into(),
+            0,
+        );
+        let raw_block = RawDXBBlock::try_from_bytes(&outgoing_block).unwrap();
+        raw_block.to_parsed_block_unchecked().await
+    }
+
+    /// Returns a builder for a block sent from TEST_ENDPOINT_A
+    fn block_builder(
+        context_id: OutgoingContextId,
+        section_index: OutgoingSectionIndex,
+        block_number: IncomingBlockNumber,
+        is_end_of_section: bool,
+        is_end_of_context: bool,
+    ) -> DXBBlockBuilder<'static> {
+        DXBBlockBuilder::new(
+            TEST_ENDPOINT_A.clone(),
+            BlockId {
+                context_id,
+                section_index,
+                block_number,
+            },
+        )
+            .with_is_end_of_section(is_end_of_section)
+            .with_is_end_of_context(is_end_of_context)
+    }
+
+    /// Shortcut for a parsed request block sent from TEST_ENDPOINT_A
+    async fn test_block(
+        context_id: OutgoingContextId,
+        section_index: OutgoingSectionIndex,
+        block_number: IncomingBlockNumber,
+        is_end_of_section: bool,
+        is_end_of_context: bool,
+    ) -> ParsedDXBBlock {
+        build_parsed_block(block_builder(
+            context_id,
+            section_index,
+            block_number,
+            is_end_of_section,
+            is_end_of_context,
+        ))
+            .await
     }
 
     #[tokio::test]
@@ -543,23 +592,7 @@ mod tests {
         let context_id = block_handler.get_new_context_id();
 
         // Create a single DXB block
-        let (block, _) = DXBBlockBuilder::new(
-            TEST_ENDPOINT_A.clone(),
-            BlockId {
-                context_id,
-                section_index: 0,
-                block_number: 0,
-            })
-            .with_is_end_of_section(true)
-            .with_is_end_of_context(true)
-            .build()
-            .await;
-        
-        let outgoing_block = block.build_addressed_block(EndpointReceivers::new(vec![
-            TEST_ENDPOINT_ORIGIN.clone(),
-        ]).into(), 0);
-        let raw_block = RawDXBBlock::try_from_bytes(&outgoing_block).unwrap();
-        let parsed_block = raw_block.to_parsed_block_unchecked().await;
+        let parsed_block = test_block(context_id, 0, 0, true, true).await;
 
         // Send incoming block to block handler
         block_handler.handle_incoming_block(parsed_block);
@@ -591,45 +624,11 @@ mod tests {
         let section_index = 42;
 
         // Create multiple DXB blocks for the same context and section
-        let mut blocks = gen move {
-            yield DXBBlock {
-                block_header: BlockHeader {
-                    context_id,
-                    section_index,
-                    block_number: 0,
-                    flags_and_timestamp: FlagsAndTimestamp::new()
-                        .with_is_end_of_section(false)
-                        .with_is_end_of_context(false),
-                    ..BlockHeader::default()
-                },
-                routing_header: RoutingHeader::default()
-                    .with_sender(TEST_ENDPOINT_A.clone())
-                    .with_receivers(Receivers::Endpoints(vec![
-                        TEST_ENDPOINT_ORIGIN.clone(),
-                    ]))
-                    .to_owned(),
-                ..DXBBlock::default()
-            };
-
-            yield DXBBlock {
-                block_header: BlockHeader {
-                    context_id,
-                    section_index,
-                    block_number: 1,
-                    flags_and_timestamp: FlagsAndTimestamp::new()
-                        .with_is_end_of_section(true)
-                        .with_is_end_of_context(true),
-                    ..BlockHeader::default()
-                },
-                routing_header: RoutingHeader::default()
-                    .with_sender(TEST_ENDPOINT_A.clone())
-                    .with_receivers(Receivers::Endpoints(vec![
-                        TEST_ENDPOINT_ORIGIN.clone(),
-                    ]))
-                    .to_owned(),
-                ..DXBBlock::default()
-            };
-        };
+        let mut blocks = vec![
+            test_block(context_id, section_index, 0, false, false).await,
+            test_block(context_id, section_index, 1, true, true).await,
+        ]
+            .into_iter();
 
         // 1. Send first block
         block_handler.handle_incoming_block(blocks.next().unwrap());
@@ -640,9 +639,9 @@ mod tests {
         let mut section = incoming_sections_receiver.next().await.unwrap();
         match &section {
             IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+                 Some(_),
+                 incoming_context_section_id,
+             )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -662,15 +661,15 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+                 Some(_),
+                 incoming_context_section_id,
+             )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
                     section_index
                 );
-                // blocks queue length must be 2 (was not yet drained)
+                // blocks queue must contain the remaining second block
                 assert_eq!(section.drain().await.len(), 1);
             }
             _ => panic!("Expected a BlockStream section"),
@@ -691,45 +690,11 @@ mod tests {
         let section_index = 42;
 
         // Create multiple DXB blocks for the same context and section in wrong order
-        let mut blocks = gen move {
-            yield DXBBlock {
-                block_header: BlockHeader {
-                    context_id,
-                    section_index,
-                    block_number: 1,
-                    flags_and_timestamp: FlagsAndTimestamp::new()
-                        .with_is_end_of_section(true)
-                        .with_is_end_of_context(true),
-                    ..BlockHeader::default()
-                },
-                routing_header: RoutingHeader::default()
-                    .with_sender(TEST_ENDPOINT_A.clone())
-                    .with_receivers(Receivers::Endpoints(vec![
-                        TEST_ENDPOINT_ORIGIN.clone(),
-                    ]))
-                    .to_owned(),
-                ..DXBBlock::default()
-            };
-
-            yield DXBBlock {
-                block_header: BlockHeader {
-                    context_id,
-                    section_index,
-                    block_number: 0,
-                    flags_and_timestamp: FlagsAndTimestamp::new()
-                        .with_is_end_of_section(false)
-                        .with_is_end_of_context(false),
-                    ..BlockHeader::default()
-                },
-                routing_header: RoutingHeader::default()
-                    .with_sender(TEST_ENDPOINT_A.clone())
-                    .with_receivers(Receivers::Endpoints(vec![
-                        TEST_ENDPOINT_ORIGIN.clone(),
-                    ]))
-                    .to_owned(),
-                ..DXBBlock::default()
-            };
-        };
+        let mut blocks = vec![
+            test_block(context_id, section_index, 1, true, true).await,
+            test_block(context_id, section_index, 0, false, false).await,
+        ]
+            .into_iter();
 
         // 1. Send first block
         block_handler.handle_incoming_block(blocks.next().unwrap());
@@ -742,12 +707,12 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+                 Some(_),
+                 incoming_context_section_id,
+             )) => {
                 // section must match
                 assert_eq!(
-                    incoming_context_section_id.section_index.clone(),
+                    incoming_context_section_id.section_index,
                     section_index
                 );
                 // blocks queue length must be 2
@@ -757,10 +722,10 @@ mod tests {
                 // check order:
                 // first block must have block number 0
                 let block = blocks.first().unwrap();
-                assert_eq!(block.block_header.block_number, 0);
+                assert_eq!(block.block_header.block_id.block_number, 0);
                 // second block must have block number 1
                 let block = blocks.get(1).unwrap();
-                assert_eq!(block.block_header.block_number, 1);
+                assert_eq!(block.block_header.block_id.block_number, 1);
             }
             _ => panic!("Expected a BlockStream section"),
         }
@@ -781,85 +746,15 @@ mod tests {
         let section_index_2 = 43;
 
         // Create multiple DXB blocks for two sections
-        let mut blocks = gen move {
+        let mut blocks = vec![
             // first section
-            yield DXBBlock {
-                block_header: BlockHeader {
-                    context_id,
-                    section_index: section_index_1,
-                    block_number: 0,
-                    flags_and_timestamp: FlagsAndTimestamp::new()
-                        .with_is_end_of_section(false)
-                        .with_is_end_of_context(false),
-                    ..BlockHeader::default()
-                },
-                routing_header: RoutingHeader::default()
-                    .with_sender(TEST_ENDPOINT_A.clone())
-                    .with_receivers(Receivers::Endpoints(vec![
-                        TEST_ENDPOINT_ORIGIN.clone(),
-                    ]))
-                    .to_owned(),
-                ..DXBBlock::default()
-            };
-
-            yield DXBBlock {
-                block_header: BlockHeader {
-                    context_id,
-                    section_index: section_index_1,
-                    block_number: 1,
-                    flags_and_timestamp: FlagsAndTimestamp::new()
-                        .with_is_end_of_section(true)
-                        .with_is_end_of_context(false),
-                    ..BlockHeader::default()
-                },
-                routing_header: RoutingHeader::default()
-                    .with_sender(TEST_ENDPOINT_A.clone())
-                    .with_receivers(Receivers::Endpoints(vec![
-                        TEST_ENDPOINT_ORIGIN.clone(),
-                    ]))
-                    .to_owned(),
-                ..DXBBlock::default()
-            };
-
+            test_block(context_id, section_index_1, 0, false, false).await,
+            test_block(context_id, section_index_1, 1, true, false).await,
             // second section, end of context
-            yield DXBBlock {
-                block_header: BlockHeader {
-                    context_id,
-                    section_index: section_index_2,
-                    block_number: 2,
-                    flags_and_timestamp: FlagsAndTimestamp::new()
-                        .with_is_end_of_section(false)
-                        .with_is_end_of_context(false),
-                    ..BlockHeader::default()
-                },
-                routing_header: RoutingHeader::default()
-                    .with_sender(TEST_ENDPOINT_A.clone())
-                    .with_receivers(Receivers::Endpoints(vec![
-                        TEST_ENDPOINT_ORIGIN.clone(),
-                    ]))
-                    .to_owned(),
-                ..DXBBlock::default()
-            };
-
-            yield DXBBlock {
-                block_header: BlockHeader {
-                    context_id,
-                    section_index: section_index_2,
-                    block_number: 3,
-                    flags_and_timestamp: FlagsAndTimestamp::new()
-                        .with_is_end_of_section(true)
-                        .with_is_end_of_context(true),
-                    ..BlockHeader::default()
-                },
-                routing_header: RoutingHeader::default()
-                    .with_sender(TEST_ENDPOINT_A.clone())
-                    .with_receivers(Receivers::Endpoints(vec![
-                        TEST_ENDPOINT_ORIGIN.clone(),
-                    ]))
-                    .to_owned(),
-                ..DXBBlock::default()
-            };
-        };
+            test_block(context_id, section_index_2, 2, false, false).await,
+            test_block(context_id, section_index_2, 3, true, true).await,
+        ]
+            .into_iter();
 
         // 1. Send first block
         block_handler.handle_incoming_block(blocks.next().unwrap());
@@ -869,9 +764,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+                 Some(_),
+                 incoming_context_section_id,
+             )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -889,9 +784,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+                 Some(_),
+                 incoming_context_section_id,
+             )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -912,9 +807,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+                 Some(_),
+                 incoming_context_section_id,
+             )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -933,9 +828,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+                 Some(_),
+                 incoming_context_section_id,
+             )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -952,7 +847,6 @@ mod tests {
     #[timeout(2000)]
     #[cfg(feature = "std")]
     async fn await_response_block() {
-        use crate::global::protocol_structures::block_header::BlockType;
         let (incoming_sections_sender, _incoming_sections_receiver) =
             create_incoming_sections_channel();
 
@@ -964,25 +858,12 @@ mod tests {
         let context_id = block_handler.get_new_context_id();
         let section_index = 42;
 
-        // Create a single DXB block
-        let block = DXBBlock {
-            block_header: BlockHeader {
-                context_id,
-                section_index,
-                flags_and_timestamp: FlagsAndTimestamp::new()
-                    .with_block_type(BlockType::Response)
-                    .with_is_end_of_section(true)
-                    .with_is_end_of_context(true),
-                ..BlockHeader::default()
-            },
-            routing_header: RoutingHeader::default()
-                .with_sender(TEST_ENDPOINT_A.clone())
-                .with_receivers(Receivers::Endpoints(vec![
-                    TEST_ENDPOINT_ORIGIN.clone(),
-                ]))
-                .to_owned(),
-            ..DXBBlock::default()
-        };
+        // Create a single DXB response block
+        let block = build_parsed_block(
+            block_builder(context_id, section_index, 0, true, true)
+                .with_block_type(BlockType::Response),
+        )
+            .await;
 
         // set observer for the block
         let mut rx = block_handler
@@ -998,8 +879,11 @@ mod tests {
         match response {
             IncomingSection::SingleBlock((Some(block), _)) => {
                 info!("section: {block:?}");
-                assert_eq!(block.block_header.context_id, context_id);
-                assert_eq!(block.block_header.section_index, section_index);
+                assert_eq!(block.block_header.block_id.context_id, context_id);
+                assert_eq!(
+                    block.block_header.block_id.section_index,
+                    section_index
+                );
             }
             _ => panic!("Expected a SingleBlock section"),
         }

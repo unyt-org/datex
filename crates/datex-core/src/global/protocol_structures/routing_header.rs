@@ -299,6 +299,12 @@ pub struct EndpointWithWrappedSymmetricKey {
     pub(crate) key: WrappedSymmetricKey,
 }
 
+impl EndpointWithWrappedSymmetricKey {
+    pub fn new(endpoint: Endpoint, wrapped_key: WrappedSymmetricKey) -> Self {
+        EndpointWithWrappedSymmetricKey { endpoint, key: wrapped_key }
+    }
+}
+
 #[derive(
     Debug,
     Clone,

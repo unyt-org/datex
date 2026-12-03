@@ -52,6 +52,7 @@ pub struct DXBBlockBuilder<'a> {
     is_end_of_context: bool,
     is_end_of_section: bool,
     is_debug_block: bool,
+    with_has_only_data: bool,
     body: &'a [u8],
 }
 
@@ -85,6 +86,7 @@ impl<'a> DXBBlockBuilder<'a> {
             is_end_of_context: false,
             is_end_of_section: false,
             is_debug_block: false,
+            with_has_only_data: false,
             body: &[],
         }
     }
@@ -138,6 +140,11 @@ impl<'a> DXBBlockBuilder<'a> {
         self.is_end_of_section = is_end_of_section;
         self
     }
+    
+    pub fn with_has_only_data(mut self, has_only_data: bool) -> DXBBlockBuilder<'a> {
+        self.with_has_only_data = has_only_data;
+        self
+    }
 
     pub fn with_is_debug_block(mut self, is_debug_block: bool) -> DXBBlockBuilder<'a> {
         self.is_debug_block = is_debug_block;
@@ -170,7 +177,8 @@ impl<'a> DXBBlockBuilder<'a> {
                 .with_creation_timestamp(now)
                 .with_is_end_of_context(self.is_end_of_context)
                 .with_is_end_of_section(self.is_end_of_section)
-                .with_is_debug_block(self.is_debug_block),
+                .with_is_debug_block(self.is_debug_block)
+                .with_has_only_data(self.with_has_only_data),
             skip_after_block: None,
             lifetime: None,
             represented_by: None,

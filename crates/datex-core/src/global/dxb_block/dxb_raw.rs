@@ -94,11 +94,11 @@ impl RawDXBBlock {
             &dxb[SIZE_BYTE_POSITION..SIZE_BYTE_POSITION + SIZE_BYTES];
         Ok(u16::from_le_bytes(block_size_bytes.try_into().unwrap()))
     }
-    
-    #[cfg(test)]
+
     /// Returns a [ParsedDXBBlock] from the given [RawDXBBlock] without performing any decryption or validation.
     /// Assumes the block is not signed or encrypted, and will panic if it is. This is only for testing purposes.
-    pub(crate) async fn to_parsed_block_unchecked(self) -> ParsedDXBBlock {
+    /// TODO: should not be publicly accessible, but needed for integration tests
+    pub async fn to_parsed_block_unchecked(self) -> ParsedDXBBlock {
         self.decrypt_and_validate(
             &Endpoint::LOCAL,
             PeerPublicSignatureKey::default(),
