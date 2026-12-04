@@ -101,7 +101,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
-    pub fn with_raw_body(mut self, body: &'a [u8]) -> DXBBlockBuilder<'a> {
+    pub fn with_body(mut self, body: &'a [u8]) -> DXBBlockBuilder<'a> {
         self.body = body;
         self
     }
@@ -140,7 +140,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self.is_end_of_section = is_end_of_section;
         self
     }
-    
+
     pub fn with_has_only_data(mut self, has_only_data: bool) -> DXBBlockBuilder<'a> {
         self.with_has_only_data = has_only_data;
         self
@@ -178,6 +178,7 @@ impl<'a> DXBBlockBuilder<'a> {
                 .with_is_end_of_context(self.is_end_of_context)
                 .with_is_end_of_section(self.is_end_of_section)
                 .with_is_debug_block(self.is_debug_block)
+                .with_has_iv(true)
                 .with_has_only_data(self.with_has_only_data),
             skip_after_block: None,
             lifetime: None,
@@ -197,7 +198,7 @@ impl<'a> DXBBlockBuilder<'a> {
         signed_part.extend(maybe_encrypted_part);
 
         let routing_header = UnaddressedRoutingHeader {
-            distance: self.distance.unwrap_or(0),
+            distance: self.distance.unwrap_or(1),
             ttl: self.ttl.unwrap_or(42),
             sender: self.sender.clone(),
             flags: RoutingHeaderFlags::new()

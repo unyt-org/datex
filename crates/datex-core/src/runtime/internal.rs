@@ -18,9 +18,8 @@ use crate::{
             },
         },
         protocol_structures::{
-            block_header::{BlockHeader, FlagsAndTimestamp},
+            block_header::{FlagsAndTimestamp},
             encrypted_header::EncryptedHeader,
-            routing_header::RoutingHeader,
         },
     },
     libs::core::CoreLibrary,
@@ -78,6 +77,7 @@ use indexmap::IndexMap;
 use log::{debug, error, info};
 use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::dxb_block::incoming_section::{IncomingEndpointContextId, OutgoingSectionIndex};
 use crate::global::dxb_block::keys::PeerPublicEncryptionKey;
 use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
 use crate::global::protocol_structures::block_header::BlockId;
@@ -147,7 +147,7 @@ pub struct RuntimeInternal {
 
     /// active execution contexts, stored by context_id
     execution_contexts:
-        RefCell<HashMap<IncomingEndpointContextSectionId, ExecutionContext>>,
+        RefCell<HashMap<IncomingEndpointContextId, ExecutionContext>>,
 
     pointer_availability_lookup: RefCell<PointerAvailabilityLookup>,
 
@@ -627,7 +627,7 @@ impl RuntimeInternal {
     /// To reuse the context later, the caller must store it back in the map after use.
     fn take_or_create_execution_context(
         self: Rc<RuntimeInternal>,
-        context_id: &IncomingEndpointContextSectionId,
+        context_id: &IncomingEndpointContextId,
         incoming_section: &IncomingSection,
     ) -> ExecutionContext {
         let runtime = Runtime::from(self.clone());
@@ -676,34 +676,18 @@ impl RuntimeInternal {
         input: DXBWithSharedValues,
         options: RemoteExecutionOptions,
     ) -> Result<Vec<(RemoteExecutionResult, Endpoint)>, SubscriberError> {
-        let routing_header: RoutingHeader = RoutingHeader::default()
-            .with_sender(self.endpoint().clone())
-            .to_owned();
+        // get the next block id for the remote execution context
+        let block_id = remote_execution_target.get_next_block_id(&self.com_hub.block_handler);
 
-        // get existing context_id for context, or create a new one
-        let context_id = {
-            let mut context_ref =
-                remote_execution_target.context_id.borrow_mut();
-            context_ref.unwrap_or_else(|| {
-                let id = self.com_hub.block_handler.get_new_context_id();
-                // if the context_id is not set, we create a new one
-                *context_ref = Some(id);
-                id
-            })
-        };
-
-        let block_id = BlockId {
-            context_id,
-            section_index: 0,
-            block_number: 0,
-        };
+        let sig_key = self.com_hub.key_manager.pri_sig_key().clone();
 
         let (block, receivers) =
             DXBBlockBuilder::new(self.endpoint().clone(), block_id)
+                .with_is_end_of_section(true)
                 .with_is_end_of_context(options.is_end_of_context)
                 .with_is_debug_block(options.mark_as_debug)
-                .with_raw_body(&input.dxb)
-                .with_signature(self.com_hub.key_manager.pri_sig_key().clone()) // TODO: enable encryption
+                .with_body(&input.dxb)
+                .with_signature(sig_key) // TODO: enable encryption
                 .build_for_receivers(remote_execution_target.endpoints())
                 .await;
 
@@ -824,13 +808,16 @@ impl RuntimeInternal {
         Result<Option<ValueContainer>, ExecutionError>,
         Endpoint,
         OutgoingContextId,
+        OutgoingSectionIndex,
         bool,
     ) {
         let section_context_id =
             incoming_section.get_section_context_id().clone();
+        let endpoint_context_id = section_context_id.endpoint_context_id.clone();
+
         let mut context = Self::take_or_create_execution_context(
             self.clone(),
-            &section_context_id,
+            &endpoint_context_id,
             &incoming_section,
         );
         info!(
@@ -854,10 +841,18 @@ impl RuntimeInternal {
                 )
                 .await;
                 if let Err(err) = res {
+                    // insert the context back into the map for future use if not end of context
+                    if !block.block_header.flags_and_timestamp.is_end_of_context() {
+                        self.execution_contexts
+                            .borrow_mut()
+                            .insert(endpoint_context_id.clone(), context);
+                    }
+                    
                     return (
                         Err(err),
                         block.sender().clone(),
                         block.block_header.block_id.context_id,
+                        block.block_header.block_id.section_index,
                         block.block_header.flags_and_timestamp.is_debug_block(),
                     );
                 }
@@ -874,6 +869,7 @@ impl RuntimeInternal {
         let last_block = last_block.unwrap();
         let sender_endpoint = last_block.sender().clone();
         let context_id = last_block.block_header.block_id.context_id;
+        let section_index = last_block.block_header.block_id.section_index;
         let is_end_of_context = last_block
             .block_header
             .flags_and_timestamp
@@ -885,10 +881,10 @@ impl RuntimeInternal {
         if !is_end_of_context {
             self.execution_contexts
                 .borrow_mut()
-                .insert(section_context_id, context);
+                .insert(endpoint_context_id, context);
         }
 
-        (Ok(result), sender_endpoint, context_id, is_debug)
+        (Ok(result), sender_endpoint, context_id, section_index, is_debug)
     }
 
     async fn execute_dxb_block_local(

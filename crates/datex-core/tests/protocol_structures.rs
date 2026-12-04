@@ -85,7 +85,7 @@ pub fn parse_routing_header() {
 /// returning the final bytes as they would go over the wire.
 async fn build_bytes(builder: DXBBlockBuilder<'_>, receivers: Receivers) -> Vec<u8> {
     let (block, _) = builder.build().await;
-    block.build_addressed_block(receivers, 0)
+    block.build_addressed_block(receivers, 0, false)
 }
 
 /// Parses bytes back into a block, like a block arriving over the wire.
@@ -109,7 +109,7 @@ pub async fn parse_dxb_block() {
     let sender = Endpoint::default();
     let bytes = build_bytes(
         DXBBlockBuilder::new(sender.clone(), block_id(0))
-            .with_raw_body(&[1, 2, 3]),
+            .with_body(&[1, 2, 3]),
         Receivers::None,
     )
         .await;
@@ -236,7 +236,7 @@ pub async fn dxb_blocks() {
         let builder = DXBBlockBuilder::new(sender.clone(), block_id(46))
             .with_block_type(BlockType::Response)
             .with_has_only_data(true)
-            .with_raw_body(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+            .with_body(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
         let receivers = vec![Endpoint::from_str("@jonas").unwrap()].into();
         create_dxb_block_artifacts(builder, receivers, NAME).await;
     }

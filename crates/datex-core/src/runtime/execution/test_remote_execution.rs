@@ -21,6 +21,7 @@ use crate::{
         },
         value_container::ValueContainer,
     },
+    prelude::*,
 };
 use core::{assert_matches, ops::DerefMut};
 use tokio::task::yield_now;
@@ -77,6 +78,7 @@ pub async fn basic_remote_execution() {
 #[tokio::test]
 #[cfg(feature = "compiler")]
 pub async fn remote_execution_persistent_context() {
+    flexi_logger::init();
     let endpoint_a = Endpoint::new("@test_a");
     let endpoint_b = Endpoint::new("@test_b");
 

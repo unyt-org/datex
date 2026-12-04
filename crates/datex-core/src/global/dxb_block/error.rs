@@ -1,6 +1,7 @@
 use crate::prelude::*;
 use strum::Display;
 use thiserror::Error;
+use crate::network::com_hub::errors::SignatureValidationError;
 
 #[derive(Debug, Display, Error)]
 pub enum DXBHeaderParsingError {
@@ -13,7 +14,14 @@ pub enum DXBBlockParseError {
     IOError(String),
     ParseError(binrw::Error),
     IllegalState,
-    MissingSignature
+    MissingSignature,
+    SignatureValidationError(SignatureValidationError)
+}
+
+impl From<SignatureValidationError> for DXBBlockParseError {
+    fn from(err: SignatureValidationError) -> Self {
+        DXBBlockParseError::SignatureValidationError(err)
+    }
 }
 
 impl From<binrw::Error> for DXBBlockParseError {

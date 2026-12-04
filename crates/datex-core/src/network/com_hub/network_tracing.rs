@@ -48,7 +48,6 @@ use log::error;
 use serde::{Deserialize, Serialize};
 use serde_with::{DurationMilliSeconds, serde_as};
 use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
-use crate::global::dxb_block::dxb_common::DXBCommon;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use crate::global::dxb_block::dxb_raw::RawDXBBlock;
 use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
@@ -443,7 +442,7 @@ impl ComHub {
         // TODO #380: handle error and resend error and stuff
         let _ = self.send_own_block_async(
             &trace_back_block,
-            EndpointReceivers::new_single(sender).into()
+            EndpointReceivers::new_single(sender)
         ).await;
 
         Some(())
@@ -507,7 +506,7 @@ impl ComHub {
         // fork_nr stays the same
         let fork_nr = self.get_current_fork_from_trace_block(&body);
         let bounce_back = block.routing_header.flags.is_bounce_back();
-        
+
         let new_body = self.add_hop_to_block_trace_data(
             &body,
             NetworkTraceHop {
@@ -538,13 +537,15 @@ impl ComHub {
         max_hops: Option<u8>,
     ) -> UnaddressedDXBBlock {
         DXBBlockBuilder::new(
-            self.endpoint().clone(), 
+            self.endpoint().clone(),
                 BlockId {
                 context_id,
                 section_index: 0,
                 block_number: 0,
             })
-            .with_raw_body(&self.generate_trace_data_body(hops))
+            .with_is_end_of_section(true)
+            .with_is_end_of_context(true)
+            .with_body(&self.generate_trace_data_body(hops))
             .with_block_type(block_type)
             .with_ttl(max_hops.unwrap_or(42))
             .build_unencrypted()
@@ -648,7 +649,7 @@ impl ComHub {
         );
         dxb.dxb
     }
-    
+
 
     pub(crate) fn add_hop_to_block_trace_data(
         &self,

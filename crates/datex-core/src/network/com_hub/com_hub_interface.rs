@@ -385,11 +385,9 @@ mod tests {
         flexi_logger::init();
         run_with_coupled_com_hubs(|peer_a, mut peer_b| async move {
             // create block to send from A to B
-            let block_a_to_b_body = [1, 2, 3];
+            let block_a_to_b_body = b"test";
             let (block_a_to_b, _) = peer_a.com_hub.new_default_block_builder()
-                .with_is_end_of_section(true)
-                .with_is_end_of_context(true)
-                .with_raw_body(&block_a_to_b_body)
+                .with_body(block_a_to_b_body)
                 .build()
                 .await;
 
@@ -398,7 +396,7 @@ mod tests {
                 .com_hub
                 .send_own_block_async(&block_a_to_b, EndpointReceivers::new(
                     vec![peer_b.com_hub.endpoint().clone()],
-                ).into())
+                ))
                 .await
                 .unwrap();
 
@@ -407,7 +405,7 @@ mod tests {
                 peer_b.incoming_sections_receiver.next().await.unwrap();
             match section {
                 IncomingSection::SingleBlock((Some(block), _)) => {
-                    assert_eq!(block.body, block_a_to_b_body);
+                    assert_eq!(&block.body, block_a_to_b_body);
                 }
                 _ => panic!("Expected block section"),
             }

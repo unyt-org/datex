@@ -20,9 +20,9 @@ use crate::{disassembler::print_disassembled, prelude::*};
 use core::{cell::RefCell, fmt::Debug};
 use log::{info, warn};
 use ringmap::RingMap;
-use crate::global::dxb_block::dxb_common::DXBCommon;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use crate::global::dxb_block::dxb_raw::RawDXBBlock;
+use crate::global::protocol_structures::block_header::BlockId;
 
 // TODO #170: store scope memory
 #[derive(Debug)]
@@ -243,21 +243,21 @@ impl BlockHandler {
         };
         let new_sections =
             self.extract_complete_sections_with_new_incoming_block(block);
-        // try to call (and remove) the observer for the incoming response block
+        // try to call the observer for the incoming response block
         for section in new_sections {
             let section_index = section.get_section_index();
 
-            if let Some(mut observer) = self
+            if let Some(observer) = self
                 .section_observers
                 .borrow_mut()
-                .remove(&(context_id, section_index))
+                .get_mut(&(context_id, section_index))
             {
                 // call the observer with the new section
                 observer(section);
             } else {
                 // no observer for this scope id + block index
                 log::warn!(
-                    "No observer for incoming response block (scope={endpoint_context_id:?}, block={section_index}), dropping block"
+                    "No observer for incoming response block (context={endpoint_context_id:?}, section={section_index}), dropping block"
                 );
             };
         }
@@ -294,6 +294,17 @@ impl BlockHandler {
             && block_number == 0
             && (is_end_of_section || is_end_of_context)
         {
+            // context continues after this section -> remember the state,
+            // otherwise the next block (block_number 1) would wait forever for block 0
+            if !is_end_of_context {
+                let mut request_scopes = self.block_cache.borrow_mut();
+                let scope_context = request_scopes
+                    .entry(endpoint_context_id.clone())
+                    .or_default();
+                scope_context.next_block_number = 1;
+                scope_context.next_section_index = section_index + 1;
+            }
+
             return vec![IncomingSection::SingleBlock((
                 Some(block),
                 section_context_id.clone(),
@@ -448,6 +459,14 @@ impl BlockHandler {
         *self.current_context_id.borrow()
     }
 
+    pub fn get_new_block_id(&self) -> BlockId {
+        BlockId {
+            context_id: self.get_new_context_id(),
+            section_index: 0,
+            block_number: 0,
+        }
+    }
+
     /// Adds a new observer for incoming blocks with a specific scope id and block index
     /// Returns a receiver that can be awaited to get the incoming sections
     pub fn register_incoming_block_observer(
@@ -474,7 +493,7 @@ impl BlockHandler {
             .contains_key(&(context_id, section_index))
         {
             panic!(
-                "Observer for incoming response block (scope={context_id}, block={section_index}) already exists"
+                "Observer for incoming response block (context={context_id}, section={section_index}) already exists"
             );
         }
 
@@ -535,8 +554,9 @@ mod tests {
     async fn build_parsed_block(builder: DXBBlockBuilder<'_>) -> ParsedDXBBlock {
         let (block, _) = builder.build().await;
         let outgoing_block = block.build_addressed_block(
-            EndpointReceivers::new(vec![TEST_ENDPOINT_ORIGIN.clone()]).into(),
+            EndpointReceivers::new(vec![TEST_ENDPOINT_ORIGIN.clone()]),
             0,
+            false,
         );
         let raw_block = RawDXBBlock::try_from_bytes(&outgoing_block).unwrap();
         raw_block.to_parsed_block_unchecked().await
@@ -887,5 +907,33 @@ mod tests {
             }
             _ => panic!("Expected a SingleBlock section"),
         }
+    }
+
+    #[tokio::test]
+    async fn receive_single_block_sections_in_open_context() {
+        let (incoming_sections_sender, mut incoming_sections_receiver) =
+            create_incoming_sections_channel();
+        let block_handler = BlockHandler::init(
+            incoming_sections_sender,
+            BlockHandler::DEFAULT_HISTORY_CAPACITY,
+        );
+        let context_id = block_handler.get_new_context_id();
+
+        // two executions in the same open context, one block each
+        block_handler.handle_incoming_block(test_block(context_id, 0, 0, true, false).await);
+        block_handler.handle_incoming_block(test_block(context_id, 1, 1, true, false).await);
+
+        let first = incoming_sections_receiver.next().await.unwrap();
+        assert_eq!(first.get_section_index(), 0);
+
+        let mut second = tokio::time::timeout(
+            core::time::Duration::from_millis(200),
+            incoming_sections_receiver.next(),
+        )
+            .await
+            .expect("second section was never delivered (block cached forever)")
+            .unwrap();
+        assert_eq!(second.get_section_index(), 1);
+        assert_eq!(second.drain().await.len(), 1);
     }
 }

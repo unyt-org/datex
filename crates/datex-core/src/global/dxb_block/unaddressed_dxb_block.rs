@@ -1,5 +1,5 @@
 use binrw::io::Cursor;
-use binrw::{BinRead, BinWrite};
+use binrw::{BinRead};
 use crate::global::dxb_block::dxb_builder::SIGNATURE_SIZE;
 use crate::global::protocol_structures::block_header::{BlockHeader, BlockType};
 use crate::global::protocol_structures::encrypted_header::EncryptedHeader;
@@ -7,9 +7,17 @@ use crate::global::protocol_structures::routing_header::{RoutingHeaderFlags, Rec
 use crate::global::protocol_structures::serializable::Serializable;
 use crate::utils::buffers::write_u16;
 use crate::values::core_values::endpoint::Endpoint;
+use crate::prelude::*;
 
 pub const SIZE_BYTE_POSITION: usize = 3; // magic number (2 bytes) + version (1 byte)
 pub const SIZE_BYTES: usize = 2;
+
+/// Updates the size field in the given byte slice to match the actual length of the slice.
+/// Assumes the bytes represent a valid full DXB block, with the size field located at the [SIZE_BYTE_POSITION] offset.
+pub fn update_dxb_block_size(bytes: &mut [u8]) {
+    let size = bytes.len() as u32;
+    write_u16(bytes, &mut SIZE_BYTE_POSITION.clone(), size as u16);
+}
 
 #[derive(Debug, Clone)]
 pub struct UnaddressedRoutingHeader {
@@ -92,7 +100,7 @@ impl UnaddressedDXBBlock {
         } else {
             0
         };
-        let mut reader = std::io::Cursor::new(&self.raw_bytes);
+        let mut reader = Cursor::new(&self.raw_bytes);
         reader.set_position(sig_len as u64);
         BlockHeader::read(&mut reader).ok()?;
         EncryptedHeader::read(&mut reader).ok()?;
@@ -102,15 +110,21 @@ impl UnaddressedDXBBlock {
 
     pub fn build_addressed_block(
         &self,
-        receivers: Receivers,
+        receivers: impl Into<Receivers>,
         distance_change: u8,
+        is_bounce_back: bool,
     ) -> Vec<u8> {
+        let mut flags = self.routing_header.flags.clone();
+        if is_bounce_back {
+            flags.set_is_bounce_back(true);
+        }
+
         let routing_header = RoutingHeader::new(
             self.routing_header.ttl,
-            self.routing_header.flags,
+            flags,
             self.routing_header.distance - distance_change as i8,
             self.routing_header.sender.clone(),
-            receivers,
+            receivers.into(),
         );
 
         // write routing header and raw bytes to a single byte vector
@@ -118,8 +132,7 @@ impl UnaddressedDXBBlock {
         bytes.extend_from_slice(&self.raw_bytes);
 
         // update the size field in the final bytes
-        let size = bytes.len() as u32;
-        write_u16(&mut bytes, &mut SIZE_BYTE_POSITION.clone(), size as u16);
+        update_dxb_block_size(&mut bytes);
 
         bytes
     }

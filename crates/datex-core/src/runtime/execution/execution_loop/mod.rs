@@ -542,7 +542,7 @@ pub gen fn inner_execution_loop(
                                 RegularInstruction::TypeExpression => {
                                     // Note: If we reach this unreachable statement, we most probably forget to add a match
                                     // arm to [RegularInstruction::get_next_expected_instructions](datex_core::global::regular_instructions)
-                                    unreachable!()
+                                    unreachable!("Unexpected regular instruction: {:?}", regular_instruction);
                                 },
                                 #[cfg(feature = "disassembler")]
                                 RegularInstruction::_RemoteExecutionDebugFlat(_) |

@@ -470,8 +470,8 @@ impl FromIterator<(Endpoint, Option<WrappedSymmetricKey>)> for EndpointReceivers
 }
 
 pub enum EndpointReceiversIterator<'a> {
-    Endpoints(std::slice::Iter<'a, Endpoint>),
-    EndpointsWithKeys(std::slice::Iter<'a, EndpointWithWrappedSymmetricKey>),
+    Endpoints(core::slice::Iter<'a, Endpoint>),
+    EndpointsWithKeys(core::slice::Iter<'a, EndpointWithWrappedSymmetricKey>),
 }
 impl<'a> Iterator for EndpointReceiversIterator<'a> {
     type Item = (&'a Endpoint, Option<&'a WrappedSymmetricKey>);

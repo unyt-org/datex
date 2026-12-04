@@ -22,6 +22,7 @@ use crate::{
 use core::result::Result;
 use log::info;
 use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
+use crate::global::dxb_block::incoming_section::OutgoingSectionIndex;
 use crate::global::protocol_structures::block_header::BlockId;
 use crate::global::protocol_structures::routing_header::EndpointReceivers;
 
@@ -80,7 +81,7 @@ impl RuntimeInternal {
         self: Rc<RuntimeInternal>,
         section: IncomingSection,
     ) {
-        let (result, endpoint, context_id, mark_debug) =
+        let (result, endpoint, context_id, section_index, mark_debug) =
             RuntimeInternal::execute_incoming_section(
                 self.clone(),
                 section,
@@ -106,6 +107,7 @@ impl RuntimeInternal {
             result,
             endpoint,
             context_id,
+            section_index,
             mark_debug,
         )
         .await;
@@ -117,6 +119,7 @@ impl RuntimeInternal {
         result: Result<Option<ValueContainer>, ExecutionError>,
         receiver_endpoint: Endpoint,
         context_id: OutgoingContextId,
+        section_index: OutgoingSectionIndex,
         mark_debug: bool,
     ) -> Result<(), EndpointReceivers> {
         info!(
@@ -162,7 +165,7 @@ impl RuntimeInternal {
             
             let block_id = BlockId {
                 context_id,
-                section_index: 0,
+                section_index,
                 block_number: 0,
             };
             
@@ -171,11 +174,11 @@ impl RuntimeInternal {
                 .with_is_end_of_context(true)
                 .with_is_end_of_section(true)
                 .with_is_debug_block(mark_debug)
-                .with_raw_body(&dxb)
+                .with_body(&dxb)
                 .build_for_receivers(core::slice::from_ref(&receiver_endpoint))
                 .await
         };
 
-        self.com_hub().send_own_block_async(&block, receivers.into()).await
+        self.com_hub().send_own_block_async(&block, receivers).await
     }
 }

@@ -2,7 +2,7 @@ use crate::{crypto::CryptoImpl, prelude::*};
 use binrw::{BinRead, BinWrite, io::Cursor};
 use datex_facades::crypto::Crypto;
 use serde::{Deserialize, Serialize};
-use crate::global::dxb_block::keys::{OwnPrivateSignatureKey, OwnPublicSignatureKey};
+use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey};
 
 /// Contains the endpoint's own public/private key pair
 #[derive(Clone, Debug, BinRead, BinWrite, PartialEq, Eq, Hash)]
@@ -10,6 +10,7 @@ use crate::global::dxb_block::keys::{OwnPrivateSignatureKey, OwnPublicSignatureK
 pub struct OwnEndpointKeys {
     pub pub_sig_key: OwnPublicSignatureKey,
     pub pri_sig_key: OwnPrivateSignatureKey,
+    pub pri_enc_key: OwnPrivateEncryptionKey,
 }
 
 impl OwnEndpointKeys {
@@ -17,11 +18,17 @@ impl OwnEndpointKeys {
         OwnEndpointKeys {
             pub_sig_key: OwnPublicSignatureKey::default(),
             pri_sig_key: OwnPrivateSignatureKey::default(),
+            pri_enc_key: OwnPrivateEncryptionKey::default(),
         }
     }
     pub async fn new() -> Self {
         let (pub_key, pri_key) = CryptoImpl::gen_ed25519().await.unwrap();
-        Self { pub_sig_key: OwnPublicSignatureKey(pub_key), pri_sig_key: OwnPrivateSignatureKey(pri_key) }
+        Self {
+            pub_sig_key: OwnPublicSignatureKey(pub_key),
+            pri_sig_key: OwnPrivateSignatureKey(pri_key),
+            // FIXME: generate an actual encryption key, handle encryption stuff
+            pri_enc_key: OwnPrivateEncryptionKey::default()
+        }
     }
 }
 

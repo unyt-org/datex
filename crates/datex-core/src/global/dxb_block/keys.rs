@@ -1,4 +1,4 @@
-use std::ops::Deref;
+use core::ops::Deref;
 use binrw::{BinRead, BinWrite};
 use datex_facades::crypto::Crypto;
 use crate::crypto::CryptoImpl;

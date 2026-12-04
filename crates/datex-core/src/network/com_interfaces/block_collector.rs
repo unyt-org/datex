@@ -133,9 +133,9 @@ mod tests {
         };
 
         let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-            .with_raw_body(b"TestBody")
+            .with_body(b"TestBody")
             .build_unencrypted()
-            .build_addressed_block(Receivers::None, 0);
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block = RawDXBBlock::try_from_bytes(&block_bytes).unwrap();
 
         let received_block = block_collector.receive_slice(&block_bytes).await;
@@ -151,9 +151,9 @@ mod tests {
         };
 
         let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-            .with_raw_body(b"TestBody")
+            .with_body(b"TestBody")
             .build_unencrypted()
-            .build_addressed_block(Receivers::None, 0);
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block = RawDXBBlock::try_from_bytes(&block_bytes).unwrap();
         let part1 = &block_bytes[0..5]; // contains full magic number and block length
         let part2 = &block_bytes[5..];
@@ -179,9 +179,9 @@ mod tests {
         };
 
         let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-            .with_raw_body(b"TestBody")
+            .with_body(b"TestBody")
             .build_unencrypted()
-            .build_addressed_block(Receivers::None, 0);
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block = RawDXBBlock::try_from_bytes(&block_bytes).unwrap();
 
         let part1 = &block_bytes[0..2]; // smaller than header
@@ -211,9 +211,9 @@ mod tests {
         assert!(block_collector.current_block_specified_length.is_none());
 
         let valid_block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-            .with_raw_body(b"TestBody")
+            .with_body(b"TestBody")
             .build_unencrypted()
-            .build_addressed_block(Receivers::None, 0);
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block = RawDXBBlock::try_from_bytes(&valid_block_bytes).unwrap();
 
         let received_block =

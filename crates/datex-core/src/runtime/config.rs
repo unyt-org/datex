@@ -259,7 +259,7 @@ pub mod tests {
         },
     };
     use datex_macros_internal::Datex;
-    use crate::global::dxb_block::keys::{OwnPrivateSignatureKey, OwnPublicSignatureKey};
+    use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey};
 
     #[derive(Datex, Clone)]
     #[datex(structural)]
@@ -370,23 +370,24 @@ pub mod tests {
         let keys = OwnEndpointKeys {
             pub_sig_key: OwnPublicSignatureKey([1u8; 32]),
             pri_sig_key: OwnPrivateSignatureKey([2u8; 32]),
+            pri_enc_key: OwnPrivateEncryptionKey([3u8; 32]),
         };
 
         let config_source = format!(
             r#"{{
-            endpoint: @test,
-            name: "Example",
-            keys: {},
-            interfaces: [
-                {{
-                    type: "websocket-client",
-                    config: {{url:"wss://example.unyt.land"}},
-                    priority: #Priority(0u16)
-                }}
-            ],
-            env: null,
-            vault_location: "./vault"
-        }}"#,
+                endpoint: @test,
+                name: "Example",
+                keys: {},
+                interfaces: [
+                    {{
+                        type: "websocket-client",
+                        config: {{url:"wss://example.unyt.land"}},
+                        priority: #Priority(0u16)
+                    }}
+                ],
+                env: null,
+                vault_location: "./vault"
+            }}"#,
             serde_json::to_string(&keys).unwrap()
         );
 

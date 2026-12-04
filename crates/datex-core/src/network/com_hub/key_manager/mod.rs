@@ -77,6 +77,6 @@ impl KeyManager {
     }
     
     pub fn pri_enc_key(&self) -> Ref<'_, OwnPrivateEncryptionKey> {
-        todo!()
+        Ref::map(self.own_keys(), |vault| &vault.pri_enc_key)
     }
 }
