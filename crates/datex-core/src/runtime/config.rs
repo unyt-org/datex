@@ -244,6 +244,10 @@ impl RuntimeConfig {
 #[cfg(test)]
 pub mod tests {
     use crate::{
+        global::dxb_block::keys::{
+            OwnPrivateEncryptionKey, OwnPrivateSignatureKey,
+            OwnPublicSignatureKey,
+        },
         network::com_hub::{
             InterfacePriority, key_manager::own_endpoint_keys::OwnEndpointKeys,
         },
@@ -259,7 +263,6 @@ pub mod tests {
         },
     };
     use datex_macros_internal::Datex;
-    use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey};
 
     #[derive(Datex, Clone)]
     #[datex(structural)]

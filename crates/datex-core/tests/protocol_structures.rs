@@ -2,26 +2,25 @@ use binrw::{
     BinRead, BinWrite,
     io::{Cursor, Seek, SeekFrom},
 };
-use serde::Serialize;
 use datex_core::{
     global::{
+        dxb_block::{
+            dxb_builder::DXBBlockBuilder, dxb_parsed::ParsedDXBBlock,
+            dxb_raw::RawDXBBlock,
+        },
         protocol_structures::{
-            block_header::BlockHeader,
+            block_header::{BlockHeader, BlockId},
             encrypted_header::{self, EncryptedHeader},
-            routing_header::RoutingHeader,
+            routing_header::{
+                EndpointReceivers, EndpointWithWrappedSymmetricKey, Receivers,
+                RoutingHeader, WrappedSymmetricKey,
+            },
             serializable::Serializable,
         },
     },
     values::core_values::endpoint::{Endpoint, EndpointInstance, EndpointType},
 };
-use datex_core::global::{
-    dxb_block::{
-        dxb_builder::DXBBlockBuilder, dxb_parsed::ParsedDXBBlock,
-        dxb_raw::RawDXBBlock,
-    },
-    protocol_structures::{block_header::BlockId, routing_header::Receivers},
-};
-use datex_core::global::protocol_structures::routing_header::{EndpointReceivers, EndpointWithWrappedSymmetricKey, WrappedSymmetricKey};
+use serde::Serialize;
 
 #[test]
 pub fn parse_encrypted_header() {
@@ -32,7 +31,8 @@ pub fn parse_encrypted_header() {
     };
     let encrypted_header = EncryptedHeader {
         on_behalf_of: Some(endpoint.clone()),
-        flags: encrypted_header::EncryptedFlags::new().with_has_on_behalf_of(true),
+        flags: encrypted_header::EncryptedFlags::new()
+            .with_has_on_behalf_of(true),
     };
     let mut writer = Cursor::new(Vec::new());
     encrypted_header.write(&mut writer).unwrap();
@@ -79,11 +79,12 @@ pub fn parse_routing_header() {
     assert_eq!(header_result.to_bytes(), routing_header.to_bytes());
 }
 
-
-
 /// Builds the block and addresses it to the given receivers,
 /// returning the final bytes as they would go over the wire.
-async fn build_bytes(builder: DXBBlockBuilder<'_>, receivers: Receivers) -> Vec<u8> {
+async fn build_bytes(
+    builder: DXBBlockBuilder<'_>,
+    receivers: Receivers,
+) -> Vec<u8> {
     let (block, _) = builder.build().await;
     block.build_addressed_block(receivers, 0, false)
 }
@@ -108,11 +109,10 @@ fn block_id(block_number: u16) -> BlockId {
 pub async fn parse_dxb_block() {
     let sender = Endpoint::default();
     let bytes = build_bytes(
-        DXBBlockBuilder::new(sender.clone(), block_id(0))
-            .with_body(&[1, 2, 3]),
+        DXBBlockBuilder::new(sender.clone(), block_id(0)).with_body(&[1, 2, 3]),
         Receivers::None,
     )
-        .await;
+    .await;
 
     let parsed = parse_bytes(&bytes).await;
 
@@ -185,7 +185,7 @@ pub async fn dxb_blocks() {
             Endpoint::from_str("@jonas").unwrap(),
             Endpoint::from_str("@ben").unwrap(),
         ]
-            .into();
+        .into();
         create_dxb_block_artifacts(builder, receivers, NAME).await;
     }
 
@@ -210,7 +210,7 @@ pub async fn dxb_blocks() {
                 },
             ),
         ])
-            .into();
+        .into();
         create_dxb_block_artifacts(builder, receivers, NAME).await;
     }
 

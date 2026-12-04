@@ -1,7 +1,11 @@
 #[cfg(feature = "compiler")]
 use crate::compiler::scope::CompilationScope;
 use crate::{
-    global::dxb_block::incoming_section::OutgoingContextId,
+    global::{
+        dxb_block::incoming_section::OutgoingContextId,
+        protocol_structures::block_header::BlockId,
+    },
+    network::block_handler::BlockHandler,
     prelude::*,
     runtime::{
         Runtime,
@@ -10,8 +14,6 @@ use crate::{
     values::core_values::endpoint::Endpoint,
 };
 use core::cell::RefCell;
-use crate::global::protocol_structures::block_header::BlockId;
-use crate::network::block_handler::BlockHandler;
 
 #[derive(Debug, Clone)]
 pub struct RemoteExecutionContext {
@@ -48,8 +50,7 @@ impl RemoteExecutionTarget {
     /// Increments the block number and section index for each call, wrapping around on overflow.
     pub fn get_next_block_id(&self, block_handler: &BlockHandler) -> BlockId {
         let context_id = {
-            let mut context_ref =
-                self.context_id.borrow_mut();
+            let mut context_ref = self.context_id.borrow_mut();
             context_ref.unwrap_or_else(|| {
                 let id = block_handler.get_new_context_id();
                 // if the context_id is not set, we create a new one

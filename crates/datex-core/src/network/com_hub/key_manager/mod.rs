@@ -2,12 +2,15 @@ pub mod own_endpoint_keys;
 
 use crate::{
     collections::HashMap,
+    global::dxb_block::keys::{
+        OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey,
+        PeerPublicSignatureKey,
+    },
     network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys,
     values::core_values::endpoint::Endpoint,
 };
 use core::cell::{Ref, RefCell};
 use log::{error, info};
-use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey, PeerPublicSignatureKey};
 
 pub struct KeyManager {
     /// The endpoint's own keys
@@ -32,20 +35,25 @@ impl KeyManager {
     pub fn own_keys(&self) -> Ref<'_, OwnEndpointKeys> {
         self.own_keys.borrow()
     }
-    
+
     pub fn pri_sig_key(&self) -> Ref<'_, OwnPrivateSignatureKey> {
         Ref::map(self.own_keys(), |vault| &vault.pri_sig_key)
     }
-    
+
     pub fn pub_sig_key(&self) -> Ref<'_, OwnPublicSignatureKey> {
         Ref::map(self.own_keys(), |vault| &vault.pub_sig_key)
     }
 
-    pub fn endpoint_keys(&self) -> Ref<'_, HashMap<Endpoint, PeerPublicSignatureKey>> {
+    pub fn endpoint_keys(
+        &self,
+    ) -> Ref<'_, HashMap<Endpoint, PeerPublicSignatureKey>> {
         self.endpoint_keys.borrow()
     }
 
-    pub fn get_endpoint_pub_sig_key(&self, endpoint: &Endpoint) -> Option<PeerPublicSignatureKey> {
+    pub fn get_endpoint_pub_sig_key(
+        &self,
+        endpoint: &Endpoint,
+    ) -> Option<PeerPublicSignatureKey> {
         self.endpoint_keys.borrow().get(endpoint).cloned()
     }
 
@@ -75,7 +83,7 @@ impl KeyManager {
         let _ = peer_vault.insert(endpoint, pub_key);
         Ok(())
     }
-    
+
     pub fn pri_enc_key(&self) -> Ref<'_, OwnPrivateEncryptionKey> {
         Ref::map(self.own_keys(), |vault| &vault.pri_enc_key)
     }

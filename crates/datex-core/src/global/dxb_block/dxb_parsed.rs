@@ -1,24 +1,13 @@
 use crate::{
-    global::{
-        dxb_block::{
-        },
-        protocol_structures::{
-            block_header::{BlockHeader, BlockType},
-            encrypted_header::EncryptedHeader,
-            routing_header::{
-                EncryptionType, Receivers, RoutingHeader, SignatureType,
-            },
-        },
+    global::protocol_structures::{
+        block_header::{BlockHeader, BlockType},
+        encrypted_header::EncryptedHeader,
+        routing_header::RoutingHeader,
     },
     prelude::*,
-    utils::buffers::write_u16,
     values::core_values::endpoint::Endpoint,
 };
 
-use binrw::{
-    BinRead, BinWrite,
-    io::{Cursor, Read},
-};
 use core::fmt::Display;
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
@@ -38,7 +27,6 @@ impl ParsedDXBBlock {
         self.block_header.flags_and_timestamp.block_type()
     }
 }
-
 
 impl PartialEq for ParsedDXBBlock {
     fn eq(&self, other: &Self) -> bool {

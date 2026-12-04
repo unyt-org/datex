@@ -10,20 +10,14 @@ use crate::{
         error::{
             CompilerError, DetailedCompilerErrorsWithMaybeRichAst,
             SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst,
-            SimpleOrDetailedCompilerError, SpannedCompilerError,
+            SpannedCompilerError,
         },
         scope::CompilationScope,
     },
     core_compiler::core_compilation_context::{
         CompileInput, DXBWithSharedValues,
     },
-    global::{
-        protocol_structures::{
-            block_header::BlockHeader, encrypted_header::EncryptedHeader,
-            routing_header::RoutingHeader,
-        },
-        stack_index::StackIndex,
-    },
+    global::stack_index::StackIndex,
     instruction::instruction_data::InstructionBlockData,
     parser::{Parser, ParserOptions, errors::SpannedParserError},
     prelude::*,
@@ -43,7 +37,6 @@ use precompiler::{
     precompile_ast,
     precompiled_ast::{AstMetadata, RichAst, VariableMetadata},
 };
-use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 
 pub mod ast_node_to_instructions;
 pub mod compilation_result;
@@ -169,7 +162,6 @@ impl Variable {
         }
     }
 }
-
 
 /// Compiles a DATEX script text into a DXB body
 /// As there can be no potential shared values injected, and we plan to resolve a literal

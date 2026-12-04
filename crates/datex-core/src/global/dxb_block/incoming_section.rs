@@ -1,10 +1,8 @@
 use crate::{
-    channel::mpsc::UnboundedReceiver, prelude::*,
+    channel::mpsc::UnboundedReceiver,
+    global::dxb_block::dxb_parsed::ParsedDXBBlock, prelude::*,
     values::core_values::endpoint::Endpoint,
 };
-use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
-use crate::global::protocol_structures::block_header::BlockHeader;
-use crate::global::protocol_structures::routing_header::RoutingHeader;
 
 pub type IncomingContextId = u32;
 pub type IncomingSectionIndex = u16;
@@ -79,20 +77,12 @@ pub struct IncomingEndpointContextId {
     pub context_id: IncomingContextId,
 }
 
-
 impl IncomingEndpointContextId {
     /// Creates a new [IncomingEndpointContextId] from the given routing header and block header.
-    pub fn new(
-        sender: Endpoint,
-        context_id: IncomingContextId,
-    ) -> Self {
-        IncomingEndpointContextId {
-            sender,
-            context_id,
-        }
+    pub fn new(sender: Endpoint, context_id: IncomingContextId) -> Self {
+        IncomingEndpointContextId { sender, context_id }
     }
 }
-
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct IncomingEndpointContextSectionId {

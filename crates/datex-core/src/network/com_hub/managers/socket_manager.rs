@@ -17,6 +17,9 @@ use log::{debug, error, info};
 use crate::prelude::*;
 
 use crate::{
+    global::protocol_structures::routing_header::{
+        EndpointReceivers, EndpointWithWrappedSymmetricKey,
+    },
     network::com_interfaces::com_interface::{
         ComInterfaceUUID,
         factory::{SendCallback, SocketProperties},
@@ -24,7 +27,6 @@ use crate::{
     },
     values::core_values::endpoint::{Endpoint, EndpointInstance},
 };
-use crate::global::protocol_structures::routing_header::{EndpointReceivers, EndpointWithWrappedSymmetricKey, WrappedSymmetricKey};
 
 #[derive(Debug, Clone, Default)]
 pub struct EndpointIterateOptions<'a> {
@@ -728,9 +730,11 @@ impl ComInterfaceSocketManager {
         receiver_endpoints: &EndpointReceivers,
         mut exclude_sockets: Vec<ComInterfaceSocketUUID>,
     ) -> Option<Vec<(Option<ComInterfaceSocketUUID>, EndpointReceivers)>> {
-
         if !receiver_endpoints.is_empty() {
-            let receivers_have_keys = matches!(receiver_endpoints, EndpointReceivers::EndpointsWithKeys(_));
+            let receivers_have_keys = matches!(
+                receiver_endpoints,
+                EndpointReceivers::EndpointsWithKeys(_)
+            );
 
             let endpoint_sockets = receiver_endpoints
                 .iter()
@@ -753,7 +757,7 @@ impl ComInterfaceSocketManager {
                 .into_iter()
                 .map(|(socket, group)| {
                     let endpoints = group
-                        .map(|(_, (endpoint, key))| (endpoint.clone(), key.clone()))
+                        .map(|(_, (endpoint, key))| (endpoint.clone(), key))
                         .collect::<Vec<_>>();
                     (socket, endpoints)
                 })
@@ -763,7 +767,12 @@ impl ComInterfaceSocketManager {
                 let endpoint_sockets = endpoint_sockets
                     .into_iter()
                     .map(|(socket, endpoints)| {
-                        (socket, EndpointReceivers::Endpoints(endpoints.into_iter().map(|(e, _)| e).collect()))
+                        (
+                            socket,
+                            EndpointReceivers::Endpoints(
+                                endpoints.into_iter().map(|(e, _)| e).collect(),
+                            ),
+                        )
                     })
                     .collect::<Vec<_>>();
                 Some(endpoint_sockets)
@@ -771,13 +780,21 @@ impl ComInterfaceSocketManager {
                 let endpoint_sockets = endpoint_sockets
                     .into_iter()
                     .map(|(socket, endpoints)| {
-                        (socket, EndpointReceivers::EndpointsWithKeys(endpoints
-                            .into_iter()
-                            .map(|(e, k)| EndpointWithWrappedSymmetricKey {
-                                endpoint: e,
-                                // Note: can be unwrapped because we know that all receivers have keys
-                                key: k.unwrap().clone(),
-                            }).collect()))
+                        (
+                            socket,
+                            EndpointReceivers::EndpointsWithKeys(
+                                endpoints
+                                    .into_iter()
+                                    .map(|(e, k)| {
+                                        EndpointWithWrappedSymmetricKey {
+                                            endpoint: e,
+                                            // Note: can be unwrapped because we know that all receivers have keys
+                                            key: k.unwrap().clone(),
+                                        }
+                                    })
+                                    .collect(),
+                            ),
+                        )
                     })
                     .collect::<Vec<_>>();
                 Some(endpoint_sockets)

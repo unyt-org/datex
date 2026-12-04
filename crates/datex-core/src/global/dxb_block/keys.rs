@@ -1,9 +1,10 @@
-use core::ops::Deref;
+use crate::{
+    crypto::CryptoImpl,
+    global::protocol_structures::routing_header::WrappedSymmetricKey,
+};
 use binrw::{BinRead, BinWrite};
+use core::ops::Deref;
 use datex_facades::crypto::Crypto;
-use crate::crypto::CryptoImpl;
-use crate::global::protocol_structures::routing_header::WrappedSymmetricKey;
-
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, BinRead, BinWrite)]
 pub struct OwnPrivateSignatureKey(pub [u8; 32]);
@@ -66,7 +67,8 @@ impl SymmetricEncryptionKey {
         &self,
         peer_pub_enc_key: &PeerPublicEncryptionKey,
     ) -> WrappedSymmetricKey {
-        let (eph_priv_key, eph_pub_key) = CryptoImpl::gen_x25519().await.unwrap();
+        let (eph_priv_key, eph_pub_key) =
+            CryptoImpl::gen_x25519().await.unwrap();
 
         // derive kek
         let shared_sec =
@@ -78,13 +80,13 @@ impl SymmetricEncryptionKey {
             .expect("Failed to hash shared secret");
 
         // wrap key
-        let wrapped_key = CryptoImpl::key_wrap_rfc3394(&kek, &self)
+        let wrapped_key = CryptoImpl::key_wrap_rfc3394(&kek, self)
             .await
             .expect("Failed to wrap data key");
 
         WrappedSymmetricKey {
             wrapped_key,
-            eph_pub_key
+            eph_pub_key,
         }
     }
 }

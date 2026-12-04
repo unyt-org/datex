@@ -10,16 +10,12 @@ use crate::{
     disassembler::{
         options::DisassemblerOptions, print_disassembled_with_options,
     },
-    global::{
-        dxb_block::{
-            incoming_section::{
-                IncomingEndpointContextSectionId, IncomingSection,
-                OutgoingContextId,
-            },
-        },
-        protocol_structures::{
-            block_header::{FlagsAndTimestamp},
-            encrypted_header::EncryptedHeader,
+    global::dxb_block::{
+        dxb_builder::DXBBlockBuilder,
+        dxb_parsed::ParsedDXBBlock,
+        incoming_section::{
+            IncomingEndpointContextId, IncomingSection, OutgoingContextId,
+            OutgoingSectionIndex,
         },
     },
     libs::core::CoreLibrary,
@@ -75,13 +71,6 @@ use datex_macros_internal::Datex;
 use futures_util::future::join_all;
 use indexmap::IndexMap;
 use log::{debug, error, info};
-use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
-use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
-use crate::global::dxb_block::incoming_section::{IncomingEndpointContextId, OutgoingSectionIndex};
-use crate::global::dxb_block::keys::PeerPublicEncryptionKey;
-use crate::global::dxb_block::unaddressed_dxb_block::UnaddressedDXBBlock;
-use crate::global::protocol_structures::block_header::BlockId;
-use crate::global::protocol_structures::routing_header::Receivers;
 
 pub type RemoteExecutionResult = Result<Option<ValueContainer>, ExecutionError>;
 
@@ -677,7 +666,8 @@ impl RuntimeInternal {
         options: RemoteExecutionOptions,
     ) -> Result<Vec<(RemoteExecutionResult, Endpoint)>, SubscriberError> {
         // get the next block id for the remote execution context
-        let block_id = remote_execution_target.get_next_block_id(&self.com_hub.block_handler);
+        let block_id = remote_execution_target
+            .get_next_block_id(&self.com_hub.block_handler);
 
         let sig_key = self.com_hub.key_manager.pri_sig_key().clone();
 
@@ -704,7 +694,11 @@ impl RuntimeInternal {
 
         let responses = self
             .com_hub
-            .send_own_block_await_response(&block, receivers.into(), ResponseOptions::default())
+            .send_own_block_await_response(
+                &block,
+                receivers.into(),
+                ResponseOptions::default(),
+            )
             .await;
 
         let self_clone = self.clone();
@@ -813,7 +807,8 @@ impl RuntimeInternal {
     ) {
         let section_context_id =
             incoming_section.get_section_context_id().clone();
-        let endpoint_context_id = section_context_id.endpoint_context_id.clone();
+        let endpoint_context_id =
+            section_context_id.endpoint_context_id.clone();
 
         let mut context = Self::take_or_create_execution_context(
             self.clone(),
@@ -842,12 +837,16 @@ impl RuntimeInternal {
                 .await;
                 if let Err(err) = res {
                     // insert the context back into the map for future use if not end of context
-                    if !block.block_header.flags_and_timestamp.is_end_of_context() {
+                    if !block
+                        .block_header
+                        .flags_and_timestamp
+                        .is_end_of_context()
+                    {
                         self.execution_contexts
                             .borrow_mut()
                             .insert(endpoint_context_id.clone(), context);
                     }
-                    
+
                     return (
                         Err(err),
                         block.sender().clone(),
@@ -884,7 +883,13 @@ impl RuntimeInternal {
                 .insert(endpoint_context_id, context);
         }
 
-        (Ok(result), sender_endpoint, context_id, section_index, is_debug)
+        (
+            Ok(result),
+            sender_endpoint,
+            context_id,
+            section_index,
+            is_debug,
+        )
     }
 
     async fn execute_dxb_block_local(

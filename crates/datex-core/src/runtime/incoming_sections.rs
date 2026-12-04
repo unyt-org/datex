@@ -1,14 +1,8 @@
 use crate::{
     core_compiler::{core_compilation_context::CompileInput, panic::Panic},
     global::{
-        dxb_block::{
-            incoming_section::{IncomingSection, OutgoingContextId},
-        },
-        protocol_structures::{
-            block_header::{BlockHeader, BlockType, FlagsAndTimestamp},
-            encrypted_header::EncryptedHeader,
-            routing_header::RoutingHeader,
-        },
+        dxb_block::incoming_section::{IncomingSection, OutgoingContextId},
+        protocol_structures::block_header::BlockType,
     },
     runtime::{RuntimeInternal, execution::ExecutionError},
     values::{
@@ -17,14 +11,20 @@ use crate::{
 };
 
 use crate::{
-    core_compiler::value_compiler::compile_value_container, prelude::*,
+    core_compiler::value_compiler::compile_value_container,
+    global::{
+        dxb_block::{
+            dxb_builder::DXBBlockBuilder,
+            incoming_section::OutgoingSectionIndex,
+        },
+        protocol_structures::{
+            block_header::BlockId, routing_header::EndpointReceivers,
+        },
+    },
+    prelude::*,
 };
 use core::result::Result;
 use log::info;
-use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
-use crate::global::dxb_block::incoming_section::OutgoingSectionIndex;
-use crate::global::protocol_structures::block_header::BlockId;
-use crate::global::protocol_structures::routing_header::EndpointReceivers;
 
 impl RuntimeInternal {
     pub(crate) async fn handle_incoming_sections_task(
@@ -162,13 +162,13 @@ impl RuntimeInternal {
                         .to_bytes(compile_input, &mut cache)
                 }
             };
-            
+
             let block_id = BlockId {
                 context_id,
                 section_index,
                 block_number: 0,
             };
-            
+
             DXBBlockBuilder::new(self.endpoint().clone(), block_id)
                 .with_block_type(BlockType::Response)
                 .with_is_end_of_context(true)

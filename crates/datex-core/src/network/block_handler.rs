@@ -16,13 +16,17 @@ use crate::{
 };
 use alloc::rc::Weak;
 
-use crate::{disassembler::print_disassembled, prelude::*};
+use crate::{
+    disassembler::print_disassembled,
+    global::{
+        dxb_block::{dxb_parsed::ParsedDXBBlock, dxb_raw::RawDXBBlock},
+        protocol_structures::block_header::BlockId,
+    },
+    prelude::*,
+};
 use core::{cell::RefCell, fmt::Debug};
 use log::{info, warn};
 use ringmap::RingMap;
-use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
-use crate::global::dxb_block::dxb_raw::RawDXBBlock;
-use crate::global::protocol_structures::block_header::BlockId;
 
 // TODO #170: store scope memory
 #[derive(Debug)]
@@ -426,7 +430,8 @@ impl BlockHandler {
                     next_block = next_cached_block;
 
                     // update section index from next block
-                    section_index = next_block.block_header.block_id.section_index;
+                    section_index =
+                        next_block.block_header.block_id.section_index;
                 }
                 // no more blocks in cache, break
                 else {
@@ -551,7 +556,9 @@ mod tests {
 
     /// Builds a block from the given builder, addresses it to TEST_ENDPOINT_ORIGIN
     /// and parses it back, like a block arriving over the wire.
-    async fn build_parsed_block(builder: DXBBlockBuilder<'_>) -> ParsedDXBBlock {
+    async fn build_parsed_block(
+        builder: DXBBlockBuilder<'_>,
+    ) -> ParsedDXBBlock {
         let (block, _) = builder.build().await;
         let outgoing_block = block.build_addressed_block(
             EndpointReceivers::new(vec![TEST_ENDPOINT_ORIGIN.clone()]),
@@ -578,8 +585,8 @@ mod tests {
                 block_number,
             },
         )
-            .with_is_end_of_section(is_end_of_section)
-            .with_is_end_of_context(is_end_of_context)
+        .with_is_end_of_section(is_end_of_section)
+        .with_is_end_of_context(is_end_of_context)
     }
 
     /// Shortcut for a parsed request block sent from TEST_ENDPOINT_A
@@ -597,7 +604,7 @@ mod tests {
             is_end_of_section,
             is_end_of_context,
         ))
-            .await
+        .await
     }
 
     #[tokio::test]
@@ -648,7 +655,7 @@ mod tests {
             test_block(context_id, section_index, 0, false, false).await,
             test_block(context_id, section_index, 1, true, true).await,
         ]
-            .into_iter();
+        .into_iter();
 
         // 1. Send first block
         block_handler.handle_incoming_block(blocks.next().unwrap());
@@ -659,9 +666,9 @@ mod tests {
         let mut section = incoming_sections_receiver.next().await.unwrap();
         match &section {
             IncomingSection::BlockStream((
-                 Some(_),
-                 incoming_context_section_id,
-             )) => {
+                Some(_),
+                incoming_context_section_id,
+            )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -681,9 +688,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                 Some(_),
-                 incoming_context_section_id,
-             )) => {
+                Some(_),
+                incoming_context_section_id,
+            )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -714,7 +721,7 @@ mod tests {
             test_block(context_id, section_index, 1, true, true).await,
             test_block(context_id, section_index, 0, false, false).await,
         ]
-            .into_iter();
+        .into_iter();
 
         // 1. Send first block
         block_handler.handle_incoming_block(blocks.next().unwrap());
@@ -727,9 +734,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                 Some(_),
-                 incoming_context_section_id,
-             )) => {
+                Some(_),
+                incoming_context_section_id,
+            )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -774,7 +781,7 @@ mod tests {
             test_block(context_id, section_index_2, 2, false, false).await,
             test_block(context_id, section_index_2, 3, true, true).await,
         ]
-            .into_iter();
+        .into_iter();
 
         // 1. Send first block
         block_handler.handle_incoming_block(blocks.next().unwrap());
@@ -784,9 +791,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                 Some(_),
-                 incoming_context_section_id,
-             )) => {
+                Some(_),
+                incoming_context_section_id,
+            )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -804,9 +811,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                 Some(_),
-                 incoming_context_section_id,
-             )) => {
+                Some(_),
+                incoming_context_section_id,
+            )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -827,9 +834,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                 Some(_),
-                 incoming_context_section_id,
-             )) => {
+                Some(_),
+                incoming_context_section_id,
+            )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -848,9 +855,9 @@ mod tests {
         // block must be a block stream
         match &section {
             IncomingSection::BlockStream((
-                 Some(_),
-                 incoming_context_section_id,
-             )) => {
+                Some(_),
+                incoming_context_section_id,
+            )) => {
                 // section must match
                 assert_eq!(
                     incoming_context_section_id.section_index,
@@ -883,7 +890,7 @@ mod tests {
             block_builder(context_id, section_index, 0, true, true)
                 .with_block_type(BlockType::Response),
         )
-            .await;
+        .await;
 
         // set observer for the block
         let mut rx = block_handler
@@ -920,8 +927,12 @@ mod tests {
         let context_id = block_handler.get_new_context_id();
 
         // two executions in the same open context, one block each
-        block_handler.handle_incoming_block(test_block(context_id, 0, 0, true, false).await);
-        block_handler.handle_incoming_block(test_block(context_id, 1, 1, true, false).await);
+        block_handler.handle_incoming_block(
+            test_block(context_id, 0, 0, true, false).await,
+        );
+        block_handler.handle_incoming_block(
+            test_block(context_id, 1, 1, true, false).await,
+        );
 
         let first = incoming_sections_receiver.next().await.unwrap();
         assert_eq!(first.get_section_index(), 0);
@@ -930,9 +941,9 @@ mod tests {
             core::time::Duration::from_millis(200),
             incoming_sections_receiver.next(),
         )
-            .await
-            .expect("second section was never delivered (block cached forever)")
-            .unwrap();
+        .await
+        .expect("second section was never delivered (block cached forever)")
+        .unwrap();
         assert_eq!(second.get_section_index(), 1);
         assert_eq!(second.drain().await.len(), 1);
     }

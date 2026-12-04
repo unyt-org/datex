@@ -1,14 +1,18 @@
 use super::serializable::Serializable;
 use crate::values::core_values::endpoint::Endpoint;
 
-use crate::{prelude::*, shared_values::RemotePointerAddress};
+use crate::{
+    global::dxb_block::keys::{
+        PeerPublicEncryptionKey, SymmetricEncryptionKey,
+    },
+    prelude::*,
+    shared_values::RemotePointerAddress,
+};
 use binrw::{BinRead, BinWrite};
 use core::fmt::Display;
 use futures_util::future::join_all;
 use itertools::Itertools;
 use modular_bitfield::prelude::*;
-use crate::crypto::CryptoImpl;
-use crate::global::dxb_block::keys::{PeerPublicEncryptionKey, SymmetricEncryptionKey};
 
 // 2 bit
 #[derive(
@@ -197,7 +201,7 @@ pub struct ReceiverEndpointsWithKeys {
 pub struct WrappedSymmetricKey {
     #[serde(with = "serde_big_array::BigArray")]
     pub wrapped_key: [u8; 40],
-    pub eph_pub_key: [u8; 32]
+    pub eph_pub_key: [u8; 32],
 }
 impl Default for WrappedSymmetricKey {
     fn default() -> Self {
@@ -208,10 +212,10 @@ impl Default for WrappedSymmetricKey {
     }
 }
 
-
 impl ReceiverEndpointsWithKeys {
-    pub fn new(endpoints_with_keys: Vec<EndpointWithWrappedSymmetricKey>) -> Self
-    {
+    pub fn new(
+        endpoints_with_keys: Vec<EndpointWithWrappedSymmetricKey>,
+    ) -> Self {
         let count = endpoints_with_keys.len() as u8;
         ReceiverEndpointsWithKeys {
             count,
@@ -261,7 +265,8 @@ impl Serializable for RoutingHeader {}
 impl RoutingHeader {
     pub fn unsigned() -> Self {
         RoutingHeader {
-            flags: RoutingHeaderFlags::new().with_signature_type(SignatureType::None),
+            flags: RoutingHeaderFlags::new()
+                .with_signature_type(SignatureType::None),
             ..RoutingHeader::default()
         }
     }
@@ -301,16 +306,14 @@ pub struct EndpointWithWrappedSymmetricKey {
 
 impl EndpointWithWrappedSymmetricKey {
     pub fn new(endpoint: Endpoint, wrapped_key: WrappedSymmetricKey) -> Self {
-        EndpointWithWrappedSymmetricKey { endpoint, key: wrapped_key }
+        EndpointWithWrappedSymmetricKey {
+            endpoint,
+            key: wrapped_key,
+        }
     }
 }
 
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EndpointReceivers {
     Endpoints(Vec<Endpoint>),
     EndpointsWithKeys(Vec<EndpointWithWrappedSymmetricKey>),
@@ -338,7 +341,9 @@ impl EndpointReceivers {
 
     pub fn contains_endpoint(&self, endpoint: &Endpoint) -> bool {
         match self {
-            EndpointReceivers::Endpoints(endpoints) => endpoints.contains(endpoint),
+            EndpointReceivers::Endpoints(endpoints) => {
+                endpoints.contains(endpoint)
+            }
             EndpointReceivers::EndpointsWithKeys(endpoints_with_keys) => {
                 endpoints_with_keys.iter().any(|e| &e.endpoint == endpoint)
             }
@@ -366,7 +371,7 @@ impl EndpointReceivers {
         }
     }
 
-    pub fn iter(&self) -> EndpointReceiversIterator {
+    pub fn iter(&self) -> EndpointReceiversIterator<'_> {
         match self {
             EndpointReceivers::Endpoints(endpoints) => {
                 EndpointReceiversIterator::Endpoints(endpoints.iter())
@@ -393,31 +398,41 @@ impl EndpointReceivers {
         symmetric_key: SymmetricEncryptionKey,
     ) -> Self {
         let key = &symmetric_key;
-        let wrapped = join_all(endpoints.iter().map(|(ep, peer_pub_key)| async move {
-            let wrapped_key = key.derive_wrapped_symmetric_key(peer_pub_key).await;
-            EndpointWithWrappedSymmetricKey {
-                endpoint: ep.clone(),
-                key: wrapped_key,
-            }
-        }))
+        let wrapped =
+            join_all(endpoints.iter().map(|(ep, peer_pub_key)| async move {
+                let wrapped_key =
+                    key.derive_wrapped_symmetric_key(peer_pub_key).await;
+                EndpointWithWrappedSymmetricKey {
+                    endpoint: ep.clone(),
+                    key: wrapped_key,
+                }
+            }))
             .await;
 
-        Self::EndpointsWithKeys(wrapped.into())
+        Self::EndpointsWithKeys(wrapped)
     }
 
     pub fn extend(&mut self, other: EndpointReceivers) {
         match (self, other) {
-            (EndpointReceivers::Endpoints(endpoints), EndpointReceivers::Endpoints(other_endpoints)) => {
+            (
+                EndpointReceivers::Endpoints(endpoints),
+                EndpointReceivers::Endpoints(other_endpoints),
+            ) => {
                 endpoints.extend(other_endpoints);
             }
-            (EndpointReceivers::EndpointsWithKeys(endpoints_with_keys), EndpointReceivers::EndpointsWithKeys(other_endpoints_with_keys)) => {
+            (
+                EndpointReceivers::EndpointsWithKeys(endpoints_with_keys),
+                EndpointReceivers::EndpointsWithKeys(other_endpoints_with_keys),
+            ) => {
                 endpoints_with_keys.extend(other_endpoints_with_keys);
             }
             _ => panic!("Cannot extend EndpointReceivers of different types"),
         }
     }
 
-    pub fn flatten(receivers: impl IntoIterator<Item = EndpointReceivers>) -> Self {
+    pub fn flatten(
+        receivers: impl IntoIterator<Item = EndpointReceivers>,
+    ) -> Self {
         let mut iterator = receivers.into_iter();
         let first_item = iterator.next();
 
@@ -435,7 +450,9 @@ impl EndpointReceivers {
 
 /// Implement FromIterator for EndpointReceivers to allow collecting from an iterator of Endpoint
 /// Panics if the iterator contains a mix of Endpoint and EndpointWithWrappedSymmetricKey
-impl FromIterator<(Endpoint, Option<WrappedSymmetricKey>)> for EndpointReceivers {
+impl FromIterator<(Endpoint, Option<WrappedSymmetricKey>)>
+    for EndpointReceivers
+{
     fn from_iter<I>(pairs: I) -> Self
     where
         I: IntoIterator<Item = (Endpoint, Option<WrappedSymmetricKey>)>,
@@ -458,10 +475,15 @@ impl FromIterator<(Endpoint, Option<WrappedSymmetricKey>)> for EndpointReceivers
             }
             Some(first_key) => {
                 let mut v = Vec::with_capacity(cap);
-                v.push(EndpointWithWrappedSymmetricKey { endpoint: first_ep, key: first_key });
-                v.extend(iter.map(|(endpoint, key)| EndpointWithWrappedSymmetricKey {
-                    endpoint,
-                    key: key.expect("mixed keyed and unkeyed endpoints"),
+                v.push(EndpointWithWrappedSymmetricKey {
+                    endpoint: first_ep,
+                    key: first_key,
+                });
+                v.extend(iter.map(|(endpoint, key)| {
+                    EndpointWithWrappedSymmetricKey {
+                        endpoint,
+                        key: key.expect("mixed keyed and unkeyed endpoints"),
+                    }
                 }));
                 Self::EndpointsWithKeys(v)
             }
@@ -478,14 +500,17 @@ impl<'a> Iterator for EndpointReceiversIterator<'a> {
 
     fn next(&mut self) -> Option<Self::Item> {
         match self {
-            EndpointReceiversIterator::Endpoints(iter) => iter.next().map(|ep| (ep, None)),
+            EndpointReceiversIterator::Endpoints(iter) => {
+                iter.next().map(|ep| (ep, None))
+            }
             EndpointReceiversIterator::EndpointsWithKeys(iter) => {
-                iter.next().map(|ep_with_key| (&ep_with_key.endpoint, Some(&ep_with_key.key)))
+                iter.next().map(|ep_with_key| {
+                    (&ep_with_key.endpoint, Some(&ep_with_key.key))
+                })
             }
         }
     }
 }
-
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Receivers {
@@ -512,7 +537,10 @@ impl Display for Receivers {
                 core::write!(
                     f,
                     "{}",
-                    endpoint_receivers.iter().map(|(ep, _)| ep.to_string()).join(", ")
+                    endpoint_receivers
+                        .iter()
+                        .map(|(ep, _)| ep.to_string())
+                        .join(", ")
                 )
             }
         }
@@ -533,7 +561,9 @@ impl Receivers {
     /// If the Receivers is not of type EndpointReceivers, it returns an empty EndpointReceivers.
     pub fn into_endpoint_receivers(self) -> EndpointReceivers {
         match self {
-            Receivers::EndpointReceivers(endpoint_receivers) => endpoint_receivers,
+            Receivers::EndpointReceivers(endpoint_receivers) => {
+                endpoint_receivers
+            }
             _ => EndpointReceivers::none(),
         }
     }
@@ -571,7 +601,9 @@ impl From<&[Endpoint]> for Receivers {
         if endpoints.is_empty() {
             Receivers::None
         } else {
-            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(endpoints.to_vec()))
+            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(
+                endpoints.to_vec(),
+            ))
         }
     }
 }
@@ -598,20 +630,14 @@ where
 
 impl RoutingHeader {
     pub fn with_sender(self, sender: Endpoint) -> Self {
-        Self {
-            sender,
-            ..self
-        }
+        Self { sender, ..self }
     }
     pub fn with_receivers(mut self, receivers: Receivers) -> Self {
         self.set_receivers(receivers);
         self
     }
     pub fn with_ttl(self, ttl: u8) -> Self {
-        Self {
-            ttl,
-            ..self
-        }
+        Self { ttl, ..self }
     }
 }
 
@@ -649,14 +675,18 @@ impl RoutingHeader {
                 self.receivers_pointer_id = Some(pid);
                 self.flags.set_receiver_type(ReceiverType::Pointer);
             }
-            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(endpoints)) => {
+            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(
+                endpoints,
+            )) => {
                 if !endpoints.is_empty() {
                     self.receivers_endpoints =
                         Some(ReceiverEndpoints::new(endpoints));
                     self.flags.set_receiver_type(ReceiverType::Receivers);
                 }
             }
-            Receivers::EndpointReceivers(EndpointReceivers::EndpointsWithKeys(endpoints_with_keys)) => {
+            Receivers::EndpointReceivers(
+                EndpointReceivers::EndpointsWithKeys(endpoints_with_keys),
+            ) => {
                 if !endpoints_with_keys.is_empty() {
                     self.receivers_endpoints_with_keys = Some(
                         ReceiverEndpointsWithKeys::new(endpoints_with_keys),
@@ -676,7 +706,9 @@ impl RoutingHeader {
         } else if let Some(endpoints) = &self.receivers_endpoints
             && endpoints.count > 0
         {
-            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(endpoints.endpoints.clone()))
+            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(
+                endpoints.endpoints.clone(),
+            ))
         } else if let Some(endpoints_with_keys) =
             &self.receivers_endpoints_with_keys
             && endpoints_with_keys.count > 0
@@ -692,18 +724,28 @@ impl RoutingHeader {
     /// Get a list of all receiver endpoints from the routing header.
     pub fn receiver_endpoints(&self) -> Vec<Endpoint> {
         match self.receivers() {
-            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(endpoints)) => endpoints,
-            Receivers::EndpointReceivers(EndpointReceivers::EndpointsWithKeys(endpoints_with_keys)) => {
-                endpoints_with_keys.into_iter().map(|endpoint_with_key| endpoint_with_key.endpoint).collect()
-            }
+            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(
+                endpoints,
+            )) => endpoints,
+            Receivers::EndpointReceivers(
+                EndpointReceivers::EndpointsWithKeys(endpoints_with_keys),
+            ) => endpoints_with_keys
+                .into_iter()
+                .map(|endpoint_with_key| endpoint_with_key.endpoint)
+                .collect(),
             Receivers::PointerId(_) => unimplemented!(),
             _ => Vec::new(),
         }
     }
 
-    pub fn get_receiver_key(&self, endpoint: &Endpoint) -> Option<WrappedSymmetricKey> {
+    pub fn get_receiver_key(
+        &self,
+        endpoint: &Endpoint,
+    ) -> Option<WrappedSymmetricKey> {
         if let Some(endpoints_with_keys) = &self.receivers_endpoints_with_keys {
-            for EndpointWithWrappedSymmetricKey{endpoint: ep, key} in &endpoints_with_keys.endpoints_with_keys {
+            for EndpointWithWrappedSymmetricKey { endpoint: ep, key } in
+                &endpoints_with_keys.endpoints_with_keys
+            {
                 if ep == endpoint {
                     return Some(key.clone());
                 }
@@ -723,9 +765,11 @@ mod tests {
         let routing_header = RoutingHeader::default()
             .with_sender(Endpoint::from_str("@jonas").unwrap())
             .with_ttl(64)
-            .with_receivers(Receivers::EndpointReceivers(EndpointReceivers::Endpoints(vec![
-                Endpoint::from_str("@alice").unwrap(),
-            ])))
+            .with_receivers(Receivers::EndpointReceivers(
+                EndpointReceivers::Endpoints(vec![
+                    Endpoint::from_str("@alice").unwrap(),
+                ]),
+            ))
             .to_owned();
         assert_eq!(
             routing_header.sender,
@@ -734,7 +778,9 @@ mod tests {
         assert_eq!(routing_header.ttl, 64);
         assert_eq!(
             routing_header.receivers(),
-            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(vec![Endpoint::from_str("@alice").unwrap()]))
+            Receivers::EndpointReceivers(EndpointReceivers::Endpoints(vec![
+                Endpoint::from_str("@alice").unwrap()
+            ]))
         );
         assert_eq!(
             routing_header.flags.receiver_type(),
@@ -745,10 +791,12 @@ mod tests {
     #[test]
     fn multiple_receivers() {
         let routing_header = RoutingHeader::default()
-            .with_receivers(Receivers::EndpointReceivers(EndpointReceivers::Endpoints(vec![
-                Endpoint::from_str("@alice").unwrap(),
-                Endpoint::from_str("@bob").unwrap(),
-            ])))
+            .with_receivers(Receivers::EndpointReceivers(
+                EndpointReceivers::Endpoints(vec![
+                    Endpoint::from_str("@alice").unwrap(),
+                    Endpoint::from_str("@bob").unwrap(),
+                ]),
+            ))
             .to_owned();
         assert_eq!(
             routing_header.receivers(),
@@ -771,7 +819,9 @@ mod tests {
         assert_eq!(routing_header.receivers(), Receivers::None);
 
         let routing_header = RoutingHeader::default()
-            .with_receivers(Receivers::EndpointReceivers(EndpointReceivers::Endpoints(vec![])))
+            .with_receivers(Receivers::EndpointReceivers(
+                EndpointReceivers::Endpoints(vec![]),
+            ))
             .to_owned();
         assert_eq!(routing_header.receivers(), Receivers::None);
         assert_eq!(routing_header.flags.receiver_type(), ReceiverType::None);

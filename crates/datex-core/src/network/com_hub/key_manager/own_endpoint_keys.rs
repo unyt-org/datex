@@ -1,8 +1,13 @@
-use crate::{crypto::CryptoImpl, prelude::*};
+use crate::{
+    crypto::CryptoImpl,
+    global::dxb_block::keys::{
+        OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey,
+    },
+    prelude::*,
+};
 use binrw::{BinRead, BinWrite, io::Cursor};
 use datex_facades::crypto::Crypto;
 use serde::{Deserialize, Serialize};
-use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey};
 
 /// Contains the endpoint's own public/private key pair
 #[derive(Clone, Debug, BinRead, BinWrite, PartialEq, Eq, Hash)]
@@ -27,7 +32,7 @@ impl OwnEndpointKeys {
             pub_sig_key: OwnPublicSignatureKey(pub_key),
             pri_sig_key: OwnPrivateSignatureKey(pri_key),
             // FIXME: generate an actual encryption key, handle encryption stuff
-            pri_enc_key: OwnPrivateEncryptionKey::default()
+            pri_enc_key: OwnPrivateEncryptionKey::default(),
         }
     }
 }

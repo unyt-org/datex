@@ -76,8 +76,8 @@ mod tests {
             com_interface::factory::SendCallback,
             local_loopback_interface::LocalLoopbackInterfaceSetupData,
         },
-        utils::async_iterators::async_next_pin_box,
         prelude::*,
+        utils::async_iterators::async_next_pin_box,
     };
 
     #[tokio::test]

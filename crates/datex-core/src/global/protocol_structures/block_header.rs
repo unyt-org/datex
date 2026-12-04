@@ -219,7 +219,6 @@ pub struct BlockId {
     pub block_number: u16,
 }
 
-
 // min: 16 byte
 // max 8 + 8 byte + 4 byte + 21 byte + 16 byte = 57 byte
 #[derive(

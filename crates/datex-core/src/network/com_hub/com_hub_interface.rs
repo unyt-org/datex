@@ -182,7 +182,7 @@ impl ComHub {
 #[cfg(test)]
 mod tests {
     use crate::{
-        global::dxb_block::{incoming_section::IncomingSection},
+        global::dxb_block::incoming_section::IncomingSection,
         network::com_hub::test_utils::run_with_coupled_com_hubs,
     };
 
@@ -207,10 +207,12 @@ mod tests {
         values::core_values::endpoint::Endpoint,
     };
 
-    use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
+    use crate::{
+        global::protocol_structures::routing_header::EndpointReceivers,
+        network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys,
+    };
     use core::time::Duration;
     use futures_util::future::select;
-    use crate::global::protocol_structures::routing_header::EndpointReceivers;
 
     #[cfg(feature = "std")]
     fn get_metadata_sockets(
@@ -386,7 +388,9 @@ mod tests {
         run_with_coupled_com_hubs(|peer_a, mut peer_b| async move {
             // create block to send from A to B
             let block_a_to_b_body = b"test";
-            let (block_a_to_b, _) = peer_a.com_hub.new_default_block_builder()
+            let (block_a_to_b, _) = peer_a
+                .com_hub
+                .new_default_block_builder()
                 .with_body(block_a_to_b_body)
                 .build()
                 .await;
@@ -394,9 +398,12 @@ mod tests {
             // send block from A to B
             peer_a
                 .com_hub
-                .send_own_block_async(&block_a_to_b, EndpointReceivers::new(
-                    vec![peer_b.com_hub.endpoint().clone()],
-                ))
+                .send_own_block_async(
+                    &block_a_to_b,
+                    EndpointReceivers::new(vec![
+                        peer_b.com_hub.endpoint().clone(),
+                    ]),
+                )
                 .await
                 .unwrap();
 
