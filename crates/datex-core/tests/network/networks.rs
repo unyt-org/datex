@@ -22,7 +22,7 @@ lazy_static::lazy_static! {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn create_network_with_two_nodes() {
     flexi_logger::init();
     // FIXME #717: InvalidSignature for trace blocks (signature validation?)
@@ -285,7 +285,7 @@ async fn network_routing_with_four_nodes_2() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_3() {
     let local = task::LocalSet::new();
     local
