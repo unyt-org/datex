@@ -60,7 +60,6 @@ impl Deref for SymmetricEncryptionKey {
 }
 
 impl SymmetricEncryptionKey {
-    // TODO: move to Receivers
     /// Derives a Key Encryption Key (KEK) using the provided peer's public key and wraps the symmetric encryption key.
     /// Returns a [WrappedSymmetricKey] containing the wrapped key and the ephemeral public key used for the derivation.
     pub(crate) async fn derive_wrapped_symmetric_key(
