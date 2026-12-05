@@ -563,7 +563,7 @@ mod tests {
             0,
             false,
         );
-        let raw_block = RawDXBBlock::try_from_bytes(&outgoing_block).unwrap();
+        let raw_block = RawDXBBlock::try_from_slice(&outgoing_block).unwrap();
         raw_block.to_parsed_block_unchecked().await
     }
 

@@ -221,8 +221,7 @@ impl RawDXBBlock {
                 let iv = self
                     .block_header
                     .iv
-                    .unwrap()
-                    .map_err(|_| DXBBlockParseError::IllegalState)?;
+                    .ok_or(DXBBlockParseError::IllegalState)?;
 
                 CryptoImpl::aes_ctr_decrypt(&data_key, &iv, &self.raw_bytes)
                     .await
@@ -286,7 +285,7 @@ impl RawDXBBlock {
     }
 
     /// Tries to parse a [RawDXBBlock] from  a u8 slice
-    pub fn try_from_bytes(
+    pub fn try_from_slice(
         bytes: &[u8],
     ) -> Result<RawDXBBlock, DXBBlockParseError> {
         let (routing_header, signature, block_header, raw_bytes_offset) =
@@ -301,7 +300,7 @@ impl RawDXBBlock {
     }
 
     /// Tries to parse a [RawDXBBlock] from  a [Vec<u8>]
-    /// In contrast to [Self::try_from_bytes], this prevents extra allocations.
+    /// In contrast to [Self::try_from_slice], this prevents extra allocations.
     /// The headers are removed from the front of the vector, the raw bytes are kept in place
     pub fn try_from_vec(
         mut bytes: Vec<u8>,
@@ -317,20 +316,6 @@ impl RawDXBBlock {
             signature,
             raw_bytes: bytes,
         })
-    }
-
-    /// Converts the [RawDXBBlock] back into its original DXB representation, including the routing header, signature (if present), block header, and raw bytes.
-    pub fn to_bytes(&self) -> Vec<u8> {
-        let mut bytes = Vec::new();
-        bytes.extend(self.routing_header.to_bytes());
-        if let Some(signature) = &self.signature {
-            bytes.extend(signature);
-        }
-        bytes.extend(self.block_header.to_bytes());
-        bytes.extend(&self.raw_bytes);
-
-        update_dxb_block_size(&mut bytes);
-        bytes
     }
 
     /// Get the body of the block. This only returns the body if the block is not encrypted. If the block is encrypted, it returns None.
@@ -409,6 +394,22 @@ impl RawDXBBlock {
     }
 }
 
+impl Serializable for RawDXBBlock {
+    /// Converts the [RawDXBBlock] back into its original DXB representation, including the routing header, signature (if present), block header, and raw bytes.
+    fn to_bytes(&self) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend(self.routing_header.to_bytes());
+        if let Some(signature) = &self.signature {
+            bytes.extend(signature);
+        }
+        bytes.extend(self.block_header.to_bytes());
+        bytes.extend(&self.raw_bytes);
+
+        update_dxb_block_size(&mut bytes);
+        bytes
+    }
+}
+
 impl Display for RawDXBBlock {
     fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         let block_type = self.block_header.flags_and_timestamp.block_type();
@@ -439,10 +440,10 @@ mod tests {
                 false,
             );
 
-        let original_dxb = RawDXBBlock::try_from_bytes(&block).unwrap();
+        let original_dxb = RawDXBBlock::try_from_slice(&block).unwrap();
         let bytes = original_dxb.to_bytes();
         let bytes_copy =
-            RawDXBBlock::try_from_bytes(&bytes).unwrap().to_bytes();
+            RawDXBBlock::try_from_slice(&bytes).unwrap().to_bytes();
 
         assert_eq!(bytes, bytes_copy)
     }

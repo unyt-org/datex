@@ -2,7 +2,9 @@
 use crate::{
     channel::mpsc::UnboundedSender,
     collections::HashMap,
-    global::protocol_structures::block_header::BlockType,
+    global::protocol_structures::{
+        block_header::BlockType, serializable::Serializable,
+    },
     network::com_hub::{
         errors::{
             ComHubError, SignatureValidationError,
@@ -2462,7 +2464,7 @@ pub mod tests {
                 let outgoing_block =
                     outgoing_block_receiver.next().await.unwrap();
                 let raw_block =
-                    RawDXBBlock::try_from_bytes(&outgoing_block).unwrap();
+                    RawDXBBlock::try_from_slice(&outgoing_block).unwrap();
                 let parsed_block = raw_block.to_parsed_block_unchecked().await;
                 assert_eq!(parsed_block.body(), b"Hello world!");
             },
@@ -2564,14 +2566,14 @@ pub mod tests {
             let outgoing_block_b =
                 outgoing_block_receiver_b.next().await.unwrap();
             let outgoing_block_b_raw =
-                RawDXBBlock::try_from_bytes(&outgoing_block_b).unwrap();
+                RawDXBBlock::try_from_slice(&outgoing_block_b).unwrap();
             let parsed_block_b =
                 outgoing_block_b_raw.to_parsed_block_unchecked().await;
 
             let outgoing_block_c =
                 outgoing_block_receiver_c.next().await.unwrap();
             let outgoing_block_c_raw =
-                RawDXBBlock::try_from_bytes(&outgoing_block_c).unwrap();
+                RawDXBBlock::try_from_slice(&outgoing_block_c).unwrap();
             let parsed_block_c =
                 outgoing_block_c_raw.to_parsed_block_unchecked().await;
 
@@ -2887,7 +2889,7 @@ pub mod tests {
         com_hub.register_block_interceptor(super::BlockInterceptor::new(
             move |captured| {
                 if matches!(captured.direction, super::BlockDirection::Outgoing)
-                    && let Ok(block) = RawDXBBlock::try_from_bytes(captured.block)
+                    && let Ok(block) = RawDXBBlock::try_from_slice(captured.block)
                     && block.block_type()
                         == crate::global::protocol_structures::block_header::BlockType::WhoAreYou
                 {

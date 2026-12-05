@@ -159,7 +159,7 @@ mod tests {
                 .with_body(b"TestBody")
                 .build_unencrypted()
                 .build_addressed_block(Receivers::None, 0, false);
-        let raw_block = RawDXBBlock::try_from_bytes(&block_bytes).unwrap();
+        let raw_block = RawDXBBlock::try_from_slice(&block_bytes).unwrap();
 
         block_collector.push(&block_bytes);
         let received_block = block_collector.next_block();
@@ -179,7 +179,7 @@ mod tests {
                 .with_body(b"TestBody")
                 .build_unencrypted()
                 .build_addressed_block(Receivers::None, 0, false);
-        let raw_block = RawDXBBlock::try_from_bytes(&block_bytes).unwrap();
+        let raw_block = RawDXBBlock::try_from_slice(&block_bytes).unwrap();
         let part1 = &block_bytes[0..5]; // contains full magic number and block length
         let part2 = &block_bytes[5..];
 
@@ -210,7 +210,7 @@ mod tests {
                 .with_body(b"TestBody")
                 .build_unencrypted()
                 .build_addressed_block(Receivers::None, 0, false);
-        let raw_block = RawDXBBlock::try_from_bytes(&block_bytes).unwrap();
+        let raw_block = RawDXBBlock::try_from_slice(&block_bytes).unwrap();
 
         let part1 = &block_bytes[0..2]; // smaller than header
         let part2 = &block_bytes[2..];
@@ -246,7 +246,7 @@ mod tests {
                 .build_unencrypted()
                 .build_addressed_block(Receivers::None, 0, false);
         let raw_block =
-            RawDXBBlock::try_from_bytes(&valid_block_bytes).unwrap();
+            RawDXBBlock::try_from_slice(&valid_block_bytes).unwrap();
 
         block_collector.push(&valid_block_bytes);
         let received_block = block_collector.next_block();
@@ -271,8 +271,8 @@ mod tests {
                 .with_body(b"BB")
                 .build_unencrypted()
                 .build_addressed_block(Receivers::None, 0, false);
-        let raw_block_a = RawDXBBlock::try_from_bytes(&block_bytes_a).unwrap();
-        let raw_block_b = RawDXBBlock::try_from_bytes(&block_bytes_b).unwrap();
+        let raw_block_a = RawDXBBlock::try_from_slice(&block_bytes_a).unwrap();
+        let raw_block_b = RawDXBBlock::try_from_slice(&block_bytes_b).unwrap();
 
         // block a + first 3 bytes of block b
         let mut slice = block_bytes_a.clone();
@@ -307,8 +307,8 @@ mod tests {
                 .with_body(b"BB")
                 .build_unencrypted()
                 .build_addressed_block(Receivers::None, 0, false);
-        let raw_block_a = RawDXBBlock::try_from_bytes(&block_bytes_a).unwrap();
-        let raw_block_b = RawDXBBlock::try_from_bytes(&block_bytes_b).unwrap();
+        let raw_block_a = RawDXBBlock::try_from_slice(&block_bytes_a).unwrap();
+        let raw_block_b = RawDXBBlock::try_from_slice(&block_bytes_b).unwrap();
 
         // put both blocks in a single slice
         let mut combined = block_bytes_a.clone();

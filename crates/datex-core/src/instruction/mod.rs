@@ -13,7 +13,6 @@ use crate::{
     },
     prelude::*,
 };
-mod serializeable;
 use binrw::{
     BinResult, BinWrite, Endian,
     io::{Seek, Write},

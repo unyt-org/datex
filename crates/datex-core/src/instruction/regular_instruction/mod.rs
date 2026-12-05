@@ -46,7 +46,7 @@ use crate::{
     },
 };
 use binrw::{
-    BinRead, BinWrite,
+    BinRead,
     io::{Read, Seek},
 };
 use core::fmt::{Display, Write as FmtWrite};
@@ -1502,14 +1502,6 @@ impl Display for RegularInstruction {
         }
 
         Ok(())
-    }
-}
-impl Serializable for RegularInstruction {
-    fn to_bytes(&self) -> Vec<u8> {
-        let mut writer = binrw::io::Cursor::new(Vec::new());
-        self.write(&mut writer)
-            .expect("instruction should serialize");
-        writer.into_inner()
     }
 }
 

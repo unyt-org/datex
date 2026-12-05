@@ -91,7 +91,7 @@ async fn build_bytes(
 
 /// Parses bytes back into a block, like a block arriving over the wire.
 async fn parse_bytes(bytes: &[u8]) -> ParsedDXBBlock {
-    RawDXBBlock::try_from_bytes(bytes)
+    RawDXBBlock::try_from_slice(bytes)
         .unwrap()
         .to_parsed_block_unchecked()
         .await
