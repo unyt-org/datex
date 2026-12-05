@@ -2,7 +2,10 @@ use crate::{
     channel::mpsc::create_unbounded_channel,
     network::{
         block_handler::{BlockHandler, create_incoming_sections_channel},
-        com_hub::{ComHub, ComInterfaceReconnectRequest},
+        com_hub::{
+            ComHub, ComInterfaceReconnectRequest,
+            key_manager::own_endpoint_keys::OwnEndpointKeys,
+        },
     },
     prelude::*,
     runtime::{
@@ -12,6 +15,7 @@ use crate::{
     },
     time::now_ms,
     utils::task_manager::TaskManager,
+    values::core_values::endpoint::Endpoint,
 };
 use async_select::select;
 use core::{cell::RefCell, pin::Pin};
@@ -31,12 +35,32 @@ pub struct RuntimeRunner {
 impl RuntimeRunner {
     /// Creates a new runtime instance with the given configuration and global context.
     /// Note: If the endpoint is not specified in the config, a random endpoint will be generated.
-    pub fn new(
+    pub async fn new(
+        mut config: RuntimeConfig,
+        info: CustomRuntimeInfo,
+    ) -> RuntimeRunner {
+        let (endpoint, keys) = config.get_or_create_endpoint_and_keys().await;
+
+        Self::new_inner(endpoint, keys, config, info)
+    }
+
+    /// Creates a new runtime instance with the given configuration and global context, without specifying an endpoint.
+    /// The config can later be set with [`RuntimeInternal::set_config`].
+    pub fn new_uninitialized(info: CustomRuntimeInfo) -> RuntimeRunner {
+        Self::new_inner(
+            Endpoint::default(),
+            OwnEndpointKeys::stub(),
+            RuntimeConfig::default(),
+            info,
+        )
+    }
+
+    fn new_inner(
+        endpoint: Endpoint,
+        keys: OwnEndpointKeys,
         config: RuntimeConfig,
         info: CustomRuntimeInfo,
     ) -> RuntimeRunner {
-        let endpoint = config.endpoint.clone();
-
         let (task_manager, runtime_task_future) = TaskManager::create();
 
         let (incoming_sections_sender, incoming_sections_receiver) =
@@ -49,10 +73,12 @@ impl RuntimeRunner {
 
         let (com_hub, com_hub_task_future) = ComHub::create(
             endpoint.clone(),
+            keys,
             incoming_sections_sender,
             com_interface_reconnect_request_sender,
             BlockHandler::DEFAULT_HISTORY_CAPACITY,
         );
+
         let memory = RefCell::new(SharedReferencesCache::default());
         let pointer_address_provider = Rc::new(RefCell::new(
             SelfOwnedPointerAddressProvider::new(endpoint.clone()),
@@ -65,8 +91,6 @@ impl RuntimeRunner {
             config,
             com_hub.clone(),
             task_manager,
-            incoming_sections_receiver,
-            com_interface_reconnect_request_receiver,
             info,
         ));
 
@@ -74,6 +98,14 @@ impl RuntimeRunner {
         *com_hub.runtime.borrow_mut() = Some(runtime.clone());
 
         let runtime_internal = runtime.internal.clone();
+
+        let incoming_section_handler = runtime_internal
+            .clone()
+            .handle_incoming_sections_task(incoming_sections_receiver);
+        let reconnection_task_handler = runtime_internal
+            .handle_reconnect_requests_task(
+                com_interface_reconnect_request_receiver,
+            );
 
         // await all task futures
         let task_future = async {
@@ -83,9 +115,9 @@ impl RuntimeRunner {
                 // runtime task manager
                 runtime_task_future,
                 // runtime incoming sections handler
-                runtime_internal.clone().handle_incoming_sections_task(),
+                incoming_section_handler,
                 // runtime interface reconnect request handler
-                runtime_internal.handle_reconnect_requests_task(),
+                reconnection_task_handler,
             );
         };
 
@@ -181,7 +213,8 @@ mod tests {
         let runner = RuntimeRunner::new(
             RuntimeConfig::default(),
             CustomRuntimeInfo::default(),
-        );
+        )
+        .await;
         let mut runtime = None;
         runner
             .run(async |runtime_inner| {

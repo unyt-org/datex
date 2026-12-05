@@ -25,8 +25,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: nightly
           components: clippy
+
+      - name: Verify Rust version
+        run: rustc --version
 
       - name: Cache dependencies
         uses: actions/cache@v4
@@ -41,7 +43,7 @@ jobs:
           key: ${{ runner.os }}-build-${{ hashFiles('Cargo.lock') }}
 
       - name: Run clippy
-        run: cargo clippy --workspace --exclude datex-crypto-esp32
+        run: cargo clippy --workspace --exclude datex-impls-esp32
 
   test:
     runs-on: ubuntu-latest
@@ -70,8 +72,9 @@ jobs:
           sudo apt install -y libudev-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: nightly
+
+      - name: Verify Rust version
+        run: rustc --version
 
       - name: Cache dependencies
         uses: actions/cache@v4
@@ -124,16 +127,23 @@ jobs:
     runs-on: ubuntu-latest
     name: Cargo Publish Dry Run
     if: startsWith(github.head_ref, 'release/')
-    needs: struct-tests
+    needs: lint
 
     steps:
       - uses: actions/checkout@v5
 
       - uses: dtolnay/rust-toolchain@stable
+      - uses: esp-rs/xtensa-toolchain@v1.6
         with:
-          toolchain: nightly
+          default: false
+          buildtargets: esp32s3
+          ldproxy: false
 
-      - name: Run cargo publish dry-run
-        run: |
-          echo "Running cargo publish dry-run..."
-          cargo publish --dry-run
+      - name: Verify Rust version
+        run: rustc --version
+
+      - name: Publish ESP crates
+        run: cargo +esp publish-esp-dry
+
+      - name: Publish remaining crates
+        run: cargo publish-rest-dry

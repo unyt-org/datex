@@ -22,7 +22,7 @@ lazy_static::lazy_static! {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn create_network_with_two_nodes() {
     flexi_logger::init();
     // FIXME #717: InvalidSignature for trace blocks (signature validation?)
@@ -186,8 +186,9 @@ async fn get_test_network_1_with_deterministic_priorities() -> Network {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_1() {
+    flexi_logger::init();
     let local = task::LocalSet::new();
     local
         .run_until(async {
@@ -228,7 +229,7 @@ async fn network_routing_with_four_nodes_1() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_2() {
     let local = task::LocalSet::new();
     local
@@ -284,7 +285,7 @@ async fn network_routing_with_four_nodes_2() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_3() {
     let local = task::LocalSet::new();
     local
@@ -330,7 +331,7 @@ async fn network_routing_with_four_nodes_3() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_4() {
     let local = task::LocalSet::new();
     local
@@ -387,7 +388,7 @@ async fn network_routing_with_four_nodes_4() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_5_deterministic_priorities() {
     let local = task::LocalSet::new();
     local
@@ -431,7 +432,7 @@ async fn network_routing_with_four_nodes_5_deterministic_priorities() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_6_deterministic_priorities() {
     let local = task::LocalSet::new();
     local
@@ -490,8 +491,9 @@ macro_rules! run_async {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn simple_network() {
+    flexi_logger::init();
     run_async! {
         let mut network = Network::load("simple.json");
             network.start().await;

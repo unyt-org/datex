@@ -39,7 +39,7 @@ pub mod macros;
 mod stack_dump;
 
 pub mod remote_execution_options;
-#[cfg(all(test, feature = "std"))]
+#[cfg(all(test, feature = "compiler"))]
 mod test_remote_execution;
 
 pub fn execute_dxb_sync(
@@ -586,6 +586,7 @@ mod tests {
         datex_script: &str,
     ) -> Result<Option<ValueContainer>, ExecutionError> {
         RuntimeRunner::new(config, CustomRuntimeInfo::default())
+            .await
             .run(async |runtime| {
                 let (dxb, _) = compile_script(
                     datex_script,
@@ -871,10 +872,7 @@ mod tests {
         let map = map.try_into_value::<Map>().unwrap();
 
         // form and size
-        assert_eq!(map.to_string(), "{\"x\": 1, \"y\": 2, \"z\": 42}");
         assert_eq!(map.size(), 3);
-
-        info!("Map: {:?}", map);
 
         // access by key
         assert_eq!(

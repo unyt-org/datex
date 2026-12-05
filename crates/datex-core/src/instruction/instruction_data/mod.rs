@@ -43,69 +43,171 @@ pub use disassembler_instruction_data::*;
 #[brw(little)]
 pub struct Int8Data(pub i8);
 
+impl From<i8> for Int8Data {
+    fn from(value: i8) -> Self {
+        Int8Data(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct Int16Data(pub i16);
+
+impl From<i16> for Int16Data {
+    fn from(value: i16) -> Self {
+        Int16Data(value)
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct Int32Data(pub i32);
 
+impl From<i32> for Int32Data {
+    fn from(value: i32) -> Self {
+        Int32Data(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct Int64Data(pub i64);
+
+impl From<i64> for Int64Data {
+    fn from(value: i64) -> Self {
+        Int64Data(value)
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct Int128Data(pub i128);
 
+impl From<i128> for Int128Data {
+    fn from(value: i128) -> Self {
+        Int128Data(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct UInt8Data(pub u8);
+
+impl From<u8> for UInt8Data {
+    fn from(value: u8) -> Self {
+        UInt8Data(value)
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct UInt16Data(pub u16);
 
+impl From<u16> for UInt16Data {
+    fn from(value: u16) -> Self {
+        UInt16Data(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct UInt32Data(pub u32);
+
+impl From<u32> for UInt32Data {
+    fn from(value: u32) -> Self {
+        UInt32Data(value)
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct UInt64Data(pub u64);
 
+impl From<u64> for UInt64Data {
+    fn from(value: u64) -> Self {
+        UInt64Data(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct UInt128Data(pub u128);
+
+impl From<u128> for UInt128Data {
+    fn from(value: u128) -> Self {
+        UInt128Data(value)
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct Float32Data(pub f32);
 
+impl From<f32> for Float32Data {
+    fn from(value: f32) -> Self {
+        Float32Data(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct Float64Data(pub f64);
+
+impl From<f64> for Float64Data {
+    fn from(value: f64) -> Self {
+        Float64Data(value)
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct FloatAsInt16Data(pub i16);
 
+impl From<i16> for FloatAsInt16Data {
+    fn from(value: i16) -> Self {
+        FloatAsInt16Data(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct FloatAsInt32Data(pub i32);
+
+impl From<i32> for FloatAsInt32Data {
+    fn from(value: i32) -> Self {
+        FloatAsInt32Data(value)
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct DecimalData(pub Decimal);
 
+impl From<Decimal> for DecimalData {
+    fn from(value: Decimal) -> Self {
+        DecimalData(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct IntegerData(pub Integer);
 
+impl From<Integer> for IntegerData {
+    fn from(value: Integer) -> Self {
+        IntegerData(value)
+    }
+}
+
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
 pub struct InstantData(pub i128);
+
+impl From<i128> for InstantData {
+    fn from(value: i128) -> Self {
+        InstantData(value)
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
@@ -516,6 +618,14 @@ pub struct ShortMapData {
     #[bw(map = |b: &bool| if *b { 1u8 } else { 0u8 })]
     pub allow_only_text_keys: bool,
 }
+impl ShortMapData {
+    pub fn new(element_count: u8, allow_only_text_keys: bool) -> Self {
+        Self {
+            element_count,
+            allow_only_text_keys,
+        }
+    }
+}
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
 #[brw(little)]
@@ -524,6 +634,15 @@ pub struct MapData {
     #[br(map = |x: u8| x != 0)]
     #[bw(map = |b: &bool| if *b { 1u8 } else { 0u8 })]
     pub allow_only_text_keys: bool,
+}
+
+impl MapData {
+    pub fn new(element_count: u32, allow_only_text_keys: bool) -> Self {
+        Self {
+            element_count,
+            allow_only_text_keys,
+        }
+    }
 }
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]

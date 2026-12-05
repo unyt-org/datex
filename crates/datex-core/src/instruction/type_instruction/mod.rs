@@ -1,5 +1,4 @@
 use crate::{
-    global::protocol_structures::serializable::Serializable,
     instruction::{
         NextExpectedInstructions,
         instruction_data::{
@@ -163,9 +162,6 @@ impl TypeInstruction {
             TypeInstruction::DefinitionWithMetadata(data) => {
                 write!(string, "[metadata: {}]", data)
             }
-            TypeInstruction::Boxed => {
-                write!(string, "[boxed]")
-            }
             TypeInstruction::Map(data) => {
                 write!(
                     string,
@@ -194,13 +190,5 @@ impl Display for TypeInstruction {
         }
 
         Ok(())
-    }
-}
-impl Serializable for TypeInstruction {
-    fn to_bytes(&self) -> Vec<u8> {
-        let mut writer = binrw::io::Cursor::new(Vec::new());
-        self.write(&mut writer)
-            .expect("instruction should serialize");
-        writer.into_inner()
     }
 }

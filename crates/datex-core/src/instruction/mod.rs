@@ -13,19 +13,17 @@ use crate::{
     },
     prelude::*,
 };
-mod serializeable;
 use binrw::{
     BinResult, BinWrite, Endian,
     io::{Seek, Write},
     meta::{EndianKind, WriteEndian},
 };
 use core::fmt::Display;
-use serde::Serialize;
 mod bytecode_item;
 pub use bytecode_item::{BytecodeItem, Label};
 
 #[derive(Clone, Debug, PartialEq)]
-#[cfg_attr(feature = "disassembler", derive(Serialize))]
+#[cfg_attr(feature = "disassembler", derive(serde::Serialize))]
 #[cfg_attr(feature = "disassembler", serde(untagged))]
 pub enum Instruction {
     // regular instruction

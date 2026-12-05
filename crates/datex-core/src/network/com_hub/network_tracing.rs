@@ -5,11 +5,8 @@ use crate::{
         CompileInput, DXBWithSharedValues,
     },
     global::{
-        dxb_block::{DXBBlock, IncomingSection, OutgoingContextId},
-        protocol_structures::{
-            block_header::{BlockHeader, BlockType, FlagsAndTimestamp},
-            routing_header::RoutingHeader,
-        },
+        dxb_block::incoming_section::{IncomingSection, OutgoingContextId},
+        protocol_structures::block_header::BlockType,
     },
     network::{
         com_hub::{
@@ -32,6 +29,15 @@ use crate::{
 
 use crate::{
     core_compiler::value_compiler::compile_value,
+    global::{
+        dxb_block::{
+            dxb_builder::DXBBlockBuilder, dxb_parsed::ParsedDXBBlock,
+            dxb_raw::RawDXBBlock, unaddressed_dxb_block::UnaddressedDXBBlock,
+        },
+        protocol_structures::{
+            block_header::BlockId, routing_header::EndpointReceivers,
+        },
+    },
     prelude::*,
     runtime::{
         Runtime, cache::shared_references_cache::SharedReferencesCache,
@@ -307,7 +313,6 @@ impl ComHub {
 
             self.create_trace_block(
                 vec![],
-                &endpoints,
                 BlockType::Trace,
                 context_id,
                 options.max_hops,
@@ -319,7 +324,8 @@ impl ComHub {
 
         let responses = self
             .send_own_block_await_response(
-                trace_block,
+                &trace_block,
+                EndpointReceivers::new(endpoints).into(),
                 options.response_options,
             )
             .await;
@@ -346,7 +352,8 @@ impl ComHub {
                         .as_ref()
                         .expect("Expected a block in incoming section");
 
-                    let hops = self.get_trace_data_from_block(block);
+                    let hops =
+                        self.get_trace_data_from_block_body(block.body());
                     if let Some(hops) = hops {
                         let result = NetworkTraceResult {
                             sender: self.endpoint().clone(),
@@ -394,70 +401,77 @@ impl ComHub {
     /// A new trace block is created and sent back to the sender.
     pub(crate) async fn handle_trace_block(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
         original_socket: ComInterfaceSocketUUID,
     ) -> Option<()> {
-        let sender = block.routing_header.sender.clone();
+        let sender = block.sender().clone();
         log_info!("Received trace block from {sender}");
-        let socket_data =
-            self.socket_manager.get_socket_by_uuid(&original_socket)?;
+        let hops = {
+            let socket_data =
+                self.socket_manager.get_socket_by_uuid(&original_socket)?;
 
-        // get hops vector
-        let mut hops = self.get_trace_data_from_block(block)?;
+            // get hops vector
+            let mut hops = self.get_trace_data_from_block_body(block.body())?;
 
-        // fork_nr stays the same
-        let fork_nr = self.get_current_fork_from_trace_block(block);
-        let bounce_back = block.is_bounce_back();
+            // fork_nr stays the same
+            let fork_nr = self.get_current_fork_from_trace_block(block.body());
+            let bounce_back = block.routing_header().flags.is_bounce_back();
 
-        // add incoming socket hop
-        hops.push(NetworkTraceHop {
-            endpoint: self.endpoint().clone(),
-            distance: block.routing_header.distance,
-            socket: NetworkTraceHopSocket::new(
-                &socket_data.interface_properties,
-                original_socket.clone(),
-            ),
-            direction: NetworkTraceHopDirection::Incoming,
-            fork_nr,
-            bounce_back,
-        });
+            // add incoming socket hop
+            hops.push(NetworkTraceHop {
+                endpoint: self.endpoint().clone(),
+                distance: block.routing_header().distance,
+                socket: NetworkTraceHopSocket::new(
+                    &socket_data.interface_properties,
+                    original_socket.clone(),
+                ),
+                direction: NetworkTraceHopDirection::Incoming,
+                fork_nr,
+                bounce_back,
+            });
+            hops
+        };
 
         // create trace back block
         let trace_back_block = self.create_trace_block(
             hops,
-            core::slice::from_ref(&sender),
             BlockType::TraceBack,
-            block.block_header.context_id,
+            block.block_id().context_id,
             None,
         );
 
         // send trace back block
         // TODO #380: handle error and resend error and stuff
-        let _ = self.send_own_block_async(trace_back_block).await;
+        let _ = self
+            .send_own_block_async(
+                &trace_back_block,
+                EndpointReceivers::new_single(sender),
+            )
+            .await;
 
         Some(())
     }
 
     pub(crate) fn handle_trace_back_block(
         &self,
-        block: &DXBBlock,
+        block: &ParsedDXBBlock,
         original_socket: ComInterfaceSocketUUID,
     ) -> Option<()> {
         let socket_data =
             self.socket_manager.get_socket_by_uuid(&original_socket)?;
 
         let mut block = block.clone();
-        let sender = block.routing_header.sender.clone();
+        let sender = block.sender().clone();
         log_info!("Received trace back block from {sender}");
 
-        let distance = block.routing_header.distance;
+        let distance = block.routing_header().distance;
 
         // fork_nr stays the same
-        let fork_nr = self.get_current_fork_from_trace_block(&block);
-        let bounce_back = block.is_bounce_back();
+        let fork_nr = self.get_current_fork_from_trace_block(block.body());
+        let bounce_back = block.routing_header().flags.is_bounce_back();
 
-        self.add_hop_to_block_trace_data(
-            &mut block,
+        let body = self.add_hop_to_block_trace_data(
+            block.body(),
             NetworkTraceHop {
                 endpoint: self.endpoint().clone(),
                 distance,
@@ -470,6 +484,7 @@ impl ComHub {
                 bounce_back,
             },
         );
+        block = block.with_body(body);
 
         // send network trace result to the receiver
         self.block_handler.handle_incoming_block(block);
@@ -478,40 +493,47 @@ impl ComHub {
 
     pub(crate) async fn redirect_trace_block(
         &self,
-        block: DXBBlock,
+        mut block: RawDXBBlock,
         original_socket: ComInterfaceSocketUUID,
         forked: bool,
     ) -> Option<()> {
-        let mut block = block.clone();
         let sender = block.routing_header.sender.clone();
+        let body = block.get_body().unwrap();
         log_info!("Redirecting trace block from {sender}");
-        let socket_data =
-            self.socket_manager.get_socket_by_uuid(&original_socket)?;
+        let new_body = {
+            let socket_data =
+                self.socket_manager.get_socket_by_uuid(&original_socket)?;
 
-        let hops = self.get_trace_data_from_block(&block).unwrap_or_default();
-        log_info!("{}", NetworkTraceResult::from_hops(hops));
+            let hops = self
+                .get_trace_data_from_block_body(body)
+                .unwrap_or_default();
+            log_info!("{}", NetworkTraceResult::from_hops(hops));
 
-        // add incoming socket hop
-        let distance = block.routing_header.distance;
-        // fork_nr stays the same
-        let fork_nr = self.get_current_fork_from_trace_block(&block);
-        let bounce_back = block.is_bounce_back();
+            // add incoming socket hop
+            let distance = block.routing_header.distance;
+            // fork_nr stays the same
+            let fork_nr = self.get_current_fork_from_trace_block(body);
+            let bounce_back = block.routing_header.flags.is_bounce_back();
 
-        self.add_hop_to_block_trace_data(
-            &mut block,
-            NetworkTraceHop {
-                endpoint: self.endpoint().clone(),
-                distance,
-                socket: NetworkTraceHopSocket::new(
-                    &socket_data.interface_properties,
-                    original_socket.clone(),
-                ),
-                direction: NetworkTraceHopDirection::Incoming,
-                fork_nr,
-                bounce_back,
-            },
-        );
+            self.add_hop_to_block_trace_data(
+                body,
+                NetworkTraceHop {
+                    endpoint: self.endpoint().clone(),
+                    distance,
+                    socket: NetworkTraceHopSocket::new(
+                        &socket_data.interface_properties,
+                        original_socket.clone(),
+                    ),
+                    direction: NetworkTraceHopDirection::Incoming,
+                    fork_nr,
+                    bounce_back,
+                },
+            )
+        };
 
+        block
+            .set_body(&new_body)
+            .expect("Trace blocks are never encrypted or signed");
         // resend trace block
         let _ = self.redirect_block(block, original_socket, forked).await; // FIXME result handling
 
@@ -521,26 +543,24 @@ impl ComHub {
     fn create_trace_block(
         &self,
         hops: Vec<NetworkTraceHop>,
-        receiver_endpoint: &[Endpoint],
         block_type: BlockType,
         context_id: OutgoingContextId,
         max_hops: Option<u8>,
-    ) -> DXBBlock {
-        let mut trace_block = DXBBlock {
-            routing_header: RoutingHeader::unsigned()
-                .with_ttl(max_hops.unwrap_or(42))
-                .to_owned(),
-            block_header: BlockHeader {
-                flags_and_timestamp: FlagsAndTimestamp::default()
-                    .with_block_type(block_type),
+    ) -> UnaddressedDXBBlock {
+        DXBBlockBuilder::new(
+            self.endpoint().clone(),
+            BlockId {
                 context_id,
-                ..BlockHeader::default()
+                section_index: 0,
+                block_number: 0,
             },
-            ..DXBBlock::default()
-        };
-        self.set_trace_data_of_block(&mut trace_block, hops);
-        trace_block.set_receivers(receiver_endpoint);
-        trace_block
+        )
+        .with_is_end_of_section(true)
+        .with_is_end_of_context(true)
+        .with_body(&self.generate_trace_data_body(hops))
+        .with_block_type(block_type)
+        .with_ttl(max_hops.unwrap_or(42))
+        .build_unencrypted()
     }
 
     /// Returns the linked runtime in the ComHub, or a stub runtime if none is linked.
@@ -552,12 +572,12 @@ impl ComHub {
             .unwrap_or_else(Runtime::stub)
     }
 
-    pub(crate) fn get_trace_data_from_block(
+    pub(crate) fn get_trace_data_from_block_body(
         &self,
-        block: &DXBBlock,
+        body: &[u8],
     ) -> Option<Vec<NetworkTraceHop>> {
         // convert DATEX to hops
-        let dxb = block.body.clone();
+        let dxb = body.to_vec();
         let runtime = self.get_runtime();
         let exec_input = ExecutionInput::new(
             DXBWithSharedValues::new(dxb, vec![]),
@@ -589,11 +609,11 @@ impl ComHub {
     /// current fork_nr = '1', fork_count = 1 -> '11'
     pub(crate) fn calculate_fork_nr(
         &self,
-        block: &DXBBlock,
+        body: &[u8],
         fork_count: Option<usize>,
     ) -> String {
         let current_fork_nr = self
-            .get_trace_data_from_block(block)
+            .get_trace_data_from_block_body(body)
             .unwrap_or_default()
             .last()
             .map(|hop| hop.fork_nr.clone())
@@ -613,20 +633,16 @@ impl ComHub {
 
     pub(crate) fn get_current_fork_from_trace_block(
         &self,
-        block: &DXBBlock,
+        body: &[u8],
     ) -> String {
-        self.get_trace_data_from_block(block)
+        self.get_trace_data_from_block_body(body)
             .unwrap_or_default()
             .last()
             .map(|hop| hop.fork_nr.clone())
             .unwrap_or_else(|| "0".to_string())
     }
 
-    pub(crate) fn set_trace_data_of_block(
-        &self,
-        block: &mut DXBBlock,
-        hops: Vec<NetworkTraceHop>,
-    ) {
+    fn generate_trace_data_body(&self, hops: Vec<NetworkTraceHop>) -> Vec<u8> {
         // convert hops to DATEX
         let hops_datex = hops
             .into_iter()
@@ -640,26 +656,22 @@ impl ComHub {
             CompileInput::new(&pointer_lookup, &[]),
             cache,
         );
-        // info!(
-        //     "Trace data: {}",
-        //     decompile_body(&dxb, DecompileOptions::default()).unwrap()
-        // );
-
-        block.body = dxb.dxb;
+        dxb.dxb
     }
 
     pub(crate) fn add_hop_to_block_trace_data(
         &self,
-        block: &mut DXBBlock,
+        block_body: &[u8],
         hop: NetworkTraceHop,
-    ) {
+    ) -> Vec<u8> {
         // get hops from block
-        let mut hops =
-            self.get_trace_data_from_block(block).unwrap_or_default();
+        let mut hops = self
+            .get_trace_data_from_block_body(block_body)
+            .unwrap_or_default();
         // add hop to hops
         hops.push(hop);
-        // set hops to block
-        self.set_trace_data_of_block(block, hops);
+        // set hops to block body
+        self.generate_trace_data_body(hops)
     }
 }
 

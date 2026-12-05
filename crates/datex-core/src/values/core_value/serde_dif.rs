@@ -41,7 +41,6 @@ use serde::{
     Deserializer, Serializer,
     de::{DeserializeSeed, SeqAccess, Visitor},
 };
-use serde_with::__private__::DeError;
 
 impl SerializeWithSerdeContext for CoreValue {
     fn serialize_with_ctx<S: Serializer>(
@@ -147,7 +146,7 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     /// default mapping for unit: null
     fn visit_unit<E>(self) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         Ok(CoreValue::Null)
     }
@@ -155,7 +154,7 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     /// default mapping for none: null
     fn visit_none<E>(self) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_unit()
     }
@@ -163,7 +162,7 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     /// default mapping for bool: boolean
     fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         Ok(CoreValue::Boolean(Boolean::new(v)))
     }
@@ -171,13 +170,13 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     /// default mapping for string: text
     fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         Ok(CoreValue::Text(Text::String(v.to_string())))
     }
     fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_str(&v)
     }
@@ -185,7 +184,7 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     /// default mapping for f64: decimal/f64
     fn visit_f64<E>(self, v: f64) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         Ok(CoreValue::TypedDecimal(TypedDecimal::F64(v.into())))
     }
@@ -193,82 +192,82 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     // default mapping for integers: decimal/f64 (with a check for overflow)
     fn visit_i8<E>(self, v: i8) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v as f64)
     }
     fn visit_i16<E>(self, v: i16) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v as f64)
     }
     fn visit_i32<E>(self, v: i32) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v as f64)
     }
     fn visit_i64<E>(self, v: i64) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v.to_f64().ok_or_else(|| {
-            DeError::custom(format!(
+            serde::de::Error::custom(format!(
                 "i64 value {v} is too large to fit into f64"
             ))
         })?)
     }
     fn visit_u8<E>(self, v: u8) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v as f64)
     }
     fn visit_u16<E>(self, v: u16) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v as f64)
     }
     fn visit_u32<E>(self, v: u32) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v as f64)
     }
     fn visit_u64<E>(self, v: u64) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v.to_f64().ok_or_else(|| {
-            DeError::custom(format!(
+            serde::de::Error::custom(format!(
                 "u64 value {v} is too large to fit into f64"
             ))
         })?)
     }
     fn visit_f32<E>(self, v: f32) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v as f64)
     }
     fn visit_i128<E>(self, v: i128) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v.to_f64().ok_or_else(|| {
-            DeError::custom(format!(
+            serde::de::Error::custom(format!(
                 "i128 value {v} is too large to fit into f64"
             ))
         })?)
     }
     fn visit_u128<E>(self, v: u128) -> Result<Self::Value, E>
     where
-        E: DeError,
+        E: serde::de::Error,
     {
         self.visit_f64(v.to_f64().ok_or_else(|| {
-            DeError::custom(format!(
+            serde::de::Error::custom(format!(
                 "u128 value {v} is too large to fit into f64"
             ))
         })?)

@@ -20,16 +20,41 @@ use strum_macros::Display;
 #[bits = 4]
 pub enum BlockType {
     #[default]
+    /// A normal request block that might have side effects and might contain executable instructions.
+    /// Normally expects a response block in return.
     Request = 0,
+    /// A response block that is sent in response to a request block, containing the result of the request execution, if any.
     Response = 1,
-    Hello = 2,
-    Trace = 3,
-    TraceBack = 4,
+    /// A block that is sent to an endpoint whose public keys are not known. Contains the senders own public keys in the body.
+    WhoAreYou = 2,
+    /// A block that is sent as a response to a WhoAreYou block, containing the senders public keys in the body.
+    ItsAMe = 3,
+    /// A block that is sent to an endpoint announcing the senders public keys.
+    Hello = 4,
+    /// A block used to trace network routing, sent from the endpoint that wants to record a trace.
+    Trace = 5,
+    /// A block used to trace network routing, sent back from a traced endpoint.
+    TraceBack = 6,
 }
 
 impl BlockType {
     pub fn is_response(&self) -> bool {
-        core::matches!(self, BlockType::Response | BlockType::TraceBack)
+        matches!(
+            self,
+            BlockType::Response | BlockType::TraceBack | BlockType::ItsAMe
+        )
+    }
+
+    pub fn is_tracing_block(&self) -> bool {
+        matches!(self, BlockType::Trace | BlockType::TraceBack)
+    }
+
+    /// Whether the block type is a block that contains endpoint keys in the body (WhoAreYou or Hello)
+    pub fn is_block_with_endpoint_keys(&self) -> bool {
+        matches!(
+            self,
+            BlockType::WhoAreYou | BlockType::Hello | BlockType::ItsAMe
+        )
     }
 }
 
@@ -37,7 +62,7 @@ impl BlockType {
 /// has_side_effects: If set, the block can have side effects that change external state. Default is true
 /// has_only_data: If set, the block does only contain data and no executable instructions. Default is false
 #[bitfield]
-#[derive(BinWrite, BinRead, Clone, Copy, Debug, PartialEq)]
+#[derive(BinWrite, BinRead, Clone, Copy, Debug, PartialEq, Eq)]
 #[bw(map = |&x| Self::into_bytes(x))]
 #[br(map = Self::from_bytes)]
 #[brw(little)]
@@ -98,6 +123,8 @@ mod flags_and_timestamp_serde {
         has_iv: bool,
         is_compressed: bool,
         is_signature_in_last_subblock: bool,
+        has_skip_after_block: bool,
+        is_debug_block: bool,
         creation_timestamp: u64,
     }
 
@@ -119,6 +146,8 @@ mod flags_and_timestamp_serde {
                 is_signature_in_last_subblock: self
                     .is_signature_in_last_subblock(),
                 creation_timestamp: self.creation_timestamp(),
+                has_skip_after_block: self.has_skip_after_block(),
+                is_debug_block: self.is_debug_block(),
             };
             helper.serialize(serializer)
         }
@@ -140,6 +169,8 @@ mod flags_and_timestamp_serde {
                 .with_has_represented_by(helper.has_represented_by)
                 .with_has_iv(helper.has_iv)
                 .with_is_compressed(helper.is_compressed)
+                .with_has_skip_after_block(helper.has_skip_after_block)
+                .with_is_debug_block(helper.is_debug_block)
                 .with_is_signature_in_last_subblock(
                     helper.is_signature_in_last_subblock,
                 )
@@ -160,12 +191,14 @@ impl Default for FlagsAndTimestamp {
             .with_has_represented_by(false)
             .with_has_iv(false)
             .with_is_compressed(false)
+            .with_has_skip_after_block(false)
+            .with_is_debug_block(false)
             .with_is_signature_in_last_subblock(false)
     }
 }
 
-// min: 16 byte
-// max 8 + 8 byte + 4 byte + 21 byte + 16 byte = 57 byte
+/// An id that uniquely identifies a block for a given endpoint.
+/// It is not globally unique, as multiple endpoints can create blocks with the same block id.
 #[derive(
     serde::Serialize,
     serde::Deserialize,
@@ -175,9 +208,10 @@ impl Default for FlagsAndTimestamp {
     BinWrite,
     BinRead,
     PartialEq,
+    Eq,
 )]
 #[brw(little)]
-pub struct BlockHeader {
+pub struct BlockId {
     /// A unique id that defines the context in which this block lives
     /// A context has a persistent state that can e.g. contain DATEX variables
     pub context_id: u32,
@@ -191,6 +225,24 @@ pub struct BlockHeader {
     /// Note: blocks ids are not completely unique, when the block_number or section_index overflows,
     /// it starts from 0 again, leading to duplicate block ids after a while
     pub block_number: u16,
+}
+
+// min: 16 byte
+// max 8 + 8 byte + 4 byte + 21 byte + 16 byte = 57 byte
+#[derive(
+    serde::Serialize,
+    serde::Deserialize,
+    Debug,
+    Clone,
+    Default,
+    BinWrite,
+    BinRead,
+    PartialEq,
+    Eq,
+)]
+#[brw(little)]
+pub struct BlockHeader {
+    pub block_id: BlockId,
 
     pub flags_and_timestamp: FlagsAndTimestamp,
 
@@ -211,3 +263,9 @@ pub struct BlockHeader {
 }
 
 impl Serializable for BlockHeader {}
+
+impl BlockHeader {
+    pub fn block_type(&self) -> BlockType {
+        self.flags_and_timestamp.block_type()
+    }
+}

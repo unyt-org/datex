@@ -19,6 +19,14 @@ cargo clippy \
 cargo clippy \
   --workspace \
   --exclude datex-core \
+  --exclude datex-impls-esp32 \
+  --fix \
+  --allow-dirty
+
+cargo clippy \
+  -p datex-impls-esp32 \
+  --target riscv32imc-unknown-none-elf \
+  --no-default-features --features esp32c3 \
   --fix \
   --allow-dirty
 
@@ -26,4 +34,4 @@ cargo clippy \
 cargo fmt --all
 
 # commit changes
-git commit -a -m "fmt"
+# git commit -a -m "fmt"

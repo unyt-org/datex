@@ -1,7 +1,6 @@
 pub use crate::network::com_hub::managers::com_interface_manager::ComInterfaceAsyncFactoryResult;
 use crate::{
     channel::mpsc::{UnboundedReceiver, create_unbounded_channel},
-    global::dxb_block::DXBBlock,
     network::{
         com_hub::errors::ComInterfaceCreateError,
         com_interfaces::com_interface::{
@@ -185,7 +184,7 @@ impl SocketConfiguration {
         socket_configuration: SocketProperties,
         generator_initializer: impl FnOnce(
             UnboundedReceiver<(
-                DXBBlock,
+                Vec<u8>,
                 Sender<Result<SendSuccess, SendFailure>>,
             )>,
         ) -> I,
@@ -194,7 +193,7 @@ impl SocketConfiguration {
         I: AsyncIterator<Item = Result<Vec<u8>, ()>> + 'static,
     {
         let (out_sender, out_receiver) = create_unbounded_channel::<(
-            DXBBlock,
+            Vec<u8>,
             Sender<Result<SendSuccess, SendFailure>>,
         )>();
         let out_sender = Rc::new(Mutex::new(out_sender));
@@ -202,7 +201,7 @@ impl SocketConfiguration {
         SocketConfiguration::new_in_out(
             socket_configuration,
             generator_initializer(out_receiver),
-            SendCallback::new_async(move |block: DXBBlock| {
+            SendCallback::new_async(move |block: Vec<u8>| {
                 let out_sender = out_sender.clone();
                 async move {
                     let (sender, receiver) = futures::channel::oneshot::channel::<
@@ -225,18 +224,18 @@ impl SocketConfiguration {
 #[derive(Clone)]
 pub enum SendCallback {
     /// A synchronous send callback.
-    /// The callback receives a DXBBlock and the UUID of the socket to send the data through.
+    /// The callback receives a DXB block and the UUID of the socket to send the data through.
     /// It returns a SendSuccess result which can contain already received data from the remote side.
-    /// The failure case returns a SendFailure containing the original DXBBlock.
-    Sync(Rc<dyn Fn(DXBBlock) -> Result<SendSuccess, SendFailure> + 'static>),
-    SyncOnce(Rc<dyn Fn(DXBBlock) -> Result<SendSuccess, SendFailure>>),
+    /// The failure case returns a SendFailure containing the original DXB block.
+    Sync(Rc<dyn Fn(Vec<u8>) -> Result<SendSuccess, SendFailure> + 'static>),
+    SyncOnce(Rc<dyn Fn(Vec<u8>) -> Result<SendSuccess, SendFailure>>),
     /// An asynchronous send callback.
-    /// The callback receives a DXBBlock and the UUID of the socket to send the data through.
+    /// The callback receives a DXB block and the UUID of the socket to send the data through.
     /// It returns a future that resolves to a Result indicating success or failure.
     /// The success case should always return [SendSuccess::Sent] without any response data,
     /// as any received data should be handled through the receive iterator.
-    /// The failure case returns a SendFailure containing the original DXBBlock.
-    Async(AsyncCallback<DXBBlock, Result<SendSuccess, SendFailure>>),
+    /// The failure case returns a SendFailure containing the original DXB block.
+    Async(AsyncCallback<Vec<u8>, Result<SendSuccess, SendFailure>>),
 }
 
 impl Debug for SendCallback {
@@ -262,29 +261,39 @@ pub enum SendSuccess {
 }
 
 #[derive(Debug, Clone)]
-pub struct SendFailure(pub Box<DXBBlock>);
+pub struct SendFailure(Vec<u8>);
+
+impl SendFailure {
+    pub fn new(block: Vec<u8>) -> Self {
+        SendFailure(block)
+    }
+    // TODO handle send failure
+    pub fn into_inner(self) -> Vec<u8> {
+        self.0
+    }
+}
 
 impl SendCallback {
     pub fn new_sync(
-        f: impl Fn(DXBBlock) -> Result<SendSuccess, SendFailure> + 'static,
+        f: impl Fn(Vec<u8>) -> Result<SendSuccess, SendFailure> + 'static,
     ) -> Self {
         SendCallback::Sync(Rc::new(f))
     }
 
     // Sync send callback that can only be called once - after that, it returns SendFailure
     pub fn new_sync_once(
-        f: impl FnOnce(DXBBlock) -> Result<SendSuccess, SendFailure>
+        f: impl FnOnce(Vec<u8>) -> Result<SendSuccess, SendFailure>
         + 'static
         + Send
         + Sync,
     ) -> Self {
         let once_fn = Box::new(Mutex::new(Some(f)));
-        let wrapper = move |block: DXBBlock| {
+        let wrapper = move |block: Vec<u8>| {
             let mut lock = once_fn.try_lock().unwrap();
             if let Some(func) = lock.take() {
                 func(block)
             } else {
-                Err(SendFailure(Box::new(block)))
+                Err(SendFailure(block))
             }
         };
         SendCallback::SyncOnce(Rc::new(wrapper))
@@ -292,7 +301,7 @@ impl SendCallback {
 
     pub fn new_async<F, Fut>(f: F) -> Self
     where
-        F: Fn(DXBBlock) -> Fut + 'static,
+        F: Fn(Vec<u8>) -> Fut + 'static,
         Fut: core::future::Future<Output = Result<SendSuccess, SendFailure>>
             + 'static,
     {

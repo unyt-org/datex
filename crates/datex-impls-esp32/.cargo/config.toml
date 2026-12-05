@@ -1,0 +1,6 @@
+[build]
+rustflags = [
+    "-C", "link-arg=-nostartfiles",
+]
+
+default-target = "riscv32imac-unknown-none-elf"

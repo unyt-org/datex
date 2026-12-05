@@ -8,6 +8,16 @@ test-std = [
 	"-p",
 	"datex-core",
 	"--features",
+	"target_native",
+	"--",
+	"--nocapture",
+]
+
+test-std-full = [
+	"test",
+	"-p",
+	"datex-core",
+	"--features",
 	"full,target_native",
 	"--",
 	"--nocapture",
@@ -19,7 +29,17 @@ test-nostd = [
 	"-p",
 	"datex-core",
 	"--features",
-	"full,allow_unsigned_blocks",
+	"default",
+	"--",
+	"--nocapture",
+]
+
+test-nostd-full = [
+	"test",
+	"-p",
+	"datex-core",
+	"--features",
+	"default,full",
 	"--",
 	"--nocapture",
 ]
@@ -35,3 +55,24 @@ testcase = [
 	"--",
 	"--nocapture",
 ]
+
+# Dry runs
+publish-esp-dry = [
+	"publish", "--dry-run",
+	"-p", "datex-facades", "-p", "datex-impls-esp32",
+	"--target", "xtensa-esp32s3-none-elf",
+	"--features", "datex-impls-esp32/esp32s3",
+	"-Zbuild-std=core,alloc",
+]
+publish-rest-dry = ["publish", "--dry-run", "--workspace", "--no-verify"] # FIXME: find a better solution, this skips the build check completely
+
+# Real publish, in this order
+publish-facades = ["publish", "-p", "datex-facades"]
+publish-esp = [
+	"publish",
+	"-p", "datex-facades", "-p", "datex-impls-esp32",
+	"--target", "xtensa-esp32s3-none-elf",
+	"--features", "datex-impls-esp32/esp32s3",
+	"-Zbuild-std=core,alloc",
+]
+publish-rest = ["publish", "--workspace", "--exclude", "datex-facades", "--exclude", "datex-impls-esp32"]

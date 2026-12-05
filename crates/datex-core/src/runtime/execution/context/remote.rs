@@ -1,7 +1,11 @@
 #[cfg(feature = "compiler")]
 use crate::compiler::scope::CompilationScope;
 use crate::{
-    global::dxb_block::OutgoingContextId,
+    global::{
+        dxb_block::incoming_section::OutgoingContextId,
+        protocol_structures::block_header::BlockId,
+    },
+    network::block_handler::BlockHandler,
     prelude::*,
     runtime::{
         Runtime,
@@ -24,6 +28,8 @@ pub struct RemoteExecutionContext {
 pub struct RemoteExecutionTarget {
     endpoints: Vec<Endpoint>,
     pub context_id: Rc<RefCell<Option<OutgoingContextId>>>,
+    pub next_block_number: RefCell<u16>,
+    pub next_section_index: RefCell<u16>,
 }
 
 impl RemoteExecutionTarget {
@@ -31,10 +37,38 @@ impl RemoteExecutionTarget {
         RemoteExecutionTarget {
             endpoints,
             context_id: Rc::new(RefCell::new(None)),
+            next_block_number: RefCell::new(0),
+            next_section_index: RefCell::new(0),
         }
     }
     pub fn endpoints(&self) -> &[Endpoint] {
         &self.endpoints
+    }
+
+    /// Generates the next block ID for the remote execution context.
+    /// Uses the existing context ID if available, otherwise generates a new one.
+    /// Increments the block number and section index for each call, wrapping around on overflow.
+    pub fn get_next_block_id(&self, block_handler: &BlockHandler) -> BlockId {
+        let context_id = {
+            let mut context_ref = self.context_id.borrow_mut();
+            context_ref.unwrap_or_else(|| {
+                let id = block_handler.get_new_context_id();
+                // if the context_id is not set, we create a new one
+                *context_ref = Some(id);
+                id
+            })
+        };
+
+        let mut block_number = self.next_block_number.borrow_mut();
+        let mut section_index = self.next_section_index.borrow_mut();
+        let id = BlockId {
+            context_id,
+            section_index: *section_index,
+            block_number: *block_number,
+        };
+        *block_number = block_number.wrapping_add(1);
+        *section_index = section_index.wrapping_add(1);
+        id
     }
 }
 

@@ -1,5 +1,5 @@
 use crate::{
-    channel::mpsc::{UnboundedReceiver, create_unbounded_channel},
+    channel::mpsc::create_unbounded_channel,
     collections::HashMap,
     core_compiler::{
         core_compilation_context::DXBWithSharedValues, core_compile,
@@ -10,24 +10,20 @@ use crate::{
     disassembler::{
         options::DisassemblerOptions, print_disassembled_with_options,
     },
-    global::{
-        dxb_block::{
-            DXBBlock, IncomingEndpointContextSectionId, IncomingSection,
-            OutgoingContextId,
-        },
-        protocol_structures::{
-            block_header::{BlockHeader, FlagsAndTimestamp},
-            encrypted_header::EncryptedHeader,
-            routing_header::RoutingHeader,
+    global::dxb_block::{
+        dxb_builder::DXBBlockBuilder,
+        dxb_parsed::ParsedDXBBlock,
+        incoming_section::{
+            IncomingEndpointContextId, IncomingSection, OutgoingContextId,
+            OutgoingSectionIndex,
         },
     },
     libs::core::CoreLibrary,
     network::{
-        block_handler::{
-            IncomingSectionReceiver, create_incoming_sections_channel,
-        },
+        block_handler::create_incoming_sections_channel,
         com_hub::{
             ComHub, ComInterfaceReconnectRequest, InterfacePriority,
+            key_manager::own_endpoint_keys::OwnEndpointKeys,
             network_response::ResponseOptions,
         },
         com_interfaces::local_loopback_interface::LocalLoopbackInterfaceSetupData,
@@ -42,7 +38,7 @@ use crate::{
             context::{
                 ExecutionContext, ExecutionMode,
                 FinalOrPersistedExecutionContext, RemoteExecutionContext,
-                RemoteExecutionTarget, ScriptExecutionError,
+                RemoteExecutionTarget,
             },
             execution_input::ExecutionCallerMetadata,
             remote_execution_options::RemoteExecutionOptions,
@@ -56,13 +52,14 @@ use crate::{
     shared_values::{
         SharedContainer, base_shared_value_container::observers::TransceiverId,
     },
-    time::{Instant, now_ms},
+    time::now_ms,
     types::r#type::Type,
     utils::task_manager::TaskManager,
     values::{
         core_values::endpoint::Endpoint, value_container::ValueContainer,
     },
 };
+
 use alloc::rc::Rc;
 use core::{
     cell::{Ref, RefCell, RefMut, UnsafeCell},
@@ -72,7 +69,7 @@ use core::{
 use datex_macros_internal::Datex;
 use futures_util::future::join_all;
 use indexmap::IndexMap;
-use log::{debug, error, info};
+use log::{error, info};
 
 pub type RemoteExecutionResult = Result<Option<ValueContainer>, ExecutionError>;
 
@@ -129,16 +126,9 @@ pub struct RuntimeInternal {
 
     task_manager: TaskManager,
 
-    /// receiver for incoming sections from com hub
-    incoming_sections_receiver: RefCell<IncomingSectionReceiver>,
-
-    /// receiver for incoming interface reconnect requests from com hub
-    com_interface_reconnect_request_receiver:
-        RefCell<UnboundedReceiver<ComInterfaceReconnectRequest>>,
-
     /// active execution contexts, stored by context_id
     execution_contexts:
-        RefCell<HashMap<IncomingEndpointContextSectionId, ExecutionContext>>,
+        RefCell<HashMap<IncomingEndpointContextId, ExecutionContext>>,
 
     pointer_availability_lookup: RefCell<PointerAvailabilityLookup>,
 
@@ -161,10 +151,6 @@ impl RuntimeInternal {
         config: RuntimeConfig,
         com_hub: Rc<ComHub>,
         task_manager: TaskManager,
-        incoming_sections_receiver: IncomingSectionReceiver,
-        com_interface_reconnect_request_receiver: UnboundedReceiver<
-            ComInterfaceReconnectRequest,
-        >,
         info: CustomRuntimeInfo,
     ) -> RuntimeInternal {
         let pointer_availability_lookup =
@@ -184,12 +170,6 @@ impl RuntimeInternal {
             task_manager,
             endpoint_properties: RefCell::new(IndexMap::default()),
             core_library: CoreLibrary::default(),
-            incoming_sections_receiver: RefCell::new(
-                incoming_sections_receiver,
-            ),
-            com_interface_reconnect_request_receiver: RefCell::new(
-                com_interface_reconnect_request_receiver,
-            ),
             synced_value_data: RefCell::new(SyncedValueData::default()),
             execution_contexts: RefCell::new(HashMap::new()),
             transceiver_counter: RefCell::new(0),
@@ -245,15 +225,17 @@ impl RuntimeInternal {
     ///
     /// # Safety
     /// The caller should only call this on an uninitialized runtime.
-    pub unsafe fn set_config(&self, config: RuntimeConfig) {
+    pub async unsafe fn set_config(&self, mut config: RuntimeConfig) {
+        let (endpoint, keys) = config.get_or_create_endpoint_and_keys().await;
+
         unsafe {
             *self.config.get() = config;
         }
-        // also update endpoint
+        // also update endpoint and com hub keys
         unsafe {
-            let endpoint = self.config().endpoint.clone();
             *self.endpoint.get() = endpoint.clone();
             *self.com_hub.endpoint.get() = endpoint;
+            self.com_hub.key_manager.set_own_keys(keys);
         }
     }
 
@@ -357,25 +339,14 @@ impl RuntimeInternal {
     ) -> RefMut<'_, SelfOwnedPointerAddressProvider> {
         self.pointer_address_provider.borrow_mut()
     }
-    pub fn incoming_sections_receiver_mut(
-        &self,
-    ) -> RefMut<'_, IncomingSectionReceiver> {
-        self.incoming_sections_receiver.borrow_mut()
-    }
-    pub fn com_interface_reconnect_request_receiver_mut(
-        &self,
-    ) -> RefMut<'_, UnboundedReceiver<ComInterfaceReconnectRequest>> {
-        self.com_interface_reconnect_request_receiver.borrow_mut()
-    }
+
     pub fn task_manager(&self) -> &TaskManager {
         &self.task_manager
     }
 
     pub fn stub() -> RuntimeInternal {
-        let (incoming_sections_sender, incoming_sections_receiver) =
-            create_incoming_sections_channel();
-        let (reconnect_request_sender, reconnect_request_receiver) =
-            create_unbounded_channel();
+        let (incoming_sections_sender, _) = create_incoming_sections_channel();
+        let (reconnect_request_sender, _) = create_unbounded_channel();
 
         RuntimeInternal::new(
             Endpoint::default(),
@@ -386,14 +357,13 @@ impl RuntimeInternal {
             RuntimeConfig::default(),
             ComHub::create(
                 Endpoint::default(),
+                OwnEndpointKeys::stub(),
                 incoming_sections_sender,
                 reconnect_request_sender,
                 0,
             )
             .0,
             TaskManager::create().0,
-            incoming_sections_receiver,
-            reconnect_request_receiver,
             CustomRuntimeInfo::default(),
         )
     }
@@ -472,7 +442,14 @@ impl RuntimeInternal {
             impl Into<FinalOrPersistedExecutionContext<'a>>,
         >,
         mark_as_debug: bool,
-    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
+    ) -> Result<
+        Option<ValueContainer>,
+        crate::runtime::execution::context::ScriptExecutionError,
+    > {
+        use crate::{
+            runtime::execution::context::ScriptExecutionError, time::Instant,
+        };
+
         let mut execution_context = Runtime::from(self.clone())
             .get_or_create_execution_context(execution_context);
         let compile_start = Instant::now();
@@ -482,7 +459,7 @@ impl RuntimeInternal {
             inserted_values,
             execution_context_mut.receivers(),
         )?;
-        debug!(
+        log::debug!(
             "[Compilation took {} ms]",
             compile_start.elapsed().as_millis()
         );
@@ -496,7 +473,7 @@ impl RuntimeInternal {
         )
         .await
         .map_err(ScriptExecutionError::from);
-        debug!(
+        log::debug!(
             "[Execution took {} ms]",
             execute_start.elapsed().as_millis()
         );
@@ -511,7 +488,13 @@ impl RuntimeInternal {
         execution_context: Option<
             impl Into<FinalOrPersistedExecutionContext<'a>>,
         >,
-    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
+    ) -> Result<
+        Option<ValueContainer>,
+        crate::runtime::execution::context::ScriptExecutionError,
+    > {
+        use crate::{
+            runtime::execution::context::ScriptExecutionError, time::Instant,
+        };
         let mut execution_context = Runtime::from(self.clone())
             .get_or_create_execution_context(execution_context);
         let execution_context_mut = execution_context.as_mut();
@@ -522,7 +505,7 @@ impl RuntimeInternal {
             inserted_values,
             execution_context_mut.receivers(),
         )?;
-        debug!(
+        log::debug!(
             "[Compilation took {} ms]",
             compile_start.elapsed().as_millis()
         );
@@ -534,7 +517,7 @@ impl RuntimeInternal {
             Some(execution_context),
         )
         .map_err(ScriptExecutionError::from);
-        debug!(
+        log::debug!(
             "[Execution took {} ms]",
             execute_start.elapsed().as_millis()
         );
@@ -615,7 +598,7 @@ impl RuntimeInternal {
     /// To reuse the context later, the caller must store it back in the map after use.
     fn take_or_create_execution_context(
         self: Rc<RuntimeInternal>,
-        context_id: &IncomingEndpointContextSectionId,
+        context_id: &IncomingEndpointContextId,
         incoming_section: &IncomingSection,
     ) -> ExecutionContext {
         let runtime = Runtime::from(self.clone());
@@ -664,38 +647,22 @@ impl RuntimeInternal {
         input: DXBWithSharedValues,
         options: RemoteExecutionOptions,
     ) -> Result<Vec<(RemoteExecutionResult, Endpoint)>, SubscriberError> {
-        let routing_header: RoutingHeader = RoutingHeader::default()
-            .with_sender(self.endpoint().clone())
-            .to_owned();
+        // get the next block id for the remote execution context
+        let block_id = remote_execution_target
+            .get_next_block_id(&self.com_hub.block_handler);
 
-        // get existing context_id for context, or create a new one
-        let context_id = {
-            let mut context_ref =
-                remote_execution_target.context_id.borrow_mut();
-            context_ref.unwrap_or_else(|| {
-                let id = self.com_hub.block_handler.get_new_context_id();
-                // if the context_id is not set, we create a new one
-                *context_ref = Some(id);
-                id
-            })
-        };
-        let block_header = BlockHeader {
-            context_id,
-            flags_and_timestamp: FlagsAndTimestamp::default()
+        let sig_key = self.com_hub.key_manager.pri_sig_key().clone();
+
+        let (block, receivers) =
+            DXBBlockBuilder::new(self.endpoint().clone(), block_id)
+                .with_is_end_of_section(true)
                 .with_is_end_of_context(options.is_end_of_context)
-                .with_is_debug_block(options.mark_as_debug),
-            ..BlockHeader::default()
-        };
-        let encrypted_header = EncryptedHeader::default();
+                .with_is_debug_block(options.mark_as_debug)
+                .with_body(&input.dxb)
+                .enable_signature(sig_key) // TODO: enable encryption
+                .build_for_receivers(remote_execution_target.endpoints())
+                .await;
 
-        let mut block = DXBBlock::new(
-            routing_header,
-            block_header,
-            encrypted_header,
-            input.dxb,
-        );
-
-        block.set_receivers(remote_execution_target.endpoints());
         // TODO: ensure in remote_execution_context that endpoints are never empty
         unsafe {
             self.clone().register_shared_containers_for_endpoints(
@@ -709,7 +676,11 @@ impl RuntimeInternal {
 
         let responses = self
             .com_hub
-            .send_own_block_await_response(block, ResponseOptions::default())
+            .send_own_block_await_response(
+                &block,
+                receivers.into(),
+                ResponseOptions::default(),
+            )
             .await;
 
         let self_clone = self.clone();
@@ -813,13 +784,17 @@ impl RuntimeInternal {
         Result<Option<ValueContainer>, ExecutionError>,
         Endpoint,
         OutgoingContextId,
+        OutgoingSectionIndex,
         bool,
     ) {
         let section_context_id =
             incoming_section.get_section_context_id().clone();
+        let endpoint_context_id =
+            section_context_id.endpoint_context_id.clone();
+
         let mut context = Self::take_or_create_execution_context(
             self.clone(),
-            &section_context_id,
+            &endpoint_context_id,
             &incoming_section,
         );
         info!(
@@ -843,11 +818,26 @@ impl RuntimeInternal {
                 )
                 .await;
                 if let Err(err) = res {
+                    // insert the context back into the map for future use if not end of context
+                    if !block
+                        .block_header()
+                        .flags_and_timestamp
+                        .is_end_of_context()
+                    {
+                        self.execution_contexts
+                            .borrow_mut()
+                            .insert(endpoint_context_id.clone(), context);
+                    }
+
                     return (
                         Err(err),
                         block.sender().clone(),
-                        block.block_header.context_id,
-                        block.block_header.flags_and_timestamp.is_debug_block(),
+                        block.block_id().context_id,
+                        block.block_id().section_index,
+                        block
+                            .block_header()
+                            .flags_and_timestamp
+                            .is_debug_block(),
                     );
                 }
                 result = res.unwrap();
@@ -862,27 +852,36 @@ impl RuntimeInternal {
         }
         let last_block = last_block.unwrap();
         let sender_endpoint = last_block.sender().clone();
-        let context_id = last_block.block_header.context_id;
+        let context_id = last_block.block_id().context_id;
+        let section_index = last_block.block_id().section_index;
         let is_end_of_context = last_block
-            .block_header
+            .block_header()
             .flags_and_timestamp
             .is_end_of_context();
-        let is_debug =
-            last_block.block_header.flags_and_timestamp.is_debug_block();
+        let is_debug = last_block
+            .block_header()
+            .flags_and_timestamp
+            .is_debug_block();
 
         // insert the context back into the map for future use if not end of context
         if !is_end_of_context {
             self.execution_contexts
                 .borrow_mut()
-                .insert(section_context_id, context);
+                .insert(endpoint_context_id, context);
         }
 
-        (Ok(result), sender_endpoint, context_id, is_debug)
+        (
+            Ok(result),
+            sender_endpoint,
+            context_id,
+            section_index,
+            is_debug,
+        )
     }
 
     async fn execute_dxb_block_local(
         self: Rc<RuntimeInternal>,
-        block: DXBBlock,
+        block: ParsedDXBBlock,
         execution_context: Option<&mut ExecutionContext>,
         shared_values: Option<Vec<SharedContainer>>,
     ) -> Result<Option<ValueContainer>, ExecutionError> {
@@ -896,13 +895,14 @@ impl RuntimeInternal {
                 "Execution context must be local for executing a DXB block"
             );
         }
-        let dxb = block.body;
+
+        let _end_execution =
+            block.block_header().flags_and_timestamp.is_end_of_section();
+
+        let dxb = block.into_body();
         info!("executing on {}:\n", self.endpoint());
 
         print_disassembled_with_options(&dxb, DisassemblerOptions::default());
-
-        let _end_execution =
-            block.block_header.flags_and_timestamp.is_end_of_section();
 
         RuntimeInternal::execute_dxb(
             self,

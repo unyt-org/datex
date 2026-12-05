@@ -10,13 +10,12 @@ use crate::{
 
 use crate::prelude::*;
 use core::{fmt::Debug, ops::Deref, result::Result};
-use execution::context::{ExecutionContext, ScriptExecutionError};
+use execution::context::ExecutionContext;
 pub mod cache;
 mod config;
 pub mod execution;
 mod incoming_sections;
 mod internal;
-mod logger;
 pub mod pointer_address_provider;
 pub mod pointer_availability_lookup;
 pub mod remote_value_sync;
@@ -84,7 +83,8 @@ impl Runtime {
             impl Into<FinalOrPersistedExecutionContext<'a>>,
         >,
         mark_as_debug: bool,
-    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
+    ) -> Result<Option<ValueContainer>, execution::context::ScriptExecutionError>
+    {
         RuntimeInternal::execute(
             self.internal(),
             script,
@@ -103,7 +103,8 @@ impl Runtime {
         execution_context: Option<
             impl Into<FinalOrPersistedExecutionContext<'a>>,
         >,
-    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
+    ) -> Result<Option<ValueContainer>, execution::context::ScriptExecutionError>
+    {
         RuntimeInternal::execute_sync(
             self.internal(),
             script,

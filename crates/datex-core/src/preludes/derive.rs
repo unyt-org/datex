@@ -111,9 +111,9 @@ macro_rules! derive_prelude_ast {
         use $crate::{
             ast,
             ast::{
-                expressions::DatexExpressionData,
-                expressions::EntityValueExpression, expressions::Statements,
-                expressions::TagExpression, spanned::Spanned,
+                expressions::EntityValueExpression,
+                expressions::NormalExpressionData, expressions::Statements,
+                expressions::Tagged, spanned::Spanned,
             },
             traits::to_datex_expression_data::ToDatexExpressionData,
         };
@@ -121,4 +121,5 @@ macro_rules! derive_prelude_ast {
 }
 
 pub(crate) use derive_prelude;
+#[allow(unused_imports)]
 pub(crate) use derive_prelude_ast;

@@ -15,8 +15,21 @@ jobs:
           sudo apt install -y libudev-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
+      - uses: esp-rs/xtensa-toolchain@v1.6
         with:
-          toolchain: nightly
+          default: false
+          buildtargets: esp32s3
+          ldproxy: false
+
+      - name: Verify Rust version
+        run: rustc --version
+
+      - name: Publish ESP crates
+        continue-on-error: true
+        run: cargo +esp publish-esp
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
       - uses: katyo/publish-crates@v2
         with:
           registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}

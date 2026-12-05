@@ -108,3 +108,91 @@ pub fn split_address_into_host_and_port(
 
     Ok((host, port))
 }
+
+/// Components of a `ws://` / `wss://` URL, see [split_websocket_url].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebSocketAddress {
+    pub secure: bool,
+    pub host: String,
+    pub port: u16,
+    /// path including query, always starts with `/`
+    pub path: String,
+}
+
+impl WebSocketAddress {
+    /// Value for the HTTP `Host` header (port only if non-default)
+    pub fn host_header(&self) -> String {
+        if self.port == if self.secure { 443 } else { 80 } {
+            self.host.clone()
+        } else {
+            format!("{}:{}", self.host, self.port)
+        }
+    }
+}
+
+/// Splits a websocket URL (`ws://`, `wss://`, compatibility for `http://`, `https://`) into its components.
+/// Credentials and IPv6 hosts are not supported.
+pub fn split_websocket_url(
+    address: &str,
+) -> Result<WebSocketAddress, URLError> {
+    let (scheme, rest) =
+        address.split_once("://").ok_or(URLError::InvalidURL)?;
+    let secure = match scheme.to_ascii_lowercase().as_str() {
+        "ws" | "http" => false,
+        "wss" | "https" => true,
+        _ => return Err(URLError::InvalidScheme),
+    };
+    let rest = rest.split('#').next().unwrap_or_default();
+    let (authority, path) =
+        rest.split_at(rest.find(['/', '?']).unwrap_or(rest.len()));
+    let (host, port) = if authority.contains(':') {
+        split_address_into_host_and_port(authority)?
+    } else {
+        (authority.to_string(), if secure { 443 } else { 80 })
+    };
+    if host.is_empty() || host.contains(['@', '[']) {
+        return Err(URLError::InvalidURL);
+    }
+    Ok(WebSocketAddress {
+        secure,
+        host,
+        port,
+        path: if path.starts_with('/') {
+            path.to_string()
+        } else {
+            format!("/{path}")
+        },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_websocket_urls() {
+        let a = split_websocket_url("ws://192.168.178.178:8043").unwrap();
+        assert_eq!(
+            (a.secure, a.host.as_str(), a.port, a.path.as_str()),
+            (false, "192.168.178.178", 8043, "/")
+        );
+        assert_eq!(a.host_header(), "192.168.178.178:8043");
+
+        let a = split_websocket_url("wss://example.com/ws?x=1#frag").unwrap();
+        assert_eq!(
+            (a.secure, a.host.as_str(), a.port, a.path.as_str()),
+            (true, "example.com", 443, "/ws?x=1")
+        );
+        assert_eq!(a.host_header(), "example.com");
+
+        let a = split_websocket_url("https://example.com:8443?a").unwrap();
+        assert_eq!((a.secure, a.port, a.path.as_str()), (true, 8443, "/?a"));
+        assert_eq!(a.host_header(), "example.com:8443");
+
+        assert!(split_websocket_url("tcp://x:1").is_err());
+        assert!(split_websocket_url("ws://:80").is_err());
+        assert!(split_websocket_url("ws://host:abc").is_err());
+        assert!(split_websocket_url("ws://user@host").is_err());
+        assert!(split_websocket_url("host:80").is_err());
+    }
+}
