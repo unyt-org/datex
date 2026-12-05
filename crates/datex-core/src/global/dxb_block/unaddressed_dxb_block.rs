@@ -135,6 +135,7 @@ impl UnaddressedDXBBlock {
     }
 
     /// Byte offset where the body starts in raw_bytes, or None if it can't be parsed.
+    /// This method shall only be used on unencrypted blocks.
     fn body_offset(&self) -> Option<usize> {
         let sig_len = if self.routing_header.flags.signature_type()
             == SignatureType::Signed
