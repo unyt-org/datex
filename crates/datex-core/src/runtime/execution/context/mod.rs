@@ -17,9 +17,7 @@ use crate::{
 
 use crate::{
     prelude::*,
-    runtime::{
-        Runtime, execution::execution_loop::state::RuntimeExecutionStack,
-    },
+    runtime::execution::execution_loop::state::RuntimeExecutionStack,
 };
 pub use local::*;
 use log::info;
@@ -100,8 +98,8 @@ impl ExecutionContext {
     }
 }
 
+#[cfg(feature = "compiler")]
 impl ExecutionContext {
-    #[cfg(feature = "compiler")]
     fn compile_scope(&self) -> &CompilationScope {
         match self {
             ExecutionContext::Local(LocalExecutionContext {
@@ -115,7 +113,6 @@ impl ExecutionContext {
         }
     }
 
-    #[cfg(feature = "compiler")]
     fn set_compile_scope(&mut self, new_compile_scope: CompilationScope) {
         match self {
             ExecutionContext::Local(LocalExecutionContext {
@@ -129,7 +126,7 @@ impl ExecutionContext {
         }
     }
 
-    fn runtime(&self) -> &Runtime {
+    fn runtime(&self) -> &crate::runtime::Runtime {
         match self {
             ExecutionContext::Local(LocalExecutionContext {
                 runtime, ..
@@ -142,7 +139,6 @@ impl ExecutionContext {
     }
 
     /// Compiles a script using the compile scope of the execution context
-    #[cfg(feature = "compiler")]
     pub fn compile(
         &mut self,
         script: &str,
@@ -175,6 +171,35 @@ impl ExecutionContext {
         }
     }
 
+    /// Executes a script in a local execution context.
+    pub fn execute_sync(
+        &mut self,
+        script: &str,
+        inserted_values: &[ValueContainer],
+    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
+        // TODO: insert values as stack values, don't compile?
+        let dxb =
+            self.compile(script, inserted_values, vec![Endpoint::LOCAL])?;
+        self.execute_dxb_sync(dxb, None)
+            .map_err(ScriptExecutionError::from)
+    }
+
+    pub async fn execute(
+        &mut self,
+        script: &str,
+        inserted_values: &[ValueContainer],
+    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
+        // TODO: insert values as stack values, don't compile?
+        let dxb =
+            self.compile(script, inserted_values, vec![Endpoint::LOCAL])?;
+        self.execute_dxb(dxb, None)
+            .await
+            .map_err(ScriptExecutionError::from)
+    }
+}
+
+impl ExecutionContext {
+    /// Prints the DXB block in a human-readable format, including the disassembled code if the "decompiler" feature is enabled.
     fn print_dxb_debug(&self, dxb: &[u8]) -> Result<(), ExecutionError> {
         info!(
             "\x1b[32m[Compiled Bytecode] {}",
@@ -202,6 +227,7 @@ impl ExecutionContext {
         Ok(())
     }
 
+    /// Returns the execution input for a local execution context, including the DXB block, initial stack values, and other metadata.
     fn get_local_execution_input(
         &mut self,
         input: DXBWithSharedValues,
@@ -268,20 +294,6 @@ impl ExecutionContext {
         self.intercept_intermediate_result(res)
     }
 
-    /// Executes a script in a local execution context.
-    #[cfg(feature = "compiler")]
-    pub fn execute_sync(
-        &mut self,
-        script: &str,
-        inserted_values: &[ValueContainer],
-    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
-        // TODO: insert values as stack values, don't compile?
-        let dxb =
-            self.compile(script, inserted_values, vec![Endpoint::LOCAL])?;
-        self.execute_dxb_sync(dxb, None)
-            .map_err(ScriptExecutionError::from)
-    }
-
     pub async fn execute_dxb(
         &mut self,
         input: DXBWithSharedValues,
@@ -330,20 +342,6 @@ impl ExecutionContext {
             }
             _ => execution_result,
         }
-    }
-
-    #[cfg(feature = "compiler")]
-    pub async fn execute(
-        &mut self,
-        script: &str,
-        inserted_values: &[ValueContainer],
-    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
-        // TODO: insert values as stack values, don't compile?
-        let dxb =
-            self.compile(script, inserted_values, vec![Endpoint::LOCAL])?;
-        self.execute_dxb(dxb, None)
-            .await
-            .map_err(ScriptExecutionError::from)
     }
 
     /// Returns a memory dump of the current state of the execution context if available.

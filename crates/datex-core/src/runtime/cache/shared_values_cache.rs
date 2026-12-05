@@ -10,10 +10,9 @@ use crate::{
         },
         traits::SharedContainerCommon,
     },
-    values::{
-        core_values::callable::Callable, value_container::ValueContainer,
-    },
+    values::core_values::callable::Callable,
 };
+
 use core::{
     fmt::Display,
     hash::{Hash, Hasher},
@@ -276,7 +275,10 @@ impl SharedValuesCache {
 #[cfg(feature = "decompiler")]
 impl Display for SharedValuesCache {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        use crate::decompiler::{ast_to_source_code::value_to_source_code, *};
+        use crate::{
+            decompiler::{ast_to_source_code::value_to_source_code, *},
+            values::value_container::ValueContainer,
+        };
 
         writeln!(f, "Values:")?;
         for (address, value) in &self.values {

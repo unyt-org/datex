@@ -1,6 +1,5 @@
 use crate::{
     channel::mpsc::{UnboundedReceiver, create_unbounded_channel},
-    global::dxb_block::DXBBlock,
     network::{
         block_handler::{
             BlockHandler, IncomingSectionReceiver,
@@ -160,10 +159,10 @@ fn couple_com_hubs_internal(
     impl Future<Output = ()>,
 ) {
     let (send_a_to_b, mut receive_a_to_b) =
-        create_unbounded_channel::<DXBBlock>();
+        create_unbounded_channel::<Vec<u8>>();
     let send_a_to_b = Arc::new(Mutex::new(send_a_to_b));
     let (send_b_to_a, mut receive_b_to_a) =
-        create_unbounded_channel::<DXBBlock>();
+        create_unbounded_channel::<Vec<u8>>();
     let send_b_to_a = Arc::new(Mutex::new(send_b_to_a));
 
     let config_b = ComInterfaceConfiguration::new_single_socket(
@@ -176,7 +175,7 @@ fn couple_com_hubs_internal(
             SocketProperties::new(InterfaceDirection::InOut, 1),
             async gen move {
                 while let Some(block) = receive_a_to_b.next().await {
-                    yield Ok(block.to_bytes())
+                    yield Ok(block)
                 }
             },
             SendCallback::new_async(move |block| {
@@ -199,7 +198,7 @@ fn couple_com_hubs_internal(
             SocketProperties::new(InterfaceDirection::InOut, 1),
             async gen move {
                 while let Some(block) = receive_b_to_a.next().await {
-                    yield Ok(block.to_bytes())
+                    yield Ok(block)
                 }
             },
             SendCallback::new_async(move |block| {

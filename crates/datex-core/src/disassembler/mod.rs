@@ -36,8 +36,8 @@ pub fn print_disassembled_with_options(
 
 /// Converts a DXB block to a human-readable assembly string representation
 pub fn get_disassembled_with_options(
-    dxb: &[u8],
-    options: DisassemblerOptions,
+    #[allow(unused_variables)] dxb: &[u8],
+    #[allow(unused_variables)] options: DisassemblerOptions,
 ) -> String {
     cfg_if! {
         if #[cfg(feature = "disassembler")] {

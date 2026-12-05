@@ -121,4 +121,5 @@ macro_rules! derive_prelude_ast {
 }
 
 pub(crate) use derive_prelude;
+#[allow(unused_imports)]
 pub(crate) use derive_prelude_ast;

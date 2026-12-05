@@ -15,8 +15,10 @@ jobs:
           sudo apt install -y libudev-dev pkg-config
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: nightly
+
+      - name: Verify Rust version
+        run: rustc --version
+
       - uses: katyo/publish-crates@v2
         with:
           registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}

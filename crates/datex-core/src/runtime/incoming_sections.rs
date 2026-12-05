@@ -1,12 +1,13 @@
 use crate::{
+    channel::mpsc::UnboundedReceiver,
     core_compiler::{core_compilation_context::CompileInput, panic::Panic},
     global::{
-        dxb_block::{DXBBlock, IncomingSection, OutgoingContextId},
-        protocol_structures::{
-            block_header::{BlockHeader, BlockType, FlagsAndTimestamp},
-            encrypted_header::EncryptedHeader,
-            routing_header::RoutingHeader,
-        },
+        dxb_block::incoming_section::{IncomingSection, OutgoingContextId},
+        protocol_structures::block_header::BlockType,
+    },
+    network::{
+        block_handler::IncomingSectionReceiver,
+        com_hub::ComInterfaceReconnectRequest,
     },
     runtime::{RuntimeInternal, execution::ExecutionError},
     values::{
@@ -15,7 +16,17 @@ use crate::{
 };
 
 use crate::{
-    core_compiler::value_compiler::compile_value_container, prelude::*,
+    core_compiler::value_compiler::compile_value_container,
+    global::{
+        dxb_block::{
+            dxb_builder::DXBBlockBuilder,
+            incoming_section::OutgoingSectionIndex,
+        },
+        protocol_structures::{
+            block_header::BlockId, routing_header::EndpointReceivers,
+        },
+    },
+    prelude::*,
 };
 use core::result::Result;
 use log::info;
@@ -23,9 +34,8 @@ use log::info;
 impl RuntimeInternal {
     pub(crate) async fn handle_incoming_sections_task(
         self: Rc<RuntimeInternal>,
+        mut sections_receiver: IncomingSectionReceiver,
     ) {
-        let mut sections_receiver = self.incoming_sections_receiver_mut();
-
         while let Some(section) = sections_receiver.next().await {
             let self_clone = self.clone();
             // for embassy, run all sections in the same task to avoid spawning too many tasks
@@ -46,9 +56,8 @@ impl RuntimeInternal {
 
     pub(crate) async fn handle_reconnect_requests_task(
         self: Rc<RuntimeInternal>,
+        mut receiver: UnboundedReceiver<ComInterfaceReconnectRequest>,
     ) {
-        let mut receiver = self.com_interface_reconnect_request_receiver_mut();
-
         while let Some(reconnect_request) = receiver.next().await {
             // for embassy, run all sections in the same task to avoid spawning too many tasks
             #[cfg(feature = "embassy_runtime")]
@@ -75,7 +84,7 @@ impl RuntimeInternal {
         self: Rc<RuntimeInternal>,
         section: IncomingSection,
     ) {
-        let (result, endpoint, context_id, mark_debug) =
+        let (result, endpoint, context_id, section_index, mark_debug) =
             RuntimeInternal::execute_incoming_section(
                 self.clone(),
                 section,
@@ -83,16 +92,22 @@ impl RuntimeInternal {
             )
             .await;
         match &result {
-            Ok(Some(result)) => self.log_info(format!(
-                "Successful Execution result (from {}): {}",
-                endpoint, result
-            )),
-            Ok(None) => self.log_info(format!(
-                "Successful Execution result (from {}): None",
+            Ok(Some(result)) => log::info!(
+                "[{}] Successful Execution result (from {}): {}",
+                self.endpoint(),
+                endpoint,
+                result
+            ),
+            Ok(None) => log::info!(
+                "[{}] Successful Execution result (from {}): None",
+                self.endpoint(),
                 endpoint
-            )),
-            Err(e) => self
-                .log_info(format!("Execution error (from {}): {e}", endpoint)),
+            ),
+            Err(e) => log::info!(
+                "[{}] Execution error (from {}): {e}",
+                self.endpoint(),
+                endpoint
+            ),
         }
 
         // send response back to the sender
@@ -101,6 +116,7 @@ impl RuntimeInternal {
             result,
             endpoint,
             context_id,
+            section_index,
             mark_debug,
         )
         .await;
@@ -112,27 +128,14 @@ impl RuntimeInternal {
         result: Result<Option<ValueContainer>, ExecutionError>,
         receiver_endpoint: Endpoint,
         context_id: OutgoingContextId,
+        section_index: OutgoingSectionIndex,
         mark_debug: bool,
-    ) -> Result<(), Vec<Endpoint>> {
-        let routing_header: RoutingHeader = RoutingHeader::default()
-            .with_sender(self.endpoint().clone())
-            .to_owned();
-        let block_header = BlockHeader {
-            context_id,
-            flags_and_timestamp: FlagsAndTimestamp::new()
-                .with_block_type(BlockType::Response)
-                .with_is_end_of_section(true)
-                .with_is_end_of_context(true)
-                .with_is_debug_block(mark_debug),
-            ..BlockHeader::default()
-        };
-        let encrypted_header = EncryptedHeader::default();
-
+    ) -> Result<(), EndpointReceivers> {
         info!(
             "send response, context_id: {context_id:?}, receiver: {receiver_endpoint}"
         );
 
-        let block = {
+        let (block, receivers) = {
             let lookup = self.pointer_availability_lookup();
             let receivers = vec![receiver_endpoint.clone()];
             let compile_input = CompileInput::new(&lookup, &receivers);
@@ -169,16 +172,22 @@ impl RuntimeInternal {
                 }
             };
 
-            let mut block = DXBBlock::new(
-                routing_header,
-                block_header,
-                encrypted_header,
-                dxb,
-            );
-            block.set_receivers(core::slice::from_ref(&receiver_endpoint));
-            block
+            let block_id = BlockId {
+                context_id,
+                section_index,
+                block_number: 0,
+            };
+
+            DXBBlockBuilder::new(self.endpoint().clone(), block_id)
+                .with_block_type(BlockType::Response)
+                .with_is_end_of_context(true)
+                .with_is_end_of_section(true)
+                .with_is_debug_block(mark_debug)
+                .with_body(&dxb)
+                .build_for_receivers(core::slice::from_ref(&receiver_endpoint))
+                .await
         };
 
-        self.com_hub().send_own_block_async(block).await
+        self.com_hub().send_own_block_async(&block, receivers).await
     }
 }

@@ -53,7 +53,7 @@ pub enum UserAgent {
 #[bw(map = |&x| Self::into_bytes(x))]
 #[br(map = Self::from_bytes)]
 
-pub struct Flags {
+pub struct EncryptedFlags {
     pub user_agent: UserAgent,
     pub has_on_behalf_of: bool,
 
@@ -64,7 +64,7 @@ pub struct Flags {
     #[allow(unused)]
     unused_2: bool,
 }
-impl Default for Flags {
+impl Default for EncryptedFlags {
     fn default() -> Self {
         Self::new()
             .with_user_agent(UserAgent::default())
@@ -74,7 +74,7 @@ impl Default for Flags {
 
 mod flags_serde {
     use super::*;
-    use crate::global::protocol_structures::encrypted_header::Flags;
+    use crate::global::protocol_structures::encrypted_header::EncryptedFlags;
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     #[derive(Serialize, Deserialize)]
@@ -83,7 +83,7 @@ mod flags_serde {
         has_on_behalf_of: bool,
     }
 
-    impl Serialize for Flags {
+    impl Serialize for EncryptedFlags {
         fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
         where
             S: Serializer,
@@ -96,13 +96,13 @@ mod flags_serde {
         }
     }
 
-    impl<'de> Deserialize<'de> for Flags {
+    impl<'de> Deserialize<'de> for EncryptedFlags {
         fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
         where
             D: Deserializer<'de>,
         {
             let helper = FlagsHelper::deserialize(deserializer)?;
-            Ok(Flags::new()
+            Ok(EncryptedFlags::new()
                 .with_user_agent(helper.user_agent)
                 .with_has_on_behalf_of(helper.has_on_behalf_of))
         }
@@ -123,7 +123,7 @@ mod flags_serde {
 )]
 #[brw(little)]
 pub struct EncryptedHeader {
-    pub flags: Flags,
+    pub flags: EncryptedFlags,
 
     #[brw(if (flags.has_on_behalf_of()))]
     pub on_behalf_of: Option<Endpoint>,

@@ -91,8 +91,6 @@ impl RuntimeRunner {
             config,
             com_hub.clone(),
             task_manager,
-            incoming_sections_receiver,
-            com_interface_reconnect_request_receiver,
             info,
         ));
 
@@ -100,6 +98,14 @@ impl RuntimeRunner {
         *com_hub.runtime.borrow_mut() = Some(runtime.clone());
 
         let runtime_internal = runtime.internal.clone();
+
+        let incoming_section_handler = runtime_internal
+            .clone()
+            .handle_incoming_sections_task(incoming_sections_receiver);
+        let reconnection_task_handler = runtime_internal
+            .handle_reconnect_requests_task(
+                com_interface_reconnect_request_receiver,
+            );
 
         // await all task futures
         let task_future = async {
@@ -109,9 +115,9 @@ impl RuntimeRunner {
                 // runtime task manager
                 runtime_task_future,
                 // runtime incoming sections handler
-                runtime_internal.clone().handle_incoming_sections_task(),
+                incoming_section_handler,
                 // runtime interface reconnect request handler
-                runtime_internal.handle_reconnect_requests_task(),
+                reconnection_task_handler,
             );
         };
 

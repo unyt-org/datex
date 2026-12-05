@@ -39,7 +39,7 @@ pub mod macros;
 mod stack_dump;
 
 pub mod remote_execution_options;
-#[cfg(all(test, feature = "std"))]
+#[cfg(all(test, feature = "compiler"))]
 mod test_remote_execution;
 
 pub fn execute_dxb_sync(

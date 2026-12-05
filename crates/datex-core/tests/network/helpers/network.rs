@@ -7,7 +7,6 @@ use datex_core::{
     channel::mpsc::{
         UnboundedReceiver, UnboundedSender, create_unbounded_channel,
     },
-    global::dxb_block::DXBBlock,
     network::{
         com_hub::{InterfacePriority, network_tracing::TraceOptions},
         com_interfaces::com_interface::{
@@ -622,7 +621,7 @@ impl Network {
         runtime: &Runtime,
         connection: &InterfaceConnection,
         remote_endpoint: Option<Endpoint>,
-    ) -> (UnboundedReceiver<DXBBlock>, UnboundedSender<Vec<u8>>) {
+    ) -> (UnboundedReceiver<Vec<u8>>, UnboundedSender<Vec<u8>>) {
         info!(
             "init interface for {} with endpoint: {}/{} and direction: {:?}",
             runtime.endpoint(),
@@ -694,12 +693,12 @@ impl Network {
 
     /// Spawns a task that forwards data blocks from a com interface event receiver to a socket sender
     fn spawn_socket_forwarding_task(
-        mut outgoing_receiver: UnboundedReceiver<DXBBlock>,
+        mut outgoing_receiver: UnboundedReceiver<Vec<u8>>,
         mut incoming_sender: UnboundedSender<Vec<u8>>,
     ) {
         spawn_local(async move {
             while let Some(block) = outgoing_receiver.next().await {
-                incoming_sender.start_send(block.to_bytes()).unwrap();
+                incoming_sender.start_send(block).unwrap();
             }
         });
     }

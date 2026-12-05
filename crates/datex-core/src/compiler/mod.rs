@@ -10,21 +10,14 @@ use crate::{
         error::{
             CompilerError, DetailedCompilerErrorsWithMaybeRichAst,
             SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst,
-            SimpleOrDetailedCompilerError, SpannedCompilerError,
+            SpannedCompilerError,
         },
         scope::CompilationScope,
     },
     core_compiler::core_compilation_context::{
         CompileInput, DXBWithSharedValues,
     },
-    global::{
-        dxb_block::DXBBlock,
-        protocol_structures::{
-            block_header::BlockHeader, encrypted_header::EncryptedHeader,
-            routing_header::RoutingHeader,
-        },
-        stack_index::StackIndex,
-    },
+    global::stack_index::StackIndex,
     instruction::instruction_data::InstructionBlockData,
     parser::{Parser, ParserOptions, errors::SpannedParserError},
     prelude::*,
@@ -168,27 +161,6 @@ impl Variable {
             representation: VariableRepresentation::VariableSlot,
         }
     }
-}
-
-/// Compiles a DATEX script text into a single DXB block including routing and block headers.
-/// This function is used to create a block that can be sent over the network.
-pub fn compile_block(
-    datex_script: &str,
-    runtime: Runtime,
-) -> Result<Vec<u8>, SimpleOrDetailedCompilerError> {
-    let (body, _) =
-        compile_script(datex_script, CompileOptions::default(), runtime)?;
-
-    let routing_header = RoutingHeader::default();
-
-    let block_header = BlockHeader::default();
-    let encrypted_header = EncryptedHeader::default();
-
-    let block =
-        DXBBlock::new(routing_header, block_header, encrypted_header, body);
-
-    let bytes = block.to_bytes();
-    Ok(bytes)
 }
 
 /// Compiles a DATEX script text into a DXB body

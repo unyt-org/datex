@@ -243,15 +243,13 @@ impl RuntimeConfig {
 
 #[cfg(test)]
 pub mod tests {
+    #[cfg(feature = "compiler")]
+    use crate::runtime::Runtime;
+
     use crate::{
-        network::com_hub::{
-            InterfacePriority, key_manager::own_endpoint_keys::OwnEndpointKeys,
-        },
         prelude::*,
-        runtime::{Runtime, RuntimeConfig, RuntimeConfigInterface},
-        traits::{
-            convert_value_container::ConvertValueContainer, try_clone::TryClone,
-        },
+        runtime::{RuntimeConfig, RuntimeConfigInterface},
+        traits::try_clone::TryClone,
         values::{
             core_values::{endpoint::Endpoint, map::Map},
             value::Value,
@@ -324,6 +322,10 @@ pub mod tests {
     #[test]
     #[cfg(feature = "compiler")]
     fn read_interface_priority_from_datex_source() {
+        use crate::{
+            network::com_hub::InterfacePriority,
+            traits::convert_value_container::ConvertValueContainer,
+        };
         let priority_source = "#Priority(5u16)";
 
         let priority = InterfacePriority::try_from_script(
@@ -336,6 +338,11 @@ pub mod tests {
     #[test]
     #[cfg(feature = "compiler")]
     fn read_interface_configs_from_datex_source() {
+        use crate::{
+            network::com_hub::InterfacePriority,
+            traits::convert_value_container::ConvertValueContainer,
+        };
+
         let interface_config_source = r#"[
             {
                 type: "websocket-client",
@@ -366,26 +373,39 @@ pub mod tests {
     #[test]
     #[cfg(feature = "compiler")]
     fn read_runtime_config_from_datex_source() {
+        use crate::{
+            global::dxb_block::keys::{
+                OwnPrivateEncryptionKey, OwnPrivateSignatureKey,
+                OwnPublicSignatureKey,
+            },
+            traits::convert_value_container::ConvertValueContainer,
+        };
+
+        use crate::network::com_hub::{
+            InterfacePriority, key_manager::own_endpoint_keys::OwnEndpointKeys,
+        };
+
         let keys = OwnEndpointKeys {
-            pub_key: [1u8; 32],
-            pri_key: [2u8; 32],
+            pub_sig_key: OwnPublicSignatureKey([1u8; 32]),
+            pri_sig_key: OwnPrivateSignatureKey([2u8; 32]),
+            pri_enc_key: OwnPrivateEncryptionKey([3u8; 32]),
         };
 
         let config_source = format!(
             r#"{{
-            endpoint: @test,
-            name: "Example",
-            keys: {},
-            interfaces: [
-                {{
-                    type: "websocket-client",
-                    config: {{url:"wss://example.unyt.land"}},
-                    priority: #Priority(0u16)
-                }}
-            ],
-            env: null,
-            vault_location: "./vault"
-        }}"#,
+                endpoint: @test,
+                name: "Example",
+                keys: {},
+                interfaces: [
+                    {{
+                        type: "websocket-client",
+                        config: {{url:"wss://example.unyt.land"}},
+                        priority: #Priority(0u16)
+                    }}
+                ],
+                env: null,
+                vault_location: "./vault"
+            }}"#,
             serde_json::to_string(&keys).unwrap()
         );
 
