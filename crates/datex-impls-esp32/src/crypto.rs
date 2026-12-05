@@ -63,6 +63,27 @@ fn rng() -> InfallibleRng {
     InfallibleRng
 }
 
+/// Cache recently used VerifyingKeys
+fn cached_verifying_key(key_bytes: &[u8; 32]) -> Option<VerifyingKey> {
+    const CAPACITY: usize = 8;
+    static CACHE: spin::Mutex<Vec<([u8; 32], VerifyingKey)>> =
+        spin::Mutex::new(Vec::new());
+
+    let mut cache = CACHE.lock();
+    if let Some(pos) = cache.iter().position(|(k, _)| k == key_bytes) {
+        let entry = cache.remove(pos);
+        let key = entry.1;
+        cache.push(entry);
+        return Some(key);
+    }
+    let key = VerifyingKey::from_bytes(key_bytes).ok()?;
+    if cache.len() >= CAPACITY {
+        cache.remove(0);
+    }
+    cache.push((*key_bytes, key));
+    Some(key)
+}
+
 #[derive(Debug, Clone)]
 pub struct CryptoEsp32;
 
@@ -171,11 +192,11 @@ impl Crypto for CryptoEsp32 {
                 .to_vec()
                 .try_into()
                 .map_err(|_| Ed25519VerifyError::InvalidPublicKey)?;
-            let ver = VerifyingKey::from_bytes(&prepped_key).map_err(|_| {
+            let ver = cached_verifying_key(&prepped_key).ok_or(
                 Ed25519VerifyError::Backend(BackendError::Unavailable(
                     "ed 25519 verify",
-                ))
-            })?;
+                )),
+            )?;
             Ok(ver.verify(data, &Signature::from_bytes(&sign)).is_ok())
         })
     }

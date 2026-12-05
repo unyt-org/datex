@@ -100,7 +100,9 @@ use crate::{
     runtime::Runtime,
     task::sleep,
     utils::{
-        async_iterators::async_next_pin_box, task_manager::TaskManager,
+        async_iterators::async_next_pin_box,
+        semaphore::{Semaphore, SemaphorePermit},
+        task_manager::TaskManager,
         uuid::UUID,
     },
     values::value::Value,
@@ -205,6 +207,11 @@ pub struct ComHub {
     pub block_handler: BlockHandler,
 
     block_interceptors: RefCell<HashMap<UUID, BlockInterceptor>>,
+
+    /// Limits how many received blocks are processed concurrently, see
+    /// [ComHubOptions::max_concurrent_incoming_blocks]
+    incoming_block_permits: Rc<Semaphore>,
+
     /// Sender that requests reconnect task to be spawned on this [ComHub] - requests are spawned externally with by calling [Self::try_reconnect_interface] with an [Rc<ComHub>]
     pub reconnect_interface_sender:
         RefCell<UnboundedSender<ComInterfaceReconnectRequest>>,
@@ -339,9 +346,13 @@ impl ComHub {
             block_history_capacity,
         );
 
+        let options = ComHubOptions::default();
+        let incoming_block_permits =
+            Rc::new(Semaphore::new(options.max_concurrent_incoming_blocks));
         let com_hub = Rc::new(ComHub {
             endpoint: UnsafeCell::new(endpoint.into()),
-            options: ComHubOptions::default(),
+            options,
+            incoming_block_permits,
             block_handler,
             socket_manager: ComInterfaceSocketManager::new(),
             interfaces_manager: ComInterfaceManager::default(),
@@ -619,8 +630,10 @@ impl ComHub {
                         },
                         // receive new blocks from block collector
                         Some(block) = async_next_pin_box(&mut block_iterator).fuse() => {
+                            // wait for a free slot first (backpressure to network)
+                            let permit = self.incoming_block_permits.acquire().await;
                             // must be spawned in a separate task to allow continuing to receive blocks from the socket while processing the block
-                            self.task_manager.register_task(self.clone().handle_incoming_block_async(block, socket_properties.uuid()));
+                            self.task_manager.register_task(self.clone().handle_incoming_block_async(block, socket_properties.uuid(), permit));
                         },
 
                         complete => break,
@@ -688,7 +701,20 @@ impl ComHub {
         self: Rc<Self>,
         block: RawDXBBlock,
         socket_uuid: ComInterfaceSocketUUID,
+        permit: SemaphorePermit,
     ) {
+        // release permit early in case there's not endpoint key yet, which leads to an additional
+        // ItsAMe block to be received - so this ensures a permit is still available
+        let _permit = if self
+            .key_manager
+            .get_endpoint_pub_sig_key(block.sender())
+            .is_none()
+        {
+            drop(permit);
+            None
+        } else {
+            Some(permit)
+        };
         // handle incoming block
         let receive_block_result = self
             .clone()
