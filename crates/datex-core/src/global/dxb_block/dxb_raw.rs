@@ -42,14 +42,13 @@ use crate::{
     },
 };
 
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawDXBBlock {
     pub routing_header: RoutingHeader,
     pub block_header: BlockHeader,
 
     pub signature: Option<Vec<u8>>,
 
-    #[serde(skip)]
     /// The raw bytes of the block, containing the optionally encrypted parts: [EncryptedHeader] and the body of the block.
     pub raw_bytes: Vec<u8>,
 }
