@@ -406,28 +406,31 @@ impl ComHub {
     ) -> Option<()> {
         let sender = block.sender().clone();
         log_info!("Received trace block from {sender}");
-        let socket_data =
-            self.socket_manager.get_socket_by_uuid(&original_socket)?;
+        let hops = {
+            let socket_data =
+                self.socket_manager.get_socket_by_uuid(&original_socket)?;
 
-        // get hops vector
-        let mut hops = self.get_trace_data_from_block_body(block.body())?;
+            // get hops vector
+            let mut hops = self.get_trace_data_from_block_body(block.body())?;
 
-        // fork_nr stays the same
-        let fork_nr = self.get_current_fork_from_trace_block(block.body());
-        let bounce_back = block.routing_header().flags.is_bounce_back();
+            // fork_nr stays the same
+            let fork_nr = self.get_current_fork_from_trace_block(block.body());
+            let bounce_back = block.routing_header().flags.is_bounce_back();
 
-        // add incoming socket hop
-        hops.push(NetworkTraceHop {
-            endpoint: self.endpoint().clone(),
-            distance: block.routing_header().distance,
-            socket: NetworkTraceHopSocket::new(
-                &socket_data.interface_properties,
-                original_socket.clone(),
-            ),
-            direction: NetworkTraceHopDirection::Incoming,
-            fork_nr,
-            bounce_back,
-        });
+            // add incoming socket hop
+            hops.push(NetworkTraceHop {
+                endpoint: self.endpoint().clone(),
+                distance: block.routing_header().distance,
+                socket: NetworkTraceHopSocket::new(
+                    &socket_data.interface_properties,
+                    original_socket.clone(),
+                ),
+                direction: NetworkTraceHopDirection::Incoming,
+                fork_nr,
+                bounce_back,
+            });
+            hops
+        };
 
         // create trace back block
         let trace_back_block = self.create_trace_block(

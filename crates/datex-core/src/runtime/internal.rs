@@ -1,5 +1,5 @@
 use crate::{
-    channel::mpsc::{UnboundedReceiver, create_unbounded_channel},
+    channel::mpsc::create_unbounded_channel,
     collections::HashMap,
     core_compiler::{
         core_compilation_context::DXBWithSharedValues, core_compile,
@@ -20,9 +20,7 @@ use crate::{
     },
     libs::core::CoreLibrary,
     network::{
-        block_handler::{
-            IncomingSectionReceiver, create_incoming_sections_channel,
-        },
+        block_handler::create_incoming_sections_channel,
         com_hub::{
             ComHub, ComInterfaceReconnectRequest, InterfacePriority,
             key_manager::own_endpoint_keys::OwnEndpointKeys,
@@ -128,13 +126,6 @@ pub struct RuntimeInternal {
 
     task_manager: TaskManager,
 
-    /// receiver for incoming sections from com hub
-    incoming_sections_receiver: RefCell<IncomingSectionReceiver>,
-
-    /// receiver for incoming interface reconnect requests from com hub
-    com_interface_reconnect_request_receiver:
-        RefCell<UnboundedReceiver<ComInterfaceReconnectRequest>>,
-
     /// active execution contexts, stored by context_id
     execution_contexts:
         RefCell<HashMap<IncomingEndpointContextId, ExecutionContext>>,
@@ -160,10 +151,6 @@ impl RuntimeInternal {
         config: RuntimeConfig,
         com_hub: Rc<ComHub>,
         task_manager: TaskManager,
-        incoming_sections_receiver: IncomingSectionReceiver,
-        com_interface_reconnect_request_receiver: UnboundedReceiver<
-            ComInterfaceReconnectRequest,
-        >,
         info: CustomRuntimeInfo,
     ) -> RuntimeInternal {
         let pointer_availability_lookup =
@@ -183,12 +170,6 @@ impl RuntimeInternal {
             task_manager,
             endpoint_properties: RefCell::new(IndexMap::default()),
             core_library: CoreLibrary::default(),
-            incoming_sections_receiver: RefCell::new(
-                incoming_sections_receiver,
-            ),
-            com_interface_reconnect_request_receiver: RefCell::new(
-                com_interface_reconnect_request_receiver,
-            ),
             synced_value_data: RefCell::new(SyncedValueData::default()),
             execution_contexts: RefCell::new(HashMap::new()),
             transceiver_counter: RefCell::new(0),
@@ -358,25 +339,14 @@ impl RuntimeInternal {
     ) -> RefMut<'_, SelfOwnedPointerAddressProvider> {
         self.pointer_address_provider.borrow_mut()
     }
-    pub fn incoming_sections_receiver_mut(
-        &self,
-    ) -> RefMut<'_, IncomingSectionReceiver> {
-        self.incoming_sections_receiver.borrow_mut()
-    }
-    pub fn com_interface_reconnect_request_receiver_mut(
-        &self,
-    ) -> RefMut<'_, UnboundedReceiver<ComInterfaceReconnectRequest>> {
-        self.com_interface_reconnect_request_receiver.borrow_mut()
-    }
+
     pub fn task_manager(&self) -> &TaskManager {
         &self.task_manager
     }
 
     pub fn stub() -> RuntimeInternal {
-        let (incoming_sections_sender, incoming_sections_receiver) =
-            create_incoming_sections_channel();
-        let (reconnect_request_sender, reconnect_request_receiver) =
-            create_unbounded_channel();
+        let (incoming_sections_sender, _) = create_incoming_sections_channel();
+        let (reconnect_request_sender, _) = create_unbounded_channel();
 
         RuntimeInternal::new(
             Endpoint::default(),
@@ -394,8 +364,6 @@ impl RuntimeInternal {
             )
             .0,
             TaskManager::create().0,
-            incoming_sections_receiver,
-            reconnect_request_receiver,
             CustomRuntimeInfo::default(),
         )
     }

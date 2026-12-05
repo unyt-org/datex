@@ -261,7 +261,17 @@ pub enum SendSuccess {
 }
 
 #[derive(Debug, Clone)]
-pub struct SendFailure(pub Box<Vec<u8>>);
+pub struct SendFailure(Vec<u8>);
+
+impl SendFailure {
+    pub fn new(block: Vec<u8>) -> Self {
+        SendFailure(block)
+    }
+    // TODO handle send failure
+    pub fn into_inner(self) -> Vec<u8> {
+        self.0
+    }
+}
 
 impl SendCallback {
     pub fn new_sync(
@@ -283,7 +293,7 @@ impl SendCallback {
             if let Some(func) = lock.take() {
                 func(block)
             } else {
-                Err(SendFailure(Box::new(block)))
+                Err(SendFailure(block))
             }
         };
         SendCallback::SyncOnce(Rc::new(wrapper))

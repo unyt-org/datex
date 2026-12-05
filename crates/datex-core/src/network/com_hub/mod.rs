@@ -1613,33 +1613,39 @@ impl ComHub {
     ) -> Result<Option<Vec<u8>>, SendFailure> {
         let set_bounce_back = block.is_bounce_back() || is_bounce_back;
 
-        let socket_data = match self
-            .socket_manager
-            .get_socket_by_uuid(&socket_uuid)
-        {
-            Some(socket_data) => socket_data,
-            None => {
-                return Err(SendFailure(Box::new(
-                    block.build_addressed_block(receivers, 0, set_bounce_back),
-                )));
-            }
-        };
+        let (addressed_block, send_callback) = {
+            let socket_data = match self
+                .socket_manager
+                .get_socket_by_uuid(&socket_uuid)
+            {
+                Some(socket_data) => socket_data,
+                None => {
+                    return Err(SendFailure::new(block.build_addressed_block(
+                        receivers,
+                        0,
+                        set_bounce_back,
+                    )));
+                }
+            };
 
-        // assuming the distance was already increment during redirect, we
-        // effectively decrement the block distance by 1 if it is a bounce back
-        let distance_change = if block.is_bounce_back() || is_bounce_back {
-            2
-        } else {
-            0
-        };
+            // assuming the distance was already increment during redirect, we
+            // effectively decrement the block distance by 1 if it is a bounce back
+            let distance_change = if block.is_bounce_back() || is_bounce_back {
+                2
+            } else {
+                0
+            };
 
-        let receiver_endpoints = receivers.endpoints();
+            let receiver_endpoints = receivers.endpoints();
 
-        // if type is Trace or TraceBack, add the outgoing socket to the hops
-        // NOTE: the block body is modified here for trace blocks, which would invalidate any signature
-        // generated for the block. However, trace blocks are only used for debugging purposes and not expected to be signed (or encrypted)
-        let addressed_block =
-            if block.block_header().block_type().is_tracing_block() {
+            // if type is Trace or TraceBack, add the outgoing socket to the hops
+            // NOTE: the block body is modified here for trace blocks, which would invalidate any signature
+            // generated for the block. However, trace blocks are only used for debugging purposes and not expected to be signed (or encrypted)
+            let addressed_block = if block
+                .block_header()
+                .block_type()
+                .is_tracing_block()
+            {
                 let distance = block.routing_header().distance();
                 let new_fork_nr = self
                     .calculate_fork_nr(block.get_body().unwrap(), fork_count);
@@ -1675,36 +1681,37 @@ impl ComHub {
                 )
             };
 
-        let is_broadcast = receiver_endpoints
-            .iter()
-            .any(|e| e == &Endpoint::ANY_ALL_INSTANCES || e == &Endpoint::ANY);
+            let is_broadcast = receiver_endpoints.iter().any(|e| {
+                e == &Endpoint::ANY_ALL_INSTANCES || e == &Endpoint::ANY
+            });
 
-        // Break loop and don't relay broadcast blocks back to socket with direct endpoint set to self
-        if is_broadcast
-            && let Some(direct_endpoint) =
-                &socket_data.socket_properties.direct_endpoint
-            && self.is_local_endpoint_exact(direct_endpoint)
-        {
-            return Ok(None);
-        }
-        for interceptor in self.block_interceptors.borrow().values() {
-            interceptor.capture_block(
-                &addressed_block,
-                block.block_header(),
-                &socket_uuid,
-                BlockDirection::Outgoing,
+            // Break loop and don't relay broadcast blocks back to socket with direct endpoint set to self
+            if is_broadcast
+                && let Some(direct_endpoint) =
+                    &socket_data.socket_properties.direct_endpoint
+                && self.is_local_endpoint_exact(direct_endpoint)
+            {
+                return Ok(None);
+            }
+            for interceptor in self.block_interceptors.borrow().values() {
+                interceptor.capture_block(
+                    &addressed_block,
+                    block.block_header(),
+                    &socket_uuid,
+                    BlockDirection::Outgoing,
+                );
+            }
+            info!(
+                "Sending block to socket {} ({})",
+                socket_uuid,
+                receiver_endpoints.iter().map(|e| e.to_string()).join(", ")
             );
-        }
-        info!(
-            "Sending block to socket {} ({})",
-            socket_uuid,
-            receiver_endpoints.iter().map(|e| e.to_string()).join(", ")
-        );
+
+            (addressed_block, socket_data.send_callback.clone())
+        };
 
         // TODO #190: resend block if socket failed to send
-        if let Some(send_callback) = socket_data.send_callback.clone() {
-            drop(socket_data);
-
+        if let Some(send_callback) = send_callback {
             let res = match send_callback {
                 SendCallback::Sync(callback)
                 | SendCallback::SyncOnce(callback) => callback(addressed_block)

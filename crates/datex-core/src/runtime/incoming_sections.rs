@@ -1,8 +1,13 @@
 use crate::{
+    channel::mpsc::UnboundedReceiver,
     core_compiler::{core_compilation_context::CompileInput, panic::Panic},
     global::{
         dxb_block::incoming_section::{IncomingSection, OutgoingContextId},
         protocol_structures::block_header::BlockType,
+    },
+    network::{
+        block_handler::IncomingSectionReceiver,
+        com_hub::ComInterfaceReconnectRequest,
     },
     runtime::{RuntimeInternal, execution::ExecutionError},
     values::{
@@ -29,9 +34,8 @@ use log::info;
 impl RuntimeInternal {
     pub(crate) async fn handle_incoming_sections_task(
         self: Rc<RuntimeInternal>,
+        mut sections_receiver: IncomingSectionReceiver,
     ) {
-        let mut sections_receiver = self.incoming_sections_receiver_mut();
-
         while let Some(section) = sections_receiver.next().await {
             let self_clone = self.clone();
             // for embassy, run all sections in the same task to avoid spawning too many tasks
@@ -52,9 +56,8 @@ impl RuntimeInternal {
 
     pub(crate) async fn handle_reconnect_requests_task(
         self: Rc<RuntimeInternal>,
+        mut receiver: UnboundedReceiver<ComInterfaceReconnectRequest>,
     ) {
-        let mut receiver = self.com_interface_reconnect_request_receiver_mut();
-
         while let Some(reconnect_request) = receiver.next().await {
             // for embassy, run all sections in the same task to avoid spawning too many tasks
             #[cfg(feature = "embassy_runtime")]

@@ -470,6 +470,7 @@ pub async fn test_remote_endpoint_property() {
             let example_on_b =
                 runtime_b.get_endpoint_property_by_name("example").unwrap();
             assert_eq!(*example_on_b, ValueContainer::from(Integer::from(42)));
+            drop(example_on_b);
 
             // get property
             let result = runtime_a
