@@ -452,10 +452,18 @@ impl AstToSourceCodeConverter {
                 let has_newline = joined_inline.contains('\n');
 
                 let want_multiline = !is_empty
-                    && (always_use_newlines || force_newlines || has_newline || !fits_inline);
+                    && (always_use_newlines
+                        || force_newlines
+                        || has_newline
+                        || !fits_inline);
 
                 if !want_multiline {
-                    return format!("{}{}{}", brace_style.open(), joined_inline, brace_style.close());
+                    return format!(
+                        "{}{}{}",
+                        brace_style.open(),
+                        joined_inline,
+                        brace_style.close()
+                    );
                 }
 
                 // Multiline: build relative representation
