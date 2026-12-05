@@ -1,4 +1,3 @@
-use super::serializable::Serializable;
 use crate::values::core_values::endpoint::Endpoint;
 
 use crate::{

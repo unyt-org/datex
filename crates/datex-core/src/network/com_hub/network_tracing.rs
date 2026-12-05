@@ -497,36 +497,40 @@ impl ComHub {
         let sender = block.routing_header.sender.clone();
         let body = block.get_body().unwrap();
         log_info!("Redirecting trace block from {sender}");
-        let socket_data =
-            self.socket_manager.get_socket_by_uuid(&original_socket)?;
+        let new_body = {
+            let socket_data =
+                self.socket_manager.get_socket_by_uuid(&original_socket)?;
 
-        let hops = self
-            .get_trace_data_from_block_body(body)
-            .unwrap_or_default();
-        log_info!("{}", NetworkTraceResult::from_hops(hops));
+            let hops = self
+                .get_trace_data_from_block_body(body)
+                .unwrap_or_default();
+            log_info!("{}", NetworkTraceResult::from_hops(hops));
 
-        // add incoming socket hop
-        let distance = block.routing_header.distance;
-        // fork_nr stays the same
-        let fork_nr = self.get_current_fork_from_trace_block(body);
-        let bounce_back = block.routing_header.flags.is_bounce_back();
+            // add incoming socket hop
+            let distance = block.routing_header.distance;
+            // fork_nr stays the same
+            let fork_nr = self.get_current_fork_from_trace_block(body);
+            let bounce_back = block.routing_header.flags.is_bounce_back();
 
-        let new_body = self.add_hop_to_block_trace_data(
-            body,
-            NetworkTraceHop {
-                endpoint: self.endpoint().clone(),
-                distance,
-                socket: NetworkTraceHopSocket::new(
-                    &socket_data.interface_properties,
-                    original_socket.clone(),
-                ),
-                direction: NetworkTraceHopDirection::Incoming,
-                fork_nr,
-                bounce_back,
-            },
-        );
-        block.set_body(&new_body).unwrap();
+            self.add_hop_to_block_trace_data(
+                body,
+                NetworkTraceHop {
+                    endpoint: self.endpoint().clone(),
+                    distance,
+                    socket: NetworkTraceHopSocket::new(
+                        &socket_data.interface_properties,
+                        original_socket.clone(),
+                    ),
+                    direction: NetworkTraceHopDirection::Incoming,
+                    fork_nr,
+                    bounce_back,
+                },
+            )
+        };
 
+        block
+            .set_body(&new_body)
+            .expect("Trace blocks are never encrypted or signed");
         // resend trace block
         let _ = self.redirect_block(block, original_socket, forked).await; // FIXME result handling
 
