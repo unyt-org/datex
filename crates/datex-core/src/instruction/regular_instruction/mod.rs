@@ -1506,10 +1506,9 @@ impl Display for RegularInstruction {
 
 #[cfg(test)]
 mod tests {
-    use binrw::{BinResult, BinWrite};
-
     use super::*;
-    use binrw::io::Cursor;
+    use crate::global::protocol_structures::serializable::Serializable;
+    use binrw::{BinResult, BinWrite, io::Cursor};
 
     fn decode(bytes: &[u8]) -> BinResult<RegularInstruction> {
         let mut reader = Cursor::new(bytes);
