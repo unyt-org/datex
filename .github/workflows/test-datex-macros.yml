@@ -21,8 +21,10 @@ jobs:
       - name: Install Rust (nightly + clippy)
         uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: nightly
           components: clippy
+
+      - name: Verify Rust version
+        run: rustc --version
 
       - name: Cache dependencies
         uses: actions/cache@v4
