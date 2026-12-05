@@ -24,14 +24,12 @@ jobs:
       - name: Verify Rust version
         run: rustc --version
 
-      # 1. facades + ESP crate, built for the ESP target
       - name: Publish ESP crates
         continue-on-error: true
         run: cargo +esp publish-esp
         env:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
-      # 2. everything else, already-published versions are skipped
       - uses: katyo/publish-crates@v2
         with:
           registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
