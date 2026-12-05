@@ -1741,7 +1741,7 @@ impl ComHub {
             self.endpoint().clone(),
             self.block_handler.get_new_block_id(),
         )
-        .with_signature(self.key_manager.pri_sig_key().clone())
+        .enable_signature(self.key_manager.pri_sig_key().clone())
         .with_is_end_of_section(true)
         .with_is_end_of_context(true)
         // TODO: encryption keys
