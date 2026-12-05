@@ -217,7 +217,13 @@ impl RawDXBBlock {
                 .await
                 .map_err(|_| DXBBlockParseError::IllegalState)?;
 
-                let iv = self.block_header.iv.unwrap_or_default();
+                // We must have an IV in the block header if the block is encrypted, otherwise it's an illegal state
+                let iv = self
+                    .block_header
+                    .iv
+                    .unwrap()
+                    .map_err(|_| DXBBlockParseError::IllegalState)?;
+
                 CryptoImpl::aes_ctr_decrypt(&data_key, &iv, &self.raw_bytes)
                     .await
                     .map_err(|_| DXBBlockParseError::IllegalState)?
