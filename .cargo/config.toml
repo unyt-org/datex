@@ -55,3 +55,24 @@ testcase = [
 	"--",
 	"--nocapture",
 ]
+
+# Dry runs
+publish-esp-dry = [
+	"publish", "--dry-run",
+	"-p", "datex-facades", "-p", "datex-impls-esp32",
+	"--target", "xtensa-esp32s3-none-elf",
+	"--features", "datex-impls-esp32/esp32s3",
+	"-Zbuild-std=core,alloc",
+]
+publish-rest-dry = ["publish", "--dry-run", "--workspace", "--exclude", "datex-impls-esp32"]
+
+# Real publish, in this order
+publish-facades = ["publish", "-p", "datex-facades"]
+publish-esp = [
+	"publish",
+	"-p", "datex-facades", "-p", "datex-impls-esp32",
+	"--target", "xtensa-esp32s3-none-elf",
+	"--features", "datex-impls-esp32/esp32s3",
+	"-Zbuild-std=core,alloc",
+]
+publish-rest = ["publish", "--workspace", "--exclude", "datex-facades", "--exclude", "datex-impls-esp32"]

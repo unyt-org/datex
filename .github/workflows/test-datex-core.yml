@@ -139,5 +139,7 @@ jobs:
 
       - name: Run cargo publish dry-run
         run: |
-          echo "Running cargo publish dry-run..."
-          cargo publish --dry-run
+          echo "Running cargo publish-esp-dry..."
+          cargo publish-esp-dry
+          echo "Running cargo publish-rest-dry..."
+          cargo publish-rest-dry
