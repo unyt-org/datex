@@ -23,7 +23,7 @@ harness = false
 std_instead_of_core = "deny"
 alloc_instead_of_core = "deny"
 std_instead_of_alloc = "deny"
-
+await_holding_refcell_ref = "deny"
 
 [profile.release]
 opt-level = "z"
@@ -203,11 +203,7 @@ full = ["compiler", "decompiler", "disassembler"]
 ### features for specific targets #############################################
 
 # esp32 - no_std, embassy runtime
-target_esp_shared = [
-    "no_std",
-    "embassy_runtime",
-    "dep:datex-impls-esp32",
-]
+target_esp_shared = ["no_std", "embassy_runtime", "dep:datex-impls-esp32"]
 target_esp32 = ["target_esp_shared", "datex-impls-esp32/esp32"]
 target_esp32s3 = ["target_esp_shared", "datex-impls-esp32/esp32s3"]
 target_esp32c2 = ["target_esp_shared", "datex-impls-esp32/esp32c2"]
