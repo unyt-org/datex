@@ -3,4 +3,4 @@ rustflags = [
     "-C", "link-arg=-nostartfiles",
 ]
 
-target = "xtensa-esp32s3-none-elf"
+default-target = "riscv32imac-unknown-none-elf"
