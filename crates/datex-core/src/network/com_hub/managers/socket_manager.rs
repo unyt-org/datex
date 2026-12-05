@@ -260,7 +260,8 @@ impl ComInterfaceSocketManager {
     /// - socket with send capability first
     /// - then direct sockets
     /// - then sort by channel channel_factor (latency, bandwidth)
-    /// - then sort by socket connect_timestamp
+    /// - then sort by distance (fewest hops first)
+    /// - then sort by socket connect_timestamp (newest first)
     ///
     /// When the global debug flag `enable_deterministic_behavior` is set,
     /// Sockets are not sorted by their connect_timestamp to make sure that the order of
@@ -270,11 +271,12 @@ impl ComInterfaceSocketManager {
         let sockets = endpoint_sockets.get_mut(endpoint).unwrap();
 
         sockets.sort_by(|(_, a), (_, b)| {
-            // sort by channel_factor
-            b.is_direct
-                .cmp(&a.is_direct)
+            b.direction
+                .can_send()
+                .cmp(&a.direction.can_send())
+                .then_with(|| b.is_direct.cmp(&a.is_direct))
                 .then_with(|| b.channel_factor.cmp(&a.channel_factor))
-                .then_with(|| b.distance.cmp(&a.distance))
+                .then_with(|| a.distance.cmp(&b.distance))
                 .then_with(|| {
                     cfg_if::cfg_if! {
                         if #[cfg(feature = "enable_deterministic_behavior")] {
@@ -728,7 +730,7 @@ impl ComInterfaceSocketManager {
         // otherwise receivers are enough
         local_endpoint: &Endpoint,
         receiver_endpoints: &EndpointReceivers,
-        mut exclude_sockets: Vec<ComInterfaceSocketUUID>,
+        exclude_sockets: Vec<ComInterfaceSocketUUID>,
     ) -> Option<Vec<(Option<ComInterfaceSocketUUID>, EndpointReceivers)>> {
         if !receiver_endpoints.is_empty() {
             let receivers_have_keys = matches!(
@@ -739,17 +741,29 @@ impl ComInterfaceSocketManager {
             let endpoint_sockets = receiver_endpoints
                 .iter()
                 .map(|(endpoint, key)| {
-                    // add sockets from endpoint blacklist
-                    if let Some(blacklist) =
-                        self.endpoint_sockets_blacklist.borrow().get(endpoint)
-                    {
-                        exclude_sockets.extend(blacklist.iter().cloned());
-                    }
-                    let socket = self.find_best_endpoint_socket(
-                        local_endpoint,
-                        endpoint,
-                        &exclude_sockets,
-                    );
+                    let blacklist = self
+                        .endpoint_sockets_blacklist
+                        .borrow()
+                        .get(endpoint)
+                        .filter(|blacklist| !blacklist.is_empty())
+                        .cloned();
+                    let socket = match blacklist {
+                        Some(blacklist) => {
+                            let mut endpoint_exclude_sockets =
+                                exclude_sockets.clone();
+                            endpoint_exclude_sockets.extend(blacklist);
+                            self.find_best_endpoint_socket(
+                                local_endpoint,
+                                endpoint,
+                                &endpoint_exclude_sockets,
+                            )
+                        }
+                        None => self.find_best_endpoint_socket(
+                            local_endpoint,
+                            endpoint,
+                            &exclude_sockets,
+                        ),
+                    };
 
                     (socket, (endpoint, key))
                 })
@@ -813,5 +827,67 @@ impl ComInterfaceSocketManager {
             .get(interface_uuid)
             .map(|socket_uuids| !socket_uuids.is_empty())
             .unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Registers sockets with the given (distance, is_direct, direction) for one
+    /// endpoint, sorts them and returns the distances in the resulting order
+    fn sorted_sockets(
+        sockets: &[(i8, bool, InterfaceDirection)],
+    ) -> Vec<(ComInterfaceSocketUUID, i8, InterfaceDirection)> {
+        let manager = ComInterfaceSocketManager::new();
+        let endpoint = Endpoint::LOCAL;
+        for (distance, is_direct, direction) in sockets {
+            manager.add_endpoint_socket(
+                &endpoint,
+                ComInterfaceSocketUUID::new(),
+                *distance,
+                *is_direct,
+                1,
+                direction.clone(),
+            );
+        }
+        manager.sort_sockets(&endpoint);
+        manager
+            .endpoint_sockets
+            .borrow()
+            .get(&endpoint)
+            .unwrap()
+            .iter()
+            .map(|(uuid, props)| {
+                (uuid.clone(), props.distance, props.direction.clone())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sort_sockets_prefers_smaller_distance() {
+        let sorted = sorted_sockets(&[
+            (3, false, InterfaceDirection::InOut),
+            (1, false, InterfaceDirection::InOut),
+            (2, false, InterfaceDirection::InOut),
+        ]);
+        let distances = sorted.iter().map(|(_, d, _)| *d).collect::<Vec<_>>();
+        assert_eq!(distances, vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn sort_sockets_puts_sendable_sockets_first() {
+        let sorted = sorted_sockets(&[
+            (1, true, InterfaceDirection::In),
+            (3, false, InterfaceDirection::Out),
+            (2, false, InterfaceDirection::InOut),
+        ]);
+        let directions = sorted
+            .iter()
+            .map(|(_, _, direction)| direction.can_send())
+            .collect::<Vec<_>>();
+        assert_eq!(directions, vec![true, true, false]);
+        let distances = sorted.iter().map(|(_, d, _)| *d).collect::<Vec<_>>();
+        assert_eq!(distances, vec![2, 3, 1]);
     }
 }

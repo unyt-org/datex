@@ -219,6 +219,32 @@ pub struct ComHub {
 
     /// Key manager for handling and storing cryptographic keys and signatures
     pub key_manager: KeyManager,
+
+    /// Endpoints for which there is an open WhoAreYou request
+    /// Used to send only one WhoAreYou request per endpoint at a time.
+    pending_key_requests:
+        RefCell<HashMap<Endpoint, Vec<Sender<Result<(), ()>>>>>,
+}
+
+/// Removes the pending key request for an endpoint when dropped and notifies all waiters
+struct PendingKeyRequestGuard<'a> {
+    com_hub: &'a ComHub,
+    endpoint: Endpoint,
+    result: Result<(), ()>,
+}
+
+impl Drop for PendingKeyRequestGuard<'_> {
+    fn drop(&mut self) {
+        let waiters = self
+            .com_hub
+            .pending_key_requests
+            .borrow_mut()
+            .remove(&self.endpoint)
+            .unwrap_or_default();
+        for waiter in waiters {
+            let _ = waiter.send(self.result);
+        }
+    }
 }
 
 impl Debug for ComHub {
@@ -327,6 +353,7 @@ impl ComHub {
             task_manager,
             runtime: RefCell::new(None),
             key_manager: KeyManager::new(keys),
+            pending_key_requests: RefCell::new(HashMap::new()),
         });
 
         (com_hub, task_future)
@@ -715,19 +742,26 @@ impl ComHub {
         block: RawDXBBlock,
     ) -> Result<ParsedDXBBlock, DXBBlockParseError> {
         let sender = block.sender().clone();
-        let peer_pub_key =
-            match self.key_manager.get_endpoint_pub_sig_key(&sender) {
-                Some(key) => key,
-                None => {
-                    self.send_who_are_you_block(sender.clone())
-                        .await
-                        .expect("Failed to send WhoAreYou block");
-
-                    self.key_manager
-                        .get_endpoint_pub_sig_key(&sender)
-                        .ok_or(DXBBlockParseError::MissingSignature)?
+        let peer_pub_key = match self
+            .key_manager
+            .get_endpoint_pub_sig_key(&sender)
+        {
+            Some(key) => key,
+            None => {
+                if self.request_endpoint_key(sender.clone()).await.is_err() {
+                    warn!(
+                        "{}: Could not get public key of {}, dropping block",
+                        self.endpoint(),
+                        sender
+                    );
+                    return Err(DXBBlockParseError::MissingSignature);
                 }
-            };
+
+                self.key_manager
+                    .get_endpoint_pub_sig_key(&sender)
+                    .ok_or(DXBBlockParseError::MissingSignature)?
+            }
+        };
 
         let pri_enc_key = self.key_manager.pri_enc_key().clone();
 
@@ -896,10 +930,21 @@ impl ComHub {
                 let section_index = block.block_header.block_id.section_index;
                 let self_clone = self.clone();
                 self.task_manager.register_task(async move {
-                    self_clone
-                        .send_its_a_me_block(sender, context_id, section_index)
+                    if self_clone
+                        .send_its_a_me_block(
+                            sender.clone(),
+                            context_id,
+                            section_index,
+                        )
                         .await
-                        .expect("Failed to send ItsAMe block");
+                        .is_err()
+                    {
+                        warn!(
+                            "{}: Failed to send ItsAMe block to {}",
+                            self_clone.endpoint(),
+                            sender
+                        );
+                    }
                 });
 
                 self.store_peer_key_from_block(block)
@@ -913,14 +958,14 @@ impl ComHub {
     }
 
     /// Stores the peer's public signature key from a WhoAreYou, Hello or ItsAMe block
-    /// This function expects the block to be a WhoAreYou, Hello or ItsAMe block and will panic if the block is encrypted
+    /// Returns an error if the block is encrypted or the body is not a valid public key
     fn store_peer_key_from_block(
         &self,
         block: &RawDXBBlock,
     ) -> Result<(), SignatureValidationError> {
         let peer_pub_sig_key = block
             .get_body()
-            .expect("expected Hello/ItsAMe block to be unencrypted");
+            .ok_or(SignatureValidationError::SignatureParseError)?;
         let peer_pub_sig_key = PeerPublicSignatureKey(
             peer_pub_sig_key
                 .try_into()
@@ -1827,7 +1872,43 @@ impl ComHub {
         .map(|_| ())
     }
 
+    /// Requests the public key of an endpoint with a WhoAreYou block.
+    /// Returns an error if the endpoint did not answer after timeout
+    pub async fn request_endpoint_key(
+        &self,
+        endpoint: Endpoint,
+    ) -> Result<(), ()> {
+        // use existing requests if exists
+        let waiter = {
+            let mut pending_requests = self.pending_key_requests.borrow_mut();
+            match pending_requests.get_mut(&endpoint) {
+                Some(waiters) => {
+                    let (sender, receiver) = oneshot::channel();
+                    waiters.push(sender);
+                    Some(receiver)
+                }
+                None => {
+                    pending_requests.insert(endpoint.clone(), Vec::new());
+                    None
+                }
+            }
+        };
+        if let Some(waiter) = waiter {
+            return waiter.await.unwrap_or(Err(()));
+        }
+
+        let mut guard = PendingKeyRequestGuard {
+            com_hub: self,
+            endpoint: endpoint.clone(),
+            result: Err(()),
+        };
+        guard.result = self.send_who_are_you_block(endpoint).await;
+        guard.result
+    }
+
     /// Sends a WhoAreYou block to the specified endpoint and waits for a [BlockType::ItsAMe] response.
+    /// Returns an error if sending fails, if no response is received within
+    /// [ComHubOptions::default_receive_timeout] or if the response is not an ItsAMe block.
     pub async fn send_who_are_you_block(
         &self,
         endpoint: Endpoint,
@@ -1855,8 +1936,28 @@ impl ComHub {
             .map_err(|_| ())?;
 
         // await its a me response
-        let response = incoming_receiver.next().await.unwrap();
-        info!("response: {:?}", response);
+        let response = match task::timeout(
+            self.options.default_receive_timeout,
+            incoming_receiver.next(),
+        )
+        .await
+        {
+            Ok(Some(response)) => response,
+            Ok(None) => {
+                warn!(
+                    "WhoAreYou observer for {} was closed before a response was received",
+                    endpoint
+                );
+                return Err(());
+            }
+            Err(_) => {
+                warn!(
+                    "No response to WhoAreYou block from {} after {:?}",
+                    endpoint, self.options.default_receive_timeout
+                );
+                return Err(());
+            }
+        };
 
         // IncomingSection must be a SingleBlock
         match response {
@@ -1866,7 +1967,13 @@ impl ComHub {
                 info!("Received response to WhoAreYou block from {}", endpoint);
                 Ok(())
             }
-            _ => panic!("Expected a SingleBlock section with type ItsAMe"),
+            _ => {
+                warn!(
+                    "Expected a SingleBlock section with type ItsAMe as response to WhoAreYou block from {}",
+                    endpoint
+                );
+                Err(())
+            }
         }
     }
 
@@ -2750,4 +2857,73 @@ pub mod tests {
     //     //     ComInterfaceState::Connected
     //     // );
     // }
+
+    fn count_outgoing_who_are_you_blocks(
+        com_hub: &ComHub,
+    ) -> Rc<core::cell::Cell<usize>> {
+        let count = Rc::new(core::cell::Cell::new(0));
+        let count_clone = count.clone();
+        com_hub.register_block_interceptor(super::BlockInterceptor::new(
+            move |captured| {
+                if matches!(captured.direction, super::BlockDirection::Outgoing)
+                    && let Ok(block) = RawDXBBlock::try_from_bytes(captured.block)
+                    && block.block_type()
+                        == crate::global::protocol_structures::block_header::BlockType::WhoAreYou
+                {
+                    count_clone.set(count_clone.get() + 1);
+                }
+            },
+            false,
+        ));
+        count
+    }
+
+    #[tokio::test]
+    pub async fn concurrent_key_requests_send_single_who_are_you() {
+        run_with_coupled_com_hubs(async |a, _b| {
+            let who_are_you_count =
+                count_outgoing_who_are_you_blocks(&a.com_hub);
+
+            let (first, second) = futures::future::join(
+                a.com_hub.request_endpoint_key(TEST_ENDPOINT_B.clone()),
+                a.com_hub.request_endpoint_key(TEST_ENDPOINT_B.clone()),
+            )
+            .await;
+
+            assert_eq!(first, Ok(()));
+            assert_eq!(second, Ok(()));
+            assert_eq!(who_are_you_count.get(), 1);
+            // no pending request is left behind
+            assert!(a.com_hub.pending_key_requests.borrow().is_empty());
+
+            // a new request afterwars sends a new WhoAreYou block
+            assert_eq!(
+                a.com_hub
+                    .request_endpoint_key(TEST_ENDPOINT_B.clone())
+                    .await,
+                Ok(())
+            );
+            assert_eq!(who_are_you_count.get(), 2);
+        })
+        .await;
+    }
+
+    #[tokio::test]
+    pub async fn key_request_to_unresponsive_endpoint_fails()
+    {
+        run_with_coupled_com_hubs(async |a, _b| {
+            let unknown_endpoint = Endpoint::new("@unknown_endpoint");
+            let result = crate::task::timeout(
+                a.com_hub.options.default_receive_timeout
+                    + core::time::Duration::from_secs(2),
+                a.com_hub.request_endpoint_key(unknown_endpoint),
+            )
+            .await;
+
+            // the request must finis and return err
+            assert_eq!(result, Ok(Err(())));
+            assert!(a.com_hub.pending_key_requests.borrow().is_empty());
+        })
+        .await;
+    }
 }
