@@ -1112,6 +1112,7 @@ impl ComHub {
 
     /// Prepares a block and relays it to the given receivers.
     /// The routing distance is incremented by 1.
+    #[allow(clippy::await_holding_refcell_ref)]
     pub(crate) async fn redirect_block(
         &self,
         mut block: RawDXBBlock,
@@ -1740,7 +1741,7 @@ impl ComHub {
             self.endpoint().clone(),
             self.block_handler.get_new_block_id(),
         )
-        .enable_signature(self.key_manager.pri_sig_key().clone())
+        .with_signature(self.key_manager.pri_sig_key().clone())
         .with_is_end_of_section(true)
         .with_is_end_of_context(true)
         // TODO: encryption keys

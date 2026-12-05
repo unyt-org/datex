@@ -123,6 +123,7 @@ impl RuntimeInternal {
         // TODO #231: handle errors in sending response
     }
 
+    #[allow(clippy::await_holding_refcell_ref)]
     async fn send_response_block(
         self: Rc<RuntimeInternal>,
         result: Result<Option<ValueContainer>, ExecutionError>,
