@@ -11,7 +11,6 @@ use crate::{
             ComparisonOperator, SharedValueUnaryOperator, UnaryOperator,
             binary::{ArithmeticOperator, RangeOperator},
         },
-        protocol_structures::serializable::Serializable,
         root_properties::RootProperty,
         stack_index::StackIndex,
     },
