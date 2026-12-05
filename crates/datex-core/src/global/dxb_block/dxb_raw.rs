@@ -241,9 +241,15 @@ impl RawDXBBlock {
         Ok(block)
     }
 
-    pub fn try_from_bytes(
+    /// Parses the routing header, optional signature and block header from the
+    /// start of the provided buffer and returns them together with the offset where the
+    /// raw bytes (encrypted header + body) start.
+    fn parse_headers(
         bytes: &[u8],
-    ) -> Result<RawDXBBlock, DXBBlockParseError> {
+    ) -> Result<
+        (RoutingHeader, Option<Vec<u8>>, BlockHeader, usize),
+        DXBBlockParseError,
+    > {
         let mut reader = Cursor::new(bytes);
         let routing_header = RoutingHeader::read(&mut reader)?;
 
@@ -251,9 +257,6 @@ impl RawDXBBlock {
             routing_header.flags.signature_type(),
             SignatureType::Signed | SignatureType::CryptedSigned
         );
-
-        let mut raw_bytes =
-            Vec::with_capacity(bytes.len() - reader.position() as usize);
 
         // skip signature bytes if present
         let signature = if is_signed {
@@ -266,18 +269,46 @@ impl RawDXBBlock {
 
         let block_header = BlockHeader::read(&mut reader)?;
 
-        reader
-            .read_to_end(&mut raw_bytes)
-            .map_err(|e| e.to_string())?;
+        Ok((
+            routing_header,
+            signature,
+            block_header,
+            reader.position() as usize,
+        ))
+    }
 
-        let block = RawDXBBlock {
+    /// Tries to parse a [RawDXBBlock] from  a u8 slice
+    pub fn try_from_bytes(
+        bytes: &[u8],
+    ) -> Result<RawDXBBlock, DXBBlockParseError> {
+        let (routing_header, signature, block_header, raw_bytes_offset) =
+            Self::parse_headers(bytes)?;
+
+        Ok(RawDXBBlock {
             routing_header,
             block_header,
             signature,
-            raw_bytes,
-        };
+            raw_bytes: bytes[raw_bytes_offset..].to_vec(),
+        })
+    }
 
-        Ok(block)
+    /// Tries to parse a [RawDXBBlock] from  a [Vec<u8>]
+    /// In contrast to [Self::try_from_bytes], this prevents extra allocations.
+    /// The headers are removed from the front of the vector, the raw bytes are kept in place
+    pub fn try_from_vec(
+        mut bytes: Vec<u8>,
+    ) -> Result<RawDXBBlock, DXBBlockParseError> {
+        let (routing_header, signature, block_header, raw_bytes_offset) =
+            Self::parse_headers(&bytes)?;
+
+        bytes.drain(..raw_bytes_offset);
+
+        Ok(RawDXBBlock {
+            routing_header,
+            block_header,
+            signature,
+            raw_bytes: bytes,
+        })
     }
 
     /// Converts the [RawDXBBlock] back into its original DXB representation, including the routing header, signature (if present), block header, and raw bytes.

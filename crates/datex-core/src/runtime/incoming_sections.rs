@@ -89,16 +89,22 @@ impl RuntimeInternal {
             )
             .await;
         match &result {
-            Ok(Some(result)) => self.log_info(format!(
-                "Successful Execution result (from {}): {}",
-                endpoint, result
-            )),
-            Ok(None) => self.log_info(format!(
-                "Successful Execution result (from {}): None",
+            Ok(Some(result)) => log::info!(
+                "[{}] Successful Execution result (from {}): {}",
+                self.endpoint(),
+                endpoint,
+                result
+            ),
+            Ok(None) => log::info!(
+                "[{}] Successful Execution result (from {}): None",
+                self.endpoint(),
                 endpoint
-            )),
-            Err(e) => self
-                .log_info(format!("Execution error (from {}): {e}", endpoint)),
+            ),
+            Err(e) => log::info!(
+                "[{}] Execution error (from {}): {e}",
+                self.endpoint(),
+                endpoint
+            ),
         }
 
         // send response back to the sender

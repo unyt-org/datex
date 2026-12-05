@@ -43,6 +43,10 @@ impl BlockCollector {
                 match length_result {
                     Ok(length) => {
                         self.current_block_specified_length = Some(length);
+                        // reserve the missing bytes for this block
+                        let missing = (length as usize)
+                            .saturating_sub(self.current_partial_block.len());
+                        self.current_partial_block.reserve_exact(missing);
                     }
                     Err(DXBHeaderParsingError::InsufficientLength) => {
                         break;
@@ -62,13 +66,15 @@ impl BlockCollector {
             {
                 if self.current_partial_block.len() >= specified_length as usize
                 {
-                    let block_slice = self
+                    let remaining = self
                         .current_partial_block
-                        .drain(0..specified_length as usize)
-                        .collect::<Vec<u8>>();
+                        .split_off(specified_length as usize);
+                    let block_bytes = core::mem::replace(
+                        &mut self.current_partial_block,
+                        remaining,
+                    );
 
-                    let block_result =
-                        RawDXBBlock::try_from_bytes(&block_slice);
+                    let block_result = RawDXBBlock::try_from_vec(block_bytes);
 
                     match block_result {
                         Ok(block) => {

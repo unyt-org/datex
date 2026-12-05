@@ -923,7 +923,6 @@ dependencies = [
  "erased-serde",
  "flexi_logger",
  "fnv64-rs",
- "foldhash 0.2.0",
  "futures",
  "futures-core",
  "futures-util",
