@@ -92,6 +92,7 @@ impl<'a> DXBBlockBuilder<'a> {
         }
     }
 
+    /// Sets the signature private key for signing the block. If not set, the block will be unsigned.
     pub fn with_signature(
         mut self,
         own_pri_sig_key: OwnPrivateSignatureKey,
@@ -100,6 +101,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Creates a new symmetric encryption key and sets it for encrypting the block. If not set, the block will be unencrypted.
     pub fn with_encryption(mut self) -> DXBBlockBuilder<'a> {
         self.keys.symmetric_encryption_key = Some(SymmetricEncryptionKey(
             CryptoImpl::random_bytes(32).try_into().unwrap(),
@@ -107,11 +109,13 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Sets the body of the block.
     pub fn with_body(mut self, body: &'a [u8]) -> DXBBlockBuilder<'a> {
         self.body = body;
         self
     }
 
+    /// Sets the user agent for the block. This is optional.
     pub fn with_user_agent(
         mut self,
         user_agent: UserAgent,
@@ -120,6 +124,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Sets the block type for the block.
     pub fn with_block_type(
         mut self,
         block_type: BlockType,
@@ -128,16 +133,19 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Sets the TTL (Time To Live) for the block.
     pub fn with_ttl(mut self, ttl: u8) -> DXBBlockBuilder<'a> {
         self.ttl = Some(ttl);
         self
     }
 
+    /// Sets the distance for the block.
     pub fn with_distance(mut self, distance: i8) -> DXBBlockBuilder<'a> {
         self.distance = Some(distance);
         self
     }
 
+    /// Sets the bounce back flag for the block.
     pub fn with_is_bounce_back(
         mut self,
         is_bounce_back: bool,
@@ -146,6 +154,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Sets the end of context flag for the block.
     pub fn with_is_end_of_context(
         mut self,
         is_end_of_context: bool,
@@ -154,6 +163,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Sets the end of section flag for the block.
     pub fn with_is_end_of_section(
         mut self,
         is_end_of_section: bool,
@@ -162,6 +172,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Sets the has only data flag for the block. This indicates that the block contains only data and no instructions.
     pub fn with_has_only_data(
         mut self,
         has_only_data: bool,
@@ -170,6 +181,7 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Sets the debug block flag for the block. This indicates that the block is a debug block.
     pub fn with_is_debug_block(
         mut self,
         is_debug_block: bool,
@@ -216,6 +228,8 @@ impl<'a> DXBBlockBuilder<'a> {
         (encrypted_part, block_header, iv)
     }
 
+    /// Builds the signed part of the DXB block, which includes the block header and the (potentially) encrypted part.
+    /// The returned bytes are not signed yet.
     fn build_signed_part(
         &self,
         block_header: &BlockHeader,
@@ -224,11 +238,11 @@ impl<'a> DXBBlockBuilder<'a> {
         let mut signed_part = block_header.to_bytes();
         signed_part.extend(maybe_encrypted_part);
 
-        let routing_header = UnaddressedRoutingHeader {
-            distance: self.distance.unwrap_or(1),
-            ttl: self.ttl.unwrap_or(42),
-            sender: self.sender.clone(),
-            flags: RoutingHeaderFlags::new()
+        let routing_header = UnaddressedRoutingHeader::new(
+            self.distance.unwrap_or(1),
+            self.ttl.unwrap_or(42),
+            self.sender.clone(),
+            RoutingHeaderFlags::new()
                 .with_signature_type(
                     if self.keys.signature_private_key.is_some() {
                         SignatureType::Signed
@@ -244,12 +258,16 @@ impl<'a> DXBBlockBuilder<'a> {
                     },
                 )
                 .with_is_bounce_back(self.is_bounce_back),
-        };
+        );
 
         (signed_part, routing_header)
     }
 
-    /// Builds a new [UnaddressedDXBBlock] with the given parameters.
+    /// Builds a new [UnaddressedDXBBlock] on the basis of the [DXBBlockBuilder] and returns the block along with the symmetric encryption key if it was generated.
+    /// This function will perform encryption and signing if the corresponding keys are provided.
+    /// If no keys are provided, the block will be unencrypted and unsigned.
+    /// If a signature key is provided, the block will be signed.
+    /// If an encryption key is provided, the block will be encrypted.
     pub async fn build(
         self,
     ) -> (UnaddressedDXBBlock, Option<SymmetricEncryptionKey>) {
@@ -358,4 +376,82 @@ impl<'a> DXBBlockBuilder<'a> {
 }
 
 #[cfg(test)]
-mod tests {}
+mod tests {
+    use super::*;
+    use crate::global::protocol_structures::routing_header::{
+        EncryptionType, SignatureType,
+    };
+
+    #[test]
+    fn build_unencrypted_block() {
+        let body = b"test body";
+
+        let block =
+            DXBBlockBuilder::new(Endpoint::default(), BlockId::default())
+                .with_body(body)
+                .build_unencrypted();
+
+        assert_eq!(
+            block.routing_header().flags().signature_type(),
+            SignatureType::None
+        );
+        assert_eq!(
+            block.routing_header().flags().encryption_type(),
+            EncryptionType::None
+        );
+    }
+
+    #[test]
+    fn build_unencrypted_block_with_custom_ttl_and_distance() {
+        let block =
+            DXBBlockBuilder::new(Endpoint::default(), BlockId::default())
+                .with_ttl(10)
+                .with_distance(5)
+                .build_unencrypted();
+
+        assert_eq!(block.routing_header().ttl(), 10);
+        assert_eq!(block.routing_header().distance(), 5);
+    }
+
+    #[test]
+    fn build_unencrypted_block_with_bounce_back() {
+        let block =
+            DXBBlockBuilder::new(Endpoint::default(), BlockId::default())
+                .with_is_bounce_back(true)
+                .build_unencrypted();
+
+        assert!(block.routing_header().flags().is_bounce_back());
+    }
+
+    #[test]
+    fn build_unencrypted_block_with_flags() {
+        let block =
+            DXBBlockBuilder::new(Endpoint::default(), BlockId::default())
+                .with_is_end_of_context(true)
+                .with_is_end_of_section(true)
+                .with_is_debug_block(true)
+                .with_has_only_data(true)
+                .build_unencrypted();
+
+        assert!(block.block_header().flags_and_timestamp.is_end_of_context());
+        assert!(block.block_header().flags_and_timestamp.is_end_of_section());
+        assert!(block.block_header().flags_and_timestamp.is_debug_block());
+        assert!(block.block_header().flags_and_timestamp.has_only_data());
+    }
+
+    #[test]
+    #[should_panic(expected = "Cannot build unencrypted block with signature")]
+    fn build_unencrypted_block_with_signature_panics() {
+        DXBBlockBuilder::new(Endpoint::default(), BlockId::default())
+            .with_signature(OwnPrivateSignatureKey::default())
+            .build_unencrypted();
+    }
+
+    #[test]
+    #[should_panic(expected = "Cannot build unencrypted block with encryption")]
+    fn build_unencrypted_block_with_encryption_panics() {
+        DXBBlockBuilder::new(Endpoint::default(), BlockId::default())
+            .with_encryption()
+            .build_unencrypted();
+    }
+}

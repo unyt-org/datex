@@ -61,12 +61,12 @@ fn has_dxb_magic_number(dxb: &[u8]) -> bool {
 impl RawDXBBlock {
     pub fn to_unaddressed_block(self) -> UnaddressedDXBBlock {
         // create a new UnaddressedRoutingHeader from the routing header, without the receivers list
-        let routing_header = UnaddressedRoutingHeader {
-            distance: self.routing_header.distance,
-            ttl: self.routing_header.ttl,
-            sender: self.routing_header.sender,
-            flags: self.routing_header.flags,
-        };
+        let routing_header = UnaddressedRoutingHeader::new(
+            self.routing_header.distance,
+            self.routing_header.ttl,
+            self.routing_header.sender,
+            self.routing_header.flags,
+        );
 
         // restore the full bytes of the block (signature + block header + raw bytes)
         let mut remaining_bytes = if let Some(mut signature) = self.signature {

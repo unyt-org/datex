@@ -29,10 +29,37 @@ pub fn update_dxb_block_size(bytes: &mut [u8]) {
 
 #[derive(Debug, Clone)]
 pub struct UnaddressedRoutingHeader {
-    pub distance: i8,
-    pub ttl: u8,
-    pub sender: Endpoint,
-    pub flags: RoutingHeaderFlags,
+    distance: i8,
+    ttl: u8,
+    sender: Endpoint,
+    flags: RoutingHeaderFlags,
+}
+impl UnaddressedRoutingHeader {
+    pub fn new(
+        distance: i8,
+        ttl: u8,
+        sender: Endpoint,
+        flags: RoutingHeaderFlags,
+    ) -> Self {
+        Self {
+            distance,
+            ttl,
+            sender,
+            flags,
+        }
+    }
+    pub fn distance(&self) -> i8 {
+        self.distance
+    }
+    pub fn ttl(&self) -> u8 {
+        self.ttl
+    }
+    pub fn sender(&self) -> &Endpoint {
+        &self.sender
+    }
+    pub fn flags(&self) -> &RoutingHeaderFlags {
+        &self.flags
+    }
 }
 
 /// An immutable, assembled DXB block with an unaddressed routing header.

@@ -1283,7 +1283,7 @@ impl ComHub {
         // add own outgoing block to history
         self.block_handler.add_block_id_to_history(
             GlobalBlockId::new(
-                block.routing_header().sender.clone(),
+                block.routing_header().sender().clone(),
                 block.block_header(),
             ),
             None,
@@ -1638,7 +1638,7 @@ impl ComHub {
         // generated for the block. However, trace blocks are only used for debugging purposes and not expected to be signed (or encrypted)
         let addressed_block =
             if block.block_header().block_type().is_tracing_block() {
-                let distance = block.routing_header().distance;
+                let distance = block.routing_header().distance();
                 let new_fork_nr = self
                     .calculate_fork_nr(block.get_body().unwrap(), fork_count);
                 let bounce_back = block.is_bounce_back();

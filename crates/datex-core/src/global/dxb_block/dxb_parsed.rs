@@ -10,7 +10,9 @@ use crate::{
 
 use core::fmt::Display;
 
-#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
+#[derive(
+    PartialEq, serde::Serialize, serde::Deserialize, Debug, Clone, Default,
+)]
 pub struct ParsedDXBBlock {
     pub routing_header: RoutingHeader,
     pub block_header: BlockHeader,
@@ -25,15 +27,6 @@ impl ParsedDXBBlock {
 
     pub(crate) fn block_type(&self) -> BlockType {
         self.block_header.flags_and_timestamp.block_type()
-    }
-}
-
-impl PartialEq for ParsedDXBBlock {
-    fn eq(&self, other: &Self) -> bool {
-        self.routing_header == other.routing_header
-            && self.block_header == other.block_header
-            && self.encrypted_header == other.encrypted_header
-            && self.body == other.body
     }
 }
 

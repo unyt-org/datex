@@ -65,23 +65,21 @@ impl KeyManager {
         pub_key: PeerPublicSignatureKey,
     ) -> Result<(), ()> {
         let mut peer_vault = self.endpoint_keys.borrow_mut();
-        if peer_vault.contains_key(&endpoint) {
-            // check if the existing key is the same as the new key, if not return error
-            return if peer_vault.get(&endpoint) != Some(&pub_key) {
+        match peer_vault.get(&endpoint) {
+            Some(existing_key) if existing_key != &pub_key => {
                 error!(
                     "Received a different public key for endpoint: {}, existing key: {:?}, new key: {:?}",
-                    endpoint,
-                    peer_vault.get(&endpoint),
-                    pub_key
+                    endpoint, existing_key, pub_key
                 );
                 Err(())
-            } else {
+            }
+            Some(_) => Ok(()),
+            None => {
+                info!("Registering public key for endpoint: {}", endpoint);
+                peer_vault.insert(endpoint, pub_key);
                 Ok(())
-            };
+            }
         }
-        info!("Registering public key for endpoint: {}", endpoint);
-        let _ = peer_vault.insert(endpoint, pub_key);
-        Ok(())
     }
 
     pub fn pri_enc_key(&self) -> Ref<'_, OwnPrivateEncryptionKey> {
