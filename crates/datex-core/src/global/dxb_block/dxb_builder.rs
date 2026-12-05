@@ -279,7 +279,7 @@ impl<'a> DXBBlockBuilder<'a> {
         let maybe_encrypted_part = if let Some(enc_key) =
             &self.keys.symmetric_encryption_key
         {
-            // Encrypt body with data key
+            // Encrypt body and encrypted header with data key
             CryptoImpl::aes_ctr_encrypt(&enc_key.0, &iv, &maybe_encrypted_part)
                 .await
                 .unwrap()
