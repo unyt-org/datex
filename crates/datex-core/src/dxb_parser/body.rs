@@ -13,13 +13,7 @@ use crate::{
 };
 use alloc::string::FromUtf8Error;
 use binrw::{BinRead, io::Cursor};
-use core::{
-    cell::RefCell,
-    fmt,
-    fmt::Display,
-    ops::{Deref, Range},
-    result::Result,
-};
+use core::{cell::RefCell, fmt, fmt::Display, ops::Deref, result::Result};
 
 // This is needed to place correct Offsets for Jumps in Conditions
 pub type SeekRequest = Rc<RefCell<Option<i32>>>;
@@ -176,7 +170,7 @@ impl Display for DXBParserError {
 pub struct InstructionWithSpan {
     pub instruction: Instruction,
     #[cfg(feature = "disassembler")]
-    pub span: Range<usize>,
+    pub span: core::ops::Range<usize>,
 }
 
 impl PartialEq for InstructionWithSpan {
@@ -259,6 +253,7 @@ pub gen fn iterate_instructions_with_seek(
             return;
         }
 
+        #[cfg(feature = "disassembler")]
         let previous_position = reader.position() as usize;
 
         let next_instruction_type = next_instructions_stack.pop();

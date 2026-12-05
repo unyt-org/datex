@@ -108,7 +108,6 @@ use crate::{
     values::value::Value,
 };
 use async_select::select;
-use datex_facades::crypto::Crypto;
 use datex_macros_internal::Datex;
 use futures::channel::{oneshot, oneshot::Sender};
 use futures_util::FutureExt;
@@ -2063,8 +2062,7 @@ pub mod tests {
                 unaddressed_dxb_block::UnaddressedDXBBlock,
             },
             protocol_structures::{
-                block_header::{BlockHeader, BlockId, FlagsAndTimestamp},
-                routing_header::{EndpointReceivers, RoutingHeader},
+                block_header::BlockId, routing_header::EndpointReceivers,
             },
         },
         network::{
@@ -2226,7 +2224,6 @@ pub mod tests {
     }
 
     async fn send_blocks_to_endpoint(
-        com_hub: Rc<ComHub>,
         incoming_data_sender: &mut UnboundedSender<Vec<u8>>,
         endpoint: Endpoint,
         blocks: &[UnaddressedDXBBlock],
@@ -2695,7 +2692,6 @@ pub mod tests {
                 let blocks_count = blocks.len();
 
                 send_blocks_to_endpoint(
-                    com_hub.clone(),
                     &mut incoming_data_sender,
                     TEST_ENDPOINT_A.clone(),
                     &blocks,
@@ -2788,7 +2784,6 @@ pub mod tests {
                 let blocks_count = blocks.len();
 
                 send_blocks_to_endpoint(
-                    com_hub.clone(),
                     &mut incoming_data_sender,
                     TEST_ENDPOINT_A.clone(),
                     &blocks,

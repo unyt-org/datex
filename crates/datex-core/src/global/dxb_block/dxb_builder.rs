@@ -358,14 +358,4 @@ impl<'a> DXBBlockBuilder<'a> {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner};
-
-    async fn get_runner() -> RuntimeRunner {
-        RuntimeRunner::new(
-            RuntimeConfig::default(),
-            CustomRuntimeInfo::default(),
-        )
-        .await
-    }
-}
+mod tests {}

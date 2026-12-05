@@ -40,7 +40,7 @@ use crate::{
             context::{
                 ExecutionContext, ExecutionMode,
                 FinalOrPersistedExecutionContext, RemoteExecutionContext,
-                RemoteExecutionTarget, ScriptExecutionError,
+                RemoteExecutionTarget,
             },
             execution_input::ExecutionCallerMetadata,
             remote_execution_options::RemoteExecutionOptions,
@@ -54,13 +54,14 @@ use crate::{
     shared_values::{
         SharedContainer, base_shared_value_container::observers::TransceiverId,
     },
-    time::{Instant, now_ms},
+    time::now_ms,
     types::r#type::Type,
     utils::task_manager::TaskManager,
     values::{
         core_values::endpoint::Endpoint, value_container::ValueContainer,
     },
 };
+
 use alloc::rc::Rc;
 use core::{
     cell::{Ref, RefCell, RefMut, UnsafeCell},
@@ -70,7 +71,7 @@ use core::{
 use datex_macros_internal::Datex;
 use futures_util::future::join_all;
 use indexmap::IndexMap;
-use log::{debug, error, info};
+use log::{error, info};
 
 pub type RemoteExecutionResult = Result<Option<ValueContainer>, ExecutionError>;
 
@@ -473,7 +474,14 @@ impl RuntimeInternal {
             impl Into<FinalOrPersistedExecutionContext<'a>>,
         >,
         mark_as_debug: bool,
-    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
+    ) -> Result<
+        Option<ValueContainer>,
+        crate::runtime::execution::context::ScriptExecutionError,
+    > {
+        use crate::{
+            runtime::execution::context::ScriptExecutionError, time::Instant,
+        };
+
         let mut execution_context = Runtime::from(self.clone())
             .get_or_create_execution_context(execution_context);
         let compile_start = Instant::now();
@@ -483,7 +491,7 @@ impl RuntimeInternal {
             inserted_values,
             execution_context_mut.receivers(),
         )?;
-        debug!(
+        log::debug!(
             "[Compilation took {} ms]",
             compile_start.elapsed().as_millis()
         );
@@ -497,7 +505,7 @@ impl RuntimeInternal {
         )
         .await
         .map_err(ScriptExecutionError::from);
-        debug!(
+        log::debug!(
             "[Execution took {} ms]",
             execute_start.elapsed().as_millis()
         );
@@ -512,7 +520,13 @@ impl RuntimeInternal {
         execution_context: Option<
             impl Into<FinalOrPersistedExecutionContext<'a>>,
         >,
-    ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
+    ) -> Result<
+        Option<ValueContainer>,
+        crate::runtime::execution::context::ScriptExecutionError,
+    > {
+        use crate::{
+            runtime::execution::context::ScriptExecutionError, time::Instant,
+        };
         let mut execution_context = Runtime::from(self.clone())
             .get_or_create_execution_context(execution_context);
         let execution_context_mut = execution_context.as_mut();
@@ -523,7 +537,7 @@ impl RuntimeInternal {
             inserted_values,
             execution_context_mut.receivers(),
         )?;
-        debug!(
+        log::debug!(
             "[Compilation took {} ms]",
             compile_start.elapsed().as_millis()
         );
@@ -535,7 +549,7 @@ impl RuntimeInternal {
             Some(execution_context),
         )
         .map_err(ScriptExecutionError::from);
-        debug!(
+        log::debug!(
             "[Execution took {} ms]",
             execute_start.elapsed().as_millis()
         );

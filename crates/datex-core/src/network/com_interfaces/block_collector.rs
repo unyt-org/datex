@@ -141,8 +141,7 @@ mod tests {
         global::{
             dxb_block::dxb_builder::DXBBlockBuilder,
             protocol_structures::{
-                block_header::BlockId,
-                routing_header::{Receivers, SignatureType},
+                block_header::BlockId, routing_header::Receivers,
             },
         },
         values::core_values::endpoint::Endpoint,

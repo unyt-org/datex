@@ -161,9 +161,7 @@ async fn create_dxb_block_artifacts(
 pub async fn dxb_blocks() {
     use core::str::FromStr;
     use datex_core::{
-        global::protocol_structures::{
-            block_header::BlockType, routing_header::EncryptionType,
-        },
+        global::protocol_structures::block_header::BlockType,
         shared_values::PointerAddress,
     };
 

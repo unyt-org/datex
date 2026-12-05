@@ -545,8 +545,6 @@ mod tests {
         values::core_values::endpoint::Endpoint,
     };
     use core::str::FromStr;
-    #[cfg(feature = "std")]
-    use ntest_timeout::timeout;
 
     lazy_static::lazy_static! {
         pub static ref TEST_ENDPOINT_ORIGIN: Endpoint = Endpoint::from_str("@origin").unwrap();
@@ -871,8 +869,6 @@ mod tests {
     }
 
     #[tokio::test]
-    #[timeout(2000)]
-    #[cfg(feature = "std")]
     async fn await_response_block() {
         let (incoming_sections_sender, _incoming_sections_receiver) =
             create_incoming_sections_channel();

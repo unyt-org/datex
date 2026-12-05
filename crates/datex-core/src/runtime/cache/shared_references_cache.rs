@@ -26,7 +26,7 @@ use crate::{
         value::Value, value_container::ValueContainer,
     },
 };
-use core::{any::TypeId, fmt::Display, ops::Deref};
+use core::{any::TypeId, ops::Deref};
 
 pub enum SharedTypeReservation {
     Existing(EntityType),
@@ -371,7 +371,7 @@ impl SharedReferencesCache {
 }
 
 #[cfg(feature = "decompiler")]
-impl Display for SharedReferencesCache {
+impl core::fmt::Display for SharedReferencesCache {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         use crate::decompiler::{ast_to_source_code::value_to_source_code, *};
 
