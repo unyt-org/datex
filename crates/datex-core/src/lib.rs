@@ -199,7 +199,7 @@ pub mod random {
         if #[cfg(feature = "std")] {
             pub use std::hash::RandomState;
         } else {
-            pub use foldhash::fast::RandomState;
+            pub use hashbrown::DefaultHashBuilder as RandomState;
         }
     }
 }

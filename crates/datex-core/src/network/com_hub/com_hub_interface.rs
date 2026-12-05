@@ -182,7 +182,7 @@ impl ComHub {
 #[cfg(test)]
 mod tests {
     use crate::{
-        global::dxb_block::{DXBBlock, IncomingSection},
+        global::dxb_block::incoming_section::IncomingSection,
         network::com_hub::test_utils::run_with_coupled_com_hubs,
     };
 
@@ -207,7 +207,10 @@ mod tests {
         values::core_values::endpoint::Endpoint,
     };
 
-    use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
+    use crate::{
+        global::protocol_structures::routing_header::EndpointReceivers,
+        network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys,
+    };
     use core::time::Duration;
     use futures_util::future::select;
 
@@ -384,14 +387,23 @@ mod tests {
         flexi_logger::init();
         run_with_coupled_com_hubs(|peer_a, mut peer_b| async move {
             // create block to send from A to B
-            let block_a_to_b_body = [1, 2, 3];
-            let mut block_a_to_b = DXBBlock::new_with_body(&block_a_to_b_body);
-            block_a_to_b.set_receivers(vec![peer_b.com_hub.endpoint().clone()]);
+            let block_a_to_b_body = b"test";
+            let (block_a_to_b, _) = peer_a
+                .com_hub
+                .new_default_block_builder()
+                .with_body(block_a_to_b_body)
+                .build()
+                .await;
 
             // send block from A to B
             peer_a
                 .com_hub
-                .send_own_block_async(block_a_to_b)
+                .send_own_block_async(
+                    &block_a_to_b,
+                    EndpointReceivers::new(vec![
+                        peer_b.com_hub.endpoint().clone(),
+                    ]),
+                )
                 .await
                 .unwrap();
 
@@ -400,7 +412,7 @@ mod tests {
                 peer_b.incoming_sections_receiver.next().await.unwrap();
             match section {
                 IncomingSection::SingleBlock((Some(block), _)) => {
-                    assert_eq!(block.body, block_a_to_b_body);
+                    assert_eq!(block.body(), block_a_to_b_body);
                 }
                 _ => panic!("Expected block section"),
             }

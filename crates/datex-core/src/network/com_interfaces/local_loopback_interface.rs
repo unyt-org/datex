@@ -11,7 +11,6 @@ use crate::{
 
 pub use crate::std_sync::Mutex;
 use crate::{
-    global::dxb_block::DXBBlock,
     network::com_interfaces::com_interface::factory::{
         ComInterfaceConfiguration, SendCallback, SendSuccess,
         SocketConfiguration, SocketProperties,
@@ -48,9 +47,8 @@ impl LocalLoopbackInterfaceSetupData {
                         }
                     }
                 },
-                SendCallback::new_sync(move |block: DXBBlock| {
-                    let data = block.to_bytes();
-                    tx.try_lock().unwrap().start_send(data).expect(
+                SendCallback::new_sync(move |block: Vec<u8>| {
+                    tx.try_lock().unwrap().start_send(block).expect(
                         "Failed to send data to local loopback interface",
                     );
                     Ok(SendSuccess::Sent)
@@ -74,11 +72,11 @@ impl LocalLoopbackInterfaceSetupData {
 #[cfg(test)]
 mod tests {
     use crate::{
-        global::dxb_block::DXBBlock,
         network::com_interfaces::{
             com_interface::factory::SendCallback,
             local_loopback_interface::LocalLoopbackInterfaceSetupData,
         },
+        prelude::*,
         utils::async_iterators::async_next_pin_box,
     };
 
@@ -95,8 +93,8 @@ mod tests {
         .unwrap()
         .unwrap();
 
-        let block = DXBBlock::new_with_body(&[1, 2, 3]);
-        let block_bytes = block.to_bytes();
+        let block = vec![1, 2, 3];
+        let block_bytes = block.clone();
         match socket.send_callback.unwrap() {
             SendCallback::Sync(callback) => {
                 callback(block).unwrap();

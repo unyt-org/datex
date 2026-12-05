@@ -5,7 +5,6 @@ use crate::{
             classification::generate_classification,
             convert_parts::generate_convert_parts,
             convert_value::generate_convert_value,
-            datex_expression_data::generate_datex_expression_data,
             datex_hash::generate_datex_hash,
             datex_native::generate_datex_native,
             datex_type::{generate_core_lib_type_id, generate_datex_type},
@@ -23,6 +22,7 @@ use quote::quote;
 mod classification;
 mod convert_parts;
 mod convert_value;
+#[cfg(feature = "ast")]
 mod datex_expression_data;
 mod datex_hash;
 mod datex_native;
@@ -49,7 +49,7 @@ pub fn generate_derive_code(structure_data: StructureData) -> TokenStream {
     let child_iterator = generate_child_iterator(&structure_data);
 
     let datex_expression_data = cfg_select! {
-        feature = "ast" => generate_datex_expression_data(&structure_data),
+        feature = "ast" => crate::datex_proxy::generator::datex_expression_data::generate_datex_expression_data(&structure_data),
         _ => quote! {},
     };
 

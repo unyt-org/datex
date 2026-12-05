@@ -26,6 +26,12 @@ mod hal {
         m.lock()
     }
 
+    /// SHA must not be executed concurrently multiple times
+    pub static SHA_LOCK: embassy_sync::mutex::Mutex<
+        embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
+        (),
+    > = embassy_sync::mutex::Mutex::new(());
+
     static SHA_BACKEND: StaticCell<ShaBackend<'static>> = StaticCell::new();
     static SHA_INIT: Once<()> = Once::new();
 
@@ -55,6 +61,27 @@ impl InfallibleRng {
 #[cfg(not(any(target_arch = "xtensa", target_arch = "riscv32")))]
 fn rng() -> InfallibleRng {
     InfallibleRng
+}
+
+/// Cache recently used VerifyingKeys
+fn cached_verifying_key(key_bytes: &[u8; 32]) -> Option<VerifyingKey> {
+    const CAPACITY: usize = 8;
+    static CACHE: spin::Mutex<Vec<([u8; 32], VerifyingKey)>> =
+        spin::Mutex::new(Vec::new());
+
+    let mut cache = CACHE.lock();
+    if let Some(pos) = cache.iter().position(|(k, _)| k == key_bytes) {
+        let entry = cache.remove(pos);
+        let key = entry.1;
+        cache.push(entry);
+        return Some(key);
+    }
+    let key = VerifyingKey::from_bytes(key_bytes).ok()?;
+    if cache.len() >= CAPACITY {
+        cache.remove(0);
+    }
+    cache.push((*key_bytes, key));
+    Some(key)
 }
 
 #[derive(Debug, Clone)]
@@ -93,9 +120,10 @@ impl Crypto for CryptoEsp32 {
     /// Note: The SHA peripheral of the ESP32 must be initialized and kept alive for this function to work.
     fn hash_sha256<'a>(
         to_digest: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 32], Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, [u8; 32], Self::Sha256Error> {
         Box::pin(async move {
             hal::ensure_sha();
+            let _guard = hal::SHA_LOCK.lock().await;
 
             let mut ctx = Sha256Context::new();
             let mut out = [0u8; 32];
@@ -109,29 +137,25 @@ impl Crypto for CryptoEsp32 {
     fn hkdf_sha256<'a>(
         ikm: &'a [u8],
         _salt: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 32], Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, [u8; 32], Self::HkdfError> {
         Box::pin(async move {
             let mut okm = [0u8; 32];
             let ctx = Hkdf::<Sha256>::new(None, ikm);
             ctx.expand(b"", &mut okm).map_err(|_| {
-                Self::CryptoError::HkdfError(HkdfError::Backend(
-                    BackendError::Unavailable("hkdf ctx"),
-                ))
+                HkdfError::Backend(BackendError::Unavailable("hkdf ctx"))
             })?;
             Ok(okm)
         })
     }
 
     fn gen_ed25519<'a>()
-    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
+    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::Ed25519GenError> {
         Box::pin(async move {
             let key: [u8; 32] =
                 Self::random_bytes(32).try_into().map_err(|_| {
-                    Self::CryptoError::Ed25519GenError(
-                        Ed25519GenError::Backend(BackendError::Unavailable(
-                            "ed25519 key gen rng",
-                        )),
-                    )
+                    Ed25519GenError::Backend(BackendError::Unavailable(
+                        "ed25519 key gen rng",
+                    ))
                 })?;
             let pri_key = SigningKey::from_bytes(&key);
             let pub_key = pri_key.verifying_key().to_bytes();
@@ -142,15 +166,13 @@ impl Crypto for CryptoEsp32 {
     fn sig_ed25519<'a>(
         pri_key: &'a [u8],
         data: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 64], Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, [u8; 64], Self::Ed25519SignError> {
         Box::pin(async move {
             let prepped_key: [u8; 32] =
                 pri_key.to_vec().try_into().map_err(|_| {
-                    Self::CryptoError::Ed25519SignError(
-                        Ed25519SignError::Backend(BackendError::Unavailable(
-                            "ed25519 private key format",
-                        )),
-                    )
+                    Ed25519SignError::Backend(BackendError::Unavailable(
+                        "ed25519 private key format",
+                    ))
                 })?;
 
             Ok(SigningKey::from_bytes(&prepped_key).sign(data).to_bytes())
@@ -161,26 +183,20 @@ impl Crypto for CryptoEsp32 {
         pub_key: &'a [u8],
         sig: &'a [u8],
         data: &'a [u8],
-    ) -> AsyncCryptoResult<'a, bool, Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, bool, Self::Ed25519VerifyError> {
         Box::pin(async move {
-            let sign: [u8; 64] = sig.try_into().map_err(|_| {
-                Self::CryptoError::Ed25519VerifyError(
-                    Ed25519VerifyError::InvalidSignature,
-                )
-            })?;
-            let prepped_key: [u8; 32] =
-                pub_key.to_vec().try_into().map_err(|_| {
-                    Self::CryptoError::Ed25519VerifyError(
-                        Ed25519VerifyError::InvalidPublicKey,
-                    )
-                })?;
-            let ver = VerifyingKey::from_bytes(&prepped_key).map_err(|_| {
-                Self::CryptoError::Ed25519VerifyError(
-                    Ed25519VerifyError::Backend(BackendError::Unavailable(
-                        "ed 25519 verify",
-                    )),
-                )
-            })?;
+            let sign: [u8; 64] = sig
+                .try_into()
+                .map_err(|_| Ed25519VerifyError::InvalidSignature)?;
+            let prepped_key: [u8; 32] = pub_key
+                .to_vec()
+                .try_into()
+                .map_err(|_| Ed25519VerifyError::InvalidPublicKey)?;
+            let ver = cached_verifying_key(&prepped_key).ok_or(
+                Ed25519VerifyError::Backend(BackendError::Unavailable(
+                    "ed 25519 verify",
+                )),
+            )?;
             Ok(ver.verify(data, &Signature::from_bytes(&sign)).is_ok())
         })
     }
@@ -189,7 +205,7 @@ impl Crypto for CryptoEsp32 {
         key: &'a [u8; 32],
         iv: &'a [u8; 16],
         plaintext: &'a [u8],
-    ) -> AsyncCryptoResult<'a, Vec<u8>, Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, Vec<u8>, Self::AesCtrError> {
         Box::pin(async move {
             type Aes128Ctr64LE = ctr::Ctr64LE<aes::Aes256>;
             let mut msg = plaintext.to_vec();
@@ -203,21 +219,19 @@ impl Crypto for CryptoEsp32 {
         key: &'a [u8; 32],
         iv: &'a [u8; 16],
         cipher: &'a [u8],
-    ) -> AsyncCryptoResult<'a, Vec<u8>, Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, Vec<u8>, Self::AesCtrError> {
         Self::aes_ctr_encrypt(key, iv, cipher)
     }
 
     fn key_wrap_rfc3394<'a>(
         kek: &'a [u8; 32],
         key_to_wrap: &'a [u8; 32],
-    ) -> AsyncCryptoResult<'a, [u8; 40], Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, [u8; 40], Self::KeyWrapError> {
         Box::pin(async move {
             let x = KekAes256::new(kek.into());
             let mut buf = [0u8; 40];
             x.wrap(key_to_wrap.as_slice(), &mut buf).map_err(|_| {
-                Self::CryptoError::KeyWrapError(KeyWrapError::Backend(
-                    BackendError::Unavailable("aes-kw"),
-                ))
+                KeyWrapError::Backend(BackendError::Unavailable("aes-kw"))
             })?;
             Ok(buf)
         })
@@ -226,26 +240,24 @@ impl Crypto for CryptoEsp32 {
     fn key_unwrap_rfc3394<'a>(
         kek: &'a [u8; 32],
         wrapped: &'a [u8; 40],
-    ) -> AsyncCryptoResult<'a, [u8; 32], Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, [u8; 32], Self::KeyUnwrapError> {
         Box::pin(async move {
             let x = KekAes256::new(kek.into());
             let mut buf = [0u8; 32];
             let _ = x.unwrap(wrapped.as_slice(), &mut buf).map_err(|_| {
-                Self::CryptoError::KeyUnwrapError(KeyUnwrapError::Backend(
-                    BackendError::Unavailable("aes-kw"),
-                ))
+                KeyUnwrapError::Backend(BackendError::Unavailable("aes-kw"))
             });
             Ok(buf)
         })
     }
 
     fn gen_x25519<'a>()
-    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::CryptoError> {
+    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::X25519GenError> {
         Box::pin(async move {
             let key: [u8; 32] =
                 Self::random_bytes(32).try_into().map_err(|_| {
-                    Self::CryptoError::X25519GenError(X25519GenError::Backend(
-                        BackendError::Unavailable("x25519 key gen rng"),
+                    X25519GenError::Backend(BackendError::Unavailable(
+                        "x25519 key gen rng",
                     ))
                 })?;
             let pri_key = StaticSecret::from(key);
@@ -257,21 +269,17 @@ impl Crypto for CryptoEsp32 {
     fn derive_x25519<'a>(
         pri_key: &'a [u8; 32],
         peer_pub: &'a [u8; 32],
-    ) -> AsyncCryptoResult<'a, [u8; 32], Self::CryptoError> {
+    ) -> AsyncCryptoResult<'a, [u8; 32], Self::X25519DeriveError> {
         Box::pin(async move {
             let x: [u8; 32] = pri_key.to_vec().try_into().map_err(|_| {
-                Self::CryptoError::X25519DeriveError(
-                    X25519DeriveError::Backend(BackendError::Unavailable(
-                        "x25519 private key (shared secret derivation)",
-                    )),
-                )
+                X25519DeriveError::Backend(BackendError::Unavailable(
+                    "x25519 private key (shared secret derivation)",
+                ))
             })?;
             let y: [u8; 32] = peer_pub.to_vec().try_into().map_err(|_| {
-                Self::CryptoError::X25519DeriveError(
-                    X25519DeriveError::Backend(BackendError::Unavailable(
-                        "x25519 public key (shared secret derivation)",
-                    )),
-                )
+                X25519DeriveError::Backend(BackendError::Unavailable(
+                    "x25519 public key (shared secret derivation)",
+                ))
             })?;
             let private_key = StaticSecret::from(x);
             let public_key = PublicKey::from(y);

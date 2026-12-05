@@ -88,6 +88,10 @@
     }
   },
   "remote": {
+    "https://raw.githubusercontent.com/unyt-org/datex-specification/refs/heads/main/assets/structures/dxb.json?": "e3d60c32474656edf062cc94d2022c7c94bfe2948afd2ce23f7601289a6b05ee",
+    "https://raw.githubusercontent.com/unyt-org/datex-specification/refs/heads/main/assets/structures/dxb.json?token": "0fd71d3bf69e9807e78e304d8a5a7d955eed2e98de2cd6645a5e4258b0b3da2f",
+    "https://raw.githubusercontent.com/unyt-org/datex-specification/refs/heads/main/assets/structures/dxb.json?tokenx": "e3d60c32474656edf062cc94d2022c7c94bfe2948afd2ce23f7601289a6b05ee",
+    "https://raw.githubusercontent.com/unyt-org/datex-specification/refs/heads/main/assets/structures/dxb.json?x": "8fb2820f7c07abf1381e581582ee2be63a5de693233097538fbd4106b9f325a1",
     "https://raw.githubusercontent.com/unyt-org/speck/refs/heads/main/examples/dxb.json?token": "eebb55680a419f1055e5250e08dd3cc669a6f9b5721d99d083166be080931c62"
   },
   "workspace": {

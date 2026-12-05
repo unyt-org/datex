@@ -23,7 +23,7 @@ harness = false
 std_instead_of_core = "deny"
 alloc_instead_of_core = "deny"
 std_instead_of_alloc = "deny"
-
+await_holding_refcell_ref = "deny"
 
 [profile.release]
 opt-level = "z"
@@ -88,7 +88,6 @@ serde_json = { version = "1.0.140", default-features = false, features = [
 serde-val = { version = "0.1.0", git = "https://github.com/unyt-org/serde-value" }
 serde-big-array = { version = "0.5.1" }
 async-select = "0.3.0"
-foldhash = { version = "0.2.0", default-features = false }
 cfg-if = "1.0.1"
 strum_macros = { version = "0.27.1" }
 datex-macros-internal = { path = "../datex-macros-internal", version = "0.0.3" }
@@ -204,11 +203,7 @@ full = ["compiler", "decompiler", "disassembler"]
 ### features for specific targets #############################################
 
 # esp32 - no_std, embassy runtime
-target_esp_shared = [
-    "no_std",
-    "embassy_runtime",
-    "dep:datex-impls-esp32",
-]
+target_esp_shared = ["no_std", "embassy_runtime", "dep:datex-impls-esp32"]
 target_esp32 = ["target_esp_shared", "datex-impls-esp32/esp32"]
 target_esp32s3 = ["target_esp_shared", "datex-impls-esp32/esp32s3"]
 target_esp32c2 = ["target_esp_shared", "datex-impls-esp32/esp32c2"]

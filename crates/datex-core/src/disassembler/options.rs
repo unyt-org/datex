@@ -22,6 +22,7 @@ impl DisassemblerOptions {
         }
     }
 
+    #[allow(unused)]
     pub(crate) fn nested_instructions_resolution_strategy(
         &self,
     ) -> NestedInstructionResolutionStrategy {

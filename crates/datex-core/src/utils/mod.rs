@@ -11,6 +11,7 @@ pub mod impl_display_for_datex_value;
 pub mod logger;
 pub mod maybe_action;
 pub mod maybe_async;
+pub mod semaphore;
 pub mod sheep;
 pub mod sheep_mut;
 pub mod task_manager;

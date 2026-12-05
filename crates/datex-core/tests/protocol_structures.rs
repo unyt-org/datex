@@ -4,16 +4,23 @@ use binrw::{
 };
 use datex_core::{
     global::{
-        dxb_block::DXBBlock,
+        dxb_block::{
+            dxb_builder::DXBBlockBuilder, dxb_parsed::ParsedDXBBlock,
+            dxb_raw::RawDXBBlock,
+        },
         protocol_structures::{
-            block_header::BlockHeader,
+            block_header::{BlockHeader, BlockId},
             encrypted_header::{self, EncryptedHeader},
-            routing_header::RoutingHeader,
+            routing_header::{
+                EndpointReceivers, EndpointWithWrappedSymmetricKey, Receivers,
+                RoutingHeader, WrappedSymmetricKey,
+            },
             serializable::Serializable,
         },
     },
     values::core_values::endpoint::{Endpoint, EndpointInstance, EndpointType},
 };
+use serde::Serialize;
 
 #[test]
 pub fn parse_encrypted_header() {
@@ -24,7 +31,8 @@ pub fn parse_encrypted_header() {
     };
     let encrypted_header = EncryptedHeader {
         on_behalf_of: Some(endpoint.clone()),
-        flags: encrypted_header::Flags::new().with_has_on_behalf_of(true),
+        flags: encrypted_header::EncryptedFlags::new()
+            .with_has_on_behalf_of(true),
     };
     let mut writer = Cursor::new(Vec::new());
     encrypted_header.write(&mut writer).unwrap();
@@ -71,24 +79,55 @@ pub fn parse_routing_header() {
     assert_eq!(header_result.to_bytes(), routing_header.to_bytes());
 }
 
-#[test]
-pub fn parse_dxb_block() {
-    let block = DXBBlock {
-        routing_header: RoutingHeader::unsigned(),
-        ..DXBBlock::default()
-    };
+/// Builds the block and addresses it to the given receivers,
+/// returning the final bytes as they would go over the wire.
+async fn build_bytes(
+    builder: DXBBlockBuilder<'_>,
+    receivers: Receivers,
+) -> Vec<u8> {
+    let (block, _) = builder.build().await;
+    block.build_addressed_block(receivers, 0, false)
+}
 
-    let bytes = block.to_bytes();
+/// Parses bytes back into a block, like a block arriving over the wire.
+async fn parse_bytes(bytes: &[u8]) -> ParsedDXBBlock {
+    RawDXBBlock::try_from_slice(bytes)
+        .unwrap()
+        .to_parsed_block_unchecked()
+        .await
+}
 
-    let new_block = DXBBlock::from_bytes(bytes.as_slice()).unwrap();
-    let new_bytes = new_block.to_bytes();
+fn block_id(block_number: u16) -> BlockId {
+    BlockId {
+        context_id: 0,
+        section_index: 0,
+        block_number,
+    }
+}
 
-    assert_eq!(bytes, new_bytes);
+#[tokio::test]
+pub async fn parse_dxb_block() {
+    let sender = Endpoint::default();
+    let bytes = build_bytes(
+        DXBBlockBuilder::new(sender.clone(), block_id(0)).with_body(&[1, 2, 3]),
+        Receivers::None,
+    )
+    .await;
+
+    let parsed = parse_bytes(&bytes).await;
+
+    // round trip must keep the header values and the body
+    assert_eq!(parsed.block_header().block_id, block_id(0));
+    assert_eq!(parsed.sender(), &sender);
+    assert_eq!(parsed.body(), vec![1, 2, 3]);
 }
 
 #[cfg(feature = "std")]
-fn create_dxb_block_artifacts(block: &mut DXBBlock, name: &str) {
-    use serde::Serialize;
+async fn create_dxb_block_artifacts(
+    builder: DXBBlockBuilder<'_>,
+    receivers: Receivers,
+    name: &str,
+) {
     use serde_json::ser::PrettyFormatter;
     use std::{fs, path::Path};
 
@@ -97,166 +136,122 @@ fn create_dxb_block_artifacts(block: &mut DXBBlock, name: &str) {
     let bin_path = dir_path.join("block.bin");
     let json_path = dir_path.join("block.json");
 
-    let adjusted_block = block.recalculate_struct();
-    fs::write(&bin_path, adjusted_block.to_bytes()).unwrap();
+    // the addressed bytes already have all lengths/offsets filled in,
+    // so no recalculate_struct step is needed anymore
+    let bytes = build_bytes(builder, receivers).await;
+    fs::write(&bin_path, &bytes).unwrap();
+
+    // the JSON is written from the parsed block, so it shows exactly what is in block.bin
+    let parsed = parse_bytes(&bytes).await;
 
     let mut buf = Vec::new();
     let mut ser = serde_json::Serializer::with_formatter(
         &mut buf,
         PrettyFormatter::with_indent(b"    "),
     );
-    block.serialize(&mut ser).unwrap();
+    parsed.serialize(&mut ser).unwrap();
 
     let output = String::from_utf8(buf).unwrap();
     fs::write(&json_path, format!("{}\n", output)).unwrap();
 }
 
-#[test]
+#[tokio::test]
 #[cfg(feature = "std")]
 #[ignore = "Only run to create artifacts"]
-pub fn dxb_blocks() {
+pub async fn dxb_blocks() {
     use core::str::FromStr;
     use datex_core::{
-        global::protocol_structures::{
-            block_header::BlockType, routing_header::EncryptionType,
-        },
+        global::protocol_structures::block_header::BlockType,
         shared_values::PointerAddress,
     };
 
+    let sender = Endpoint::from_str("@sender").unwrap();
+
     {
         const NAME: &str = "simple";
-        let mut block = DXBBlock::default();
-        block
-            .routing_header
-            .flags
-            .set_encryption_type(EncryptionType::Encrypted);
-        create_dxb_block_artifacts(&mut block, NAME);
+        let builder = DXBBlockBuilder::new(Endpoint::default(), block_id(0));
+        create_dxb_block_artifacts(builder, Receivers::None, NAME).await;
     }
 
     {
         const NAME: &str = "receivers";
-        let mut block = DXBBlock::default();
-        block.set_receivers(vec![
+        let builder = DXBBlockBuilder::new(Endpoint::default(), block_id(42))
+            .with_block_type(BlockType::Hello)
+            .with_has_only_data(true);
+        let receivers = vec![
             Endpoint::from_str("@jonas").unwrap(),
             Endpoint::from_str("@ben").unwrap(),
-        ]);
-        block.block_header.block_number = 42;
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_block_type(BlockType::Hello);
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_has_only_data(true);
-        create_dxb_block_artifacts(&mut block, NAME);
+        ]
+        .into();
+        create_dxb_block_artifacts(builder, receivers, NAME).await;
     }
 
     {
         const NAME: &str = "receivers_with_keys";
-        let mut block = DXBBlock::default();
-        block.set_receivers(vec![
-            (Endpoint::from_str("@jonas").unwrap(), [1u8; 512]),
-            (Endpoint::from_str("@ben").unwrap(), [2u8; 512]),
-        ]);
-        block.block_header.block_number = 43;
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_block_type(BlockType::TraceBack);
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_has_only_data(true);
-        create_dxb_block_artifacts(&mut block, NAME);
+        let builder = DXBBlockBuilder::new(Endpoint::default(), block_id(43))
+            .with_block_type(BlockType::TraceBack)
+            .with_has_only_data(true);
+        let receivers = EndpointReceivers::EndpointsWithKeys(vec![
+            EndpointWithWrappedSymmetricKey::new(
+                Endpoint::from_str("@jonas").unwrap(),
+                WrappedSymmetricKey {
+                    wrapped_key: [1u8; 40],
+                    eph_pub_key: [1u8; 32],
+                },
+            ),
+            EndpointWithWrappedSymmetricKey::new(
+                Endpoint::from_str("@ben").unwrap(),
+                WrappedSymmetricKey {
+                    wrapped_key: [2u8; 40],
+                    eph_pub_key: [2u8; 32],
+                },
+            ),
+        ])
+        .into();
+        create_dxb_block_artifacts(builder, receivers, NAME).await;
     }
 
     {
         const NAME: &str = "single_receiver_request";
-        let mut block = DXBBlock::default();
-        block.set_receivers(vec![Endpoint::from_str("@jonas").unwrap()]);
-        block.routing_header = block
-            .routing_header
-            .with_sender(Endpoint::from_str("@sender").unwrap())
-            .to_owned();
-        block.block_header.block_number = 44;
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_block_type(BlockType::Request);
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_has_only_data(true);
-        create_dxb_block_artifacts(&mut block, NAME);
+        let builder = DXBBlockBuilder::new(sender.clone(), block_id(44))
+            .with_block_type(BlockType::Request)
+            .with_has_only_data(true);
+        let receivers = vec![Endpoint::from_str("@jonas").unwrap()].into();
+        create_dxb_block_artifacts(builder, receivers, NAME).await;
     }
 
     {
         const NAME: &str = "no_receivers";
-        let mut block = DXBBlock::default();
-        block.routing_header = block
-            .routing_header
-            .with_sender(Endpoint::from_str("@sender").unwrap())
-            .to_owned();
-        block.block_header.block_number = 45;
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_block_type(BlockType::Hello);
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_has_only_data(true);
-        create_dxb_block_artifacts(&mut block, NAME);
+        let builder = DXBBlockBuilder::new(sender.clone(), block_id(45))
+            .with_block_type(BlockType::Hello)
+            .with_has_only_data(true);
+        create_dxb_block_artifacts(builder, Receivers::None, NAME).await;
     }
 
     {
         const NAME: &str = "with_payload";
-        let mut block = DXBBlock::default();
-        block.set_receivers(vec![Endpoint::from_str("@jonas").unwrap()]);
-        block.routing_header = block
-            .routing_header
-            .with_sender(Endpoint::from_str("@sender").unwrap())
-            .to_owned();
-        block.block_header.block_number = 46;
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_block_type(BlockType::Response);
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_has_only_data(true);
-        block.body = vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-        create_dxb_block_artifacts(&mut block, NAME);
+        let builder = DXBBlockBuilder::new(sender.clone(), block_id(46))
+            .with_block_type(BlockType::Response)
+            .with_has_only_data(true)
+            .with_body(&[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+        let receivers = vec![Endpoint::from_str("@jonas").unwrap()].into();
+        create_dxb_block_artifacts(builder, receivers, NAME).await;
     }
 
     {
         const NAME: &str = "receiver_pointer_id";
-        let mut block = DXBBlock::default();
+        let builder = DXBBlockBuilder::new(sender.clone(), block_id(47))
+            .with_block_type(BlockType::Request)
+            .with_has_only_data(true);
         let endpoint =
             hex::encode(Endpoint::from_str("@jonas").unwrap().to_slice());
-        block.set_receivers(
+        let receivers =
             match PointerAddress::try_from(format!("${}FFFFFFFFFF", endpoint))
                 .unwrap()
             {
-                PointerAddress::Remote(remote) => remote,
+                PointerAddress::Remote(remote) => remote.into(),
                 _ => unreachable!(),
-            },
-        );
-        block.routing_header = block
-            .routing_header
-            .with_sender(Endpoint::from_str("@sender").unwrap())
-            .to_owned();
-        block.block_header.block_number = 47;
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_block_type(BlockType::Request);
-        block
-            .block_header
-            .flags_and_timestamp
-            .set_has_only_data(true);
-        create_dxb_block_artifacts(&mut block, NAME);
+            };
+        create_dxb_block_artifacts(builder, receivers, NAME).await;
     }
 }

@@ -11,7 +11,6 @@ use crate::{
             ComparisonOperator, SharedValueUnaryOperator, UnaryOperator,
             binary::{ArithmeticOperator, RangeOperator},
         },
-        protocol_structures::serializable::Serializable,
         root_properties::RootProperty,
         stack_index::StackIndex,
     },
@@ -46,7 +45,7 @@ use crate::{
     },
 };
 use binrw::{
-    BinRead, BinWrite,
+    BinRead,
     io::{Read, Seek},
 };
 use core::fmt::{Display, Write as FmtWrite};
@@ -1504,21 +1503,12 @@ impl Display for RegularInstruction {
         Ok(())
     }
 }
-impl Serializable for RegularInstruction {
-    fn to_bytes(&self) -> Vec<u8> {
-        let mut writer = binrw::io::Cursor::new(Vec::new());
-        self.write(&mut writer)
-            .expect("instruction should serialize");
-        writer.into_inner()
-    }
-}
 
 #[cfg(test)]
 mod tests {
-    use binrw::{BinResult, BinWrite};
-
     use super::*;
-    use binrw::io::Cursor;
+    use crate::global::protocol_structures::serializable::Serializable;
+    use binrw::{BinResult, BinWrite, io::Cursor};
 
     fn decode(bytes: &[u8]) -> BinResult<RegularInstruction> {
         let mut reader = Cursor::new(bytes);

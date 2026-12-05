@@ -97,6 +97,7 @@ impl AstToSourceCodeConverter {
             FormattingMode::Pretty {
                 indent_type,
                 indent,
+                ..
             } => {
                 let char = match indent_type {
                     IndentType::Spaces => &' ',
@@ -424,52 +425,73 @@ impl AstToSourceCodeConverter {
             );
         }
 
-        // Pretty mode
-        // decide separator in pretty mode
-        let sep = format!("{}{}", separator, self.space());
-
-        // If any element contains newline, force multiline
-        let has_newline = elements.iter().any(|e| e.contains('\n'));
-
-        let joined_inline = elements.join(&sep);
-        let inline_len = brace_style.open().len()
-            + joined_inline.len()
-            + brace_style.close().len();
-
-        if !has_newline && inline_len <= Self::MAX_INLINE && !force_newlines {
-            // single-line
-            return format!(
-                "{}{}{}",
-                brace_style.open(),
-                joined_inline,
-                brace_style.close()
-            );
-        }
-
-        // Multiline: build relative representation
-        let unit = self.indent(); // one indent unit (e.g. "  ")
-
-        let mut out = String::new();
-        out.push_str(brace_style.open());
-        out.push_str(self.newline());
-
-        let elems_len = elements.len();
-        for (i, elem) in elements.into_iter().enumerate() {
-            // indent every line of the element by ONE unit inside this returned string
-            // so inner multi-line elements keep their local structure.
-            let indented = elem.replace("\n", &format!("\n{}", unit));
-            out.push_str(unit.as_str());
-            out.push_str(&indented);
-
-            if i + 1 < elems_len {
-                out.push_str(separator);
+        match self.options.mode {
+            FormattingMode::Compact => {
+                format!(
+                    "{}{}{}",
+                    brace_style.open(),
+                    elements.join(separator),
+                    brace_style.close()
+                )
             }
-            out.push_str(self.newline());
-        }
+            FormattingMode::Pretty {
+                always_use_newlines,
+                ..
+            } => {
+                let sep = format!("{}{}", separator, self.space());
+                let joined_inline = elements.join(&sep);
 
-        // closing brace at column 0 of this returned string (no base indent)
-        out.push_str(brace_style.close());
-        out
+                // Empty collections ({}, [], ()) always stay inline
+                let is_empty = joined_inline.is_empty();
+
+                let fits_inline = brace_style.open().len()
+                    + joined_inline.len()
+                    + brace_style.close().len()
+                    <= Self::MAX_INLINE;
+
+                let has_newline = joined_inline.contains('\n');
+
+                let want_multiline = !is_empty
+                    && (always_use_newlines
+                        || force_newlines
+                        || has_newline
+                        || !fits_inline);
+
+                if !want_multiline {
+                    return format!(
+                        "{}{}{}",
+                        brace_style.open(),
+                        joined_inline,
+                        brace_style.close()
+                    );
+                }
+
+                // Multiline: build relative representation
+                let unit = self.indent(); // one indent unit (e.g. "  ")
+
+                let mut out = String::new();
+                out.push_str(brace_style.open());
+                out.push_str(self.newline());
+
+                let elems_len = elements.len();
+                for (i, elem) in elements.into_iter().enumerate() {
+                    // indent every line of the element by ONE unit inside this returned string
+                    // so inner multi-line elements keep their local structure.
+                    let indented = elem.replace("\n", &format!("\n{}", unit));
+                    out.push_str(unit.as_str());
+                    out.push_str(&indented);
+
+                    if i + 1 < elems_len {
+                        out.push_str(separator);
+                    }
+                    out.push_str(self.newline());
+                }
+
+                // closing brace at column 0 of this returned string (no base indent)
+                out.push_str(brace_style.close());
+                out
+            }
+        }
     }
 
     /// Convert a map (key/value pairs) to source code using join_elements.

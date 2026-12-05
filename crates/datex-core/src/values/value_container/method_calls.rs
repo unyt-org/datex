@@ -56,6 +56,7 @@ impl ApplyArgument {
         }
     }
 
+    #[allow(clippy::await_holding_refcell_ref)]
     pub async fn try_call_method_async(
         self,
         method_name: &str,
