@@ -64,7 +64,7 @@ publish-esp-dry = [
 	"--features", "datex-impls-esp32/esp32s3",
 	"-Zbuild-std=core,alloc",
 ]
-publish-rest-dry = ["publish", "--dry-run", "--workspace", "--exclude", "datex-impls-esp32", "--no-verify"] # FIXME: find a better solution, this skips the build check completely
+publish-rest-dry = ["publish", "--dry-run", "--workspace", "--no-verify"] # FIXME: find a better solution, this skips the build check completely
 
 # Real publish, in this order
 publish-facades = ["publish", "-p", "datex-facades"]
