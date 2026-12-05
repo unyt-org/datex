@@ -1,4 +1,4 @@
-use datex_facades::crypto::{self, Crypto};
+use datex_facades::crypto::Crypto;
 
 use crate::global::protocol_structures::{
     block_header::BlockHeader,

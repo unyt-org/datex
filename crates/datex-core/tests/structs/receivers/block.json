@@ -37,6 +37,8 @@
             "has_iv": false,
             "is_compressed": false,
             "is_signature_in_last_subblock": false,
+            "has_skip_after_block": false,
+            "is_debug_block": false,
             "creation_timestamp": 0
         },
         "skip_after_block": null,

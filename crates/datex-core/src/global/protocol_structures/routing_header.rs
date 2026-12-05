@@ -13,6 +13,7 @@ use core::fmt::Display;
 use futures_util::future::join_all;
 use itertools::Itertools;
 use modular_bitfield::prelude::*;
+use serde::{Deserialize, Serialize};
 
 // 2 bit
 #[derive(
@@ -189,21 +190,47 @@ pub struct ReceiverEndpointsWithKeys {
     pub endpoints_with_keys: Vec<EndpointWithWrappedSymmetricKey>,
 }
 
-#[derive(
-    serde::Serialize,
-    serde::Deserialize,
-    Debug,
-    Clone,
-    BinWrite,
-    BinRead,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, BinWrite, BinRead, PartialEq, Eq)]
 pub struct WrappedSymmetricKey {
-    #[serde(with = "serde_big_array::BigArray")]
     pub wrapped_key: [u8; 40],
     pub eph_pub_key: [u8; 32],
 }
+
+impl Serialize for WrappedSymmetricKey {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_bytes(
+            vec![&self.wrapped_key[..], &self.eph_pub_key[..]]
+                .concat()
+                .as_slice(),
+        )
+    }
+}
+impl<'de> Deserialize<'de> for WrappedSymmetricKey {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let bytes: &[u8] = serde::Deserialize::deserialize(deserializer)?;
+        if bytes.len() != 72 {
+            return Err(serde::de::Error::custom(format!(
+                "Expected 72 bytes for WrappedSymmetricKey, got {}",
+                bytes.len()
+            )));
+        }
+        let mut wrapped_key = [0u8; 40];
+        let mut eph_pub_key = [0u8; 32];
+        wrapped_key.copy_from_slice(&bytes[0..40]);
+        eph_pub_key.copy_from_slice(&bytes[40..72]);
+        Ok(WrappedSymmetricKey {
+            wrapped_key,
+            eph_pub_key,
+        })
+    }
+}
+
 impl Default for WrappedSymmetricKey {
     fn default() -> Self {
         WrappedSymmetricKey {

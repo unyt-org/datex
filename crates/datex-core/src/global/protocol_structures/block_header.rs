@@ -123,6 +123,8 @@ mod flags_and_timestamp_serde {
         has_iv: bool,
         is_compressed: bool,
         is_signature_in_last_subblock: bool,
+        has_skip_after_block: bool,
+        is_debug_block: bool,
         creation_timestamp: u64,
     }
 
@@ -144,6 +146,8 @@ mod flags_and_timestamp_serde {
                 is_signature_in_last_subblock: self
                     .is_signature_in_last_subblock(),
                 creation_timestamp: self.creation_timestamp(),
+                has_skip_after_block: self.has_skip_after_block(),
+                is_debug_block: self.is_debug_block(),
             };
             helper.serialize(serializer)
         }
@@ -165,6 +169,8 @@ mod flags_and_timestamp_serde {
                 .with_has_represented_by(helper.has_represented_by)
                 .with_has_iv(helper.has_iv)
                 .with_is_compressed(helper.is_compressed)
+                .with_has_skip_after_block(helper.has_skip_after_block)
+                .with_is_debug_block(helper.is_debug_block)
                 .with_is_signature_in_last_subblock(
                     helper.is_signature_in_last_subblock,
                 )
@@ -185,6 +191,8 @@ impl Default for FlagsAndTimestamp {
             .with_has_represented_by(false)
             .with_has_iv(false)
             .with_is_compressed(false)
+            .with_has_skip_after_block(false)
+            .with_is_debug_block(false)
             .with_is_signature_in_last_subblock(false)
     }
 }

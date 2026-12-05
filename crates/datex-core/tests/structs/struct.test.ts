@@ -1,4 +1,4 @@
-import dxb from "example-dxb" with {
+import dxb from "dxb-definition" with {
     type: "json",
 };
 
@@ -50,41 +50,61 @@ for await (const dirEntry of Deno.readDir(BASE)) {
             if (IGNORED_PATHS.includes(path) || difference.v === null) continue;
 
             if (path.startsWith("routing_header.receivers_with_keys")) {
-                const [expectedEndpoint, expectedKey] =
-                    resolvePath(jsonData, difference.p) as [string, number[]] ??
-                        [];
-                const { receiver: parsedEndpoint, key: parsedKey } = difference
-                    .v as unknown as { receiver: string; key: string };
-                if (expectedEndpoint !== parsedEndpoint) {
-                    throw new Error(
-                        `Difference at '${path}': Expected '${expectedEndpoint}', found '${parsedEndpoint}'`,
-                    );
-                }
-                const hexKey = expectedKey.map((ba: number) =>
-                    ba.toString(16).padStart(2, "0")
-                )
-                    .join("");
-                if (parsedKey !== hexKey) {
-                    errors.push(
-                        `Difference at '${path}': Expected key '${hexKey}', found '${parsedKey}'`,
-                    );
-                }
-                continue;
-            } else if (path.startsWith("routing_header.receivers_pointer_id")) {
-                const parsedKey = (resolvePath(
-                    jsonData,
-                    difference.p,
-                ) as unknown as { id: number[] }).id;
+                const expectedReceiversWithKeys = resolvePath(jsonData, [
+                    "routing_header",
+                    "receivers_with_keys",
+                ]) as { endpoint: string; key: number[] }[];
 
-                console.log(parsedKey);
-                const hexKey = "$" +
-                    parsedKey.map((ba: number) =>
+                const actualReceiversWithKeys = resolvePath(parsed, [
+                    "routing_header",
+                    "receivers_with_keys",
+                ]) as { endpoint: string; key: string }[];
+
+                console.log(
+                    "expectedReceiversWithKeys",
+                    expectedReceiversWithKeys,
+                );
+                for (const expected of expectedReceiversWithKeys) {
+                    const actual = actualReceiversWithKeys.find(
+                        (r) => r.endpoint === expected.endpoint,
+                    );
+                    if (!actual) {
+                        errors.push(
+                            `Missing receiver with endpoint '${expected.endpoint}'`,
+                        );
+                        continue;
+                    }
+                    const hexKey = expected.key.map((ba: number) =>
                         ba.toString(16).padStart(2, "0")
                     )
                         .join("");
-                if (hexKey !== difference.v) {
+                    if (actual.key !== hexKey) {
+                        errors.push(
+                            `Difference at 'routing_header.receivers_with_keys': Expected key '${hexKey}' for endpoint '${expected.endpoint}', found '${actual.key}'`,
+                        );
+                    }
+                }
+                continue;
+            } else if (path.startsWith("routing_header.receivers_pointer_id")) {
+                const expectedReceiversPointerId = resolvePath(jsonData, [
+                    "routing_header",
+                    "receivers_pointer_id",
+                ]) as number[];
+
+                const actualReceiversPointerId = resolvePath(parsed, [
+                    "routing_header",
+                    "receivers_pointer_id",
+                ]) as string;
+
+                const parsedKey = expectedReceiversPointerId.map((ba: number) =>
+                    ba.toString(16).padStart(2, "0")
+                );
+
+                if (actualReceiversPointerId !== "$" + parsedKey.join("")) {
                     errors.push(
-                        `Difference at '${path}': Expected key '${difference.v}', found '${hexKey}'`,
+                        `Difference at 'routing_header.receivers_pointer_id': Expected key '${
+                            parsedKey.join("")
+                        }', found '${actualReceiversPointerId}'`,
                     );
                 }
                 continue;
