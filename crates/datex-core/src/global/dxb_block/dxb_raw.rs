@@ -135,7 +135,10 @@ impl RawDXBBlock {
         .await
     }
 
-    pub async fn decrypt_and_validate_inner(
+    /// Decrypts and validates the block, returning a [ParsedDXBBlock] if successful.
+    /// This method is used internally and might let signed blocks pass if the peer public signature key is not provided.
+    /// Use [Self::decrypt_and_validate] for proper validation.
+    async fn decrypt_and_validate_inner(
         self,
         receiver_endpoint: &Endpoint,
         peer_pub_sig_key: Option<PeerPublicSignatureKey>,
