@@ -202,7 +202,7 @@ impl Serialize for WrappedSymmetricKey {
         S: serde::Serializer,
     {
         serializer.serialize_bytes(
-            vec![&self.wrapped_key[..], &self.eph_pub_key[..]]
+            [&self.wrapped_key[..], &self.eph_pub_key[..]]
                 .concat()
                 .as_slice(),
         )
