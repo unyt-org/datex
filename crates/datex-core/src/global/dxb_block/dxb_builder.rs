@@ -104,7 +104,7 @@ impl<'a> DXBBlockBuilder<'a> {
     }
 
     /// Sets the signature private key for signing the block. If not set, the block will be unsigned.
-    pub fn with_signature(
+    pub fn enable_signature(
         mut self,
         own_pri_sig_key: OwnPrivateSignatureKey,
     ) -> DXBBlockBuilder<'a> {
@@ -113,7 +113,7 @@ impl<'a> DXBBlockBuilder<'a> {
     }
 
     /// Creates a new symmetric encryption key and sets it for encrypting the block. If not set, the block will be unencrypted.
-    pub fn with_encryption(mut self) -> DXBBlockBuilder<'a> {
+    pub fn enable_encryption(mut self) -> DXBBlockBuilder<'a> {
         self.keys.symmetric_encryption_key = Some(SymmetricEncryptionKey(
             CryptoImpl::random_bytes(32).try_into().unwrap(),
         ));
@@ -464,7 +464,7 @@ mod tests {
     #[should_panic(expected = "Cannot build unencrypted block with signature")]
     fn build_unencrypted_block_with_signature_panics() {
         DXBBlockBuilder::new(Endpoint::default(), BlockId::default())
-            .with_signature(OwnPrivateSignatureKey::default())
+            .enable_signature(OwnPrivateSignatureKey::default())
             .build_unencrypted();
     }
 
@@ -472,7 +472,7 @@ mod tests {
     #[should_panic(expected = "Cannot build unencrypted block with encryption")]
     fn build_unencrypted_block_with_encryption_panics() {
         DXBBlockBuilder::new(Endpoint::default(), BlockId::default())
-            .with_encryption()
+            .enable_encryption()
             .build_unencrypted();
     }
 }

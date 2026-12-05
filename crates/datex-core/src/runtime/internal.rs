@@ -659,7 +659,7 @@ impl RuntimeInternal {
                 .with_is_end_of_context(options.is_end_of_context)
                 .with_is_debug_block(options.mark_as_debug)
                 .with_body(&input.dxb)
-                .with_signature(sig_key) // TODO: enable encryption
+                .enable_signature(sig_key) // TODO: enable encryption
                 .build_for_receivers(remote_execution_target.endpoints())
                 .await;
 
