@@ -117,9 +117,9 @@ pub async fn parse_dxb_block() {
     let parsed = parse_bytes(&bytes).await;
 
     // round trip must keep the header values and the body
-    assert_eq!(parsed.block_header.block_id, block_id(0));
-    assert_eq!(parsed.routing_header.sender, sender);
-    assert_eq!(parsed.body, vec![1, 2, 3]);
+    assert_eq!(parsed.block_header().block_id, block_id(0));
+    assert_eq!(parsed.sender(), &sender);
+    assert_eq!(parsed.body(), vec![1, 2, 3]);
 }
 
 #[cfg(feature = "std")]

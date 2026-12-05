@@ -1303,8 +1303,8 @@ impl ComHub {
         receivers: Receivers,
         options: ResponseOptions,
     ) -> Vec<Result<Response, ResponseError>> {
-        let context_id = block.block_header().block_id.context_id;
-        let section_index = block.block_header().block_id.section_index;
+        let context_id = block.block_id().context_id;
+        let section_index = block.block_id().section_index;
 
         let mut rx = self
             .block_handler
@@ -1949,8 +1949,8 @@ impl ComHub {
             .build_for_receivers(core::slice::from_ref(&endpoint))
             .await;
 
-        let context_id = block.block_header().block_id.context_id;
-        let section_index = block.block_header().block_id.section_index;
+        let context_id = block.block_id().context_id;
+        let section_index = block.block_id().section_index;
 
         let mut incoming_receiver = self
             .block_handler
@@ -2464,7 +2464,7 @@ pub mod tests {
                 let raw_block =
                     RawDXBBlock::try_from_bytes(&outgoing_block).unwrap();
                 let parsed_block = raw_block.to_parsed_block_unchecked().await;
-                assert_eq!(parsed_block.body, b"Hello world!");
+                assert_eq!(parsed_block.body(), b"Hello world!");
             },
         )
         .await;
@@ -2491,7 +2491,7 @@ pub mod tests {
             // get received single block on com hub b
             let next_block = b.incoming_sections_receiver.next().await.unwrap();
             if let IncomingSection::SingleBlock((Some(block), _)) = next_block {
-                assert_eq!(block.body, b"Hello world!");
+                assert_eq!(block.body(), b"Hello world!");
             } else {
                 panic!("Expected single block section");
             }
@@ -2575,8 +2575,8 @@ pub mod tests {
             let parsed_block_c =
                 outgoing_block_c_raw.to_parsed_block_unchecked().await;
 
-            assert_eq!(parsed_block_b.body, b"Hello world!");
-            assert_eq!(parsed_block_c.body, b"Hello world!");
+            assert_eq!(parsed_block_b.body(), b"Hello world!");
+            assert_eq!(parsed_block_c.body(), b"Hello world!");
         })
         .await
     }
@@ -2623,7 +2623,7 @@ pub mod tests {
                 if let IncomingSection::SingleBlock((Some(block), _)) =
                     incoming_section
                 {
-                    assert_eq!(block.body.clone(), b"Hello world!");
+                    assert_eq!(block.body(), b"Hello world!");
                 } else {
                     panic!("Expected single block section");
                 }
@@ -2710,7 +2710,7 @@ pub mod tests {
                     incoming_blocks.iter().zip(blocks.iter())
                 {
                     assert_eq!(
-                        incoming_block.body.clone(),
+                        incoming_block.body(),
                         block.get_body().unwrap()
                     );
                 }
@@ -2802,7 +2802,7 @@ pub mod tests {
                     incoming_blocks.iter().zip(blocks.iter())
                 {
                     assert_eq!(
-                        incoming_block.body.clone(),
+                        incoming_block.body(),
                         block.get_body().unwrap()
                     );
                 }

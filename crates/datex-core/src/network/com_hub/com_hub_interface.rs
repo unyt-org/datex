@@ -412,7 +412,7 @@ mod tests {
                 peer_b.incoming_sections_receiver.next().await.unwrap();
             match section {
                 IncomingSection::SingleBlock((Some(block), _)) => {
-                    assert_eq!(&block.body, block_a_to_b_body);
+                    assert_eq!(block.body(), block_a_to_b_body);
                 }
                 _ => panic!("Expected block section"),
             }

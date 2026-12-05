@@ -1,6 +1,6 @@
 use crate::{
     global::protocol_structures::{
-        block_header::{BlockHeader, BlockType},
+        block_header::{BlockHeader, BlockId, BlockType},
         encrypted_header::EncryptedHeader,
         routing_header::RoutingHeader,
     },
@@ -14,19 +14,55 @@ use core::fmt::Display;
     PartialEq, serde::Serialize, serde::Deserialize, Debug, Clone, Default,
 )]
 pub struct ParsedDXBBlock {
-    pub routing_header: RoutingHeader,
-    pub block_header: BlockHeader,
-    pub encrypted_header: EncryptedHeader,
-    pub body: Vec<u8>,
+    routing_header: RoutingHeader,
+    block_header: BlockHeader,
+    encrypted_header: EncryptedHeader,
+    body: Vec<u8>,
 }
 
 impl ParsedDXBBlock {
-    pub(crate) fn sender(&self) -> &Endpoint {
+    pub fn new(
+        routing_header: RoutingHeader,
+        block_header: BlockHeader,
+        encrypted_header: EncryptedHeader,
+        body: Vec<u8>,
+    ) -> Self {
+        ParsedDXBBlock {
+            routing_header,
+            block_header,
+            encrypted_header,
+            body,
+        }
+    }
+    pub fn block_id(&self) -> &BlockId {
+        &self.block_header.block_id
+    }
+    pub fn routing_header(&self) -> &RoutingHeader {
+        &self.routing_header
+    }
+    pub fn block_header(&self) -> &BlockHeader {
+        &self.block_header
+    }
+    pub fn encrypted_header(&self) -> &EncryptedHeader {
+        &self.encrypted_header
+    }
+    pub fn body(&self) -> &[u8] {
+        &self.body
+    }
+    pub fn with_body(mut self, body: Vec<u8>) -> Self {
+        self.body = body;
+        self
+    }
+
+    pub fn sender(&self) -> &Endpoint {
         &self.routing_header.sender
     }
 
-    pub(crate) fn block_type(&self) -> BlockType {
+    pub fn block_type(&self) -> BlockType {
         self.block_header.flags_and_timestamp.block_type()
+    }
+    pub fn into_body(self) -> Vec<u8> {
+        self.body
     }
 }
 

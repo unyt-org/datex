@@ -231,12 +231,12 @@ impl RawDXBBlock {
             .read_to_end(&mut body)
             .map_err(|e| e.to_string())?;
 
-        let block = ParsedDXBBlock {
-            routing_header: self.routing_header,
-            block_header: self.block_header,
+        let block = ParsedDXBBlock::new(
+            self.routing_header,
+            self.block_header,
             encrypted_header,
             body,
-        };
+        );
 
         Ok(block)
     }

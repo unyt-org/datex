@@ -204,11 +204,11 @@ impl BlockHandler {
     /// or calling the observer for the block if it is a response block
     pub fn handle_incoming_block(&self, block: ParsedDXBBlock) {
         info!("Handling incoming block...");
-        let context_id = block.block_header.block_id.context_id;
-        let section_index = block.block_header.block_id.section_index;
-        let block_number = block.block_header.block_id.block_number;
+        let context_id = block.block_id().context_id;
+        let section_index = block.block_id().section_index;
+        let block_number = block.block_id().block_number;
         let is_response = block
-            .block_header
+            .block_header()
             .flags_and_timestamp
             .block_type()
             .is_response();
@@ -216,7 +216,7 @@ impl BlockHandler {
         info!(
             "Received block (context={context_id}, section={section_index}, block_nr={block_number})"
         );
-        print_disassembled(&block.body);
+        print_disassembled(block.body());
 
         // handle observers if response block
         if is_response {
@@ -240,9 +240,9 @@ impl BlockHandler {
     /// Handles incoming response blocks by calling the observer if an observer is registered
     /// Returns true when the observer has consumed all blocks and should be removed
     fn handle_incoming_response_block(&self, block: ParsedDXBBlock) {
-        let context_id = block.block_header.block_id.context_id;
+        let context_id = block.block_id().context_id;
         let endpoint_context_id = IncomingEndpointContextId {
-            sender: block.routing_header.sender.clone(),
+            sender: block.sender().clone(),
             context_id,
         };
         let new_sections =
@@ -273,16 +273,17 @@ impl BlockHandler {
         &self,
         block: ParsedDXBBlock,
     ) -> Vec<IncomingSection> {
-        let section_index = block.block_header.block_id.section_index;
-        let block_number = block.block_header.block_id.block_number;
-        let skip_after_block = block.block_header.skip_after_block;
+        let block_header = block.block_header();
+        let section_index = block_header.block_id.section_index;
+        let block_number = block_header.block_id.block_number;
+        let skip_after_block = block_header.skip_after_block;
         let is_end_of_section =
-            block.block_header.flags_and_timestamp.is_end_of_section();
+            block_header.flags_and_timestamp.is_end_of_section();
         let is_end_of_context =
-            block.block_header.flags_and_timestamp.is_end_of_context();
+            block_header.flags_and_timestamp.is_end_of_context();
         let endpoint_context_id = IncomingEndpointContextId {
-            sender: block.routing_header.sender.clone(),
-            context_id: block.block_header.block_id.context_id,
+            sender: block.sender().clone(),
+            context_id: block_header.block_id.context_id,
         };
         let section_context_id = IncomingEndpointContextSectionId::new(
             endpoint_context_id.clone(),
@@ -418,20 +419,19 @@ impl BlockHandler {
                 {
                     // check if block is end of section
                     is_end_of_section = next_cached_block
-                        .block_header
+                        .block_header()
                         .flags_and_timestamp
                         .is_end_of_section();
                     // check if block is end of scope
                     is_end_of_context = next_cached_block
-                        .block_header
+                        .block_header()
                         .flags_and_timestamp
                         .is_end_of_context();
                     // set next block
                     next_block = next_cached_block;
 
                     // update section index from next block
-                    section_index =
-                        next_block.block_header.block_id.section_index;
+                    section_index = next_block.block_id().section_index;
                 }
                 // no more blocks in cache, break
                 else {
@@ -626,10 +626,7 @@ mod tests {
         let incoming_block = incoming_sections_receiver.next().await.unwrap();
         match &incoming_block {
             IncomingSection::SingleBlock((Some(received_block), ..)) => {
-                assert_eq!(
-                    received_block.block_header.block_id.context_id,
-                    context_id
-                );
+                assert_eq!(received_block.block_id().context_id, context_id);
             }
             _ => panic!("Expected a SingleBlock section"),
         }
@@ -747,10 +744,10 @@ mod tests {
                 // check order:
                 // first block must have block number 0
                 let block = blocks.first().unwrap();
-                assert_eq!(block.block_header.block_id.block_number, 0);
+                assert_eq!(block.block_id().block_number, 0);
                 // second block must have block number 1
                 let block = blocks.get(1).unwrap();
-                assert_eq!(block.block_header.block_id.block_number, 1);
+                assert_eq!(block.block_id().block_number, 1);
             }
             _ => panic!("Expected a BlockStream section"),
         }
@@ -902,11 +899,8 @@ mod tests {
         match response {
             IncomingSection::SingleBlock((Some(block), _)) => {
                 info!("section: {block:?}");
-                assert_eq!(block.block_header.block_id.context_id, context_id);
-                assert_eq!(
-                    block.block_header.block_id.section_index,
-                    section_index
-                );
+                assert_eq!(block.block_id().context_id, context_id);
+                assert_eq!(block.block_id().section_index, section_index);
             }
             _ => panic!("Expected a SingleBlock section"),
         }

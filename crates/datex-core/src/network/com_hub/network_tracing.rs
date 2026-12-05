@@ -352,7 +352,8 @@ impl ComHub {
                         .as_ref()
                         .expect("Expected a block in incoming section");
 
-                    let hops = self.get_trace_data_from_block_body(&block.body);
+                    let hops =
+                        self.get_trace_data_from_block_body(block.body());
                     if let Some(hops) = hops {
                         let result = NetworkTraceResult {
                             sender: self.endpoint().clone(),
@@ -403,22 +404,22 @@ impl ComHub {
         block: &ParsedDXBBlock,
         original_socket: ComInterfaceSocketUUID,
     ) -> Option<()> {
-        let sender = block.routing_header.sender.clone();
+        let sender = block.sender().clone();
         log_info!("Received trace block from {sender}");
         let socket_data =
             self.socket_manager.get_socket_by_uuid(&original_socket)?;
 
         // get hops vector
-        let mut hops = self.get_trace_data_from_block_body(&block.body)?;
+        let mut hops = self.get_trace_data_from_block_body(block.body())?;
 
         // fork_nr stays the same
-        let fork_nr = self.get_current_fork_from_trace_block(&block.body);
-        let bounce_back = block.routing_header.flags.is_bounce_back();
+        let fork_nr = self.get_current_fork_from_trace_block(block.body());
+        let bounce_back = block.routing_header().flags.is_bounce_back();
 
         // add incoming socket hop
         hops.push(NetworkTraceHop {
             endpoint: self.endpoint().clone(),
-            distance: block.routing_header.distance,
+            distance: block.routing_header().distance,
             socket: NetworkTraceHopSocket::new(
                 &socket_data.interface_properties,
                 original_socket.clone(),
@@ -432,7 +433,7 @@ impl ComHub {
         let trace_back_block = self.create_trace_block(
             hops,
             BlockType::TraceBack,
-            block.block_header.block_id.context_id,
+            block.block_id().context_id,
             None,
         );
 
@@ -457,17 +458,17 @@ impl ComHub {
             self.socket_manager.get_socket_by_uuid(&original_socket)?;
 
         let mut block = block.clone();
-        let sender = block.routing_header.sender.clone();
+        let sender = block.sender().clone();
         log_info!("Received trace back block from {sender}");
 
-        let distance = block.routing_header.distance;
+        let distance = block.routing_header().distance;
 
         // fork_nr stays the same
-        let fork_nr = self.get_current_fork_from_trace_block(&block.body);
-        let bounce_back = block.routing_header.flags.is_bounce_back();
+        let fork_nr = self.get_current_fork_from_trace_block(block.body());
+        let bounce_back = block.routing_header().flags.is_bounce_back();
 
-        block.body = self.add_hop_to_block_trace_data(
-            &block.body,
+        let body = self.add_hop_to_block_trace_data(
+            block.body(),
             NetworkTraceHop {
                 endpoint: self.endpoint().clone(),
                 distance,
@@ -480,6 +481,7 @@ impl ComHub {
                 bounce_back,
             },
         );
+        block = block.with_body(body);
 
         // send network trace result to the receiver
         self.block_handler.handle_incoming_block(block);

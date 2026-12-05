@@ -2,7 +2,7 @@ use crate::{
     global::{
         dxb_block::dxb_builder::SIGNATURE_SIZE,
         protocol_structures::{
-            block_header::BlockHeader,
+            block_header::{BlockHeader, BlockId},
             encrypted_header::EncryptedHeader,
             routing_header::{
                 EncryptionType, Receivers, RoutingHeader, RoutingHeaderFlags,
@@ -88,6 +88,9 @@ impl UnaddressedDXBBlock {
         }
     }
 
+    pub fn block_id(&self) -> &BlockId {
+        &self.block_header.block_id
+    }
     pub fn block_header(&self) -> &BlockHeader {
         &self.block_header
     }

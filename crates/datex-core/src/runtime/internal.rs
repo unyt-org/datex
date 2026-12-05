@@ -852,7 +852,7 @@ impl RuntimeInternal {
                 if let Err(err) = res {
                     // insert the context back into the map for future use if not end of context
                     if !block
-                        .block_header
+                        .block_header()
                         .flags_and_timestamp
                         .is_end_of_context()
                     {
@@ -864,9 +864,12 @@ impl RuntimeInternal {
                     return (
                         Err(err),
                         block.sender().clone(),
-                        block.block_header.block_id.context_id,
-                        block.block_header.block_id.section_index,
-                        block.block_header.flags_and_timestamp.is_debug_block(),
+                        block.block_id().context_id,
+                        block.block_id().section_index,
+                        block
+                            .block_header()
+                            .flags_and_timestamp
+                            .is_debug_block(),
                     );
                 }
                 result = res.unwrap();
@@ -881,14 +884,16 @@ impl RuntimeInternal {
         }
         let last_block = last_block.unwrap();
         let sender_endpoint = last_block.sender().clone();
-        let context_id = last_block.block_header.block_id.context_id;
-        let section_index = last_block.block_header.block_id.section_index;
+        let context_id = last_block.block_id().context_id;
+        let section_index = last_block.block_id().section_index;
         let is_end_of_context = last_block
-            .block_header
+            .block_header()
             .flags_and_timestamp
             .is_end_of_context();
-        let is_debug =
-            last_block.block_header.flags_and_timestamp.is_debug_block();
+        let is_debug = last_block
+            .block_header()
+            .flags_and_timestamp
+            .is_debug_block();
 
         // insert the context back into the map for future use if not end of context
         if !is_end_of_context {
@@ -922,13 +927,14 @@ impl RuntimeInternal {
                 "Execution context must be local for executing a DXB block"
             );
         }
-        let dxb = block.body;
+
+        let _end_execution =
+            block.block_header().flags_and_timestamp.is_end_of_section();
+
+        let dxb = block.into_body();
         info!("executing on {}:\n", self.endpoint());
 
         print_disassembled_with_options(&dxb, DisassemblerOptions::default());
-
-        let _end_execution =
-            block.block_header.flags_and_timestamp.is_end_of_section();
 
         RuntimeInternal::execute_dxb(
             self,
