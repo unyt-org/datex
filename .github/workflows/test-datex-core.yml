@@ -127,7 +127,7 @@ jobs:
     runs-on: ubuntu-latest
     name: Cargo Publish Dry Run
     if: startsWith(github.head_ref, 'release/')
-    needs: struct-tests
+    needs: lint
 
     steps:
       - uses: actions/checkout@v5
