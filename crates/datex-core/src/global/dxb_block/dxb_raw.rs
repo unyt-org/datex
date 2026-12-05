@@ -182,7 +182,7 @@ impl RawDXBBlock {
             }
             (None, Some(_)) => match self.routing_header.flags.signature_type()
             {
-                SignatureType::Signed | SignatureType::CryptedSigned => {
+                SignatureType::Signed => {
                     return Err(DXBBlockParseError::IllegalState);
                 }
                 SignatureType::None => true,
@@ -255,7 +255,7 @@ impl RawDXBBlock {
 
         let is_signed = matches!(
             routing_header.flags.signature_type(),
-            SignatureType::Signed | SignatureType::CryptedSigned
+            SignatureType::Signed
         );
 
         // skip signature bytes if present

@@ -1,4 +1,4 @@
-use datex_facades::crypto::Crypto;
+use datex_facades::crypto::{self, Crypto};
 
 use crate::global::protocol_structures::{
     block_header::BlockHeader,
@@ -59,7 +59,8 @@ pub struct DXBBlockBuilder<'a> {
     is_end_of_context: bool,
     is_end_of_section: bool,
     is_debug_block: bool,
-    with_has_only_data: bool,
+    has_only_data: bool,
+    has_side_effects: bool,
     body: &'a [u8],
 }
 
@@ -87,9 +88,19 @@ impl<'a> DXBBlockBuilder<'a> {
             is_end_of_context: false,
             is_end_of_section: false,
             is_debug_block: false,
-            with_has_only_data: false,
+            has_only_data: false,
+            has_side_effects: false,
             body: &[],
         }
+    }
+
+    /// Sets the has_side_effects flag for the block. This indicates that the block has side effects and should not be replayed.
+    pub fn with_has_side_effects(
+        mut self,
+        has_side_effects: bool,
+    ) -> DXBBlockBuilder<'a> {
+        self.has_side_effects = has_side_effects;
+        self
     }
 
     /// Sets the signature private key for signing the block. If not set, the block will be unsigned.
@@ -177,7 +188,7 @@ impl<'a> DXBBlockBuilder<'a> {
         mut self,
         has_only_data: bool,
     ) -> DXBBlockBuilder<'a> {
-        self.with_has_only_data = has_only_data;
+        self.has_only_data = has_only_data;
         self
     }
 
@@ -192,7 +203,9 @@ impl<'a> DXBBlockBuilder<'a> {
 
     /// Builds the (potentially) encrypted part of the DXB block, which includes the encrypted header and the body.
     /// The returned bytes are not encrypted yet.
-    fn build_maybe_encrypted_part(&self) -> (Vec<u8>, BlockHeader, [u8; 16]) {
+    fn build_maybe_encrypted_part(
+        &self,
+    ) -> (Vec<u8>, BlockHeader, Option<[u8; 16]>) {
         let mut encrypted_flags = EncryptedFlags::default();
         if let Some(user_agent) = &self.user_agent {
             encrypted_flags.set_user_agent(user_agent.clone());
@@ -207,7 +220,11 @@ impl<'a> DXBBlockBuilder<'a> {
         encrypted_part.extend(self.body);
 
         let now = now_ms();
-        let iv = [0u8; 16];
+        let iv = if self.keys.symmetric_encryption_key.is_some() {
+            Some(CryptoImpl::random_bytes(16).try_into().unwrap())
+        } else {
+            None
+        };
 
         let block_header = BlockHeader {
             block_id: self.block_id.clone(),
@@ -217,12 +234,13 @@ impl<'a> DXBBlockBuilder<'a> {
                 .with_is_end_of_context(self.is_end_of_context)
                 .with_is_end_of_section(self.is_end_of_section)
                 .with_is_debug_block(self.is_debug_block)
-                .with_has_iv(true)
-                .with_has_only_data(self.with_has_only_data),
+                .with_has_iv(iv.is_some())
+                .with_has_side_effects(self.has_side_effects)
+                .with_has_only_data(self.has_only_data),
             skip_after_block: None,
             lifetime: None,
             represented_by: None,
-            iv: Some(iv),
+            iv,
         };
 
         (encrypted_part, block_header, iv)
@@ -276,16 +294,19 @@ impl<'a> DXBBlockBuilder<'a> {
             self.build_maybe_encrypted_part();
 
         // encrypt the encrypted part if a symmetric encryption key is provided
-        let maybe_encrypted_part = if let Some(enc_key) =
-            &self.keys.symmetric_encryption_key
-        {
-            // Encrypt body and encrypted header with data key
-            CryptoImpl::aes_ctr_encrypt(&enc_key.0, &iv, &maybe_encrypted_part)
+        let maybe_encrypted_part =
+            if let Some(enc_key) = &self.keys.symmetric_encryption_key {
+                // Encrypt body and encrypted header with data key
+                CryptoImpl::aes_ctr_encrypt(
+                    &enc_key.0,
+                    &iv.expect("IV should be present"),
+                    &maybe_encrypted_part,
+                )
                 .await
                 .unwrap()
-        } else {
-            maybe_encrypted_part
-        };
+            } else {
+                maybe_encrypted_part
+            };
 
         // build signed part
         let (signed_part, routing_header) =

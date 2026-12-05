@@ -169,8 +169,7 @@ pub async fn dxb_blocks() {
 
     {
         const NAME: &str = "simple";
-        let builder = DXBBlockBuilder::new(Endpoint::default(), block_id(0))
-            .with_encryption();
+        let builder = DXBBlockBuilder::new(Endpoint::default(), block_id(0));
         create_dxb_block_artifacts(builder, Receivers::None, NAME).await;
     }
 

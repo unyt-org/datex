@@ -34,7 +34,7 @@ impl Crypto for CryptoStub {
         _ikm: &'a [u8],
         _salt: &'a [u8],
     ) -> AsyncCryptoResult<'a, [u8; 32], Self::HkdfError> {
-        unimplemented!()
+        Box::pin(async { Ok([0u8; 32]) })
     }
 
     /// Stub implementation of Ed25519 key generation always generates a fixed key pair of zeros.
@@ -63,42 +63,42 @@ impl Crypto for CryptoStub {
     fn aes_ctr_encrypt<'a>(
         _key: &'a [u8; 32],
         _iv: &'a [u8; 16],
-        _plaintext: &'a [u8],
+        plaintext: &'a [u8],
     ) -> AsyncCryptoResult<'a, Vec<u8>, Self::AesCtrError> {
-        unimplemented!()
+        Box::pin(async { Ok(plaintext.to_vec()) })
     }
 
     fn aes_ctr_decrypt<'a>(
         _key: &'a [u8; 32],
         _iv: &'a [u8; 16],
-        _cipher: &'a [u8],
+        cipher: &'a [u8],
     ) -> AsyncCryptoResult<'a, Vec<u8>, Self::AesCtrError> {
-        unimplemented!()
+        Box::pin(async { Ok(cipher.to_vec()) })
     }
 
     fn key_wrap_rfc3394<'a>(
         _kek: &'a [u8; 32],
         _key_to_wrap: &'a [u8; 32],
     ) -> AsyncCryptoResult<'a, [u8; 40], Self::KeyWrapError> {
-        unimplemented!()
+        Box::pin(async { Ok([0u8; 40]) })
     }
 
     fn key_unwrap_rfc3394<'a>(
         _kek: &'a [u8; 32],
         _wrapped: &'a [u8; 40],
     ) -> AsyncCryptoResult<'a, [u8; 32], Self::KeyUnwrapError> {
-        unimplemented!()
+        Box::pin(async { Ok([0u8; 32]) })
     }
 
     fn gen_x25519<'a>()
     -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::X25519GenError> {
-        unimplemented!()
+        Box::pin(async { Ok(([0u8; 32], [0u8; 32])) })
     }
 
     fn derive_x25519<'a>(
         _pri_key: &'a [u8; 32],
         _peer_pub: &'a [u8; 32],
     ) -> AsyncCryptoResult<'a, [u8; 32], Self::X25519DeriveError> {
-        unimplemented!()
+        Box::pin(async { Ok([0u8; 32]) })
     }
 }

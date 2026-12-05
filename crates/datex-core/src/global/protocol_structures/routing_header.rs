@@ -18,11 +18,10 @@ use modular_bitfield::prelude::*;
 #[derive(
     serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone, Specifier,
 )]
-#[bits = 2]
+#[bits = 1]
 pub enum SignatureType {
-    None = 0b00,
-    Signed = 0b10,
-    CryptedSigned = 0b11, // TODO: is this still needed?
+    None = 0b0,
+    Signed = 0b1,
 }
 
 #[allow(clippy::derivable_impls)]
@@ -48,18 +47,20 @@ pub enum EncryptionType {
     Encrypted = 0b1,
 }
 
-// 2 bit + 1 bit + 2 bit + 1 bit + 1 bit + 1 bit = 1 byte
+// 1 bit + 1 bit + 2 bit + 1 bit + 1 bit + 1 bit = 1 byte
 #[bitfield]
 #[derive(BinWrite, BinRead, Clone, Copy, Debug, PartialEq, Eq)]
 #[bw(map = |&x| Self::into_bytes(x))]
 #[br(map = Self::from_bytes)]
 pub struct RoutingHeaderFlags {
-    pub signature_type: SignatureType,   // 2 bit
+    pub signature_type: SignatureType,   // 1 bit
     pub encryption_type: EncryptionType, // 1 bit
     pub receiver_type: ReceiverType,     // 2 bit
     pub is_bounce_back: bool,            // 1 bit
     pub has_checksum: bool,              // 1 bit
 
+    #[allow(unused)]
+    unused_1: bool,
     #[allow(unused)]
     unused_2: bool,
 }
