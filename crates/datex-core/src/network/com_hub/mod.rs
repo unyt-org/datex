@@ -2909,8 +2909,7 @@ pub mod tests {
     }
 
     #[tokio::test]
-    pub async fn key_request_to_unresponsive_endpoint_fails()
-    {
+    pub async fn key_request_to_unresponsive_endpoint_fails() {
         run_with_coupled_com_hubs(async |a, _b| {
             let unknown_endpoint = Endpoint::new("@unknown_endpoint");
             let result = crate::task::timeout(
