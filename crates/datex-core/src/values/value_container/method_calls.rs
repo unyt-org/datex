@@ -56,6 +56,7 @@ impl ApplyArgument {
         }
     }
 
+    #[allow(clippy::await_holding_refcell_ref)]
     pub async fn try_call_method_async(
         self,
         method_name: &str,
@@ -74,9 +75,7 @@ impl ApplyArgument {
 
         match method {
             // FIXME borrow across await point
-            Ok(method) =>
-            {
-                #[allow(clippy::await_holding_refcell_ref)]
+            Ok(method) => {
                 self.try_call_method_async_direct(method.deref(), args, runtime)
                     .await
             }
