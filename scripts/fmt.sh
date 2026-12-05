@@ -23,6 +23,13 @@ cargo clippy \
   --fix \
   --allow-dirty
 
+cargo clippy \
+  -p datex-impls-esp32 \
+  --target riscv32imc-unknown-none-elf \
+  --no-default-features --features esp32c3 \
+  --fix \
+  --allow-dirty
+
 # cargo fmt
 cargo fmt --all
 

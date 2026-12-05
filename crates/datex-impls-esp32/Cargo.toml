@@ -20,9 +20,17 @@ alloc_instead_of_core = "deny"
 std_instead_of_alloc = "deny"
 result_unit_err = "allow"
 
+[package.metadata.docs.rs]
+no-default-features = true
+default-target = "riscv32imac-unknown-none-elf"
+targets        = ["riscv32imac-unknown-none-elf"]
+features = [
+    "esp32c3",
+]
+
 [dependencies]
 datex-facades = { path = "../datex-facades", version = "0.0.1" }
-spin = "0.12.1"
+spin = { version = "0.12.1", features = ["portable-atomic"] }
 static_cell = "2.1.1"
 aes = { version = "0.8.4", default-features = false }
 aes-kw = { version = "0.2.1", default-features = false }
@@ -39,14 +47,12 @@ embassy-sync = "0.8"
 esp-hal = { version = "1.1.0", features = [
     "log-04",
     "unstable",
-], default-features = false, optional = true }
-esp-storage = { version = "0.9", optional = true }
-esp-nvs = { version = "0.6", optional = true }
+], default-features = false }
+esp-storage = { version = "0.9" }
+esp-nvs = { version = "0.6" }
 
 
 [features]
-default = []
-
 esp32 = ["esp-hal/esp32", "esp-storage/esp32", "esp-nvs/esp32"]
 esp32c2 = ["esp-hal/esp32c2", "esp-storage/esp32c2", "esp-nvs/esp32c2"]
 esp32c3 = ["esp-hal/esp32c3", "esp-storage/esp32c3", "esp-nvs/esp32c3"]

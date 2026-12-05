@@ -2,7 +2,7 @@
 > The full DATEX library written in Rust.
 [![](https://img.shields.io/crates/v/datex-core.svg)](https://crates.io/crates/datex-core) [![Twitter badge][]][Twitter link] [![Discord badge][]][Discord link]
 
-<img align="right" src="../../assets/datex-logo-light.svg" width="150px" alt="The DATEX logo">
+<img align="right" src="https://raw.githubusercontent.com/unyt-org/datex/refs/heads/main/assets/datex-logo-light.svg" width="150px" alt="The DATEX logo">
 
 This repository contains the full DATEX library including networking, compiler
 and decompiler, written in Rust. The DATEX crate is used in

@@ -48,20 +48,7 @@ mod hal {
     }
 }
 
-#[cfg(any(target_arch = "xtensa", target_arch = "riscv32"))]
 pub use hal::rng;
-
-struct InfallibleRng;
-impl InfallibleRng {
-    fn read(&mut self, _: &mut [u8]) {
-        panic!("RNG not supported on this platform");
-    }
-}
-
-#[cfg(not(any(target_arch = "xtensa", target_arch = "riscv32")))]
-fn rng() -> InfallibleRng {
-    InfallibleRng
-}
 
 /// Cache recently used VerifyingKeys
 fn cached_verifying_key(key_bytes: &[u8; 32]) -> Option<VerifyingKey> {

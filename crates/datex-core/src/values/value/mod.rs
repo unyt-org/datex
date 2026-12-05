@@ -59,10 +59,7 @@ use crate::{
         },
     },
 };
-use core::{
-    fmt::{Debug, Formatter},
-    result::Result,
-};
+use core::{fmt::Debug, result::Result};
 
 mod try_clone;
 
@@ -361,7 +358,7 @@ impl Value {
 impl_display_for_datex_value!(
     Value,
     impl core::fmt::Display for Value {
-        fn fmt(&self, f: &mut Formatter) -> core::fmt::Result {
+        fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
             match self {
                 Value::Core(core_value_with_classification) => {
                     core::write!(f, "{}", core_value_with_classification)
