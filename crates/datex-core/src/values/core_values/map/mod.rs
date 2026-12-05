@@ -584,14 +584,14 @@ mod tests {
     #[test]
     fn map() {
         let mut map = Map::default();
-        map.set_unchecked("key1", 42);
+        map.set_unchecked("key1", true);
         map.set_unchecked("key2", "value2".to_string());
         assert_eq!(map.size(), 2);
         assert_eq!(
             map.try_get(&ValueContainer::from("key1"))
                 .unwrap()
                 .to_string(),
-            "42"
+            "true"
         );
         assert_eq!(
             map.try_get(&ValueContainer::from("key2"))
@@ -604,7 +604,7 @@ mod tests {
     #[test]
     fn duplicate_keys() {
         let mut map = Map::default();
-        map.set_unchecked("key1", 42);
+        map.set_unchecked("key1", true);
         map.set_unchecked("key1", "new_value".to_string());
         assert_eq!(map.size(), 1);
         assert_eq!(

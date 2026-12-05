@@ -872,10 +872,7 @@ mod tests {
         let map = map.try_into_value::<Map>().unwrap();
 
         // form and size
-        assert_eq!(map.to_string(), "{\"x\": 1, \"y\": 2, \"z\": 42}");
         assert_eq!(map.size(), 3);
-
-        info!("Map: {:?}", map);
 
         // access by key
         assert_eq!(

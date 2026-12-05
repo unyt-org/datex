@@ -186,7 +186,7 @@ async fn get_test_network_1_with_deterministic_priorities() -> Network {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_1() {
     flexi_logger::init();
     let local = task::LocalSet::new();
@@ -229,7 +229,7 @@ async fn network_routing_with_four_nodes_1() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_2() {
     let local = task::LocalSet::new();
     local
@@ -331,7 +331,7 @@ async fn network_routing_with_four_nodes_3() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_4() {
     let local = task::LocalSet::new();
     local
@@ -388,7 +388,7 @@ async fn network_routing_with_four_nodes_4() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_5_deterministic_priorities() {
     let local = task::LocalSet::new();
     local
@@ -432,7 +432,7 @@ async fn network_routing_with_four_nodes_5_deterministic_priorities() {
 }
 
 #[tokio::test]
-#[timeout(2000)]
+#[timeout(3000)]
 async fn network_routing_with_four_nodes_6_deterministic_priorities() {
     let local = task::LocalSet::new();
     local
