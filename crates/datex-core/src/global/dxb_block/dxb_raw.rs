@@ -431,7 +431,7 @@ mod tests {
 
     #[test]
     pub fn raw_dxb_from_to_bytes_roundtrip() {
-        let block = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+        let dxb = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
             .with_body(b"Hello, world!")
             .build_unencrypted()
             .build_addressed_block(
@@ -440,11 +440,8 @@ mod tests {
                 false,
             );
 
-        let original_dxb = RawDXBBlock::try_from_slice(&block).unwrap();
-        let bytes = original_dxb.to_bytes();
-        let bytes_copy =
-            RawDXBBlock::try_from_slice(&bytes).unwrap().to_bytes();
-
-        assert_eq!(bytes, bytes_copy)
+        let raw_block = RawDXBBlock::try_from_slice(&dxb).unwrap();
+        let bytes = raw_block.to_bytes();
+        assert_eq!(dxb, bytes)
     }
 }
