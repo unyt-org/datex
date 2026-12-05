@@ -26,6 +26,12 @@ mod hal {
         m.lock()
     }
 
+    /// SHA must not be executed concurrently multiple times
+    pub static SHA_LOCK: embassy_sync::mutex::Mutex<
+        embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex,
+        (),
+    > = embassy_sync::mutex::Mutex::new(());
+
     static SHA_BACKEND: StaticCell<ShaBackend<'static>> = StaticCell::new();
     static SHA_INIT: Once<()> = Once::new();
 
@@ -96,6 +102,7 @@ impl Crypto for CryptoEsp32 {
     ) -> AsyncCryptoResult<'a, [u8; 32], Self::Sha256Error> {
         Box::pin(async move {
             hal::ensure_sha();
+            let _guard = hal::SHA_LOCK.lock().await;
 
             let mut ctx = Sha256Context::new();
             let mut out = [0u8; 32];
