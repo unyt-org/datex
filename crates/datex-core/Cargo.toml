@@ -154,7 +154,7 @@ stacker = { version = "0.1.24", optional = true }
 # crypto facade crates (optional)
 datex-facades = { path = "../datex-facades", version = "0.0.1" }
 datex-impls-native = { path = "../datex-impls-native", version = "0.0.1", optional = true }
-datex-impls-esp32 = { path = "../datex-impls-esp32", version = "0.0.1", optional = true, default-features = false }
+datex-impls-esp32 = { path = "../datex-impls-esp32", version = "0.0.2", optional = true, default-features = false }
 datex-impls-web = { path = "../datex-impls-web", version = "0.0.1", optional = true }
 
 # webrtc features (optional)

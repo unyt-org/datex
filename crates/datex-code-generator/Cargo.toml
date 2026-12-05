@@ -15,7 +15,7 @@ crate-type = ["rlib"]
 
 [dependencies]
 indexmap = { version = "2.9.0", default-features = false }
-datex-core = { path = "../datex-core", version = "0.0.15", default-features = false, features = [
+datex-core = { path = "../datex-core", version = "0.0.16", default-features = false, features = [
     "target_native",
     "decompiler",
     "disassembler",
