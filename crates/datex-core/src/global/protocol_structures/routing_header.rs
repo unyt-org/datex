@@ -231,15 +231,6 @@ impl<'de> Deserialize<'de> for WrappedSymmetricKey {
     }
 }
 
-impl Default for WrappedSymmetricKey {
-    fn default() -> Self {
-        WrappedSymmetricKey {
-            wrapped_key: [0u8; 40],
-            eph_pub_key: [0u8; 32],
-        }
-    }
-}
-
 impl ReceiverEndpointsWithKeys {
     pub fn new(
         endpoints_with_keys: Vec<EndpointWithWrappedSymmetricKey>,
@@ -287,8 +278,6 @@ pub struct RoutingHeader {
     #[serde(flatten)]
     receivers_endpoints_with_keys: Option<ReceiverEndpointsWithKeys>,
 }
-
-impl Serializable for RoutingHeader {}
 
 impl RoutingHeader {
     pub fn unsigned() -> Self {
