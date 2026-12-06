@@ -1,7 +1,7 @@
 use crate::disassembler::InstructionTree;
 use crate::dxb_parser::body::InstructionWithSpan;
 use crate::global::protocol_structures::injected_values::InjectedValueDeclaration;
-use crate::instruction::instruction_data::{CallableDataBody, CallableSignatureData, InstructionBlockData, ShortTextData};
+use crate::instruction::instruction_data::{CallableDataBody, CallableSignatureData, InstructionBlockData, ShortTextData, TextData};
 use crate::prelude::*;
 use binrw::io::{Cursor, Seek, Write};
 use binrw::{BinResult, BinWrite, Endian};
@@ -53,7 +53,7 @@ pub struct CallableDataBodyDebugTree {
     pub injected_value_count: u32,
     pub length: u32, // if length is 0, the body has a native implementation
     pub body: InstructionTree<InstructionWithSpan>,
-    pub docs: ShortTextData, // empty string if no docs
+    pub docs: TextData, // empty string if no docs
 }
 
 impl Display for CallableDataBodyDebugTree {
@@ -71,7 +71,7 @@ pub struct CallableDataBodyDebugFlat {
     pub injected_value_count: u32,
     pub length: u32, // if length is 0, the body has a native implementation
     pub body: Vec<InstructionWithSpan>,
-    pub docs: ShortTextData, // empty string if no docs
+    pub docs: TextData, // empty string if no docs
 }
 
 impl Display for CallableDataBodyDebugFlat {

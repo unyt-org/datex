@@ -399,7 +399,7 @@ pub struct CallableDataBody {
     pub length: u32, // if length is 0, the body has a native implementation
     #[br(count = length)]
     pub body: Vec<u8>,
-    pub docs: ShortTextData, // empty string if no docs
+    pub docs: TextData, // empty string if no docs
 }
 
 impl Display for CallableDataBody {
@@ -420,7 +420,7 @@ pub struct TextDataRaw {
     pub text: Vec<u8>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct TextData(pub String);
 
 impl From<String> for TextData {
