@@ -1,8 +1,6 @@
-use core::{
-    future::Future,
-    pin::Pin,
-    task::{Context, Poll},
-};
+use core::future::Future;
+use core::pin::Pin;
+use core::task::{Context, Poll};
 
 pub struct Ready<T>(Option<T>);
 pub fn ready<T>(t: T) -> Ready<T> {
@@ -58,10 +56,7 @@ impl<T, F: Future<Output = T>> MaybeAsync<T, F> {
     {
         match self {
             MaybeAsync::Sync(v) => MaybeAsync::Sync(func(v)),
-            MaybeAsync::Async(fut) => MaybeAsync::Async(MapFuture {
-                fut,
-                func: Some(func),
-            }),
+            MaybeAsync::Async(fut) => MaybeAsync::Async(MapFuture { fut, func: Some(func) }),
         }
     }
 }
@@ -119,9 +114,7 @@ impl<SyncOkValue, E, F> MaybeAsyncResult<SyncOkValue, E, F>
 where
     F: Future<Output = Result<SyncOkValue, E>>,
 {
-    pub fn into_error_future(
-        self,
-    ) -> Either<Ready<Option<E>>, ErrOptionFuture<F>> {
+    pub fn into_error_future(self) -> Either<Ready<Option<E>>, ErrOptionFuture<F>> {
         match self {
             MaybeAsyncResult::Sync(r) => Either::Left(ready(r.err())),
             MaybeAsyncResult::Async(fut) => Either::Right(ErrOptionFuture(fut)),
@@ -167,12 +160,8 @@ where
                             Poll::Ready(v) => v,
                         };
                         match inner {
-                            MaybeAsync::Sync(v) => {
-                                this.state = FlattenState::Done(Some(v))
-                            }
-                            MaybeAsync::Async(f) => {
-                                this.state = FlattenState::Inner(f)
-                            }
+                            MaybeAsync::Sync(v) => this.state = FlattenState::Done(Some(v)),
+                            MaybeAsync::Async(f) => this.state = FlattenState::Inner(f),
                         }
                     }
                     FlattenState::Inner(inner) => {
@@ -200,11 +189,9 @@ where
         match self {
             MaybeAsync::Sync(inner) => match inner {
                 MaybeAsync::Sync(v) => MaybeAsync::Sync(v),
-                MaybeAsync::Async(inner_fut) => {
-                    MaybeAsync::Async(FlattenFuture {
-                        state: FlattenState::Inner(inner_fut),
-                    })
-                }
+                MaybeAsync::Async(inner_fut) => MaybeAsync::Async(FlattenFuture {
+                    state: FlattenState::Inner(inner_fut),
+                }),
             },
             MaybeAsync::Async(outer_fut) => MaybeAsync::Async(FlattenFuture {
                 state: FlattenState::Outer(outer_fut),

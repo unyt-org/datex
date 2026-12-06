@@ -1,18 +1,10 @@
-use crate::{
-    prelude::*,
-    traits::iter_parts::IterParts,
-    values::{
-        core_values::list::List,
-        value_container::borrowed_value_container::{
-            BorrowedValueContainer, BorrowedValueContainerMut,
-        },
-    },
-};
+use crate::prelude::*;
+use crate::traits::iter_parts::IterParts;
+use crate::values::core_values::list::List;
+use crate::values::value_container::borrowed_value_container::{BorrowedValueContainer, BorrowedValueContainerMut};
 
 impl IterParts for List {
-    fn iter_list_parts<'a>(
-        &'a self,
-    ) -> Option<Box<dyn Iterator<Item = BorrowedValueContainer<'a>> + 'a>> {
+    fn iter_list_parts<'a>(&'a self) -> Option<Box<dyn Iterator<Item = BorrowedValueContainer<'a>> + 'a>> {
         Some(Box::new(gen {
             for value in self.iter() {
                 yield value.into();
@@ -20,15 +12,10 @@ impl IterParts for List {
         }))
     }
 
-    fn iter_list_parts_mut<'a>(
-        &'a mut self,
-    ) -> Option<Box<dyn Iterator<Item = BorrowedValueContainerMut<'a>> + 'a>>
-    {
+    fn iter_list_parts_mut<'a>(&'a mut self) -> Option<Box<dyn Iterator<Item = BorrowedValueContainerMut<'a>> + 'a>> {
         Some(Box::new(gen {
             for value in self.iter_mut() {
-                yield value
-                    .try_into()
-                    .expect("Failed to get borrowed value container mut");
+                yield value.try_into().expect("Failed to get borrowed value container mut");
             }
         }))
     }

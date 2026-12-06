@@ -1,7 +1,5 @@
-use crate::{
-    shared_values::SharedContainer,
-    value_updates::update_strategies::time_based::UpdateId,
-};
+use crate::shared_values::SharedContainer;
+use crate::value_updates::update_strategies::time_based::UpdateId;
 
 #[derive(Clone)]
 pub struct Snapshot {

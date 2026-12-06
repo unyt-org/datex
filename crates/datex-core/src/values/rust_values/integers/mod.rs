@@ -1,6 +1,7 @@
 pub mod convert_value_sized;
 
-use crate::traits::{datex_hash::impl_datex_hash, value_access::ValueAccess};
+use crate::traits::datex_hash::impl_datex_hash;
+use crate::traits::value_access::ValueAccess;
 mod convert_value;
 pub mod serde_dif;
 mod to_instructions;
@@ -8,11 +9,9 @@ mod try_clone;
 
 #[cfg(feature = "ast")]
 mod to_datex_expression_data {
-    use crate::{
-        ast::expressions::NormalExpressionData,
-        traits::to_datex_expression_data::ToDatexExpressionData,
-        values::core_values::integer::typed_integer::TypedInteger,
-    };
+    use crate::ast::expressions::NormalExpressionData;
+    use crate::traits::to_datex_expression_data::ToDatexExpressionData;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
 
     impl ToDatexExpressionData for u8 {
         fn to_datex_expression_data(&self) -> NormalExpressionData {
@@ -78,15 +77,11 @@ mod to_datex_expression_data {
         fn to_datex_expression_data(&self) -> NormalExpressionData {
             #[cfg(target_pointer_width = "32")]
             {
-                NormalExpressionData::TypedInteger(TypedInteger::U32(
-                    *self as u32,
-                ))
+                NormalExpressionData::TypedInteger(TypedInteger::U32(*self as u32))
             }
             #[cfg(target_pointer_width = "64")]
             {
-                NormalExpressionData::TypedInteger(TypedInteger::U64(
-                    *self as u64,
-                ))
+                NormalExpressionData::TypedInteger(TypedInteger::U64(*self as u64))
             }
         }
     }
@@ -95,15 +90,11 @@ mod to_datex_expression_data {
         fn to_datex_expression_data(&self) -> NormalExpressionData {
             #[cfg(target_pointer_width = "32")]
             {
-                NormalExpressionData::TypedInteger(TypedInteger::I32(
-                    *self as i32,
-                ))
+                NormalExpressionData::TypedInteger(TypedInteger::I32(*self as i32))
             }
             #[cfg(target_pointer_width = "64")]
             {
-                NormalExpressionData::TypedInteger(TypedInteger::I64(
-                    *self as i64,
-                ))
+                NormalExpressionData::TypedInteger(TypedInteger::I64(*self as i64))
             }
         }
     }

@@ -6,55 +6,59 @@ mod serde_dif;
 mod to_datex_expression_data;
 mod to_instructions;
 
-use crate::{
-    prelude::*,
-    shared_values::{
-        ExternalSharedContainer, OwnedSharedContainer, PointerAddress,
-        ReferenceMutability, RemotePointerAddress, SharedContainerInner,
-        SharedContainerMutability,
-        base_shared_value_container::{
-            BaseSharedValueContainer, observers::ObserverData,
-        },
-        errors::{SharedValueCreationError, UnexpectedImmutableReferenceError},
-        traits::{_ExposeRcInternal, SharedContainerCommon},
-        weak_shared_container::WeakSharedContainer,
-    },
-    traits::{
-        identity::Identity, structural_eq::StructuralEq, value_eq::ValueEq,
-    },
-    types::type_definition::TypeDefinition,
-    utils::impl_display_for_datex_value::impl_display_for_datex_value,
-    values::value_container::ValueContainer,
+use crate::prelude::*;
+use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
+use crate::shared_values::base_shared_value_container::observers::ObserverData;
+use crate::shared_values::errors::{SharedValueCreationError, UnexpectedImmutableReferenceError};
+use crate::shared_values::traits::{_ExposeRcInternal, SharedContainerCommon};
+use crate::shared_values::weak_shared_container::WeakSharedContainer;
+use crate::shared_values::{
+    ExternalSharedContainer, OwnedSharedContainer, PointerAddress, ReferenceMutability, RemotePointerAddress,
+    SharedContainerInner, SharedContainerMutability,
 };
+use crate::traits::identity::Identity;
+use crate::traits::structural_eq::StructuralEq;
+use crate::traits::value_eq::ValueEq;
+use crate::types::type_definition::TypeDefinition;
+use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
+use crate::values::value_container::ValueContainer;
 use alloc::rc::Rc;
-use core::{
-    cell::RefCell,
-    hash::{Hash, Hasher},
-};
+use core::cell::RefCell;
+use core::hash::{Hash, Hasher};
 
-/// Wrapper struct for a reference to a shared value (i.e. `'shared X` or `'mut shared X`).
+/// Wrapper struct for a reference to a shared value (i.e. `'shared X` or `'mut
+/// shared X`).
 ///
-/// The inner value can either be a [SharedContainerInner::EndpointOwned] or [SharedContainerInner::External]
+/// The inner value can either be a [SharedContainerInner::EndpointOwned] or
+/// [SharedContainerInner::External]
 #[derive(Debug, Clone)]
 pub struct ReferencedSharedContainer {
-    /// The inner container contains the actual value which can be shared between multiple owners.
-    /// This can either be a [SharedContainerInner::EndpointOwned] or a [SharedContainerInner::External]
+    /// The inner container contains the actual value which can be shared
+    /// between multiple owners. This can either be a
+    /// [SharedContainerInner::EndpointOwned] or a
+    /// [SharedContainerInner::External]
     pub(super) inner: Rc<RefCell<SharedContainerInner>>,
     /// The mutability of the reference (either `'mut shared X` or `'shared X`)
     pub(super) reference_mutability: ReferenceMutability,
     pub(super) container_mutability: SharedContainerMutability,
-    /// Field used internally to indicate that this reference should be treated as a move in the context of the compiler
+    /// Field used internally to indicate that this reference should be treated
+    /// as a move in the context of the compiler
     pub(super) move_indicator: bool, // FIXME must this be omitted on clone?
-    /// Flag indicating that the inner value is uninitialized. This must get reset to false when the inner value is updated.
-    /// When set to true, an update to the value is allowed even if the reference is immutable, since the value is not yet initialized.
-    /// TODO: better way to handle uninitialized values, maybe don't store on top level, but this is more efficient since we don't have to deref the inner value
+    /// Flag indicating that the inner value is uninitialized. This must get
+    /// reset to false when the inner value is updated. When set to true, an
+    /// update to the value is allowed even if the reference is immutable, since
+    /// the value is not yet initialized. TODO: better way to handle
+    /// uninitialized values, maybe don't store on top level, but this is more
+    /// efficient since we don't have to deref the inner value
     pub(super) is_uninitialized: bool,
-    /// Observer data (e.g. observer list) for this shared container. Can be borrowed separately from the [SharedContainerInner]
+    /// Observer data (e.g. observer list) for this shared container. Can be
+    /// borrowed separately from the [SharedContainerInner]
     pub(super) observer_data: Rc<RefCell<ObserverData>>,
 }
 
 impl ReferencedSharedContainer {
-    /// Creates a new mutable [ReferencedSharedContainer] from an existing mutable [Rc<RefCell<SharedContainerInner>>]
+    /// Creates a new mutable [ReferencedSharedContainer] from an existing
+    /// mutable [Rc<RefCell<SharedContainerInner>>]
     ///
     /// IMPORTANT: this method should only be called after validating that
     /// the [SharedContainerMutability] of the inner container is mutable.
@@ -72,13 +76,13 @@ impl ReferencedSharedContainer {
         }
     }
 
-    /// Creates a new immutable [ReferencedSharedContainer] from an existing mutable or immutable [Rc<RefCell<SharedContainerInner>>]
+    /// Creates a new immutable [ReferencedSharedContainer] from an existing
+    /// mutable or immutable [Rc<RefCell<SharedContainerInner>>]
     pub(crate) fn new_immutable(
         inner: Rc<RefCell<SharedContainerInner>>,
         observer_data: Rc<RefCell<ObserverData>>,
     ) -> Self {
-        let container_mutability =
-            *inner.borrow().base_shared_container().mutability();
+        let container_mutability = *inner.borrow().base_shared_container().mutability();
 
         ReferencedSharedContainer {
             inner,
@@ -91,7 +95,8 @@ impl ReferencedSharedContainer {
     }
 
     /// Downgrades the [ReferencedSharedContainer] to a [WeakSharedContainer],
-    /// which can be upgraded back to a strong reference if the inner value is still alive.
+    /// which can be upgraded back to a strong reference if the inner value is
+    /// still alive.
     pub fn downgrade(&self) -> WeakSharedContainer {
         WeakSharedContainer {
             inner: Rc::downgrade(&self.inner),
@@ -102,11 +107,13 @@ impl ReferencedSharedContainer {
         }
     }
 
-    /// Tries to create a new immutable [ReferencedSharedContainer] containing a [SharedContainerInner::External]
-    /// Returns an [Err] if the provided [ReferenceMutability] is [ReferenceMutability::Mutable] while
-    /// the [SharedContainerMutability] of the container is [SharedContainerMutability::Immutable]
-    /// # Safety
-    /// The caller must ensure that the [RemotePointerAddress] does not yet exist in the [SharedReferencesCache]
+    /// Tries to create a new immutable [ReferencedSharedContainer] containing a
+    /// [SharedContainerInner::External] Returns an [Err] if the provided
+    /// [ReferenceMutability] is [ReferenceMutability::Mutable] while
+    /// the [SharedContainerMutability] of the container is
+    /// [SharedContainerMutability::Immutable] # Safety
+    /// The caller must ensure that the [RemotePointerAddress] does not yet
+    /// exist in the [SharedReferencesCache]
     pub(crate) unsafe fn try_new_remote_from_base_container(
         container: BaseSharedValueContainer,
         address: RemotePointerAddress,
@@ -122,9 +129,9 @@ impl ReferencedSharedContainer {
         }
 
         Ok(ReferencedSharedContainer {
-            inner: Rc::new(RefCell::new(SharedContainerInner::External(
-                unsafe { ExternalSharedContainer::new(container, address) },
-            ))),
+            inner: Rc::new(RefCell::new(SharedContainerInner::External(unsafe {
+                ExternalSharedContainer::new(container, address)
+            }))),
             reference_mutability,
             container_mutability,
             move_indicator: false,
@@ -133,11 +140,12 @@ impl ReferencedSharedContainer {
         })
     }
 
-    /// Creates a new immutable [ReferencedSharedContainer] containing a [SharedContainerInner::External]
-    /// with the provided [ValueContainer] and [RemotePointerAddress].
-    /// Automatically infers the allowed type of the shared container from the provided [ValueContainer].
-    /// # Safety
-    /// The caller must ensure that the [RemotePointerAddress] does not yet exist in the [SharedReferencesCache]
+    /// Creates a new immutable [ReferencedSharedContainer] containing a
+    /// [SharedContainerInner::External] with the provided [ValueContainer] and
+    /// [RemotePointerAddress]. Automatically infers the allowed type of the
+    /// shared container from the provided [ValueContainer]. # Safety
+    /// The caller must ensure that the [RemotePointerAddress] does not yet
+    /// exist in the [SharedReferencesCache]
     #[allow(unused)]
     pub(crate) unsafe fn new_immutable_external_with_inferred_allowed_type(
         value_container: ValueContainer,
@@ -156,14 +164,16 @@ impl ReferencedSharedContainer {
         }
     }
 
-    /// Tries to create a new immutable [ReferencedSharedContainer] containing a [SharedContainerInner::External]
-    /// with the provided [ValueContainer] and [RemotePointerAddress].
+    /// Tries to create a new immutable [ReferencedSharedContainer] containing a
+    /// [SharedContainerInner::External] with the provided [ValueContainer] and
+    /// [RemotePointerAddress].
     ///
-    /// Sets the provided [SharedContainerMutability] and allowed [TypeDefinition].
-    /// If the allowed [TypeDefinition] is not a superset of the [ValueContainer]'s allowed type,
-    /// an error is returned
+    /// Sets the provided [SharedContainerMutability] and allowed
+    /// [TypeDefinition]. If the allowed [TypeDefinition] is not a superset of
+    /// the [ValueContainer]'s allowed type, an error is returned
     /// # Safety
-    /// The caller must ensure that the [RemotePointerAddress] does not yet exist in the [SharedReferencesCache]
+    /// The caller must ensure that the [RemotePointerAddress] does not yet
+    /// exist in the [SharedReferencesCache]
     #[allow(unused)]
     pub(crate) unsafe fn try_new_external(
         value_container: ValueContainer,
@@ -173,11 +183,7 @@ impl ReferencedSharedContainer {
     ) -> Result<Self, SharedValueCreationError> {
         Ok(unsafe {
             ReferencedSharedContainer::try_new_remote_from_base_container(
-                BaseSharedValueContainer::try_new(
-                    value_container,
-                    allowed_type,
-                    mutability,
-                )?,
+                BaseSharedValueContainer::try_new(value_container, allowed_type, mutability)?,
                 address,
                 ReferenceMutability::Immutable,
             )
@@ -190,7 +196,8 @@ impl ReferencedSharedContainer {
         self.inner().pointer_address()
     }
 
-    /// Creates a new immutable [ReferencedSharedContainer] pointing to the same inner value as self.
+    /// Creates a new immutable [ReferencedSharedContainer] pointing to the same
+    /// inner value as self.
     pub fn derive_immutable_reference(&self) -> ReferencedSharedContainer {
         ReferencedSharedContainer {
             inner: self.inner.clone(),
@@ -202,16 +209,12 @@ impl ReferencedSharedContainer {
         }
     }
 
-    /// Tries to create a new mutable [ReferencedSharedContainer] pointing to the same inner value as self.
-    /// Returns an [Err] if the current reference_mutability is [ReferenceMutability::Immutable]
-    pub fn try_derive_mutable_reference(
-        &self,
-    ) -> Result<ReferencedSharedContainer, UnexpectedImmutableReferenceError>
-    {
+    /// Tries to create a new mutable [ReferencedSharedContainer] pointing to
+    /// the same inner value as self. Returns an [Err] if the current
+    /// reference_mutability is [ReferenceMutability::Immutable]
+    pub fn try_derive_mutable_reference(&self) -> Result<ReferencedSharedContainer, UnexpectedImmutableReferenceError> {
         match self.reference_mutability {
-            ReferenceMutability::Immutable => {
-                Err(UnexpectedImmutableReferenceError)
-            }
+            ReferenceMutability::Immutable => Err(UnexpectedImmutableReferenceError),
             ReferenceMutability::Mutable => Ok(self.clone()),
         }
     }
@@ -221,8 +224,8 @@ impl ReferencedSharedContainer {
         self.reference_mutability
     }
 
-    /// Sets the move indicator flag that signals that this should be treated as a move in the context
-    /// of the compiler
+    /// Sets the move indicator flag that signals that this should be treated as
+    /// a move in the context of the compiler
     /// Note: this should only be set on containers with an owned address
     pub(super) unsafe fn set_move_indicator(&mut self) {
         self.move_indicator = true;
@@ -248,17 +251,17 @@ impl ReferencedSharedContainer {
         )
     }
 
-    /// Tries to upgrade this [ReferencedSharedContainer] to an [OwnedSharedContainer].
-    /// If the move indicator is set, the inner value is moved into a new [OwnedSharedContainer] and returned.
-    /// If the move indicator is not set, an [Err] is returned with the original [ReferencedSharedContainer].
-    /// Panics if the move indicator is set but the address is not a [SelfOwnedPointerAddress].
+    /// Tries to upgrade this [ReferencedSharedContainer] to an
+    /// [OwnedSharedContainer]. If the move indicator is set, the inner value is
+    /// moved into a new [OwnedSharedContainer] and returned. If the move
+    /// indicator is not set, an [Err] is returned with the original
+    /// [ReferencedSharedContainer]. Panics if the move indicator is set but the
+    /// address is not a [SelfOwnedPointerAddress].
     ///
     /// # Safety
-    /// The caller must ensure that no other [OwnedSharedContainer] for the same inner value exists
-    /// if move_indicator is set.
-    pub unsafe fn try_upgrade_to_owned(
-        self,
-    ) -> Result<OwnedSharedContainer, Self> {
+    /// The caller must ensure that no other [OwnedSharedContainer] for the same
+    /// inner value exists if move_indicator is set.
+    pub unsafe fn try_upgrade_to_owned(self) -> Result<OwnedSharedContainer, Self> {
         if self.move_indicator {
             Ok(unsafe {
                 OwnedSharedContainer::new_unchecked(
@@ -342,9 +345,7 @@ impl StructuralEq for ReferencedSharedContainer {
         self.inner()
             .base_shared_container()
             .value_container()
-            .structural_eq(
-                other.inner().base_shared_container().value_container(),
-            )
+            .structural_eq(other.inner().base_shared_container().value_container())
     }
 }
 

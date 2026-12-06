@@ -1,11 +1,7 @@
-use crate::{
-    traits::convert_value::ConvertValue,
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        value::Value,
-    },
-};
+use crate::traits::convert_value::ConvertValue;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::value::Value;
 
 impl ConvertValue for CoreValue {
     fn to_value(self) -> Value {

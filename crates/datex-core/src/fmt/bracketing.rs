@@ -1,21 +1,15 @@
-use crate::{
-    ast::expressions::{
-        BinaryOperation, ComparisonOperation, NormalExpression,
-        NormalExpressionData, UnaryOperation, expression::Expression,
-    },
-    fmt::{
-        Assoc, Format, Formatter, Operation, ParentContext,
-        options::BracketStyle,
-    },
-    global::operators::{
-        BinaryOperator, ComparisonOperator, LogicalUnaryOperator,
-        UnaryOperator,
-        binary::{ArithmeticOperator, LogicalOperator},
-    },
+use crate::ast::expressions::expression::Expression;
+use crate::ast::expressions::{
+    BinaryOperation, ComparisonOperation, NormalExpression, NormalExpressionData, UnaryOperation,
 };
+use crate::fmt::options::BracketStyle;
+use crate::fmt::{Assoc, Format, Formatter, Operation, ParentContext};
+use crate::global::operators::binary::{ArithmeticOperator, LogicalOperator};
+use crate::global::operators::{BinaryOperator, ComparisonOperator, LogicalUnaryOperator, UnaryOperator};
 
 impl<'a> Formatter<'a> {
-    /// Handles bracketing of an expression based on the current formatting options.
+    /// Handles bracketing of an expression based on the current formatting
+    /// options.
     pub fn handle_bracketing(
         &'a self,
         expression: &'a NormalExpression,
@@ -23,15 +17,11 @@ impl<'a> Formatter<'a> {
         parent_ctx: Option<ParentContext<'a>>,
         is_left_child_of_parent: bool,
     ) -> Format<'a> {
-        self.maybe_wrap_by_parent(
-            expression,
-            doc,
-            parent_ctx,
-            is_left_child_of_parent,
-        )
+        self.maybe_wrap_by_parent(expression, doc, parent_ctx, is_left_child_of_parent)
     }
 
-    /// Decides whether to wrap an expression in parentheses based on its parent context.
+    /// Decides whether to wrap an expression in parentheses based on its parent
+    /// context.
     pub fn maybe_wrap_by_parent(
         &'a self,
         expression: &'a NormalExpression,
@@ -45,8 +35,7 @@ impl<'a> Formatter<'a> {
         }
 
         // handle Statements expression specially
-        if let NormalExpressionData::Statements(statements) = expression.data()
-        {
+        if let NormalExpressionData::Statements(statements) = expression.data() {
             return
                 // brackets definitely needed because multiple statements or terminated
                 if statements.statements.len() > 1 || statements.is_terminated {
@@ -61,29 +50,19 @@ impl<'a> Formatter<'a> {
                 };
         }
 
-        let need = self.needs_parens_for_child_expr(
-            expression,
-            &parent_ctx.unwrap(),
-            is_left_child_of_parent,
-        );
+        let need = self.needs_parens_for_child_expr(expression, &parent_ctx.unwrap(), is_left_child_of_parent);
 
-        if need {
-            self.wrap_in_parens(inner)
-        } else {
-            inner
-        }
+        if need { self.wrap_in_parens(inner) } else { inner }
     }
 
-    /// Returns information about a binary operator: (precedence, associativity, is_associative)
-    pub fn binary_operator_info(
-        &self,
-        op: &BinaryOperator,
-    ) -> (u8, Assoc, bool) {
+    /// Returns information about a binary operator: (precedence, associativity,
+    /// is_associative)
+    pub fn binary_operator_info(&self, op: &BinaryOperator) -> (u8, Assoc, bool) {
         match op {
             BinaryOperator::Arithmetic(aop) => match aop {
-                ArithmeticOperator::Multiply
-                | ArithmeticOperator::Divide
-                | ArithmeticOperator::Modulo => (20, Assoc::Left, false),
+                ArithmeticOperator::Multiply | ArithmeticOperator::Divide | ArithmeticOperator::Modulo => {
+                    (20, Assoc::Left, false)
+                }
                 ArithmeticOperator::Add => (10, Assoc::Left, true), // + is associative
                 ArithmeticOperator::Subtract => (10, Assoc::Left, false), // - is not associative
                 ArithmeticOperator::Power => (30, Assoc::Right, false),
@@ -97,11 +76,9 @@ impl<'a> Formatter<'a> {
         }
     }
 
-    /// Returns information about a comparison operator: (precedence, associativity, is_associative)
-    fn comparison_operator_info(
-        &self,
-        op: &ComparisonOperator,
-    ) -> (u8, Assoc, bool) {
+    /// Returns information about a comparison operator: (precedence,
+    /// associativity, is_associative)
+    fn comparison_operator_info(&self, op: &ComparisonOperator) -> (u8, Assoc, bool) {
         match op {
             ComparisonOperator::Equal
             | ComparisonOperator::NotEqual
@@ -113,38 +90,30 @@ impl<'a> Formatter<'a> {
         }
     }
 
-    /// Returns information about a unary operator: (precedence, associativity, is_associative)
+    /// Returns information about a unary operator: (precedence, associativity,
+    /// is_associative)
     fn unary_operator_info(&self, op: &UnaryOperator) -> (u8, Assoc, bool) {
         match op {
             UnaryOperator::Arithmetic(_) => (35, Assoc::Right, false),
-            UnaryOperator::Logical(LogicalUnaryOperator::Not) => {
-                (35, Assoc::Right, false)
-            }
+            UnaryOperator::Logical(LogicalUnaryOperator::Not) => (35, Assoc::Right, false),
             UnaryOperator::Reference(_) => (40, Assoc::Right, false),
             UnaryOperator::Bitwise(_) => (35, Assoc::Right, false),
         }
     }
 
-    // precedence of an expression (used for children that are not binary/comparison)
+    // precedence of an expression (used for children that are not
+    // binary/comparison)
     fn expression_precedence(&self, expression: &NormalExpression) -> u8 {
         match expression.data() {
-            NormalExpressionData::BinaryOperation(BinaryOperation {
-                operator,
-                ..
-            }) => {
+            NormalExpressionData::BinaryOperation(BinaryOperation { operator, .. }) => {
                 let (prec, _, _) = self.binary_operator_info(operator);
                 prec
             }
-            NormalExpressionData::ComparisonOperation(
-                ComparisonOperation { operator, .. },
-            ) => {
+            NormalExpressionData::ComparisonOperation(ComparisonOperation { operator, .. }) => {
                 let (prec, _, _) = self.comparison_operator_info(operator);
                 prec
             }
-            NormalExpressionData::UnaryOperation(UnaryOperation {
-                operator: op,
-                ..
-            }) => {
+            NormalExpressionData::UnaryOperation(UnaryOperation { operator: op, .. }) => {
                 let (prec, _, _) = self.unary_operator_info(op);
                 prec
             }
@@ -153,9 +122,10 @@ impl<'a> Formatter<'a> {
         }
     }
 
-    /// Decide if a child binary expression needs parentheses when placed under a parent operator.
-    /// `parent_prec` is precedence of parent operator, `parent_assoc` its associativity.
-    /// `is_left_child` indicates whether the child is the left operand.
+    /// Decide if a child binary expression needs parentheses when placed under
+    /// a parent operator. `parent_prec` is precedence of parent operator,
+    /// `parent_assoc` its associativity. `is_left_child` indicates whether the
+    /// child is the left operand.
     fn needs_parens_for_child_expr(
         &self,
         child: &NormalExpression,
@@ -173,39 +143,24 @@ impl<'a> Formatter<'a> {
         }
 
         // equal precedence, need to inspect operator identity & associativity
-        // If both child and parent are binary/comparison/unary, we can check operator identity
-        // and whether that operator is associative (so we can drop parens for same-op associative cases).
+        // If both child and parent are binary/comparison/unary, we can check
+        // operator identity and whether that operator is associative (so we can
+        // drop parens for same-op associative cases).
 
         // check if same operator and is associative
-        let same_op_and_assoc = match (child.data(), &parent_context.operation)
-        {
-            (
-                NormalExpressionData::BinaryOperation(BinaryOperation {
-                    operator,
-                    ..
-                }),
-                Operation::Binary(parent_op),
-            ) => {
+        let same_op_and_assoc = match (child.data(), &parent_context.operation) {
+            (NormalExpressionData::BinaryOperation(BinaryOperation { operator, .. }), Operation::Binary(parent_op)) => {
                 let (_, _, c_is_assoc) = self.binary_operator_info(operator);
                 operator == *parent_op && c_is_assoc
             }
             (
-                NormalExpressionData::ComparisonOperation(
-                    ComparisonOperation { operator, .. },
-                ),
+                NormalExpressionData::ComparisonOperation(ComparisonOperation { operator, .. }),
                 Operation::Comparison(parent_op),
             ) => {
-                let (_, _, c_is_assoc) =
-                    self.comparison_operator_info(operator);
+                let (_, _, c_is_assoc) = self.comparison_operator_info(operator);
                 operator == *parent_op && c_is_assoc
             }
-            (
-                NormalExpressionData::UnaryOperation(UnaryOperation {
-                    operator,
-                    ..
-                }),
-                Operation::Unary(parent_op),
-            ) => {
+            (NormalExpressionData::UnaryOperation(UnaryOperation { operator, .. }), Operation::Unary(parent_op)) => {
                 let (_, _, c_is_assoc) = self.unary_operator_info(operator);
                 operator == *parent_op && c_is_assoc
             }
@@ -228,7 +183,8 @@ impl<'a> Formatter<'a> {
                 is_left_child
             }
             Assoc::None => {
-                // non-associative -> always need parens for equal-precedence children
+                // non-associative -> always need parens for equal-precedence
+                // children
                 true
             }
         }
@@ -238,10 +194,8 @@ impl<'a> Formatter<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        fmt::options::{BracketStyle, FormattingOptions},
-        prelude::*,
-    };
+    use crate::fmt::options::{BracketStyle, FormattingOptions};
+    use crate::prelude::*;
 
     fn to_string(script: &str, options: FormattingOptions) -> String {
         let formatter = Formatter::new(script, options);

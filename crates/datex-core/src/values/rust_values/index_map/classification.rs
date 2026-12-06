@@ -1,7 +1,6 @@
-use crate::{
-    random::RandomState, traits::classification::Classification,
-    values::core_values::native::DatexNativeBase,
-};
+use crate::random::RandomState;
+use crate::traits::classification::Classification;
+use crate::values::core_values::native::DatexNativeBase;
 use core::hash::Hash;
 use indexmap::IndexMap;
 

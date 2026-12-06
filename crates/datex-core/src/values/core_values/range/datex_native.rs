@@ -1,10 +1,6 @@
-use crate::{
-    traits::local_child_path_resolver::LocalChildPathResolver,
-    values::core_values::{
-        native::{DatexNative, DatexNativeOps},
-        range::Range,
-    },
-};
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
+use crate::values::core_values::range::Range;
 use core::any::Any;
 
 impl DatexNative for Range {
@@ -19,9 +15,7 @@ impl DatexNative for Range {
 impl DatexNativeOps for Range {}
 impl LocalChildPathResolver for Range {}
 
-use crate::value_updates::update_handler::{
-    UpdateCallbackDataAccess, UpdateHandlerImpl,
-};
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
 
 impl UpdateHandlerImpl for Range {}
 impl UpdateCallbackDataAccess for Range {}

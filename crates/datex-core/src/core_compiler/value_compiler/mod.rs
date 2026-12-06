@@ -1,23 +1,14 @@
-use crate::{
-    core_compiler::{
-        core_compilation_context::{CompileInput, DXBWithSharedValues},
-        value_visitor::ValueVisitor,
-    },
-    instruction::regular_instruction::RegularInstruction,
-    values::{value::Value, value_container::ValueContainer},
-};
+use crate::core_compiler::core_compilation_context::{CompileInput, DXBWithSharedValues};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 
-use crate::{
-    core_compiler::{
-        core_compilation_context::CoreCompilationContext,
-        to_instructions::{ToInstructions, yield_all, yield_all_collected},
-    },
-    prelude::*,
-    runtime::{
-        cache::shared_references_cache::SharedReferencesCache,
-        execution::ExecutionError,
-    },
-};
+use crate::core_compiler::core_compilation_context::CoreCompilationContext;
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all, yield_all_collected};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::runtime::execution::ExecutionError;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum InjectedValueValidationError {
@@ -29,29 +20,23 @@ pub enum InjectedValueValidationError {
 impl From<InjectedValueValidationError> for ExecutionError {
     fn from(error: InjectedValueValidationError) -> ExecutionError {
         match error {
-            InjectedValueValidationError::ExpectedOwnedSharedValue => {
-                ExecutionError::ExpectedOwnedSharedValue
-            }
-            InjectedValueValidationError::ExpectedSharedValue => {
-                ExecutionError::ExpectedSharedValue
-            }
-            InjectedValueValidationError::ExpectedLocalValue => {
-                ExecutionError::ExpectedLocalValue
-            }
+            InjectedValueValidationError::ExpectedOwnedSharedValue => ExecutionError::ExpectedOwnedSharedValue,
+            InjectedValueValidationError::ExpectedSharedValue => ExecutionError::ExpectedSharedValue,
+            InjectedValueValidationError::ExpectedLocalValue => ExecutionError::ExpectedLocalValue,
         }
     }
 }
 
 /// Compiles a given value container to a DXB body
 /// For local values, the value is just serialized
-/// For shared values, a reference with maximum mutability is serialized (no move)
+/// For shared values, a reference with maximum mutability is serialized (no
+/// move)
 pub fn compile_value_container(
     value_container: &ValueContainer,
     compile_input: CompileInput,
     cache: &mut SharedReferencesCache,
 ) -> DXBWithSharedValues {
-    CoreCompilationContext::new(compile_input)
-        .compile_to_dxb_with_shared_values(value_container, cache)
+    CoreCompilationContext::new(compile_input).compile_to_dxb_with_shared_values(value_container, cache)
 }
 
 pub fn compile_value(
@@ -80,12 +65,7 @@ impl ToInstructions for ApplyWithArgs {
         cache: &'a mut SharedReferencesCache,
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
         Box::new(gen {
-            yield_all!(append_apply(
-                visitor,
-                cache,
-                self.callee.clone(),
-                self.args.clone()
-            ));
+            yield_all!(append_apply(visitor, cache, self.callee.clone(), self.args.clone()));
         })
     }
 }
@@ -106,67 +86,42 @@ gen fn append_apply<'a>(
 #[cfg(test)]
 #[cfg(feature = "disassembler")]
 mod tests {
-    use crate::{
-        core_compiler::{
-            core_compilation_context::{
-                CompileInput, CoreCompilationContext,
-                default_core_compilation_context,
-            },
-            shared_value_tracking::TrackedValueMetadata,
-            value_compiler::compile_value,
-            value_visitor::compile_instructions_to_dxb,
-        },
-        disassembler::assertions::{assert_instructions_equal, instructions},
-        global::stack_index::StackIndex,
-        instruction::{
-            Instruction,
-            instruction_data::{
-                CallableData, CallableDataBody, CallableSignatureData,
-                ClassifiedValueData, Int32Data, MoveWithValue,
-                SharedRefWithValue, ShortTextData,
-            },
-            regular_instruction::RegularInstruction,
-            type_instruction::TypeInstruction,
-        },
-        libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId},
-        prelude::*,
-        runtime::{
-            cache::shared_references_cache::SharedReferencesCache,
-            pointer_address_provider::SelfOwnedPointerAddressProvider,
-            pointer_availability_lookup::PointerAvailabilityLookup,
-        },
-        shared_values::{
-            PointerAddress, ReferenceMutability, SharedContainer,
-            SharedContainerMutability, traits::SharedContainerCommon,
-        },
-        types::{
-            r#type::Type,
-            type_definition::{
-                TypeDefinition,
-                callable::{CallableKind, CallableTypeDefinition},
-            },
-            type_definition_with_metadata::TypeMetadata,
-        },
-        values::{
-            core_value::CoreValue,
-            core_values::{
-                callable::{Callable, CallableBody},
-                endpoint::Endpoint,
-                list::List,
-            },
-            value::{
-                Value,
-                value_classification::{ValueClassification, ValueTag},
-            },
-            value_container::ValueContainer,
-        },
+    use crate::core_compiler::core_compilation_context::{
+        CompileInput, CoreCompilationContext, default_core_compilation_context,
     };
+    use crate::core_compiler::shared_value_tracking::TrackedValueMetadata;
+    use crate::core_compiler::value_compiler::compile_value;
+    use crate::core_compiler::value_visitor::compile_instructions_to_dxb;
+    use crate::disassembler::assertions::{assert_instructions_equal, instructions};
+    use crate::global::stack_index::StackIndex;
+    use crate::instruction::Instruction;
+    use crate::instruction::instruction_data::{
+        CallableData, CallableDataBody, CallableSignatureData, ClassifiedValueData, Int32Data, MoveWithValue,
+        SharedRefWithValue, ShortTextData,
+    };
+    use crate::instruction::regular_instruction::RegularInstruction;
+    use crate::instruction::type_instruction::TypeInstruction;
+    use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
+    use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+    use crate::runtime::pointer_availability_lookup::PointerAvailabilityLookup;
+    use crate::shared_values::traits::SharedContainerCommon;
+    use crate::shared_values::{PointerAddress, ReferenceMutability, SharedContainer, SharedContainerMutability};
+    use crate::types::r#type::Type;
+    use crate::types::type_definition::TypeDefinition;
+    use crate::types::type_definition::callable::{CallableKind, CallableTypeDefinition};
+    use crate::types::type_definition_with_metadata::TypeMetadata;
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_values::callable::{Callable, CallableBody};
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::list::List;
+    use crate::values::value::Value;
+    use crate::values::value::value_classification::{ValueClassification, ValueTag};
+    use crate::values::value_container::ValueContainer;
     use core::assert_matches;
 
-    fn compile_value_assert_instructions(
-        value: Value,
-        expected_instructions: Vec<RegularInstruction>,
-    ) {
+    fn compile_value_assert_instructions(value: Value, expected_instructions: Vec<RegularInstruction>) {
         let cache = &mut SharedReferencesCache::default();
         let compiled = compile_value(
             value,
@@ -231,17 +186,12 @@ mod tests {
     #[test]
     fn compile_core_type_value_integer() {
         let value = Value::from(CoreValue::Type(
-            TypeDefinition::CoreType(CoreLibTypeId::Base(
-                CoreLibBaseTypeId::Integer,
-            ))
-            .into(),
+            TypeDefinition::CoreType(CoreLibTypeId::Base(CoreLibBaseTypeId::Integer)).into(),
         ));
 
         compile_value_assert_instructions(
             value,
-            vec![RegularInstruction::GetCoreLibValue(
-                CoreLibBaseTypeId::Integer.into(),
-            )],
+            vec![RegularInstruction::GetCoreLibValue(CoreLibBaseTypeId::Integer.into())],
         );
     }
 
@@ -252,12 +202,11 @@ mod tests {
     #[test]
     fn shared_value_compilation() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
-        let owned_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                CoreValue::Null,
-                SharedContainerMutability::Immutable,
-                &mut provider,
-            );
+        let owned_shared = SharedContainer::new_owned_with_inferred_allowed_type(
+            CoreValue::Null,
+            SharedContainerMutability::Immutable,
+            &mut provider,
+        );
         let owned_shared_clone = owned_shared.clone();
 
         let pointer_address = match &owned_shared {
@@ -269,11 +218,7 @@ mod tests {
         let mut context = core_compilation_context();
         let cache = &mut SharedReferencesCache::default();
 
-        let dxb = compile_instructions_to_dxb(
-            context.shared_value_tracking.get_mut(),
-            cache,
-            &shared_container,
-        );
+        let dxb = compile_instructions_to_dxb(context.shared_value_tracking.get_mut(), cache, &shared_container);
 
         // The address should now be registered in the shared value tracking
         assert_matches!(
@@ -302,8 +247,7 @@ mod tests {
                         instructions!(
                             RegularInstruction::PushToStack,
                             RegularInstruction::MoveWithValue(MoveWithValue {
-                                mutability:
-                                    SharedContainerMutability::Immutable,
+                                mutability: SharedContainerMutability::Immutable,
                                 previous_address: pointer_address,
                             }),
                             RegularInstruction::Null,
@@ -321,41 +265,31 @@ mod tests {
     fn shared_value_nested_multiple_children() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
         let inner_a_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                1,
-                SharedContainerMutability::Mutable,
-                &mut provider,
-            );
+            SharedContainer::new_owned_with_inferred_allowed_type(1, SharedContainerMutability::Mutable, &mut provider);
         let inner_b_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                2,
-                SharedContainerMutability::Mutable,
-                &mut provider,
-            );
+            SharedContainer::new_owned_with_inferred_allowed_type(2, SharedContainerMutability::Mutable, &mut provider);
         let inner_b_shared_clone = inner_b_shared.clone();
 
-        let outer_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                List::new(vec![
-                    ValueContainer::Shared(SharedContainer::Referenced(
-                        inner_a_shared.try_derive_mutable_reference().unwrap(),
-                    )),
-                    ValueContainer::Shared(inner_b_shared),
-                ]),
-                SharedContainerMutability::Immutable,
-                &mut provider,
-            );
+        let outer_shared = SharedContainer::new_owned_with_inferred_allowed_type(
+            List::new(vec![
+                ValueContainer::Shared(SharedContainer::Referenced(
+                    inner_a_shared.try_derive_mutable_reference().unwrap(),
+                )),
+                ValueContainer::Shared(inner_b_shared),
+            ]),
+            SharedContainerMutability::Immutable,
+            &mut provider,
+        );
         let outer_shared_clone = outer_shared.clone();
 
         let inner_pointer_address_a = match inner_a_shared.pointer_address() {
             PointerAddress::SelfOwned(owned) => owned,
             _ => unreachable!(),
         };
-        let inner_pointer_address_b =
-            match inner_b_shared_clone.pointer_address() {
-                PointerAddress::SelfOwned(owned) => owned,
-                _ => unreachable!(),
-            };
+        let inner_pointer_address_b = match inner_b_shared_clone.pointer_address() {
+            PointerAddress::SelfOwned(owned) => owned,
+            _ => unreachable!(),
+        };
 
         let outer_pointer_address = match &outer_shared {
             SharedContainer::Owned(owned) => owned.pointer_address().clone(),
@@ -365,11 +299,7 @@ mod tests {
         let shared_container = ValueContainer::Shared(outer_shared);
         let mut context = core_compilation_context();
         let cache = &mut SharedReferencesCache::default();
-        let dxb = compile_instructions_to_dxb(
-            context.shared_value_tracking.get_mut(),
-            cache,
-            &shared_container,
-        );
+        let dxb = compile_instructions_to_dxb(context.shared_value_tracking.get_mut(), cache, &shared_container);
 
         assert_matches!(
             context
@@ -418,38 +348,26 @@ mod tests {
                             // val 1
                             RegularInstruction::PushToStack,
                             RegularInstruction::MoveWithValue(MoveWithValue {
-                                mutability:
-                                    SharedContainerMutability::Immutable,
+                                mutability: SharedContainerMutability::Immutable,
                                 previous_address: outer_pointer_address,
                             }),
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::SharedRefWithValue(
-                                        SharedRefWithValue {
-                                            address: inner_pointer_address_a,
-                                            ref_mutability:
-                                                ReferenceMutability::Mutable,
-                                            container_mutability:
-                                                SharedContainerMutability::Mutable,
-                                            is_debug: false,
-                                        }
-                                    ).with_children(instructions!(
-                                        RegularInstruction::Int32(Int32Data(1))
-                                    )),
-                                    RegularInstruction::MoveWithValue(MoveWithValue {
-                                        mutability: SharedContainerMutability::Mutable,
-                                        previous_address: inner_pointer_address_b,
-                                    }),
-                                    RegularInstruction::Int32(Int32Data(2)),
-                                )
-                            ),
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(0)
-                                    ),
-                                )
-                            ),
+                            RegularInstruction::list_with_children(instructions!(
+                                RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                    address: inner_pointer_address_a,
+                                    ref_mutability: ReferenceMutability::Mutable,
+                                    container_mutability: SharedContainerMutability::Mutable,
+                                    is_debug: false,
+                                })
+                                .with_children(instructions!(RegularInstruction::Int32(Int32Data(1)))),
+                                RegularInstruction::MoveWithValue(MoveWithValue {
+                                    mutability: SharedContainerMutability::Mutable,
+                                    previous_address: inner_pointer_address_b,
+                                }),
+                                RegularInstruction::Int32(Int32Data(2)),
+                            )),
+                            RegularInstruction::list_with_children(instructions!(RegularInstruction::TakeStackValue(
+                                StackIndex(0)
+                            ),)),
                         )
                     ),
                     RegularInstruction::TakeStackValue(StackIndex(0)),
@@ -462,19 +380,14 @@ mod tests {
     fn shared_value_nested_direct() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
         let inner_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                1,
-                SharedContainerMutability::Mutable,
-                &mut provider,
-            );
+            SharedContainer::new_owned_with_inferred_allowed_type(1, SharedContainerMutability::Mutable, &mut provider);
         let inner_shared_clone = inner_shared.clone();
 
-        let outer_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                ValueContainer::Shared(inner_shared),
-                SharedContainerMutability::Immutable,
-                &mut provider,
-            );
+        let outer_shared = SharedContainer::new_owned_with_inferred_allowed_type(
+            ValueContainer::Shared(inner_shared),
+            SharedContainerMutability::Immutable,
+            &mut provider,
+        );
         let outer_shared_clone = outer_shared.clone();
 
         let inner_pointer_address = match inner_shared_clone.pointer_address() {
@@ -489,11 +402,7 @@ mod tests {
         let shared_container = ValueContainer::Shared(outer_shared);
         let mut context = core_compilation_context();
         let cache = &mut SharedReferencesCache::default();
-        let dxb = compile_instructions_to_dxb(
-            context.shared_value_tracking.get_mut(),
-            cache,
-            &shared_container,
-        );
+        let dxb = compile_instructions_to_dxb(context.shared_value_tracking.get_mut(), cache, &shared_container);
 
         assert_matches!(
             context
@@ -533,8 +442,7 @@ mod tests {
                             // val 1
                             RegularInstruction::PushToStack,
                             RegularInstruction::MoveWithValue(MoveWithValue {
-                                mutability:
-                                    SharedContainerMutability::Immutable,
+                                mutability: SharedContainerMutability::Immutable,
                                 previous_address: outer_pointer_address,
                             }),
                             // val 2
@@ -543,13 +451,9 @@ mod tests {
                                 previous_address: inner_pointer_address,
                             }),
                             RegularInstruction::Int32(Int32Data(1)),
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(0)
-                                    ),
-                                )
-                            ),
+                            RegularInstruction::list_with_children(instructions!(RegularInstruction::TakeStackValue(
+                                StackIndex(0)
+                            ),)),
                         )
                     ),
                     RegularInstruction::TakeStackValue(StackIndex(0)),
@@ -577,11 +481,7 @@ mod tests {
         let mut context = core_compilation_context();
         let cache = &mut SharedReferencesCache::default();
 
-        let dxb = compile_instructions_to_dxb(
-            context.shared_value_tracking.get_mut(),
-            cache,
-            &shared_container,
-        );
+        let dxb = compile_instructions_to_dxb(context.shared_value_tracking.get_mut(), cache, &shared_container);
 
         assert_matches!(
             context
@@ -609,16 +509,12 @@ mod tests {
                         false,
                         instructions!(
                             RegularInstruction::PushToStack,
-                            RegularInstruction::SharedRefWithValue(
-                                SharedRefWithValue {
-                                    address: pointer_address,
-                                    ref_mutability:
-                                        ReferenceMutability::Immutable,
-                                    container_mutability:
-                                        SharedContainerMutability::Immutable,
-                                    is_debug: false,
-                                }
-                            ),
+                            RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                address: pointer_address,
+                                ref_mutability: ReferenceMutability::Immutable,
+                                container_mutability: SharedContainerMutability::Immutable,
+                                is_debug: false,
+                            }),
                             RegularInstruction::Int32(Int32Data(5)),
                             RegularInstruction::list(1),
                             RegularInstruction::TakeStackValue(StackIndex(0)),
@@ -665,11 +561,7 @@ mod tests {
         );
         let mut context = core_compilation_context();
         let cache = &mut SharedReferencesCache::default();
-        let dxb = compile_instructions_to_dxb(
-            context.shared_value_tracking.get_mut(),
-            cache,
-            &local,
-        );
+        let dxb = compile_instructions_to_dxb(context.shared_value_tracking.get_mut(), cache, &local);
 
         assert_matches!(
             context
@@ -712,35 +604,25 @@ mod tests {
                             // val 1
                             RegularInstruction::PushToStack,
                             RegularInstruction::MoveWithValue(MoveWithValue {
-                                mutability:
-                                    SharedContainerMutability::Immutable,
+                                mutability: SharedContainerMutability::Immutable,
                                 previous_address: a_pointer_address,
                             }),
                             RegularInstruction::Int32(Int32Data(1)),
                             // val 2
                             RegularInstruction::PushToStack,
                             RegularInstruction::MoveWithValue(MoveWithValue {
-                                mutability:
-                                    SharedContainerMutability::Immutable,
+                                mutability: SharedContainerMutability::Immutable,
                                 previous_address: b_pointer_address,
                             }),
                             RegularInstruction::Int32(Int32Data(2)),
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(0)
-                                    ),
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(1)
-                                    ),
-                                )
-                            )
+                            RegularInstruction::list_with_children(instructions!(
+                                RegularInstruction::TakeStackValue(StackIndex(0)),
+                                RegularInstruction::TakeStackValue(StackIndex(1)),
+                            ))
                         )
                     ),
                     RegularInstruction::list_with_children(instructions!(
-                        RegularInstruction::ShortText(ShortTextData(
-                            "test".to_string()
-                        )),
+                        RegularInstruction::ShortText(ShortTextData("test".to_string())),
                         RegularInstruction::TakeStackValue(StackIndex(0)),
                         RegularInstruction::TakeStackValue(StackIndex(1)),
                     )),
@@ -775,11 +657,7 @@ mod tests {
         let mut context = core_compilation_context();
         let cache = &mut SharedReferencesCache::default();
         let shared_container = ValueContainer::Shared(shared);
-        let dxb = compile_instructions_to_dxb(
-            context.shared_value_tracking.get_mut(),
-            cache,
-            &shared_container,
-        );
+        let dxb = compile_instructions_to_dxb(context.shared_value_tracking.get_mut(), cache, &shared_container);
 
         assert_matches!(
             context
@@ -809,35 +687,21 @@ mod tests {
                             // x = shared nut [[UNINITIALIZED]]
                             RegularInstruction::PushToStack,
                             RegularInstruction::MoveWithValue(MoveWithValue {
-                                mutability:
-                                    SharedContainerMutability::Mutable,
+                                mutability: SharedContainerMutability::Mutable,
                                 previous_address: shared_owned_address,
-                            }).with_children(instructions!(
-                                RegularInstruction::Uninitialized
-                            )),
+                            })
+                            .with_children(instructions!(RegularInstruction::Uninitialized)),
                             // *x = ['mut x]
-                            RegularInstruction::SetSharedContainerValue.with_children(
-                                instructions!(
-                                    RegularInstruction::list_with_children(
-                                        instructions!(
-                                            RegularInstruction::GetStackValueSharedRefMut(
-                                                StackIndex(0)
-                                            ),
-                                        )
-                                    ),
-                                    RegularInstruction::BorrowStackValue(
-                                        StackIndex(0)
-                                    )
-                                )
-                            ),
+                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                                RegularInstruction::list_with_children(instructions!(
+                                    RegularInstruction::GetStackValueSharedRefMut(StackIndex(0)),
+                                )),
+                                RegularInstruction::BorrowStackValue(StackIndex(0))
+                            )),
                             // [x]
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(0)
-                                    ),
-                                )
-                            )
+                            RegularInstruction::list_with_children(instructions!(RegularInstruction::TakeStackValue(
+                                StackIndex(0)
+                            ),))
                         )
                     ),
                     RegularInstruction::TakeStackValue(StackIndex(0)),
@@ -866,11 +730,7 @@ mod tests {
         let mut context = core_compilation_context();
         let cache = &mut SharedReferencesCache::default();
         let callable_container = ValueContainer::from(callable);
-        let dxb = compile_instructions_to_dxb(
-            context.shared_value_tracking.get_mut(),
-            cache,
-            &callable_container,
-        );
+        let dxb = compile_instructions_to_dxb(context.shared_value_tracking.get_mut(), cache, &callable_container);
 
         let dxb = context.append_preamble_to_dxb(dxb, cache).dxb;
 
@@ -907,21 +767,15 @@ mod tests {
                 parameters: vec![
                     (
                         Some("x".to_string()),
-                        Type::core(CoreLibTypeId::Base(
-                            CoreLibBaseTypeId::Integer,
-                        )),
+                        Type::core(CoreLibTypeId::Base(CoreLibBaseTypeId::Integer)),
                     ),
                     (
                         Some("y".to_string()),
-                        Type::core(CoreLibTypeId::Base(
-                            CoreLibBaseTypeId::Text,
-                        )),
+                        Type::core(CoreLibTypeId::Base(CoreLibBaseTypeId::Text)),
                     ),
                 ],
                 rest_parameter: None,
-                return_type: Some(Box::new(Type::core(CoreLibTypeId::Base(
-                    CoreLibBaseTypeId::Boolean,
-                )))),
+                return_type: Some(Box::new(Type::core(CoreLibTypeId::Base(CoreLibBaseTypeId::Boolean)))),
                 yeet_type: None,
             },
             body: CallableBody::Hidden,
@@ -932,11 +786,7 @@ mod tests {
         let mut context = core_compilation_context();
         let cache = &mut SharedReferencesCache::default();
         let callable_container = ValueContainer::from(callable);
-        let dxb = compile_instructions_to_dxb(
-            context.shared_value_tracking.get_mut(),
-            cache,
-            &callable_container,
-        );
+        let dxb = compile_instructions_to_dxb(context.shared_value_tracking.get_mut(), cache, &callable_container);
 
         let dxb = context.append_preamble_to_dxb(dxb, cache).dxb;
 
@@ -951,10 +801,7 @@ mod tests {
                     has_rest_parameter: false,
                     has_return_type: true,
                     has_yeet_type: false,
-                    parameter_names: vec![
-                        ShortTextData("x".to_string()),
-                        ShortTextData("y".to_string()),
-                    ],
+                    parameter_names: vec![ShortTextData("x".to_string()), ShortTextData("y".to_string()),],
                     rest_parameter_name: None,
                 },
                 body: CallableDataBody {
@@ -978,24 +825,12 @@ mod tests {
                 // }
             })
             .with_children(instructions!(
-                Instruction::Type(TypeInstruction::DefinitionWithMetadata(
-                    TypeMetadata::default()
-                )),
-                Instruction::Type(TypeInstruction::CoreType(
-                    CoreLibBaseTypeId::Integer.into()
-                )),
-                Instruction::Type(TypeInstruction::DefinitionWithMetadata(
-                    TypeMetadata::default()
-                )),
-                Instruction::Type(TypeInstruction::CoreType(
-                    CoreLibBaseTypeId::Text.into()
-                )),
-                Instruction::Type(TypeInstruction::DefinitionWithMetadata(
-                    TypeMetadata::default()
-                )),
-                Instruction::Type(TypeInstruction::CoreType(
-                    CoreLibBaseTypeId::Boolean.into()
-                )),
+                Instruction::Type(TypeInstruction::DefinitionWithMetadata(TypeMetadata::default())),
+                Instruction::Type(TypeInstruction::CoreType(CoreLibBaseTypeId::Integer.into())),
+                Instruction::Type(TypeInstruction::DefinitionWithMetadata(TypeMetadata::default())),
+                Instruction::Type(TypeInstruction::CoreType(CoreLibBaseTypeId::Text.into())),
+                Instruction::Type(TypeInstruction::DefinitionWithMetadata(TypeMetadata::default())),
+                Instruction::Type(TypeInstruction::CoreType(CoreLibBaseTypeId::Boolean.into())),
             )))
         );
     }

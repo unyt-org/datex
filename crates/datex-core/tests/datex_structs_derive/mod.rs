@@ -7,14 +7,11 @@ mod to_datex_expression_data;
 mod to_instructions;
 
 use core::assert_matches;
-use datex_core::{
-    prelude::*,
-    traits::get_datex_type::GetDatexType,
-    values::{
-        core_values::{endpoint::Endpoint, map::Map},
-        value_container::ValueContainer,
-    },
-};
+use datex_core::prelude::*;
+use datex_core::traits::get_datex_type::GetDatexType;
+use datex_core::values::core_values::endpoint::Endpoint;
+use datex_core::values::core_values::map::Map;
+use datex_core::values::value_container::ValueContainer;
 use datex_macros_internal::Datex;
 use serde::{Deserialize, Serialize};
 
@@ -55,52 +52,32 @@ struct ExampleNewType(Example);
 
 fn assert_round_trip<T>(value: T)
 where
-    T: ConvertValue
-        + ConvertValueContainer
-        + PartialEq
-        + std::fmt::Debug
-        + Clone,
+    T: ConvertValue + ConvertValueContainer + PartialEq + std::fmt::Debug + Clone,
 {
     let value_container = ValueContainer::from(value.clone());
-    let deserialized_value =
-        T::try_from_value_container(value_container).unwrap();
+    let deserialized_value = T::try_from_value_container(value_container).unwrap();
     assert_eq!(value, deserialized_value);
 }
 
-use datex_core::{
-    self,
-    libs::core::type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId},
-    runtime::{
-        cache::shared_references_cache::SharedReferencesCache,
-        pointer_address_provider::SelfOwnedPointerAddressProvider,
-    },
-    shared_values::{
-        OwnedSharedContainer, SharedContainer, SharedContainerMutability,
-    },
-    traits::{
-        convert_value::ConvertValue,
-        convert_value_container::ConvertValueContainer,
-    },
-    types::{
-        literal_type_definition::LiteralTypeDefinition,
-        r#type::Type,
-        type_definition::{
-            TypeDefinition, list::ListTypeDefinition, map::MapTypeDefinition,
-            tagged_type::TaggedTypeDefinition, union::UnionTypeDefinition,
-        },
-    },
-    values::{
-        core_value::CoreValue,
-        core_values::{
-            integer::typed_integer::{IntegerTypeVariant, TypedInteger},
-            list::List,
-        },
-        value::{
-            Value,
-            value_classification::{ValueClassification, ValueTag},
-        },
-    },
-};
+use datex_core::libs::core::type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId};
+use datex_core::runtime::cache::shared_references_cache::SharedReferencesCache;
+use datex_core::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+use datex_core::shared_values::{OwnedSharedContainer, SharedContainer, SharedContainerMutability};
+use datex_core::traits::convert_value::ConvertValue;
+use datex_core::traits::convert_value_container::ConvertValueContainer;
+use datex_core::types::literal_type_definition::LiteralTypeDefinition;
+use datex_core::types::r#type::Type;
+use datex_core::types::type_definition::TypeDefinition;
+use datex_core::types::type_definition::list::ListTypeDefinition;
+use datex_core::types::type_definition::map::MapTypeDefinition;
+use datex_core::types::type_definition::tagged_type::TaggedTypeDefinition;
+use datex_core::types::type_definition::union::UnionTypeDefinition;
+use datex_core::values::core_value::CoreValue;
+use datex_core::values::core_values::integer::typed_integer::{IntegerTypeVariant, TypedInteger};
+use datex_core::values::core_values::list::List;
+use datex_core::values::value::Value;
+use datex_core::values::value::value_classification::{ValueClassification, ValueTag};
+use datex_core::{self};
 use test_case::test_case;
 
 #[test_case(
@@ -125,11 +102,7 @@ use test_case::test_case;
 ]) ; "map of primitives")]
 fn round_trip_struct<T>(structure: T)
 where
-    T: ConvertValue
-        + ConvertValueContainer
-        + PartialEq
-        + std::fmt::Debug
-        + Clone,
+    T: ConvertValue + ConvertValueContainer + PartialEq + std::fmt::Debug + Clone,
 {
     assert_round_trip(structure);
 }
@@ -143,8 +116,7 @@ fn struct_to_value_container() {
     }
     .into();
 
-    let map: Map =
-        Map::try_convert_from_value_container(value_container).unwrap();
+    let map: Map = Map::try_convert_from_value_container(value_container).unwrap();
     assert_eq!(
         map.try_get(&ValueContainer::from("a")).unwrap(),
         &ValueContainer::from(42u8)
@@ -180,11 +152,9 @@ fn skip() {
     assert!(!map.has(&ValueContainer::from("b")));
 
     let value_container = ValueContainer::from(map);
-    // Attempting to deserialize should fail because the `b` field is skipped and cannot be deserialized
-    assert!(
-        SerdeDatexWithSkip::try_convert_from_value_container(value_container)
-            .is_err()
-    )
+    // Attempting to deserialize should fail because the `b` field is skipped
+    // and cannot be deserialized
+    assert!(SerdeDatexWithSkip::try_convert_from_value_container(value_container).is_err())
 }
 
 #[test]
@@ -209,9 +179,7 @@ fn skip2() {
         },
     }
     .into();
-    let deserialized = value_container
-        .try_into_value::<SerdeDatexWithSkip2>()
-        .unwrap();
+    let deserialized = value_container.try_into_value::<SerdeDatexWithSkip2>().unwrap();
     assert_eq!(deserialized.a, 42);
     assert_eq!(
         deserialized.b,
@@ -232,13 +200,9 @@ fn default() {
         b: String,
     }
 
-    let map: Map =
-        Map::from(vec![("a".to_string(), ValueContainer::from(42u8))]);
+    let map: Map = Map::from(vec![("a".to_string(), ValueContainer::from(42u8))]);
     let value_container = ValueContainer::from(map);
-    let deserialized = SerdeDatexWithDefault::try_convert_from_value_container(
-        value_container,
-    )
-    .unwrap();
+    let deserialized = SerdeDatexWithDefault::try_convert_from_value_container(value_container).unwrap();
     assert_eq!(deserialized.a, 42);
     assert_eq!(deserialized.b, "".to_string());
 }
@@ -314,9 +278,7 @@ fn struct_to_value() {
     }
     .into();
 
-    let map =
-        Map::try_convert_from_value_container(ValueContainer::from(value))
-            .unwrap();
+    let map = Map::try_convert_from_value_container(ValueContainer::from(value)).unwrap();
     assert_eq!(
         map.try_get(&ValueContainer::from("a")).unwrap(),
         &ValueContainer::from(42u8)
@@ -340,9 +302,7 @@ fn new_type_struct_to_value() {
     })
     .into();
 
-    let map =
-        Map::try_convert_from_value_container(ValueContainer::from(value))
-            .unwrap();
+    let map = Map::try_convert_from_value_container(ValueContainer::from(value)).unwrap();
     assert_eq!(
         map.try_get(&ValueContainer::from("a")).unwrap(),
         &ValueContainer::from(42u8)
@@ -359,15 +319,13 @@ fn new_type_struct_to_value() {
 
 #[test]
 fn value_container_to_struct() {
-    let value_container: ValueContainer =
-        ValueContainer::from(Map::from(vec![
-            ("a", ValueContainer::from(42u8)),
-            ("b", ValueContainer::from("Test")),
-            ("c", ValueContainer::from(Endpoint::default())),
-        ]));
+    let value_container: ValueContainer = ValueContainer::from(Map::from(vec![
+        ("a", ValueContainer::from(42u8)),
+        ("b", ValueContainer::from("Test")),
+        ("c", ValueContainer::from(Endpoint::default())),
+    ]));
 
-    let example =
-        Example::try_convert_from_value_container(value_container).unwrap();
+    let example = Example::try_convert_from_value_container(value_container).unwrap();
 
     assert_eq!(example.a, 42u8);
     assert_eq!(example.b, "Test".to_string());
@@ -382,9 +340,7 @@ fn value_to_struct() {
         ("c".to_string(), ValueContainer::from(Endpoint::default())),
     ]));
 
-    let example =
-        Example::try_convert_from_value_container(ValueContainer::from(value))
-            .unwrap();
+    let example = Example::try_convert_from_value_container(ValueContainer::from(value)).unwrap();
 
     assert_eq!(example.a, 42u8);
     assert_eq!(example.b, "Test".to_string());
@@ -399,10 +355,7 @@ fn value_to_new_typestruct() {
         ("c".to_string(), ValueContainer::from(Endpoint::default())),
     ]));
 
-    let example = ExampleNewType::try_convert_from_value_container(
-        ValueContainer::from(value),
-    )
-    .unwrap();
+    let example = ExampleNewType::try_convert_from_value_container(ValueContainer::from(value)).unwrap();
 
     assert_eq!(example.0.a, 42u8);
     assert_eq!(example.0.b, "Test".to_string());
@@ -419,13 +372,10 @@ fn value_to_empty_enum_variant() {
         }),
     );
 
-    let example =
-        ExampleEnum::try_convert_from_value(variant_a.clone()).unwrap();
+    let example = ExampleEnum::try_convert_from_value(variant_a.clone()).unwrap();
     assert_matches!(example, ExampleEnum::VariantA);
 
-    let example =
-        ExampleEnum::try_convert_from_value_container(variant_a.into())
-            .unwrap();
+    let example = ExampleEnum::try_convert_from_value_container(variant_a.into()).unwrap();
     assert_matches!(example, ExampleEnum::VariantA);
 }
 
@@ -438,10 +388,7 @@ fn value_to_list_enum_variant() {
             is_empty: false,
         }),
     );
-    let example = ExampleEnum::try_convert_from_value_container(
-        ValueContainer::from(variant_b),
-    )
-    .unwrap();
+    let example = ExampleEnum::try_convert_from_value_container(ValueContainer::from(variant_b)).unwrap();
     assert_matches!(example, ExampleEnum::VariantB(1, 2));
 }
 
@@ -457,10 +404,7 @@ fn value_to_map_enum_variant() {
             is_empty: false,
         }),
     );
-    let example = ExampleEnum::try_convert_from_value_container(
-        ValueContainer::from(variant_c),
-    )
-    .unwrap();
+    let example = ExampleEnum::try_convert_from_value_container(ValueContainer::from(variant_c)).unwrap();
     assert_matches!(example, ExampleEnum::VariantC { x: 3, y } if &y == "Hello" );
 }
 
@@ -474,10 +418,7 @@ fn value_to_transparent_enum_variant() {
         }),
     );
 
-    let example = ExampleEnum::try_convert_from_value_container(
-        ValueContainer::from(variant_d),
-    )
-    .unwrap();
+    let example = ExampleEnum::try_convert_from_value_container(ValueContainer::from(variant_d)).unwrap();
     assert_matches!(example, ExampleEnum::VariantD(42));
 }
 
@@ -515,8 +456,7 @@ fn struct_with_serde_to_value_container() {
     // Note: uses try_into because of datex(serde)
     let value_container: ValueContainer = serde_example.try_into().unwrap();
 
-    let map: Map =
-        Map::try_convert_from_value_container(value_container).unwrap();
+    let map: Map = Map::try_convert_from_value_container(value_container).unwrap();
     assert_eq!(
         map.try_get(&ValueContainer::from("a")).unwrap(),
         &ValueContainer::from(42u8)
@@ -558,8 +498,7 @@ fn struct_with_serde_infallible_to_value_container() {
     // Note: uses into instead of try_into because of datex(serde_infallible)
     let value_container: ValueContainer = serde_example.into();
 
-    let map: Map =
-        Map::try_convert_from_value_container(value_container).unwrap();
+    let map: Map = Map::try_convert_from_value_container(value_container).unwrap();
     assert_eq!(
         map.try_get(&ValueContainer::from("a")).unwrap(),
         &ValueContainer::from(42u8)
@@ -598,9 +537,7 @@ fn struct_with_value_container() {
     };
 
     let value: Value = example_local.into();
-    let map =
-        Map::try_convert_from_value_container(ValueContainer::from(value))
-            .unwrap();
+    let map = Map::try_convert_from_value_container(ValueContainer::from(value)).unwrap();
     assert_eq!(
         map.try_get(&ValueContainer::from("a")).unwrap(),
         &ValueContainer::from(42u8)
@@ -611,13 +548,11 @@ fn struct_with_value_container() {
     );
 
     // shared inner value container
-    let shared_container = ValueContainer::Shared(
-        SharedContainer::new_owned_with_inferred_allowed_type(
-            42,
-            SharedContainerMutability::Mutable,
-            address_provider,
-        ),
-    );
+    let shared_container = ValueContainer::Shared(SharedContainer::new_owned_with_inferred_allowed_type(
+        42,
+        SharedContainerMutability::Mutable,
+        address_provider,
+    ));
     let example_shared = ExampleWithValueContainer {
         a: 42u8,
         val: shared_container.clone(),
@@ -631,16 +566,10 @@ fn struct_with_value_container() {
         map_2.try_get(&ValueContainer::from("a")).unwrap(),
         &ValueContainer::from(42u8)
     );
-    assert_eq!(
-        map_2.try_get(&ValueContainer::from("val")).unwrap(),
-        &shared_container
-    );
+    assert_eq!(map_2.try_get(&ValueContainer::from("val")).unwrap(), &shared_container);
 
     let deserialized_example_shared =
-        ExampleWithValueContainer::try_convert_from_value_container(
-            value_container_2,
-        )
-        .unwrap();
+        ExampleWithValueContainer::try_convert_from_value_container(value_container_2).unwrap();
     assert_eq!(deserialized_example_shared.a, 42u8);
     assert_eq!(deserialized_example_shared.val, shared_container);
 }
@@ -655,15 +584,10 @@ fn struct_with_owned_shared_value_container() {
         owned: OwnedSharedContainer,
     }
 
-    let owned_container = OwnedSharedContainer::new_with_inferred_allowed_type(
-        42,
-        SharedContainerMutability::Mutable,
-        address_provider,
-    );
+    let owned_container =
+        OwnedSharedContainer::new_with_inferred_allowed_type(42, SharedContainerMutability::Mutable, address_provider);
     let address = owned_container.pointer_address().clone();
-    let example = ExampleWithOwnedContainer {
-        owned: owned_container,
-    };
+    let example = ExampleWithOwnedContainer { owned: owned_container };
 
     let value_container: ValueContainer = example.into();
 
@@ -689,49 +613,18 @@ fn get_datex_type_from_struct() {
         Type::Definition(
             TypeDefinition::Map(MapTypeDefinition(vec![
                 (
+                    Type::Definition(TypeDefinition::Literal(LiteralTypeDefinition::Text("a".into())).into()),
                     Type::Definition(
-                        TypeDefinition::Literal(LiteralTypeDefinition::Text(
-                            "a".into()
-                        ))
-                        .into()
-                    ),
-                    Type::Definition(
-                        TypeDefinition::CoreType(
-                            CoreLibVariantTypeId::Integer(
-                                IntegerTypeVariant::U8
-                            )
-                            .into()
-                        )
-                        .into()
+                        TypeDefinition::CoreType(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8).into()).into()
                     )
                 ),
                 (
-                    Type::Definition(
-                        TypeDefinition::Literal(LiteralTypeDefinition::Text(
-                            "b".into()
-                        ))
-                        .into()
-                    ),
-                    Type::Definition(
-                        TypeDefinition::CoreType(
-                            CoreLibBaseTypeId::Text.into()
-                        )
-                        .into()
-                    )
+                    Type::Definition(TypeDefinition::Literal(LiteralTypeDefinition::Text("b".into())).into()),
+                    Type::Definition(TypeDefinition::CoreType(CoreLibBaseTypeId::Text.into()).into())
                 ),
                 (
-                    Type::Definition(
-                        TypeDefinition::Literal(LiteralTypeDefinition::Text(
-                            "c".into()
-                        ))
-                        .into()
-                    ),
-                    Type::Definition(
-                        TypeDefinition::CoreType(
-                            CoreLibBaseTypeId::Endpoint.into()
-                        )
-                        .into()
-                    )
+                    Type::Definition(TypeDefinition::Literal(LiteralTypeDefinition::Text("c".into())).into()),
+                    Type::Definition(TypeDefinition::CoreType(CoreLibBaseTypeId::Endpoint.into()).into())
                 )
             ]))
             .into()
@@ -741,8 +634,7 @@ fn get_datex_type_from_struct() {
 
 #[test]
 fn get_datex_type_from_enum() {
-    let dx_type =
-        ExampleEnum::datex_type(&mut SharedReferencesCache::default());
+    let dx_type = ExampleEnum::datex_type(&mut SharedReferencesCache::default());
 
     assert_eq!(
         dx_type,
@@ -758,22 +650,12 @@ fn get_datex_type_from_enum() {
                     ty: Some(Box::new(
                         TypeDefinition::List(ListTypeDefinition(vec![
                             Type::Definition(
-                                TypeDefinition::CoreType(
-                                    CoreLibVariantTypeId::Integer(
-                                        IntegerTypeVariant::U8
-                                    )
+                                TypeDefinition::CoreType(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8).into())
                                     .into()
-                                )
-                                .into()
                             ),
                             Type::Definition(
-                                TypeDefinition::CoreType(
-                                    CoreLibVariantTypeId::Integer(
-                                        IntegerTypeVariant::U8
-                                    )
+                                TypeDefinition::CoreType(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8).into())
                                     .into()
-                                )
-                                .into()
                             ),
                         ]))
                         .into()
@@ -786,34 +668,20 @@ fn get_datex_type_from_enum() {
                         TypeDefinition::Map(MapTypeDefinition(vec![
                             (
                                 Type::Definition(
-                                    TypeDefinition::Literal(
-                                        LiteralTypeDefinition::Text("x".into())
-                                    )
-                                    .into()
+                                    TypeDefinition::Literal(LiteralTypeDefinition::Text("x".into())).into()
                                 ),
                                 Type::Definition(
                                     TypeDefinition::CoreType(
-                                        CoreLibVariantTypeId::Integer(
-                                            IntegerTypeVariant::U8
-                                        )
-                                        .into()
+                                        CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8).into()
                                     )
                                     .into()
                                 )
                             ),
                             (
                                 Type::Definition(
-                                    TypeDefinition::Literal(
-                                        LiteralTypeDefinition::Text("y".into())
-                                    )
-                                    .into()
+                                    TypeDefinition::Literal(LiteralTypeDefinition::Text("y".into())).into()
                                 ),
-                                Type::Definition(
-                                    TypeDefinition::CoreType(
-                                        CoreLibBaseTypeId::Text.into()
-                                    )
-                                    .into()
-                                )
+                                Type::Definition(TypeDefinition::CoreType(CoreLibBaseTypeId::Text.into()).into())
                             )
                         ]))
                         .into()
@@ -823,13 +691,7 @@ fn get_datex_type_from_enum() {
                 TypeDefinition::TaggedType(TaggedTypeDefinition {
                     tag: "VariantD".to_string(),
                     ty: Some(Box::new(
-                        TypeDefinition::CoreType(
-                            CoreLibVariantTypeId::Integer(
-                                IntegerTypeVariant::U8
-                            )
-                            .into()
-                        )
-                        .into()
+                        TypeDefinition::CoreType(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8).into()).into()
                     ))
                 })
                 .into(),
@@ -859,13 +721,8 @@ fn recursive_struct() {
                     .try_unbox()
                     .expect("Expected Option type for 'next' field")
                     .with_collapsed_type_definition(|ty_def| match &ty_def {
-                        TypeDefinition::Union(union_ty_def) => {
-                            union_ty_def.0 == vec![Type::NULL, ty.clone()]
-                        }
-                        _ => panic!(
-                            "Expected Union type for Option, got {:?}",
-                            next_ty_def
-                        ),
+                        TypeDefinition::Union(union_ty_def) => union_ty_def.0 == vec![Type::NULL, ty.clone()],
+                        _ => panic!("Expected Union type for Option, got {:?}", next_ty_def),
                     });
             })
         }
@@ -1054,9 +911,7 @@ fn struct_with_box() {
     struct ExampleWithBox {
         value: Box<u8>,
     }
-    assert_round_trip(ExampleWithBox {
-        value: Box::new(42),
-    });
+    assert_round_trip(ExampleWithBox { value: Box::new(42) });
 }
 
 #[test]
@@ -1079,9 +934,7 @@ fn struct_with_box_option() {
     struct ExampleWithBoxOption {
         value: Box<Option<u8>>,
     }
-    assert_round_trip(ExampleWithBoxOption {
-        value: Box::new(None),
-    });
+    assert_round_trip(ExampleWithBoxOption { value: Box::new(None) });
     assert_round_trip(ExampleWithBoxOption {
         value: Box::new(Some(42)),
     });
@@ -1096,9 +949,7 @@ fn struct_with_nested_option() {
     }
     assert_round_trip(ExampleWithNestedOption { value: None });
     assert_round_trip(ExampleWithNestedOption { value: Some(None) });
-    assert_round_trip(ExampleWithNestedOption {
-        value: Some(Some(42)),
-    });
+    assert_round_trip(ExampleWithNestedOption { value: Some(Some(42)) });
 }
 
 #[test_case(

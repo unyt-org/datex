@@ -1,13 +1,9 @@
-use crate::{
-    core_compiler::{
-        to_instructions::{ToInstructions, yield_all},
-        value_visitor::ValueVisitor,
-    },
-    instruction::type_instruction::TypeInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    types::type_definition::collection::type_definition::ListCollectionTypeDefinition,
-};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::type_instruction::TypeInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::types::type_definition::collection::type_definition::ListCollectionTypeDefinition;
 use core::ops::Deref;
 
 impl ToInstructions for ListCollectionTypeDefinition {

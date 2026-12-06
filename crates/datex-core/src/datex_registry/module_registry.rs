@@ -1,8 +1,7 @@
-use crate::{
-    datex_registry::registry_collect, prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::map::Map,
-};
+use crate::datex_registry::registry_collect;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::map::Map;
 
 #[derive(Debug)]
 pub struct DatexModuleRegistration {
@@ -16,15 +15,8 @@ registry_collect!(
     all_datex_module_registrations
 );
 
-pub fn get_all_modules(
-    memory: &mut SharedReferencesCache,
-) -> Vec<(String, Map)> {
+pub fn get_all_modules(memory: &mut SharedReferencesCache) -> Vec<(String, Map)> {
     all_datex_module_registrations()
-        .map(|registration| {
-            (
-                registration.name.to_string(),
-                (registration.create_module)(memory),
-            )
-        })
+        .map(|registration| (registration.name.to_string(), (registration.create_module)(memory)))
         .collect()
 }

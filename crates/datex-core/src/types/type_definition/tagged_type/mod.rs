@@ -1,4 +1,5 @@
-use crate::{prelude::*, types::r#type::Type};
+use crate::prelude::*;
+use crate::types::r#type::Type;
 use core::fmt::Display;
 pub mod serde_dif;
 mod to_instructions;

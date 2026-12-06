@@ -1,9 +1,5 @@
-use crate::{
-    shared_values::{
-        PointerAddress, RemotePointerAddress, SelfOwnedPointerAddress,
-    },
-    values::core_values::endpoint::Endpoint,
-};
+use crate::shared_values::{PointerAddress, RemotePointerAddress, SelfOwnedPointerAddress};
+use crate::values::core_values::endpoint::Endpoint;
 
 #[derive(Default, Debug)]
 pub struct SelfOwnedPointerAddressProvider {
@@ -24,12 +20,10 @@ impl SelfOwnedPointerAddressProvider {
         }
     }
 
-    /// Takes a [RemotePointerAddress] and converts it to a [PointerAddress::Local] or [PointerAddress::Remote],
-    /// depending on whether the pointer origin id matches the local endpoint.
-    pub fn normalize_address(
-        &self,
-        raw_address: RemotePointerAddress,
-    ) -> PointerAddress {
+    /// Takes a [RemotePointerAddress] and converts it to a
+    /// [PointerAddress::Local] or [PointerAddress::Remote], depending on
+    /// whether the pointer origin id matches the local endpoint.
+    pub fn normalize_address(&self, raw_address: RemotePointerAddress) -> PointerAddress {
         raw_address.normalize_for_local(&self.local_endpoint)
     }
 
@@ -52,7 +46,7 @@ impl SelfOwnedPointerAddressProvider {
             (timestamp >> 16) as u8,
             (timestamp >> 8) as u8,
             timestamp as u8,
-            (self.local_counter & 0xFF) as u8,
+            (self.local_counter & 0xff) as u8,
         ];
 
         SelfOwnedPointerAddress::new(id)

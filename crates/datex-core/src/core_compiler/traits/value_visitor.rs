@@ -1,12 +1,9 @@
-use crate::{
-    core_compiler::{
-        core_compilation_context::ByteCursor, to_instructions::ToInstructions,
-    },
-    instruction::Instruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::SharedContainer,
-};
+use crate::core_compiler::core_compilation_context::ByteCursor;
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::instruction::Instruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::SharedContainer;
 use binrw::BinWrite;
 
 pub trait ValueVisitor {
@@ -17,7 +14,8 @@ pub trait ValueVisitor {
     ) -> Box<dyn Iterator<Item = Instruction> + 'a>;
 }
 
-/// Compiles a [ToInstructions] value using the visitor and returns the final byte buffer.
+/// Compiles a [ToInstructions] value using the visitor and returns the final
+/// byte buffer.
 pub fn compile_instructions_to_dxb(
     visitor: &mut impl ValueVisitor,
     cache: &mut SharedReferencesCache,
@@ -27,9 +25,7 @@ pub fn compile_instructions_to_dxb(
 }
 
 /// Compiles an iterator of [Instruction]s and returns the final byte buffer.
-pub fn compile_instruction_iterator_to_dxb(
-    iterator: impl Iterator<Item = Instruction>,
-) -> Vec<u8> {
+pub fn compile_instruction_iterator_to_dxb(iterator: impl Iterator<Item = Instruction>) -> Vec<u8> {
     let mut buffer = ByteCursor::new(Vec::new());
     for instruction in iterator {
         instruction.write(&mut buffer).unwrap();

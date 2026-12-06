@@ -35,13 +35,10 @@ impl Display for UnexpectedImmutableReferenceError {
     }
 }
 
-use crate::{
-    prelude::*,
-    types::error::TypeError,
-    values::{
-        core_values::map::MapAccessError, value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::types::error::TypeError;
+use crate::values::core_values::map::MapAccessError;
+use crate::values::value_container::ValueContainer;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum SharedValueCreationError {
@@ -53,16 +50,10 @@ impl Display for SharedValueCreationError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             SharedValueCreationError::InvalidType => {
-                write!(
-                    f,
-                    "Cannot create shared value from value container: invalid type"
-                )
+                write!(f, "Cannot create shared value from value container: invalid type")
             }
             SharedValueCreationError::MutabilityMismatch => {
-                write!(
-                    f,
-                    "Cannot create mutable shared value for immutable value"
-                )
+                write!(f, "Cannot create mutable shared value for immutable value")
             }
         }
     }

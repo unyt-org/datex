@@ -1,9 +1,7 @@
-use crate::{
-    traits::try_clone::TryClone,
-    values::{
-        core_value::CoreValue, core_values::callable::Callable, value::Value,
-    },
-};
+use crate::traits::try_clone::TryClone;
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::callable::Callable;
+use crate::values::value::Value;
 
 impl TryClone for Callable {
     fn try_clone(&self) -> Result<Value, ()> {

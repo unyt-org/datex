@@ -10,7 +10,8 @@ impl Display for NativeCoreValue {
     }
 }
 
-// TODO: do we need this fallback impl or just always use the value_display if needed?
+// TODO: do we need this fallback impl or just always use the value_display if
+// needed?
 #[cfg(not(feature = "value_display"))]
 impl Display for NativeCoreValue {
     fn fmt(&self, f: &mut Formatter<'_>) -> core::fmt::Result {

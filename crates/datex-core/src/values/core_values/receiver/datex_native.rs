@@ -1,10 +1,6 @@
-use crate::{
-    traits::local_child_path_resolver::LocalChildPathResolver,
-    values::core_values::{
-        native::{DatexNative, DatexNativeBase, DatexNativeOps},
-        receiver::Receiver,
-    },
-};
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::values::core_values::native::{DatexNative, DatexNativeBase, DatexNativeOps};
+use crate::values::core_values::receiver::Receiver;
 use core::any::Any;
 
 impl<T: DatexNativeBase + 'static> DatexNative for Receiver<T> {

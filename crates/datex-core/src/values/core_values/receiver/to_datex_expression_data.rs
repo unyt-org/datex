@@ -1,8 +1,6 @@
-use crate::{
-    ast::expressions::NormalExpressionData,
-    traits::to_datex_expression_data::ToDatexExpressionData,
-    values::core_values::receiver::Receiver,
-};
+use crate::ast::expressions::NormalExpressionData;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
+use crate::values::core_values::receiver::Receiver;
 
 impl<T> ToDatexExpressionData for Receiver<T>
 where

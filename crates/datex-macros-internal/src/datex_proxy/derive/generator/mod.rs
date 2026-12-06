@@ -1,21 +1,15 @@
-use crate::{
-    datex_proxy::{
-        data::StructureData,
-        generator::{
-            classification::generate_classification,
-            convert_parts::generate_convert_parts,
-            convert_value::generate_convert_value,
-            datex_hash::generate_datex_hash,
-            datex_native::generate_datex_native,
-            datex_type::{generate_core_lib_type_id, generate_datex_type},
-            serde_dif::generate_serde_dif,
-            to_instructions::generate_to_instructions,
-            value_access::generate_value_access,
-        },
-    },
-    generator::iter_parts::generate_child_iterator,
-    utils::derive_datex_prelude,
-};
+use crate::datex_proxy::data::StructureData;
+use crate::datex_proxy::generator::classification::generate_classification;
+use crate::datex_proxy::generator::convert_parts::generate_convert_parts;
+use crate::datex_proxy::generator::convert_value::generate_convert_value;
+use crate::datex_proxy::generator::datex_hash::generate_datex_hash;
+use crate::datex_proxy::generator::datex_native::generate_datex_native;
+use crate::datex_proxy::generator::datex_type::{generate_core_lib_type_id, generate_datex_type};
+use crate::datex_proxy::generator::serde_dif::generate_serde_dif;
+use crate::datex_proxy::generator::to_instructions::generate_to_instructions;
+use crate::datex_proxy::generator::value_access::generate_value_access;
+use crate::generator::iter_parts::generate_child_iterator;
+use crate::utils::derive_datex_prelude;
 use proc_macro2::TokenStream;
 use quote::quote;
 
@@ -33,7 +27,8 @@ mod serde_dif;
 mod to_instructions;
 mod value_access;
 
-/// Generates the code for the derive macro based on the provided structure data.
+/// Generates the code for the derive macro based on the provided structure
+/// data.
 pub fn generate_derive_code(structure_data: StructureData) -> TokenStream {
     // generate trait impls
     let datex_native = generate_datex_native(&structure_data);
@@ -49,13 +44,13 @@ pub fn generate_derive_code(structure_data: StructureData) -> TokenStream {
     let child_iterator = generate_child_iterator(&structure_data);
 
     let datex_expression_data = cfg_select! {
-        feature = "ast" => crate::datex_proxy::generator::datex_expression_data::generate_datex_expression_data(&structure_data),
+        feature = "ast" => {
+            crate::datex_proxy::generator::datex_expression_data::generate_datex_expression_data(&structure_data)
+        }
         _ => quote! {},
     };
 
-    let prelude = derive_datex_prelude(
-        structure_data.attributes.force_datex_core_namespace,
-    );
+    let prelude = derive_datex_prelude(structure_data.attributes.force_datex_core_namespace);
     quote! {
         const _: () = {
             #prelude

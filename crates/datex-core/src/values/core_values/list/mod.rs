@@ -1,21 +1,18 @@
-//! This module contains the implementation of the [List] struct, which represents a list of values in the type system.
+//! This module contains the implementation of the [List] struct, which
+//! represents a list of values in the type system.
 
-use crate::{
-    prelude::*, shared_values::errors::IndexOutOfBoundsError,
-    values::value_container::ValueContainer,
-};
+use crate::prelude::*;
+use crate::shared_values::errors::IndexOutOfBoundsError;
+use crate::values::value_container::ValueContainer;
 pub mod equality;
 pub mod serde_dif;
 mod to_instructions;
-use crate::{
-    shared_values::base_shared_value_container::observers::TransceiverId,
-    utils::impl_display_for_datex_value::impl_display_for_datex_value,
-    value_updates::update_handler::UpdateCallbackData, values::value::Value,
-};
-use core::{
-    ops::{Index, Range},
-    result::Result,
-};
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
+use crate::value_updates::update_handler::UpdateCallbackData;
+use crate::values::value::Value;
+use core::ops::{Index, Range};
+use core::result::Result;
 
 mod classification;
 mod convert_parts;
@@ -36,7 +33,8 @@ mod value_access;
 #[derive(Debug, Default)]
 pub struct List {
     items: Vec<ValueContainer>,
-    /// Optional observer callback for local values. This is used to notify observers of changes to the value.
+    /// Optional observer callback for local values. This is used to notify
+    /// observers of changes to the value.
     pub update_callback_data: Option<UpdateCallbackData>,
 }
 
@@ -68,20 +66,12 @@ impl List {
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
-    pub fn try_get(
-        &self,
-        index: i64,
-    ) -> Result<&ValueContainer, IndexOutOfBoundsError> {
+    pub fn try_get(&self, index: i64) -> Result<&ValueContainer, IndexOutOfBoundsError> {
         let index = self.wrap_index(index);
-        self.items
-            .get(index as usize)
-            .ok_or(IndexOutOfBoundsError { index })
+        self.items.get(index as usize).ok_or(IndexOutOfBoundsError { index })
     }
 
-    pub fn try_get_mut(
-        &mut self,
-        index: i64,
-    ) -> Result<&mut ValueContainer, IndexOutOfBoundsError> {
+    pub fn try_get_mut(&mut self, index: i64) -> Result<&mut ValueContainer, IndexOutOfBoundsError> {
         let index = self.wrap_index(index);
         self.items
             .get_mut(index as usize)
@@ -110,19 +100,14 @@ impl List {
 
     /// Returns an iterator over the local values in the list,
     /// skipping any children that are [ValueContainer::Shared]
-    pub fn iter_local_values_mut(
-        &mut self,
-    ) -> impl Iterator<Item = (u32, &mut Value)> {
-        self.items
-            .iter_mut()
-            .enumerate()
-            .filter_map(|(index, item)| {
-                if let ValueContainer::Local(local_value) = item {
-                    Some((index as u32, local_value))
-                } else {
-                    None
-                }
-            })
+    pub fn iter_local_values_mut(&mut self) -> impl Iterator<Item = (u32, &mut Value)> {
+        self.items.iter_mut().enumerate().filter_map(|(index, item)| {
+            if let ValueContainer::Local(local_value) = item {
+                Some((index as u32, local_value))
+            } else {
+                None
+            }
+        })
     }
 
     /// if index is negative, count from the end
@@ -136,23 +121,16 @@ impl List {
     }
 
     /// Sets the value at the specified index.
-    /// If the index is equal to the current length of the list, the value is pushed to the end.
-    /// If the index is greater than the current length, None is returned.
-    /// Returns the previous value at the index if it was replaced.
-    pub fn try_set(
-        &mut self,
-        index: u32,
-        value: ValueContainer,
-    ) -> Result<ValueContainer, IndexOutOfBoundsError> {
+    /// If the index is equal to the current length of the list, the value is
+    /// pushed to the end. If the index is greater than the current length, None
+    /// is returned. Returns the previous value at the index if it was replaced.
+    pub fn try_set(&mut self, index: u32, value: ValueContainer) -> Result<ValueContainer, IndexOutOfBoundsError> {
         self.try_set_with_source(index, value, Some(TransceiverId::Local))
     }
 
-    /// Tries to delete the value at the specified index, returning it if successful.
-    /// If the index is out of bounds, an error is returned.
-    pub fn try_delete(
-        &mut self,
-        index: u32,
-    ) -> Result<ValueContainer, IndexOutOfBoundsError> {
+    /// Tries to delete the value at the specified index, returning it if
+    /// successful. If the index is out of bounds, an error is returned.
+    pub fn try_delete(&mut self, index: u32) -> Result<ValueContainer, IndexOutOfBoundsError> {
         self.try_delete_with_source(index, Some(TransceiverId::Local))
     }
 

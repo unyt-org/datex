@@ -17,17 +17,13 @@ mod value_access;
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        runtime::cache::shared_references_cache::SharedReferencesCache,
-        traits::get_datex_type::GetDatexType,
-        values::{
-            core_values::{
-                endpoint::Endpoint, integer::Integer, native::NativeCoreValue,
-            },
-            value::Value,
-        },
-    };
+    use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::traits::get_datex_type::GetDatexType;
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::native::NativeCoreValue;
+    use crate::values::value::Value;
 
     #[test]
     fn boxed_integer() {
@@ -45,14 +41,8 @@ mod tests {
         let endpoint = Endpoint::new("@jonas");
         let boxed_endpoint = Box::new(endpoint.clone());
         let value: Value = Value::native(boxed_endpoint);
-        assert_eq!(
-            value,
-            Value::Native(NativeCoreValue::new(Box::new(endpoint.clone())))
-        );
-        assert_eq!(
-            value.try_as::<Endpoint>().expect("Expected Endpoint"),
-            &endpoint
-        );
+        assert_eq!(value, Value::Native(NativeCoreValue::new(Box::new(endpoint.clone()))));
+        assert_eq!(value.try_as::<Endpoint>().expect("Expected Endpoint"), &endpoint);
         assert_eq!(
             *value.try_as::<Box<Endpoint>>().expect("Expected Endpoint"),
             Box::new(endpoint.clone())
@@ -61,10 +51,8 @@ mod tests {
 
     #[test]
     fn datex_type() {
-        let boxed_type =
-            Box::<Endpoint>::datex_type(&mut SharedReferencesCache::default());
-        let endpoint_type =
-            Endpoint::datex_type(&mut SharedReferencesCache::default());
+        let boxed_type = Box::<Endpoint>::datex_type(&mut SharedReferencesCache::default());
+        let endpoint_type = Endpoint::datex_type(&mut SharedReferencesCache::default());
         assert_eq!(boxed_type, endpoint_type);
     }
 }

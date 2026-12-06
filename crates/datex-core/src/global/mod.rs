@@ -1,4 +1,6 @@
-//! This module contains a collection of shared structures that are used across different components of the DATEX system, such as [protocol_structures], [instruction_codes], and [operators].
+//! This module contains a collection of shared structures that are used across
+//! different components of the DATEX system, such as [protocol_structures],
+//! [instruction_codes], and [operators].
 pub mod dxb_block;
 pub mod operators;
 pub mod protocol_structures;

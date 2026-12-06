@@ -1,23 +1,20 @@
-use crate::{
-    prelude::*,
-    runtime::Runtime,
-    traits::get_datex_type::GetDatexType,
-    utils::logger::{LogMessage, register_log_sender},
-    values::value_container::ValueContainer,
-};
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::utils::logger::{LogMessage, register_log_sender};
+use crate::values::value_container::ValueContainer;
 use datex_macros_internal::{Datex, datex};
 
 #[datex(name = "inspector")]
 mod datex_inspector {
     use super::*;
-    use crate::{
-        network::com_hub::{
-            BlockDirection, BlockInterceptor, metadata::ComHubMetadata,
-        },
-        runtime::{RuntimeInfo, RuntimeStats},
-        shared_wrappers::shared::{shared_ref::SharedRef, to_shared::ToShared},
-        values::core_values::{channel::create_channel, receiver::Receiver},
-    };
+    use crate::network::com_hub::metadata::ComHubMetadata;
+    use crate::network::com_hub::{BlockDirection, BlockInterceptor};
+    use crate::runtime::{RuntimeInfo, RuntimeStats};
+    use crate::shared_wrappers::shared::shared_ref::SharedRef;
+    use crate::shared_wrappers::shared::to_shared::ToShared;
+    use crate::values::core_values::channel::create_channel;
+    use crate::values::core_values::receiver::Receiver;
     use core::cell::RefCell;
 
     #[derive(Datex, Debug, Clone)]
@@ -30,8 +27,9 @@ mod datex_inspector {
 
     #[derive(Datex, Debug, Clone)]
     #[datex(no_deserialize, builtin = 0x000001)]
-    /// The Inspector is a built-in debug helper that provides access to the DATEX runtime and its properties.
-    /// It is currently publicly accessible, but will be restricted with permission rules in the future.
+    /// The Inspector is a built-in debug helper that provides access to the
+    /// DATEX runtime and its properties. It is currently publicly accessible,
+    /// but will be restricted with permission rules in the future.
     pub struct Inspector {
         // TODO: #[datex(readonly)]
         // TODO: distinguish between pub and private entity properties
@@ -42,59 +40,47 @@ mod datex_inspector {
     #[datex]
     impl Inspector {
         /// Returns a stream of all global log messages of the endpoint.
-        pub fn logs(
-            &self,
-            #[runtime] runtime: &Runtime,
-        ) -> SharedRef<Receiver<LogMessage>> {
+        pub fn logs(&self, #[runtime] runtime: &Runtime) -> SharedRef<Receiver<LogMessage>> {
             let (sender, receiver) = create_channel(runtime);
             register_log_sender(sender);
             receiver.mark_debug(true);
             receiver
         }
 
-        /// Returns a stream of all incoming and outgoing blocks on the endpoint (excluding debug blocks).
-        pub fn blocks(
-            &self,
-            #[runtime] runtime: &Runtime,
-        ) -> SharedRef<Receiver<CapturedBlockData>> {
+        /// Returns a stream of all incoming and outgoing blocks on the endpoint
+        /// (excluding debug blocks).
+        pub fn blocks(&self, #[runtime] runtime: &Runtime) -> SharedRef<Receiver<CapturedBlockData>> {
             let (mut sender, receiver) = create_channel(runtime);
 
             let uuid = Rc::new(RefCell::new(None));
             let uuid_clone = uuid.clone();
             let runtime_clone = runtime.clone();
 
-            *uuid.borrow_mut() =
-                Some(runtime.com_hub().register_block_interceptor(
-                    BlockInterceptor::new(
-                        move |block| {
-                            let captured_block = CapturedBlockData {
-                                block: block.block.to_vec(),
-                                socket_uuid: block.socket_uuid.to_string(),
-                                direction: block.direction,
-                            };
-                            if sender.send(captured_block).is_err() {
-                                // remove interceptor
-                                runtime_clone
-                                    .com_hub()
-                                    .unregister_block_interceptor(
-                                        uuid_clone.borrow().as_ref().unwrap(),
-                                    );
-                            }
-                        },
-                        false, // exclude debug blocks
-                    ),
-                ));
+            *uuid.borrow_mut() = Some(runtime.com_hub().register_block_interceptor(BlockInterceptor::new(
+                move |block| {
+                    let captured_block = CapturedBlockData {
+                        block: block.block.to_vec(),
+                        socket_uuid: block.socket_uuid.to_string(),
+                        direction: block.direction,
+                    };
+                    if sender.send(captured_block).is_err() {
+                        // remove interceptor
+                        runtime_clone
+                            .com_hub()
+                            .unregister_block_interceptor(uuid_clone.borrow().as_ref().unwrap());
+                    }
+                },
+                false, // exclude debug blocks
+            )));
 
             receiver.mark_debug(true);
 
             receiver
         }
 
-        /// Returns the current metadata information (connected interfaces, sockets) of the endpoint's com hub.
-        pub fn com_hub_metadata(
-            &self,
-            #[runtime] runtime: &Runtime,
-        ) -> ComHubMetadata {
+        /// Returns the current metadata information (connected interfaces,
+        /// sockets) of the endpoint's com hub.
+        pub fn com_hub_metadata(&self, #[runtime] runtime: &Runtime) -> ComHubMetadata {
             runtime.com_hub().get_metadata()
         }
 
@@ -104,7 +90,8 @@ mod datex_inspector {
         }
 
         /// Attempts to reboot the endpoint associated with the inspector.
-        /// Currently, this function is not implemented and will panic if called.
+        /// Currently, this function is not implemented and will panic if
+        /// called.
         pub fn try_reboot_endpoint(&self) {
             panic!("try_reboot_endpoint is not implemented yet");
         }
@@ -115,12 +102,10 @@ mod datex_inspector {
     }
 
     /// Creates a new [Inspector] instance.
-    /// TODO: this should return a unique temporary reference &mut Inspector that can be used by the caller.
+    /// TODO: this should return a unique temporary reference &mut Inspector
+    /// that can be used by the caller.
     #[datex]
-    pub fn create(
-        name: String,
-        #[runtime] runtime: &Runtime,
-    ) -> SharedRef<Inspector> {
+    pub fn create(name: String, #[runtime] runtime: &Runtime) -> SharedRef<Inspector> {
         let inspector = Inspector {
             name,
             info: runtime.info().clone(),
@@ -131,12 +116,11 @@ mod datex_inspector {
     }
 }
 
-/// Registers the `inspector` namespace in the runtime, allowing users to create Inspector instances.
+/// Registers the `inspector` namespace in the runtime, allowing users to create
+/// Inspector instances.
 pub fn register_inspector_namespace(runtime: &Runtime) {
     let mut memory = runtime.shared_references_cache_refcell().borrow_mut();
-    let inspector_type = ValueContainer::from(
-        datex_inspector::Inspector::datex_type(&mut memory),
-    );
+    let inspector_type = ValueContainer::from(datex_inspector::Inspector::datex_type(&mut memory));
 
     runtime
         .endpoint_properties_mut()
@@ -145,28 +129,21 @@ pub fn register_inspector_namespace(runtime: &Runtime) {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        inspector::datex_inspector::Inspector,
-        traits::{
-            apply::{Apply, ApplyArgument},
-            convert_value_container::ConvertValueContainer,
-            value_access::ValueAccess,
-        },
-        types::type_definition::callable::CallableKind,
-        values::core_values::callable::{Callable, native_sync_callable},
-    };
+    use crate::inspector::datex_inspector::Inspector;
+    use crate::traits::apply::{Apply, ApplyArgument};
+    use crate::traits::convert_value_container::ConvertValueContainer;
+    use crate::traits::value_access::ValueAccess;
+    use crate::types::type_definition::callable::CallableKind;
+    use crate::values::core_values::callable::{Callable, native_sync_callable};
     use core::ops::DerefMut;
 
     #[test]
     fn ty() {
         let runtime = Runtime::stub();
-        let inspector_type = Inspector::datex_type(
-            runtime.shared_references_cache_mut().deref_mut(),
-        );
+        let inspector_type = Inspector::datex_type(runtime.shared_references_cache_mut().deref_mut());
 
         // create a new inspector instance via inspector.create()
-        let inspector =
-            datex_inspector::create("Test Inspector".to_string(), &runtime);
+        let inspector = datex_inspector::create("Test Inspector".to_string(), &runtime);
         let inspector_container = inspector.to_value_container();
         let inspector_container_clone = inspector_container.clone();
 
@@ -177,10 +154,7 @@ mod tests {
             .try_as::<Callable>()
             .unwrap();
         let (_result, mut borrows) = name_fn
-            .try_apply_sync_checked(
-                &runtime,
-                vec![ApplyArgument::referenced(inspector_container)],
-            )
+            .try_apply_sync_checked(&runtime, vec![ApplyArgument::referenced(inspector_container)])
             .unwrap();
 
         // TODO: check return value
@@ -227,23 +201,17 @@ mod tests {
     #[tokio::test]
     #[cfg(feature = "compiler")]
     pub async fn inspector_instantiation() {
-        use crate::{
-            inspector::datex_inspector::Inspector,
-            runtime::{
-                execution::context::ExecutionContext,
-                test_utils::use_mock_setup_with_two_connected_runtimes,
-            },
-            shared_values::traits::SharedContainerCommon,
-            traits::{
-                classification::Classification, get_datex_type::GetDatexType,
-                value_access::ValueAccess,
-            },
-            types::r#type::Type,
-            values::{
-                core_values::{endpoint::Endpoint, map::Map},
-                value_container::ValueContainer,
-            },
-        };
+        use crate::inspector::datex_inspector::Inspector;
+        use crate::runtime::execution::context::ExecutionContext;
+        use crate::runtime::test_utils::use_mock_setup_with_two_connected_runtimes;
+        use crate::shared_values::traits::SharedContainerCommon;
+        use crate::traits::classification::Classification;
+        use crate::traits::get_datex_type::GetDatexType;
+        use crate::traits::value_access::ValueAccess;
+        use crate::types::r#type::Type;
+        use crate::values::core_values::endpoint::Endpoint;
+        use crate::values::core_values::map::Map;
+        use crate::values::value_container::ValueContainer;
 
         use core::ops::{Deref, DerefMut};
 
@@ -268,36 +236,25 @@ mod tests {
                 match result.unwrap().unwrap() {
                     ValueContainer::Shared(value) => {
                         // should be a shared value owned by @test_b
-                        assert_eq!(
-                            value.pointer_address().endpoint(),
-                            endpoint_b
-                        );
+                        assert_eq!(value.pointer_address().endpoint(), endpoint_b);
 
-                        // inner value should be an "Inspector" with correct entity type
+                        // inner value should be an "Inspector" with correct
+                        // entity type
                         let inner_value_container = value.value_container();
                         let mut cache = runtime_a.shared_references_cache_mut();
-                        let inspector_entity_type =
-                            match Inspector::datex_type(cache.deref_mut()) {
-                                Type::Entity(entity_type) => entity_type,
-                                _ => panic!("Expected an entity type"),
-                            };
+                        let inspector_entity_type = match Inspector::datex_type(cache.deref_mut()) {
+                            Type::Entity(entity_type) => entity_type,
+                            _ => panic!("Expected an entity type"),
+                        };
                         assert_eq!(
-                            inner_value_container
-                                .entity_type(cache.deref_mut())
-                                .unwrap(),
+                            inner_value_container.entity_type(cache.deref_mut()).unwrap(),
                             inspector_entity_type
                         );
 
                         // property name should be accessible and correct
-                        let inner_map =
-                            inner_value_container.try_as::<Map>().unwrap();
-                        let property_name = inner_map
-                            .try_get_property(&ValueContainer::from("name"))
-                            .unwrap();
-                        assert_eq!(
-                            property_name.try_as::<str>().unwrap().deref(),
-                            "Test Inspector"
-                        );
+                        let inner_map = inner_value_container.try_as::<Map>().unwrap();
+                        let property_name = inner_map.try_get_property(&ValueContainer::from("name")).unwrap();
+                        assert_eq!(property_name.try_as::<str>().unwrap().deref(), "Test Inspector");
                     }
                     _ => panic!("Expected a shared value"),
                 };

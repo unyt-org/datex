@@ -16,25 +16,17 @@ mod value_access;
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        runtime::cache::shared_references_cache::SharedReferencesCache,
-        types::{
-            r#type::Type,
-            type_definition::collection::{
-                CollectionTypeDefinition,
-                type_definition::ListCollectionTypeDefinition,
-            },
-        },
-        values::value::Value,
-    };
+    use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::types::r#type::Type;
+    use crate::types::type_definition::collection::CollectionTypeDefinition;
+    use crate::types::type_definition::collection::type_definition::ListCollectionTypeDefinition;
+    use crate::values::value::Value;
 
-    use crate::{
-        libs::core::type_id::CoreLibBaseTypeId,
-        traits::get_datex_type::GetDatexType,
-        types::type_definition::TypeDefinition,
-        values::core_values::integer::Integer,
-    };
+    use crate::libs::core::type_id::CoreLibBaseTypeId;
+    use crate::traits::get_datex_type::GetDatexType;
+    use crate::types::type_definition::TypeDefinition;
+    use crate::values::core_values::integer::Integer;
 
     #[test]
     fn to_value() {
@@ -46,8 +38,7 @@ mod tests {
 
     #[test]
     fn datex_type() {
-        let vec_type =
-            Vec::<Integer>::datex_type(&mut SharedReferencesCache::default());
+        let vec_type = Vec::<Integer>::datex_type(&mut SharedReferencesCache::default());
         vec_type.with_collapsed_type_definition(|td| {
             assert!(matches!(
                 td,

@@ -1,8 +1,6 @@
 use super::tcp_client::TCPClientInterfaceSetupData;
-use crate::{
-    network::com_interfaces::com_interface::properties::ComInterfaceProperties,
-    prelude::*,
-};
+use crate::network::com_interfaces::com_interface::properties::ComInterfaceProperties;
+use crate::prelude::*;
 use datex_macros_internal::Datex;
 use serde::{Deserialize, Serialize};
 
@@ -17,10 +15,7 @@ impl TCPServerInterfaceSetupData {
         TCPServerInterfaceSetupData { port, host: None }
     }
     pub fn new_with_host_and_port(host: String, port: u16) -> Self {
-        TCPServerInterfaceSetupData {
-            port,
-            host: Some(host),
-        }
+        TCPServerInterfaceSetupData { port, host: Some(host) }
     }
 
     pub fn get_default_properties() -> ComInterfaceProperties {

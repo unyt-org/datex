@@ -1,41 +1,31 @@
-use crate::{
-    core_compiler::instruction_input::InstructionInput,
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::{
-        Runtime,
-        execution::{ExecutionError, InvalidProgramError},
-    },
-    shared_values::collapsed_container_value::CollapsedContainerValue,
-    traits::{
-        apply::{Apply, ApplyArgument},
-        classification::Classification,
-        convert_value_container::ConvertValueContainer,
-    },
-    types::{
-        entities::entity_impls::EntityImplMethod, entity_type::EntityType,
-    },
-    values::{
-        core_values::endpoint::Endpoint, value_container::ValueContainer,
-    },
-};
-use core::{
-    cell::Ref,
-    ops::{Deref, DerefMut},
-};
+use crate::core_compiler::instruction_input::InstructionInput;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::runtime::execution::{ExecutionError, InvalidProgramError};
+use crate::shared_values::collapsed_container_value::CollapsedContainerValue;
+use crate::traits::apply::{Apply, ApplyArgument};
+use crate::traits::classification::Classification;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::types::entities::entity_impls::EntityImplMethod;
+use crate::types::entity_type::EntityType;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value_container::ValueContainer;
+use core::cell::Ref;
+use core::ops::{Deref, DerefMut};
 use log::info;
 
 // TODO: move somewhere else, this is an impl of ApplyArgument
 impl ApplyArgument {
-    /// Tries to call a method on the value container. If the method is not found, returns an error.
-    /// This currently resolves the method by name (FIXME)
+    /// Tries to call a method on the value container. If the method is not
+    /// found, returns an error. This currently resolves the method by name
+    /// (FIXME)
     pub fn try_call_method_sync(
         self,
         method_name: &str,
         mut args: Vec<ApplyArgument>,
         runtime: &Runtime,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError>
-    {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
         let val = self.value.collapsed_value();
         let entity_type = Self::try_get_entity_type(val, runtime)?;
         let method = Self::try_get_method_data(&entity_type, method_name)?;
@@ -46,9 +36,7 @@ impl ApplyArgument {
         args.insert(0, self);
 
         // only local calls supported for sync execution
-        if !method.call_on_owner
-            || owner_endpoint.is_local_or_equals_endpoint(runtime.endpoint())
-        {
+        if !method.call_on_owner || owner_endpoint.is_local_or_equals_endpoint(runtime.endpoint()) {
             let res = method.callable.try_apply_sync_checked(runtime, args)?;
             Ok(res)
         } else {
@@ -62,108 +50,81 @@ impl ApplyArgument {
         method_name: &str,
         mut args: Vec<ApplyArgument>,
         runtime: &Runtime,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError>
-    {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
         let val = self.value.collapsed_value();
         let entity_type = Self::try_get_entity_type(val, runtime);
         let method = match &entity_type {
-            Ok(entity_type) => {
-                Self::try_get_method_data(entity_type, method_name)
-            }
+            Ok(entity_type) => Self::try_get_method_data(entity_type, method_name),
             Err(_) => Err(ExecutionError::ExpectedEntityValue),
         };
 
         match method {
             // FIXME borrow across await point
-            Ok(method) => {
-                self.try_call_method_async_direct(method.deref(), args, runtime)
-                    .await
-            }
+            Ok(method) => self.try_call_method_async_direct(method.deref(), args, runtime).await,
             Err(_) => {
-                let is_owned = self
-                    .value
-                    .owner()
-                    .is_local_or_equals_endpoint(runtime.endpoint());
+                let is_owned = self.value.owner().is_local_or_equals_endpoint(runtime.endpoint());
                 if is_owned {
                     // fallback to builtin methods if not found in entity type
-                    return self
-                        .call_builtin_method(method_name, runtime)
-                        .await;
+                    return self.call_builtin_method(method_name, runtime).await;
                 }
 
-                // FIXME: only temp test, method should always be declared in the type
+                // FIXME: only temp test, method should always be declared in
+                // the type
                 drop(method);
                 info!("fallback to remote call for method: {}", method_name);
                 let owner = self.value.owner();
                 // append callee to args
                 args.push(self);
 
-                Self::try_call_method_on_owner(
-                    owner,
-                    method_name.to_string(),
-                    args,
-                    runtime,
-                )
-                .await
+                Self::try_call_method_on_owner(owner, method_name.to_string(), args, runtime).await
             }
         }
     }
 
-    /// Tries to call a method on the value container asynchronously. If the method is not found, returns an error.
-    /// This currently resolves the method by name (FIXME)
+    /// Tries to call a method on the value container asynchronously. If the
+    /// method is not found, returns an error. This currently resolves the
+    /// method by name (FIXME)
     async fn try_call_method_async_direct<'a>(
         self,
         method: &'a EntityImplMethod,
         mut args: Vec<ApplyArgument>,
         runtime: &'a Runtime,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError>
-    {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
         let owner_endpoint = self.value.owner();
 
         // call locally
-        if !method.call_on_owner
-            || owner_endpoint.is_local_or_equals_endpoint(runtime.endpoint())
-        {
+        if !method.call_on_owner || owner_endpoint.is_local_or_equals_endpoint(runtime.endpoint()) {
             // prepend callee to args
             args.insert(0, self);
 
-            let res = method
-                .callable
-                .try_apply_async_checked(runtime, args)
-                .await?;
+            let res = method.callable.try_apply_async_checked(runtime, args).await?;
             Ok(res)
         }
         // call on owner endpoint
         else {
             // append callee to args
             args.push(self);
-            Self::try_call_method_on_owner(
-                owner_endpoint,
-                method.name().unwrap().clone(),
-                args,
-                runtime,
-            )
-            .await
+            Self::try_call_method_on_owner(owner_endpoint, method.name().unwrap().clone(), args, runtime).await
         }
     }
 
     /// FIXME: only temporary until traits are implemented
     /// Calls builtin methods on the value container.
-    /// Update methods are handled separately since the have separate instruction codes and are not part of the entity methods.
+    /// Update methods are handled separately since the have separate
+    /// instruction codes and are not part of the entity methods.
     async fn call_builtin_method(
         self,
         name: &str,
         runtime: &Runtime,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError>
-    {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
         match name {
-            // The entries method returns all endpoint properties of an endpoint value as a map.
-            // TODO: implement generally for all values, currently only implemented for endpoints
+            // The entries method returns all endpoint properties of an endpoint
+            // value as a map. TODO: implement generally for all values,
+            // currently only implemented for endpoints
             "entries" => {
                 // get local endpoint entries
                 if let Ok(endpoint) = self.value.try_into_value::<Endpoint>() {
-                    if endpoint.is_local_or_equals_endpoint(runtime.endpoint())
-                    {
+                    if endpoint.is_local_or_equals_endpoint(runtime.endpoint()) {
                         let entries = runtime.endpoint_properties().clone();
                         Ok((Some(entries.to_value_container()), vec![]))
                     } else {
@@ -177,9 +138,7 @@ impl ApplyArgument {
                                         0,
                                     )
                                     .into(),
-                                    InstructionInput::ValueContainer(
-                                        Endpoint::LOCAL.to_value_container(),
-                                    ),
+                                    InstructionInput::ValueContainer(Endpoint::LOCAL.to_value_container()),
                                 ],
                                 false,
                             )
@@ -201,8 +160,7 @@ impl ApplyArgument {
         name: String,
         args: Vec<ApplyArgument>,
         runtime: &Runtime,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError>
-    {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
         let callee_shared = match args.last() {
             Some(ApplyArgument {
                 value: ValueContainer::Shared(shared),
@@ -222,17 +180,10 @@ impl ApplyArgument {
             .into(),
         ];
 
-        instructions.extend(
-            args.into_iter()
-                .map(|v| InstructionInput::ValueContainer(v.value)),
-        );
+        instructions.extend(args.into_iter().map(|v| InstructionInput::ValueContainer(v.value)));
 
         let res = runtime
-            .execute_instructions_remote_single_receiver(
-                owner_endpoint,
-                instructions,
-                mark_as_debug,
-            )
+            .execute_instructions_remote_single_receiver(owner_endpoint, instructions, mark_as_debug)
             .await?;
 
         // FIXME: restore borrowed stack values across remote execution.
@@ -240,11 +191,9 @@ impl ApplyArgument {
         Ok((res, vec![]))
     }
 
-    /// Tries to get the entity type of the [CollapsedContainerValue]. If the value is not an entity, returns an error.
-    fn try_get_entity_type(
-        value: CollapsedContainerValue,
-        runtime: &Runtime,
-    ) -> Result<EntityType, ExecutionError> {
+    /// Tries to get the entity type of the [CollapsedContainerValue]. If the
+    /// value is not an entity, returns an error.
+    fn try_get_entity_type(value: CollapsedContainerValue, runtime: &Runtime) -> Result<EntityType, ExecutionError> {
         if let Some(entity_type) = value
             .borrow()
             .deref()
@@ -260,9 +209,7 @@ impl ApplyArgument {
         entity_type: &'a EntityType,
         method_name: &'a str,
     ) -> Result<Ref<'a, EntityImplMethod>, ExecutionError> {
-        Ref::filter_map(entity_type.entity_definition(), |def| {
-            def.try_get_method(method_name)
-        })
-        .map_err(|_| ExecutionError::MethodNotFound(method_name.to_string()))
+        Ref::filter_map(entity_type.entity_definition(), |def| def.try_get_method(method_name))
+            .map_err(|_| ExecutionError::MethodNotFound(method_name.to_string()))
     }
 }

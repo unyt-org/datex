@@ -1,10 +1,9 @@
-use crate::traits::{structural_eq::StructuralEq, value_eq::ValueEq};
+use crate::traits::structural_eq::StructuralEq;
+use crate::traits::value_eq::ValueEq;
 
 impl ValueEq for super::ValueClassification {
     fn value_eq(&self, other: &Self) -> bool {
-        self.entity_type == other.entity_type
-            && self.impls == other.impls
-            && self.tag == other.tag
+        self.entity_type == other.entity_type && self.impls == other.impls && self.tag == other.tag
     }
 }
 

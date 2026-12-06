@@ -1,11 +1,8 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::list::List,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::list::List;
 
 impl ToInstructions for List {
     fn to_instructions<'a>(

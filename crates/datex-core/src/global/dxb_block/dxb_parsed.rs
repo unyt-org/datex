@@ -1,18 +1,12 @@
-use crate::{
-    global::protocol_structures::{
-        block_header::{BlockHeader, BlockId, BlockType},
-        encrypted_header::EncryptedHeader,
-        routing_header::RoutingHeader,
-    },
-    prelude::*,
-    values::core_values::endpoint::Endpoint,
-};
+use crate::global::protocol_structures::block_header::{BlockHeader, BlockId, BlockType};
+use crate::global::protocol_structures::encrypted_header::EncryptedHeader;
+use crate::global::protocol_structures::routing_header::RoutingHeader;
+use crate::prelude::*;
+use crate::values::core_values::endpoint::Endpoint;
 
 use core::fmt::Display;
 
-#[derive(
-    PartialEq, serde::Serialize, serde::Deserialize, Debug, Clone, Default,
-)]
+#[derive(PartialEq, serde::Serialize, serde::Deserialize, Debug, Clone, Default)]
 pub struct ParsedDXBBlock {
     routing_header: RoutingHeader,
     block_header: BlockHeader,

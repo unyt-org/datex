@@ -1,16 +1,11 @@
-use crate::{
-    ast::{
-        expressions::{Map, NormalExpression, NormalExpressionData},
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, lexer::Token},
-};
+use crate::ast::expressions::{Map, NormalExpression, NormalExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub fn parse_map(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse_map(&mut self) -> Result<NormalExpression, SpannedParserError> {
         let start = self.expect(Token::LeftCurly)?.span.start;
         let mut entries = Vec::new();
 
@@ -32,26 +27,18 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                BinaryOperation, Map, NormalExpressionData,
-                expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        global::operators::{BinaryOperator, binary::ArithmeticOperator},
-        parser::tests::parse,
-        prelude::*,
-    };
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{BinaryOperation, Map, NormalExpressionData};
+    use crate::ast::spanned::Spanned;
+    use crate::global::operators::BinaryOperator;
+    use crate::global::operators::binary::ArithmeticOperator;
+    use crate::parser::tests::parse;
+    use crate::prelude::*;
 
     #[test]
     fn parse_empty_map() {
         let expr = parse("{}");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::Map(Map { entries: vec![] })
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::Map(Map { entries: vec![] }));
     }
 
     #[test]
@@ -62,16 +49,12 @@ mod tests {
             &NormalExpressionData::Map(Map {
                 entries: vec![
                     (
-                        NormalExpressionData::Text("key1".into())
-                            .with_default_span(),
-                        NormalExpressionData::Boolean(true.into())
-                            .with_default_span()
+                        NormalExpressionData::Text("key1".into()).with_default_span(),
+                        NormalExpressionData::Boolean(true.into()).with_default_span()
                     ),
                     (
-                        NormalExpressionData::Text("key2".into())
-                            .with_default_span(),
-                        NormalExpressionData::Boolean(false.into())
-                            .with_default_span()
+                        NormalExpressionData::Text("key2".into()).with_default_span(),
+                        NormalExpressionData::Boolean(false.into()).with_default_span()
                     ),
                 ]
             })
@@ -86,16 +69,12 @@ mod tests {
             &NormalExpressionData::Map(Map {
                 entries: vec![
                     (
-                        NormalExpressionData::Text("key1".into())
-                            .with_default_span(),
-                        NormalExpressionData::Boolean(true.into())
-                            .with_default_span()
+                        NormalExpressionData::Text("key1".into()).with_default_span(),
+                        NormalExpressionData::Boolean(true.into()).with_default_span()
                     ),
                     (
-                        NormalExpressionData::Text("key2".into())
-                            .with_default_span(),
-                        NormalExpressionData::Boolean(false.into())
-                            .with_default_span()
+                        NormalExpressionData::Text("key2".into()).with_default_span(),
+                        NormalExpressionData::Boolean(false.into()).with_default_span()
                     ),
                 ]
             })
@@ -110,16 +89,12 @@ mod tests {
             &NormalExpressionData::Map(Map {
                 entries: vec![
                     (
-                        NormalExpressionData::Text("if".into())
-                            .with_default_span(),
-                        NormalExpressionData::Boolean(true.into())
-                            .with_default_span()
+                        NormalExpressionData::Text("if".into()).with_default_span(),
+                        NormalExpressionData::Boolean(true.into()).with_default_span()
                     ),
                     (
-                        NormalExpressionData::Text("type".into())
-                            .with_default_span(),
-                        NormalExpressionData::Boolean(false.into())
-                            .with_default_span()
+                        NormalExpressionData::Text("type".into()).with_default_span(),
+                        NormalExpressionData::Boolean(false.into()).with_default_span()
                     ),
                 ]
             })
@@ -134,31 +109,18 @@ mod tests {
             &NormalExpressionData::Map(Map {
                 entries: vec![
                     (
-                        NormalExpressionData::Identifier("x".to_string())
-                            .with_default_span(),
-                        NormalExpressionData::Boolean(true.into())
-                            .with_default_span()
+                        NormalExpressionData::Identifier("x".to_string()).with_default_span(),
+                        NormalExpressionData::Boolean(true.into()).with_default_span()
                     ),
                     (
-                        NormalExpressionData::BinaryOperation(
-                            BinaryOperation {
-                                left: (NormalExpressionData::Identifier(
-                                    "y".to_string()
-                                )
-                                .with_default_span()),
-                                operator: BinaryOperator::Arithmetic(
-                                    ArithmeticOperator::Add
-                                ),
-                                right: (NormalExpressionData::Boolean(
-                                    true.into()
-                                )
-                                .with_default_span()),
-                                ty: None,
-                            }
-                        )
+                        NormalExpressionData::BinaryOperation(BinaryOperation {
+                            left: (NormalExpressionData::Identifier("y".to_string()).with_default_span()),
+                            operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                            right: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                            ty: None,
+                        })
                         .with_default_span(),
-                        NormalExpressionData::Boolean(false.into())
-                            .with_default_span()
+                        NormalExpressionData::Boolean(false.into()).with_default_span()
                     ),
                 ]
             })

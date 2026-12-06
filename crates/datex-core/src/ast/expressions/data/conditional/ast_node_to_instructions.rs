@@ -1,19 +1,15 @@
-use crate::{
-    ast::expressions::Conditional,
-    compiler::{
-        ast_node_to_instructions::AstNodeToInstructions,
-        context::CompilationContext, error::CompilerError,
-        metadata::CompileContextMetadata,
-        precompiler::precompiled_ast::AstMetadata,
-    },
-    core_compiler::to_instructions::yield_all,
-    instruction::{
-        BytecodeItem, instruction_data::UnboundedStatementsData,
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::ast::expressions::Conditional;
+use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::CompilerError;
+use crate::compiler::metadata::CompileContextMetadata;
+use crate::compiler::precompiler::precompiled_ast::AstMetadata;
+use crate::core_compiler::to_instructions::yield_all;
+use crate::instruction::BytecodeItem;
+use crate::instruction::instruction_data::UnboundedStatementsData;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 
 impl AstNodeToInstructions for Conditional {
     fn ast_node_to_instructions<'a>(
@@ -22,8 +18,7 @@ impl AstNodeToInstructions for Conditional {
         cache: &'a mut SharedReferencesCache,
         ast_metadata: &'a mut AstMetadata,
         ctx_metadata: CompileContextMetadata,
-    ) -> Box<dyn Iterator<Item = Result<BytecodeItem, CompilerError>> + 'a>
-    {
+    ) -> Box<dyn Iterator<Item = Result<BytecodeItem, CompilerError>> + 'a> {
         Box::new(gen move {
             let Conditional {
                 condition,
@@ -43,12 +38,7 @@ impl AstNodeToInstructions for Conditional {
                 );
 
                 condition
-                    .ast_node_to_instructions(
-                        &mut inner_ctx,
-                        cache,
-                        ast_metadata,
-                        ctx_metadata.inner(),
-                    )
+                    .ast_node_to_instructions(&mut inner_ctx, cache, ast_metadata, ctx_metadata.inner())
                     .collect::<Vec<_>>()
             };
 
@@ -61,12 +51,7 @@ impl AstNodeToInstructions for Conditional {
                 );
 
                 then_branch
-                    .ast_node_to_instructions(
-                        &mut inner_ctx,
-                        cache,
-                        ast_metadata,
-                        ctx_metadata.inner(),
-                    )
+                    .ast_node_to_instructions(&mut inner_ctx, cache, ast_metadata, ctx_metadata.inner())
                     .collect::<Vec<_>>()
             };
 
@@ -80,12 +65,7 @@ impl AstNodeToInstructions for Conditional {
                     );
 
                     else_expr
-                        .ast_node_to_instructions(
-                            &mut inner_ctx,
-                            cache,
-                            ast_metadata,
-                            ctx_metadata.inner(),
-                        )
+                        .ast_node_to_instructions(&mut inner_ctx, cache, ast_metadata, ctx_metadata.inner())
                         .collect::<Vec<_>>()
                 }
                 None => Vec::new(),
@@ -117,10 +97,7 @@ impl AstNodeToInstructions for Conditional {
                 yield Ok(BytecodeItem::Label(else_label));
             }
 
-            yield Ok(RegularInstruction::UnboundedStatementsEnd(
-                UnboundedStatementsData { terminated: false },
-            )
-            .into());
+            yield Ok(RegularInstruction::UnboundedStatementsEnd(UnboundedStatementsData { terminated: false }).into());
         })
     }
 }

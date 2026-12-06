@@ -1,19 +1,10 @@
-use crate::{
-    datex_proxy::native_callable::generate_native_callable_from_impl_fn,
-    utils::{
-        derive_datex_prelude, get_datex_core_crate_name,
-        get_project_relative_file_path,
-    },
-};
+use crate::datex_proxy::native_callable::generate_native_callable_from_impl_fn;
+use crate::utils::{derive_datex_prelude, get_datex_core_crate_name, get_project_relative_file_path};
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 use syn::ItemImpl;
 
-pub fn generate_impl_glue_code(
-    _args: Option<TokenStream>,
-    _input: TokenStream,
-    mut item: ItemImpl,
-) -> TokenStream {
+pub fn generate_impl_glue_code(_args: Option<TokenStream>, _input: TokenStream, mut item: ItemImpl) -> TokenStream {
     let datex_core_crate_name = get_datex_core_crate_name();
     let self_ty = &item.self_ty;
 
@@ -28,8 +19,7 @@ pub fn generate_impl_glue_code(
                 .first()
                 .map(|arg| matches!(arg, syn::FnArg::Receiver(_)))
                 .unwrap_or(false);
-            let callable =
-                generate_native_callable_from_impl_fn(method, self_ty);
+            let callable = generate_native_callable_from_impl_fn(method, self_ty);
 
             if is_method {
                 methods.push(quote! {
@@ -49,9 +39,7 @@ pub fn generate_impl_glue_code(
     let namespace = {
         let mut ns = get_project_relative_file_path();
         ns.set_extension("");
-        ns.to_str()
-            .expect("Failed to convert file path to string")
-            .to_string()
+        ns.to_str().expect("Failed to convert file path to string").to_string()
     };
     let name = item.self_ty.to_token_stream().to_string();
     let prelude = derive_datex_prelude(false);

@@ -1,8 +1,8 @@
-//! This module defines the representation for binary operation expressions in the AST.
-use crate::{
-    ast::expressions::NormalExpression, global::operators::BinaryOperator,
-    types::r#type::Type,
-};
+//! This module defines the representation for binary operation expressions in
+//! the AST.
+use crate::ast::expressions::NormalExpression;
+use crate::global::operators::BinaryOperator;
+use crate::types::r#type::Type;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

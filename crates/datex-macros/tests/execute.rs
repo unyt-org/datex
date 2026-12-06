@@ -14,9 +14,7 @@ fn execute_sync() {
     let result = execute_sync_unchecked!("? + ?", x, 42).unwrap();
     assert_eq!(result, 84_i32.into());
 
-    let result =
-        execute_sync_unchecked!("? + \" \" + ? + \"!\"", "Hello,", "DATEX")
-            .unwrap();
+    let result = execute_sync_unchecked!("? + \" \" + ? + \"!\"", "Hello,", "DATEX").unwrap();
     assert_eq!(result, "Hello, DATEX!".into());
 }
 

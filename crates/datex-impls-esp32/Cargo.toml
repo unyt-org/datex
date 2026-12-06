@@ -1,6 +1,6 @@
 [package]
 name = "datex-impls-esp32"
-version = "0.0.1"
+version = "0.0.2"
 description = "Embedded ESP32 target implementation of the DATEX facades"
 authors = [
     "Benedikt Strehle <benedikt@unyt.org>",
@@ -21,8 +21,8 @@ result_unit_err = "allow"
 
 [package.metadata.docs.rs]
 no-default-features = true
-default-target = "riscv32imac-unknown-none-elf"
-targets        = ["riscv32imac-unknown-none-elf"]
+default-target = "riscv32imc-unknown-none-elf"
+targets        = ["riscv32imc-unknown-none-elf"]
 features = [
     "esp32c3",
 ]

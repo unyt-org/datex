@@ -1,22 +1,17 @@
-use crate::{
-    dxb_parser::body::DXBParserError,
-    global::stack_index::StackIndex,
-    libs::core::core_lib_id::CoreLibIdIndex,
-    network::com_hub::network_response::ResponseError,
-    prelude::*,
-    runtime::{
-        cache::shared_values_cache::CacheValueRetrievalError,
-        execution::execution_loop::state::ExecutionLoopState,
-        remote_value_sync::SubscriberError,
-    },
-    shared_values::errors::{
-        AccessError, AssignmentError, SharedValueCreationError,
-    },
-    traits::apply::ApplyError,
-    types::error::IllegalTypeError,
-    value_updates::errors::UpdateError,
-    values::value_container::{ValueContainer, error::ValueError},
-};
+use crate::dxb_parser::body::DXBParserError;
+use crate::global::stack_index::StackIndex;
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::network::com_hub::network_response::ResponseError;
+use crate::prelude::*;
+use crate::runtime::cache::shared_values_cache::CacheValueRetrievalError;
+use crate::runtime::execution::execution_loop::state::ExecutionLoopState;
+use crate::runtime::remote_value_sync::SubscriberError;
+use crate::shared_values::errors::{AccessError, AssignmentError, SharedValueCreationError};
+use crate::traits::apply::ApplyError;
+use crate::types::error::IllegalTypeError;
+use crate::value_updates::errors::UpdateError;
+use crate::values::value_container::ValueContainer;
+use crate::values::value_container::error::ValueError;
 use core::fmt::Display;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,15 +106,13 @@ pub enum ExecutionError {
     MutableReferenceToNonMutableValue,
     AssignmentError(Box<AssignmentError>),
     ReferenceCreationError(Box<SharedValueCreationError>),
-    IntermediateResultWithState(
-        Box<Option<ValueContainer>>,
-        Box<Option<ExecutionLoopState>>,
-    ),
+    IntermediateResultWithState(Box<Option<ValueContainer>>, Box<Option<ExecutionLoopState>>),
     ApplyError(Box<ApplyError>),
     UnauthorizedMove,
     InvalidMove,
     MoveToMultipleEndpoints,
-    UnclonableValue, // happens for native rust structs that don't implement clone. FIXME: this should not happen in execution loop
+    UnclonableValue, /* happens for native rust structs that don't implement clone. FIXME: this should not happen
+                      * in execution loop */
     StackRestoreMismatch,
 }
 impl ExecutionError {
@@ -127,10 +120,7 @@ impl ExecutionError {
         value_opt: Option<ValueContainer>,
         state_opt: Option<ExecutionLoopState>,
     ) -> Self {
-        ExecutionError::IntermediateResultWithState(
-            Box::new(value_opt),
-            Box::new(state_opt),
-        )
+        ExecutionError::IntermediateResultWithState(Box::new(value_opt), Box::new(state_opt))
     }
     pub fn invalid_program(error: InvalidProgramError) -> Self {
         ExecutionError::InvalidProgram(Box::new(error))
@@ -144,9 +134,7 @@ impl ExecutionError {
     pub fn update_error(error: UpdateError) -> Self {
         ExecutionError::UpdateError(Box::new(error))
     }
-    pub fn cache_value_retrieval_error(
-        error: CacheValueRetrievalError,
-    ) -> Self {
+    pub fn cache_value_retrieval_error(error: CacheValueRetrievalError) -> Self {
         ExecutionError::CacheValueRetrievalError(Box::new(error))
     }
     pub fn subscriber_error(error: SubscriberError) -> Self {
@@ -310,10 +298,7 @@ impl Display for ExecutionError {
             ExecutionError::CacheValueRetrievalError(err) => {
                 core::write!(f, "Cache value retrieval error: {err}")
             }
-            ExecutionError::IntermediateResultWithState(
-                value_opt,
-                state_opt,
-            ) => {
+            ExecutionError::IntermediateResultWithState(value_opt, state_opt) => {
                 core::write!(
                     f,
                     "Execution produced an intermediate result: {:?} with state: {:?}",
@@ -334,46 +319,25 @@ impl Display for ExecutionError {
                 core::write!(f, "Tried to clone an unclonable value")
             }
             ExecutionError::ExpectedSharedValue => {
-                core::write!(
-                    f,
-                    "Expected a shared value, but got a local value"
-                )
+                core::write!(f, "Expected a shared value, but got a local value")
             }
             ExecutionError::ExpectedLocalValue => {
-                core::write!(
-                    f,
-                    "Expected a local value, but got a shared value"
-                )
+                core::write!(f, "Expected a local value, but got a shared value")
             }
             ExecutionError::ExpectedEntityValue => {
-                core::write!(
-                    f,
-                    "Expected an entity value, but got a non-entity value"
-                )
+                core::write!(f, "Expected an entity value, but got a non-entity value")
             }
             ExecutionError::ExpectedOwnedSharedValue => {
-                core::write!(
-                    f,
-                    "Expected an owned shared value, but got a non-owned shared value"
-                )
+                core::write!(f, "Expected an owned shared value, but got a non-owned shared value")
             }
             ExecutionError::MutableReferenceToNonMutableValue => {
-                core::write!(
-                    f,
-                    "Tried to create a mutable reference to a non-mutable value"
-                )
+                core::write!(f, "Tried to create a mutable reference to a non-mutable value")
             }
             ExecutionError::StackValueNotAllocated(index) => {
-                core::write!(
-                    f,
-                    "Tried to access unallocated stack value at index {index}"
-                )
+                core::write!(f, "Tried to access unallocated stack value at index {index}")
             }
             ExecutionError::StackOutOfBoundsAccess(index) => {
-                core::write!(
-                    f,
-                    "Tried to access out of bounds stack value at index {index}"
-                )
+                core::write!(f, "Tried to access out of bounds stack value at index {index}")
             }
             ExecutionError::InternalSlotDoesNotExist(index) => {
                 core::write!(f, "Internal slot does not exist at index {index}")

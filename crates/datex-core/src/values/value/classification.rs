@@ -1,17 +1,13 @@
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::PointerAddress,
-    traits::classification::Classification,
-    types::entity_type::EntityType,
-    values::value::{Value, value_classification::ValueTag},
-};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::PointerAddress;
+use crate::traits::classification::Classification;
+use crate::types::entity_type::EntityType;
+use crate::values::value::Value;
+use crate::values::value::value_classification::ValueTag;
 
 impl Classification for Value {
-    fn entity_type(
-        &self,
-        cache: &mut SharedReferencesCache,
-    ) -> Option<EntityType> {
+    fn entity_type(&self, cache: &mut SharedReferencesCache) -> Option<EntityType> {
         match self {
             Value::Core(core_value) => core_value.entity_type(cache),
             Value::Native(custom_value) => custom_value.entity_type(cache),

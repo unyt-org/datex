@@ -1,4 +1,5 @@
-use crate::values::{core_values::native::DatexNative, value::Value};
+use crate::values::core_values::native::DatexNative;
+use crate::values::value::Value;
 
 /// This trait is completely auto derived for all types and must
 /// not be implemented manually.
@@ -8,7 +9,8 @@ pub trait TryClone {
     fn try_clone(&self) -> Result<Value, ()>;
 }
 
-/// Per default, types that do not implement Clone will return an error when try_clone is called.
+/// Per default, types that do not implement Clone will return an error when
+/// try_clone is called.
 impl<T> TryClone for T {
     default fn try_clone(&self) -> Result<Value, ()> {
         Err(())
@@ -16,7 +18,8 @@ impl<T> TryClone for T {
 }
 
 /// For any [DatexNative] type that implements [Clone],
-/// try_clone gets this default impl that returns a new [CoreValue] containing the cloned value.
+/// try_clone gets this default impl that returns a new [CoreValue] containing
+/// the cloned value.
 impl<T> TryClone for T
 where
     T: Clone + DatexNative,
@@ -28,10 +31,9 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        traits::{convert_value::ConvertValue, try_clone::TryClone},
-    };
+    use crate::prelude::*;
+    use crate::traits::convert_value::ConvertValue;
+    use crate::traits::try_clone::TryClone;
 
     #[test]
     fn test_try_string() {

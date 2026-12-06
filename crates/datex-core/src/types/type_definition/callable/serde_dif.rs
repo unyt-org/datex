@@ -1,30 +1,19 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        dif_vec::DIFVec, serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    prelude::*,
-    types::{
-        r#type::Type,
-        type_definition::callable::{CallableKind, CallableTypeDefinition},
-    },
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::dif_vec::DIFVec;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::prelude::*;
+use crate::types::r#type::Type;
+use crate::types::type_definition::callable::{CallableKind, CallableTypeDefinition};
 use core::ops::Deref;
-use serde::{
-    Deserializer, Serializer,
-    de::{MapAccess, Visitor},
-    ser::{SerializeMap, SerializeTuple},
-};
+use serde::de::{MapAccess, Visitor};
+use serde::ser::{SerializeMap, SerializeTuple};
+use serde::{Deserializer, Serializer};
 
 impl SerializeWithSerdeContext for CallableTypeDefinition {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let mut obj = serializer.serialize_map(Some(1))?;
         obj.serialize_key("kind")?;
         obj.serialize_value(&self.kind)?;
@@ -33,17 +22,11 @@ impl SerializeWithSerdeContext for CallableTypeDefinition {
         obj.serialize_value(&self.requires_async)?;
 
         obj.serialize_key("parameters")?;
-        obj.serialize_value(&ValueWithSerdeContext::new(
-            &DIFVec(&self.parameters),
-            ctx,
-        ))?;
+        obj.serialize_value(&ValueWithSerdeContext::new(&DIFVec(&self.parameters), ctx))?;
         obj.serialize_key("rest_parameter")?;
         match &self.rest_parameter {
             Some((name, ty)) => {
-                obj.serialize_value(&ValueWithSerdeContext::new(
-                    &(name.clone(), ty.deref().clone()),
-                    ctx,
-                ))?;
+                obj.serialize_value(&ValueWithSerdeContext::new(&(name.clone(), ty.deref().clone()), ctx))?;
             }
             None => {
                 obj.serialize_value(&())?;
@@ -53,10 +36,7 @@ impl SerializeWithSerdeContext for CallableTypeDefinition {
         obj.serialize_key("return_type")?;
         match &self.return_type {
             Some(return_type) => {
-                obj.serialize_value(&ValueWithSerdeContext::new(
-                    &**return_type,
-                    ctx,
-                ))?;
+                obj.serialize_value(&ValueWithSerdeContext::new(&**return_type, ctx))?;
             }
             None => {
                 obj.serialize_value(&())?;
@@ -66,10 +46,7 @@ impl SerializeWithSerdeContext for CallableTypeDefinition {
         obj.serialize_key("yeet_type")?;
         match &self.yeet_type {
             Some(yeet_type) => {
-                obj.serialize_value(&ValueWithSerdeContext::new(
-                    &**yeet_type,
-                    ctx,
-                ))?;
+                obj.serialize_value(&ValueWithSerdeContext::new(&**yeet_type, ctx))?;
             }
             None => {
                 obj.serialize_value(&())?;
@@ -81,11 +58,7 @@ impl SerializeWithSerdeContext for CallableTypeDefinition {
 }
 
 impl SerializeWithSerdeContext for (Option<String>, Type) {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let mut tuple = serializer.serialize_tuple(2)?;
         tuple.serialize_element(&self.0)?;
         tuple.serialize_element(&ValueWithSerdeContext::new(&self.1, ctx))?;
@@ -94,27 +67,17 @@ impl SerializeWithSerdeContext for (Option<String>, Type) {
 }
 
 impl<'de> DeserializeWithSerdeContext<'de> for CallableTypeDefinition {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_any(DeserializeSerdeContext::<
-            CallableTypeDefinition,
-        >::new(ctx))
+        deserializer.deserialize_any(DeserializeSerdeContext::<CallableTypeDefinition>::new(ctx))
     }
 }
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, CallableTypeDefinition>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, CallableTypeDefinition> {
     type Value = CallableTypeDefinition;
 
-    fn expecting(
-        &self,
-        formatter: &mut core::fmt::Formatter,
-    ) -> core::fmt::Result {
+    fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
         formatter.write_str("a callable type definition")
     }
 
@@ -140,24 +103,18 @@ impl<'de, 'a, 'ctx> Visitor<'de>
                     requires_async = Some(map.next_value()?);
                 }
                 "parameters" => {
-                    parameters = Some(map.next_value_seed(
-                        self.cast::<Vec<(Option<String>, Type)>>(),
-                    )?);
+                    parameters = Some(map.next_value_seed(self.cast::<Vec<(Option<String>, Type)>>())?);
                 }
                 "rest_parameter" => {
                     rest_parameter = map
-                        .next_value_seed(
-                            self.cast::<Option<(Option<String>, Type)>>(),
-                        )?
+                        .next_value_seed(self.cast::<Option<(Option<String>, Type)>>())?
                         .map(|(name, ty)| (name, Box::new(ty)));
                 }
                 "return_type" => {
-                    return_type =
-                        map.next_value_seed(self.cast::<Option<Type>>())?;
+                    return_type = map.next_value_seed(self.cast::<Option<Type>>())?;
                 }
                 "yeet_type" => {
-                    yeet_type =
-                        map.next_value_seed(self.cast::<Option<Type>>())?;
+                    yeet_type = map.next_value_seed(self.cast::<Option<Type>>())?;
                 }
                 _ => {
                     // Ignore unknown keys
@@ -166,10 +123,8 @@ impl<'de, 'a, 'ctx> Visitor<'de>
             }
         }
 
-        let kind =
-            kind.ok_or_else(|| serde::de::Error::missing_field("kind"))?;
-        let parameters = parameters
-            .ok_or_else(|| serde::de::Error::missing_field("parameters"))?;
+        let kind = kind.ok_or_else(|| serde::de::Error::missing_field("kind"))?;
+        let parameters = parameters.ok_or_else(|| serde::de::Error::missing_field("parameters"))?;
 
         Ok(CallableTypeDefinition {
             kind,

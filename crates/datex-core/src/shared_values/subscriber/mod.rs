@@ -1,12 +1,9 @@
 use crate::collections::HashMap;
 
-use crate::{
-    runtime::execution::context::RemoteExecutionContext,
-    shared_values::{
-        ReferenceMutability, base_shared_value_container::observers::ObserverId,
-    },
-    values::core_values::endpoint::Endpoint,
-};
+use crate::runtime::execution::context::RemoteExecutionContext;
+use crate::shared_values::ReferenceMutability;
+use crate::shared_values::base_shared_value_container::observers::ObserverId;
+use crate::values::core_values::endpoint::Endpoint;
 
 #[derive(Debug)]
 pub struct Subscribers {
@@ -16,10 +13,7 @@ pub struct Subscribers {
 }
 
 impl Subscribers {
-    pub fn new(
-        observer_id: Option<ObserverId>,
-        remote_execution_context: RemoteExecutionContext,
-    ) -> Self {
+    pub fn new(observer_id: Option<ObserverId>, remote_execution_context: RemoteExecutionContext) -> Self {
         Self {
             lookup: HashMap::new(),
             observer_id,
@@ -29,11 +23,7 @@ impl Subscribers {
 
     /// Adds a subscriber to the list of subscribers.
     /// If the subscriber already exists, the access rights are updated.
-    pub fn add_subscriber(
-        &mut self,
-        endpoint: &Endpoint,
-        access_rights: ReferenceMutability,
-    ) {
+    pub fn add_subscriber(&mut self, endpoint: &Endpoint, access_rights: ReferenceMutability) {
         // FIXME endpoint instance handling
         self.lookup.insert(
             endpoint.clone(),
@@ -48,10 +38,7 @@ impl Subscribers {
         self.lookup.remove(&endpoint.any_instance());
     }
 
-    pub fn subscriber_metadata(
-        &self,
-        endpoint: &Endpoint,
-    ) -> Option<&SubscriptionMetadata> {
+    pub fn subscriber_metadata(&self, endpoint: &Endpoint) -> Option<&SubscriptionMetadata> {
         self.lookup.get(&endpoint.any_instance())
     }
 
@@ -67,9 +54,7 @@ impl Subscribers {
         &self.remote_execution_context
     }
 
-    pub fn remote_execution_context_mut(
-        &mut self,
-    ) -> &mut RemoteExecutionContext {
+    pub fn remote_execution_context_mut(&mut self) -> &mut RemoteExecutionContext {
         &mut self.remote_execution_context
     }
 }

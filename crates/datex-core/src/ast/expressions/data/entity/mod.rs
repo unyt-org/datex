@@ -1,8 +1,8 @@
-//! This module defines the representation for entity value expressions in the AST.
-use crate::{
-    ast::expressions::NormalExpression, prelude::*,
-    shared_values::PointerAddress,
-};
+//! This module defines the representation for entity value expressions in the
+//! AST.
+use crate::ast::expressions::NormalExpression;
+use crate::prelude::*;
+use crate::shared_values::PointerAddress;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

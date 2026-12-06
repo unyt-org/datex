@@ -1,29 +1,21 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::{DeserializeSerdeContext, ErasedSeed},
-        deserialize_with_serde_context::{
-            DeserializeWithSerdeContext, DeserializeWithSerdeContextDyn,
-        },
-        serde_context::SerdeContext,
-        serialize_with_serde_context::{
-            SerializeWithSerdeContext, SerializeWithSerdeContextDyn,
-        },
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    libs::core::{core_lib_id::CoreLibIdIndex, type_id::CoreLibBaseTypeId},
-    random::RandomState,
-};
-use core::{fmt, hash::Hash};
+use crate::dif::deserialize_serde_context::{DeserializeSerdeContext, ErasedSeed};
+use crate::dif::deserialize_with_serde_context::{DeserializeWithSerdeContext, DeserializeWithSerdeContextDyn};
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::{SerializeWithSerdeContext, SerializeWithSerdeContextDyn};
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::random::RandomState;
+use core::fmt;
+use core::hash::Hash;
 use indexmap::IndexMap;
-use serde::{
-    de,
-    de::{MapAccess, SeqAccess, Visitor},
-    ser::{SerializeSeq, SerializeTuple},
-};
+use serde::de;
+use serde::de::{MapAccess, SeqAccess, Visitor};
+use serde::ser::{SerializeSeq, SerializeTuple};
 
 pub struct InnerIndexMap<'a, K, V>(&'a IndexMap<K, V, RandomState>);
-impl<K: SerializeWithSerdeContextDyn, V: SerializeWithSerdeContextDyn>
-    SerializeWithSerdeContext for InnerIndexMap<'_, K, V>
+impl<K: SerializeWithSerdeContextDyn, V: SerializeWithSerdeContextDyn> SerializeWithSerdeContext
+    for InnerIndexMap<'_, K, V>
 {
     fn serialize_with_ctx<S: serde::Serializer>(
         &self,
@@ -38,8 +30,8 @@ impl<K: SerializeWithSerdeContextDyn, V: SerializeWithSerdeContextDyn>
     }
 }
 
-impl<K: SerializeWithSerdeContextDyn, V: SerializeWithSerdeContextDyn>
-    SerializeWithSerdeContext for IndexMap<K, V, RandomState>
+impl<K: SerializeWithSerdeContextDyn, V: SerializeWithSerdeContextDyn> SerializeWithSerdeContext
+    for IndexMap<K, V, RandomState>
 {
     fn serialize_with_ctx<S: serde::Serializer>(
         &self,
@@ -47,44 +39,26 @@ impl<K: SerializeWithSerdeContextDyn, V: SerializeWithSerdeContextDyn>
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         let mut tuple = serializer.serialize_tuple(2)?;
-        tuple
-            .serialize_element(&CoreLibIdIndex::from(CoreLibBaseTypeId::Map))?;
-        tuple.serialize_element(&ValueWithSerdeContext::new(
-            &InnerIndexMap(self),
-            ctx,
-        ))?;
+        tuple.serialize_element(&CoreLibIdIndex::from(CoreLibBaseTypeId::Map))?;
+        tuple.serialize_element(&ValueWithSerdeContext::new(&InnerIndexMap(self), ctx))?;
         tuple.end()
     }
 }
 
-impl<
-    'de,
-    K: DeserializeWithSerdeContextDyn + Eq + Hash,
-    V: DeserializeWithSerdeContextDyn,
-> DeserializeWithSerdeContext<'de> for IndexMap<K, V, RandomState>
+impl<'de, K: DeserializeWithSerdeContextDyn + Eq + Hash, V: DeserializeWithSerdeContextDyn>
+    DeserializeWithSerdeContext<'de> for IndexMap<K, V, RandomState>
 where
     (K, V): DeserializeWithSerdeContextDyn,
 {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<IndexMap<K, V, RandomState>, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<IndexMap<K, V, RandomState>, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        deserializer.deserialize_seq(DeserializeSerdeContext::<
-            IndexMap<K, V, RandomState>,
-        >::new(ctx))
+        deserializer.deserialize_seq(DeserializeSerdeContext::<IndexMap<K, V, RandomState>>::new(ctx))
     }
 }
 
-impl<
-    'de,
-    'a,
-    'ctx,
-    K: DeserializeWithSerdeContextDyn + Eq + Hash,
-    V: DeserializeWithSerdeContextDyn,
-> Visitor<'de>
+impl<'de, 'a, 'ctx, K: DeserializeWithSerdeContextDyn + Eq + Hash, V: DeserializeWithSerdeContextDyn> Visitor<'de>
     for DeserializeSerdeContext<'a, 'ctx, IndexMap<K, V, RandomState>>
 where
     (K, V): DeserializeWithSerdeContextDyn,
@@ -133,21 +107,16 @@ where
     A: DeserializeWithSerdeContextDyn,
     B: DeserializeWithSerdeContextDyn,
 {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
-        deserializer
-            .deserialize_tuple(2, DeserializeSerdeContext::<(A, B)>::new(ctx))
+        deserializer.deserialize_tuple(2, DeserializeSerdeContext::<(A, B)>::new(ctx))
     }
 }
 
 /// Visitor implementations for deserialization of inner tuple type `(A, B)`.
-impl<'de, 'a, 'ctx, A, B> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, (A, B)>
+impl<'de, 'a, 'ctx, A, B> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, (A, B)>
 where
     A: DeserializeWithSerdeContextDyn,
     B: DeserializeWithSerdeContextDyn,

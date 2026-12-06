@@ -1,63 +1,39 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    prelude::*,
-    types::{r#type::Type, type_definition::range::RangeTypeDefinition},
-};
-use serde::{
-    Deserializer, Serializer,
-    de::{self, SeqAccess, Visitor},
-    ser::SerializeTuple,
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::prelude::*;
+use crate::types::r#type::Type;
+use crate::types::type_definition::range::RangeTypeDefinition;
+use serde::de::{self, SeqAccess, Visitor};
+use serde::ser::SerializeTuple;
+use serde::{Deserializer, Serializer};
 
 impl SerializeWithSerdeContext for RangeTypeDefinition {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let mut tuple = serializer.serialize_tuple(2)?;
-        tuple.serialize_element(&ValueWithSerdeContext::new(
-            &*self.start,
-            ctx,
-        ))?;
-        tuple
-            .serialize_element(&ValueWithSerdeContext::new(&*self.end, ctx))?;
+        tuple.serialize_element(&ValueWithSerdeContext::new(&*self.start, ctx))?;
+        tuple.serialize_element(&ValueWithSerdeContext::new(&*self.end, ctx))?;
         tuple.end()
     }
 }
 
 /// Deserialization implementations for [RangeTypeDefinition].
 impl<'de> DeserializeWithSerdeContext<'de> for RangeTypeDefinition {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_seq(DeserializeSerdeContext::<
-            RangeTypeDefinition,
-        >::new(ctx))
+        deserializer.deserialize_seq(DeserializeSerdeContext::<RangeTypeDefinition>::new(ctx))
     }
 }
 
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, RangeTypeDefinition>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, RangeTypeDefinition> {
     type Value = RangeTypeDefinition;
 
-    fn expecting(
-        &self,
-        formatter: &mut core::fmt::Formatter,
-    ) -> core::fmt::Result {
-        formatter
-            .write_str("a tuple of two Type definitions representing a range")
+    fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
+        formatter.write_str("a tuple of two Type definitions representing a range")
     }
 
     fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>

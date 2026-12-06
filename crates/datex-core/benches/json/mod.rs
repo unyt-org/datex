@@ -3,20 +3,18 @@ mod utils;
 use core::hint::black_box;
 use criterion::{BenchmarkId, Criterion, criterion_group};
 
-use crate::{json, json::utils::*};
-use datex_core::{
-    compiler::{CompileOptions, compile_script},
-    core_compiler::core_compilation_context::DXBWithSharedValues,
-    runtime::Runtime,
-};
+use crate::json;
+use crate::json::utils::*;
+use datex_core::compiler::{CompileOptions, compile_script};
+use datex_core::core_compiler::core_compilation_context::DXBWithSharedValues;
+use datex_core::runtime::Runtime;
 
 fn bench_json_file(c: &mut Criterion, file_path: &str) {
     let runtime = Runtime::stub();
     // JSON benchmarks
     // JSON string to runtime value
     let json = get_json_test_string(file_path);
-    let (dxb, _) = compile_script(&json, CompileOptions::default(), runtime)
-        .expect("Failed to parse JSON string");
+    let (dxb, _) = compile_script(&json, CompileOptions::default(), &runtime).expect("Failed to parse JSON string");
 
     // DATEX
     c.bench_with_input(
@@ -31,59 +29,41 @@ fn bench_json_file(c: &mut Criterion, file_path: &str) {
     );
     // DATEX (automatic static value detection)
     c.bench_with_input(
-        BenchmarkId::new(
-            "json to runtime value datex auto static detection",
-            file_path,
-        ),
+        BenchmarkId::new("json to runtime value datex auto static detection", file_path),
         &json,
         |b, json| {
             b.iter(|| {
-                json::json_to_runtime_value_datex_auto_static_detection(
-                    black_box(json),
-                );
+                json::json_to_runtime_value_datex_auto_static_detection(black_box(json));
                 black_box(());
             })
         },
     );
     // DATEX (forced static value)
     c.bench_with_input(
-        BenchmarkId::new(
-            "json to runtime value datex forced static",
-            file_path,
-        ),
+        BenchmarkId::new("json to runtime value datex forced static", file_path),
         &json,
         |b, json| {
             b.iter(|| {
-                json::json_to_runtime_value_datex_force_static_value(
-                    black_box(json),
-                );
+                json::json_to_runtime_value_datex_force_static_value(black_box(json));
                 black_box(());
             })
         },
     );
 
     // JSON string to DXB
-    c.bench_with_input(
-        BenchmarkId::new("json to dxb", file_path),
-        &json,
-        |b, json| {
-            b.iter(|| {
-                json_to_dxb(black_box(json));
-                black_box(());
-            })
-        },
-    );
+    c.bench_with_input(BenchmarkId::new("json to dxb", file_path), &json, |b, json| {
+        b.iter(|| {
+            json_to_dxb(black_box(json));
+            black_box(());
+        })
+    });
     // DXB
-    c.bench_with_input(
-        BenchmarkId::new("dxb to runtime value", file_path),
-        &dxb,
-        |b, dxb| {
-            b.iter(|| {
-                json::dxb_to_runtime_value(black_box(dxb.to_vec()));
-                black_box(());
-            })
-        },
-    );
+    c.bench_with_input(BenchmarkId::new("dxb to runtime value", file_path), &dxb, |b, dxb| {
+        b.iter(|| {
+            json::dxb_to_runtime_value(black_box(dxb.to_vec()));
+            black_box(());
+        })
+    });
 
     // runtime value to JSON
     let json_serde = json::json_to_serde_value(&json);
@@ -95,9 +75,7 @@ fn bench_json_file(c: &mut Criterion, file_path: &str) {
         &json_serde,
         |b, json_serde| {
             b.iter(|| {
-                json::runtime_value_to_json_baseline_serde_json(black_box(
-                    json_serde,
-                ));
+                json::runtime_value_to_json_baseline_serde_json(black_box(json_serde));
                 black_box(());
             })
         },
@@ -108,9 +86,7 @@ fn bench_json_file(c: &mut Criterion, file_path: &str) {
         &json_syntax,
         |b, json_syntax| {
             b.iter(|| {
-                json::runtime_value_to_json_baseline_json_syntax(black_box(
-                    json_syntax,
-                ));
+                json::runtime_value_to_json_baseline_json_syntax(black_box(json_syntax));
                 black_box(());
             })
         },
@@ -138,16 +114,12 @@ fn bench_json_file(c: &mut Criterion, file_path: &str) {
         },
     );
     // DXB to JSON
-    c.bench_with_input(
-        BenchmarkId::new("dxb to json", file_path),
-        &dxb,
-        |b, dxb| {
-            b.iter(|| {
-                json::dxb_to_json(black_box(dxb));
-                black_box(());
-            })
-        },
-    );
+    c.bench_with_input(BenchmarkId::new("dxb to json", file_path), &dxb, |b, dxb| {
+        b.iter(|| {
+            json::dxb_to_json(black_box(dxb));
+            black_box(());
+        })
+    });
 
     // serde
     c.bench_with_input(
@@ -166,9 +138,7 @@ fn bench_json_file(c: &mut Criterion, file_path: &str) {
         &json,
         |b, json| {
             b.iter(|| {
-                json::json_to_runtime_value_baseline_json_syntax(black_box(
-                    json,
-                ));
+                json::json_to_runtime_value_baseline_json_syntax(black_box(json));
                 black_box(());
             })
         },

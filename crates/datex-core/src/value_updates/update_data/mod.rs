@@ -1,10 +1,8 @@
 mod serde_dif;
 
-use crate::{
-    prelude::*,
-    shared_values::base_shared_value_container::observers::TransceiverId,
-    values::value_container::ValueContainer,
-};
+use crate::prelude::*;
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::values::value_container::ValueContainer;
 use strum::{AsRefStr, EnumString};
 mod append_entry;
 mod decrement;
@@ -46,16 +44,19 @@ pub enum UpdateOperation {
     Replace(Box<ReplaceUpdateData>),
 
     /// Represents an update to a specific property of a value.
-    /// The `key` specifies which property to update, and `value` is the new value for that property.
+    /// The `key` specifies which property to update, and `value` is the new
+    /// value for that property.
     SetEntry(Box<SetEntryUpdateData>),
 
     /// Represents the removal of a specific property from a value.
     DeleteEntry(Box<DeleteEntryUpdateData>),
 
-    /// Represents clearing all elements from a collection-type value (like an array or map).
+    /// Represents clearing all elements from a collection-type value (like an
+    /// array or map).
     Clear,
 
-    /// Represents adding a new element to a collection-type value (like an array or map).
+    /// Represents adding a new element to a collection-type value (like an
+    /// array or map).
     AppendEntry(Box<AppendEntryUpdateData>),
 
     /// Special update operation for list values that allows splicing
@@ -81,15 +82,9 @@ impl UpdateOperation {
         UpdateOperation::Clear
     }
     pub fn append_entry(value: ValueContainer) -> Self {
-        UpdateOperation::AppendEntry(Box::new(AppendEntryUpdateData::new(
-            value,
-        )))
+        UpdateOperation::AppendEntry(Box::new(AppendEntryUpdateData::new(value)))
     }
-    pub fn list_splice(
-        start_index: u32,
-        delete_count: u32,
-        items_to_insert: Vec<ValueContainer>,
-    ) -> Self {
+    pub fn list_splice(start_index: u32, delete_count: u32, items_to_insert: Vec<ValueContainer>) -> Self {
         UpdateOperation::ListSplice(Box::new(ListSpliceUpdateData::new(
             start_index,
             delete_count,
@@ -113,19 +108,17 @@ pub enum UpdateOperator {
 }
 
 impl UpdateOperation {
-    /// Creates a new [Update] struct with the given [TransceiverId] as source id.
-    pub fn with_source(
-        self,
-        source_id: TransceiverId,
-        path: Vec<ValueContainer>,
-    ) -> Update {
+    /// Creates a new [Update] struct with the given [TransceiverId] as source
+    /// id.
+    pub fn with_source(self, source_id: TransceiverId, path: Vec<ValueContainer>) -> Update {
         Update {
             source_id,
             data: UpdateData::new_with_path(self, path),
         }
     }
 
-    /// Creates a new [Update] struct with the given [TransceiverId] as source id and an empty path.
+    /// Creates a new [Update] struct with the given [TransceiverId] as source
+    /// id and an empty path.
     pub fn with_source_root(self, source_id: TransceiverId) -> Update {
         Self::with_source(self, source_id, vec![])
     }
@@ -137,7 +130,8 @@ pub struct Update {
     data: UpdateData,
 }
 impl Update {
-    /// Creates a new [Update] struct with the given [TransceiverId] as source id and an empty path.
+    /// Creates a new [Update] struct with the given [TransceiverId] as source
+    /// id and an empty path.
     pub fn new(source_id: TransceiverId, data: UpdateData) -> Self {
         Update { source_id, data }
     }
@@ -156,9 +150,7 @@ impl Update {
     pub fn into_operation(self) -> UpdateOperation {
         self.data.into_operation()
     }
-    pub fn into_parts(
-        self,
-    ) -> (TransceiverId, UpdateOperation, Vec<ValueContainer>) {
+    pub fn into_parts(self) -> (TransceiverId, UpdateOperation, Vec<ValueContainer>) {
         let (operation, path) = self.data.into_parts();
         (self.source_id, operation, path)
     }
@@ -166,7 +158,8 @@ impl Update {
 
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub struct UpdateData {
-    // The actual update operation, which can be one of several types of updates (e.g., replace, set entry, delete entry, etc.)
+    // The actual update operation, which can be one of several types of updates
+    // (e.g., replace, set entry, delete entry, etc.)
     operation: UpdateOperation,
     /// Path to the value being updated (e.g. in case of nested property access)
     /// If the vector is empty, the update is applied to the root value.
@@ -174,21 +167,20 @@ pub struct UpdateData {
 }
 
 impl UpdateData {
-    /// Creates a new [UpdateData] struct with the given [UpdateOperation] and an empty path.
+    /// Creates a new [UpdateData] struct with the given [UpdateOperation] and
+    /// an empty path.
     pub fn new(operation: UpdateOperation) -> Self {
         UpdateData {
             operation,
             path: vec![],
         }
     }
-    pub fn new_with_path(
-        operation: UpdateOperation,
-        path: Vec<ValueContainer>,
-    ) -> Self {
+    pub fn new_with_path(operation: UpdateOperation, path: Vec<ValueContainer>) -> Self {
         UpdateData { operation, path }
     }
 
-    /// The path to the value being updated. If the vector is empty, the update is applied to the root value.
+    /// The path to the value being updated. If the vector is empty, the update
+    /// is applied to the root value.
     pub fn path(&self) -> &[ValueContainer] {
         &self.path
     }

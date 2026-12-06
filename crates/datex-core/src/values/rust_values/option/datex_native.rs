@@ -1,26 +1,18 @@
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::errors::AccessError,
-    traits::{
-        convert_value::ConvertValue, get_datex_type::GetDatexType,
-        local_child_path_resolver::LocalChildPathResolver,
-    },
-    value_updates::{
-        errors::UpdateError::{self},
-        update_data::*,
-        update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl},
-    },
-    values::{
-        core_values::native::{DatexNative, DatexNativeOps},
-        value_container::ValueContainer,
-    },
-};
-use core::{any::Any, cell::RefCell};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::errors::AccessError;
+use crate::traits::convert_value::ConvertValue;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::value_updates::errors::UpdateError::{self};
+use crate::value_updates::update_data::*;
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
+use crate::values::value_container::ValueContainer;
+use core::any::Any;
+use core::cell::RefCell;
 
-impl<T: DatexNative + GetDatexType + ConvertValue + 'static> DatexNative
-    for Option<T>
-{
+impl<T: DatexNative + GetDatexType + ConvertValue + 'static> DatexNative for Option<T> {
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -29,15 +21,9 @@ impl<T: DatexNative + GetDatexType + ConvertValue + 'static> DatexNative
     }
 }
 impl<T: DatexNative + ConvertValue + 'static> DatexNativeOps for Option<T> {}
-impl<T: DatexNative + ConvertValue + 'static> LocalChildPathResolver
-    for Option<T>
-{
-}
+impl<T: DatexNative + ConvertValue + 'static> LocalChildPathResolver for Option<T> {}
 
-impl<T: DatexNative + ConvertValue + 'static> UpdateCallbackDataAccess
-    for Option<T>
-{
-}
+impl<T: DatexNative + ConvertValue + 'static> UpdateCallbackDataAccess for Option<T> {}
 impl<T: DatexNative + ConvertValue + 'static> UpdateHandlerImpl for Option<T> {
     fn try_set_entry(
         &mut self,
@@ -78,10 +64,7 @@ impl<T: DatexNative + ConvertValue + 'static> UpdateHandlerImpl for Option<T> {
             )))
         }
     }
-    fn try_clear(
-        &mut self,
-        cache: &RefCell<SharedReferencesCache>,
-    ) -> Result<ValueContainer, UpdateError> {
+    fn try_clear(&mut self, cache: &RefCell<SharedReferencesCache>) -> Result<ValueContainer, UpdateError> {
         if let Some(inner) = self {
             inner.try_clear(cache)
         } else {

@@ -1,32 +1,25 @@
-//! This module contains the implementation of the visitor pattern for traversing and transforming the AST of [TypeExpression]s.
-use crate::{
-    ast::expressions::{RangeTypeExpression, expression::Expression},
-    prelude::*,
-    values::core_values::{boolean::Boolean, text::Text},
-};
+//! This module contains the implementation of the visitor pattern for
+//! traversing and transforming the AST of [TypeExpression]s.
+use crate::ast::expressions::RangeTypeExpression;
+use crate::ast::expressions::expression::Expression;
+use crate::prelude::*;
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::text::Text;
 use core::ops::Range;
 
-use crate::{
-    ast::expressions::{
-        CallableTypeExpression, FixedSizeList, GenericAccess,
-        IdentifierWithPointerAddress, Intersection, SliceList, StructuralList,
-        StructuralMap, TypeExpression, TypeExpressionData, TypeVariantAccess,
-        Union, VariableAccess,
-    },
-    libs::core::type_id::CoreLibTypeId,
-    shared_values::PointerAddress,
-    values::core_values::{
-        decimal::{Decimal, typed_decimal::TypedDecimal},
-        endpoint::Endpoint,
-        integer::{Integer, typed_integer::TypedInteger},
-    },
-    visitor::{
-        VisitAction,
-        type_expression::visitable::{
-            TypeExpressionVisitResult, VisitableTypeExpression,
-        },
-    },
+use crate::ast::expressions::{
+    CallableTypeExpression, FixedSizeList, GenericAccess, IdentifierWithPointerAddress, Intersection, SliceList,
+    StructuralList, StructuralMap, TypeExpression, TypeExpressionData, TypeVariantAccess, Union, VariableAccess,
 };
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::shared_values::PointerAddress;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::visitor::VisitAction;
+use crate::visitor::type_expression::visitable::{TypeExpressionVisitResult, VisitableTypeExpression};
 
 pub mod visitable;
 
@@ -43,10 +36,7 @@ pub trait TypeExpressionVisitor<E>: Sized {
         Err(error)
     }
 
-    fn before_visit_type_expression(
-        &mut self,
-        expression: &mut TypeExpression,
-    ) {
+    fn before_visit_type_expression(&mut self, expression: &mut TypeExpression) {
         let _ = expression;
     }
     fn after_visit_type_expression(&mut self, expression: &mut TypeExpression) {
@@ -54,90 +44,47 @@ pub trait TypeExpressionVisitor<E>: Sized {
     }
 
     /// Visit type expression
-    fn visit_type_expression(
-        &mut self,
-        expr: &mut TypeExpression,
-    ) -> Result<(), E> {
+    fn visit_type_expression(&mut self, expr: &mut TypeExpression) -> Result<(), E> {
         self.before_visit_type_expression(expr);
 
         let span = expr.span.clone();
 
         let visit_result = match expr.data_mut() {
-            TypeExpressionData::VariantAccess(variant_access) => {
-                self.visit_variant_access_type(variant_access, &span)
-            }
-            TypeExpressionData::GetReference(pointer_address) => {
-                self.visit_get_reference_type(pointer_address, &span)
-            }
+            TypeExpressionData::VariantAccess(variant_access) => self.visit_variant_access_type(variant_access, &span),
+            TypeExpressionData::GetReference(pointer_address) => self.visit_get_reference_type(pointer_address, &span),
             TypeExpressionData::VariableAccess(variable_access) => {
                 self.visit_variable_access_type(variable_access, &span)
             }
-            TypeExpressionData::Integer(integer) => {
-                self.visit_integer_type(integer, &span)
-            }
-            TypeExpressionData::TypedInteger(typed_integer) => {
-                self.visit_typed_integer_type(typed_integer, &span)
-            }
-            TypeExpressionData::Decimal(decimal) => {
-                self.visit_decimal_type(decimal, &span)
-            }
-            TypeExpressionData::TypedDecimal(typed_decimal) => {
-                self.visit_typed_decimal_type(typed_decimal, &span)
-            }
-            TypeExpressionData::Boolean(boolean) => {
-                self.visit_boolean_type(boolean, &span)
-            }
+            TypeExpressionData::Integer(integer) => self.visit_integer_type(integer, &span),
+            TypeExpressionData::TypedInteger(typed_integer) => self.visit_typed_integer_type(typed_integer, &span),
+            TypeExpressionData::Decimal(decimal) => self.visit_decimal_type(decimal, &span),
+            TypeExpressionData::TypedDecimal(typed_decimal) => self.visit_typed_decimal_type(typed_decimal, &span),
+            TypeExpressionData::Boolean(boolean) => self.visit_boolean_type(boolean, &span),
             TypeExpressionData::Text(text) => self.visit_text_type(text, &span),
-            TypeExpressionData::Endpoint(endpoint) => {
-                self.visit_endpoint_type(endpoint, &span)
-            }
+            TypeExpressionData::Endpoint(endpoint) => self.visit_endpoint_type(endpoint, &span),
             TypeExpressionData::StructuralList(structual_list) => {
                 self.visit_structural_list_type(structual_list, &span)
             }
             TypeExpressionData::FixedSizeList(fixed_size_list) => {
                 self.visit_fixed_size_list_type(fixed_size_list, &span)
             }
-            TypeExpressionData::SliceList(slice_list) => {
-                self.visit_slice_list_type(slice_list, &span)
-            }
-            TypeExpressionData::Intersection(intersection) => {
-                self.visit_intersection_type(intersection, &span)
-            }
-            TypeExpressionData::Union(union) => {
-                self.visit_union_type(union, &span)
-            }
-            TypeExpressionData::GenericAccess(generic_access) => {
-                self.visit_generic_access_type(generic_access, &span)
-            }
+            TypeExpressionData::SliceList(slice_list) => self.visit_slice_list_type(slice_list, &span),
+            TypeExpressionData::Intersection(intersection) => self.visit_intersection_type(intersection, &span),
+            TypeExpressionData::Union(union) => self.visit_union_type(union, &span),
+            TypeExpressionData::GenericAccess(generic_access) => self.visit_generic_access_type(generic_access, &span),
             TypeExpressionData::Callable(callable_type_expression) => {
                 self.visit_callable_type(callable_type_expression, &span)
             }
-            TypeExpressionData::StructuralMap(structural_map) => {
-                self.visit_structural_map_type(structural_map, &span)
-            }
-            TypeExpressionData::Ref(type_ref) => {
-                self.visit_ref_type(type_ref, &span)
-            }
-            TypeExpressionData::RefMut(type_ref_mut) => {
-                self.visit_ref_mut_type(type_ref_mut, &span)
-            }
-            TypeExpressionData::Shared(type_shared) => {
-                self.visit_shared_type(type_shared, &span)
-            }
-            TypeExpressionData::Mut(type_mut) => {
-                self.visit_mut_type(type_mut, &span)
-            }
-            TypeExpressionData::Identifier(identifier) => {
-                self.visit_type_identifier(identifier, &span)
-            }
+            TypeExpressionData::StructuralMap(structural_map) => self.visit_structural_map_type(structural_map, &span),
+            TypeExpressionData::Ref(type_ref) => self.visit_ref_type(type_ref, &span),
+            TypeExpressionData::RefMut(type_ref_mut) => self.visit_ref_mut_type(type_ref_mut, &span),
+            TypeExpressionData::Shared(type_shared) => self.visit_shared_type(type_shared, &span),
+            TypeExpressionData::Mut(type_mut) => self.visit_mut_type(type_mut, &span),
+            TypeExpressionData::Identifier(identifier) => self.visit_type_identifier(identifier, &span),
             TypeExpressionData::IdentifierWithPointerAddress(identifier) => {
-                self.visit_type_identifier_with_pointer_address(
-                    identifier, &span,
-                )
+                self.visit_type_identifier_with_pointer_address(identifier, &span)
             }
-            TypeExpressionData::Range(range) => {
-                self.visit_range_type(range, &span)
-            }
+            TypeExpressionData::Range(range) => self.visit_range_type(range, &span),
             TypeExpressionData::Recover => {
                 unreachable!("Recover expression should not be visited")
             }
@@ -186,11 +133,7 @@ pub trait TypeExpressionVisitor<E>: Sized {
     }
 
     /// Visit identifier expression
-    fn visit_type_identifier(
-        &mut self,
-        literal: &mut String,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_type_identifier(&mut self, literal: &mut String, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = literal;
         Ok(VisitAction::AbortRecursion)
@@ -252,11 +195,7 @@ pub trait TypeExpressionVisitor<E>: Sized {
     }
 
     /// Visit union type expression
-    fn visit_union_type(
-        &mut self,
-        union: &mut Union,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_union_type(&mut self, union: &mut Union, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = union;
         Ok(VisitAction::ContinueRecursion)
@@ -296,11 +235,7 @@ pub trait TypeExpressionVisitor<E>: Sized {
     }
 
     /// Visit type reference expression
-    fn visit_ref_type(
-        &mut self,
-        type_ref: &mut TypeExpression,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_ref_type(&mut self, type_ref: &mut TypeExpression, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = type_ref;
         Ok(VisitAction::ContinueRecursion)
@@ -327,22 +262,14 @@ pub trait TypeExpressionVisitor<E>: Sized {
         Ok(VisitAction::ContinueRecursion)
     }
 
-    fn visit_mut_type(
-        &mut self,
-        type_mut: &mut TypeExpression,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_mut_type(&mut self, type_mut: &mut TypeExpression, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = type_mut;
         Ok(VisitAction::ContinueRecursion)
     }
 
     /// Visit integer literal
-    fn visit_integer_type(
-        &mut self,
-        integer: &mut Integer,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_integer_type(&mut self, integer: &mut Integer, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = integer;
         Ok(VisitAction::AbortRecursion)
@@ -360,11 +287,7 @@ pub trait TypeExpressionVisitor<E>: Sized {
     }
 
     /// Visit decimal literal
-    fn visit_decimal_type(
-        &mut self,
-        decimal: &mut Decimal,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_decimal_type(&mut self, decimal: &mut Decimal, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = decimal;
         Ok(VisitAction::AbortRecursion)
@@ -382,11 +305,7 @@ pub trait TypeExpressionVisitor<E>: Sized {
     }
 
     /// Visit text literal
-    fn visit_text_type(
-        &mut self,
-        text: &mut Text,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_text_type(&mut self, text: &mut Text, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = text;
         Ok(VisitAction::AbortRecursion)
@@ -415,22 +334,14 @@ pub trait TypeExpressionVisitor<E>: Sized {
     }
 
     /// Visit boolean literal
-    fn visit_boolean_type(
-        &mut self,
-        boolean: &mut Boolean,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_boolean_type(&mut self, boolean: &mut Boolean, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = boolean;
         Ok(VisitAction::AbortRecursion)
     }
 
     /// Visit endpoint expression
-    fn visit_endpoint_type(
-        &mut self,
-        endpoint: &mut Endpoint,
-        span: &Range<usize>,
-    ) -> TypeExpressionVisitResult<E> {
+    fn visit_endpoint_type(&mut self, endpoint: &mut Endpoint, span: &Range<usize>) -> TypeExpressionVisitResult<E> {
         let _ = span;
         let _ = endpoint;
         Ok(VisitAction::AbortRecursion)

@@ -1,39 +1,27 @@
-use crate::{
-    prelude::*,
-    traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-    values::{
-        core_value::CoreValue,
-        core_values::{list::List, map::Map},
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::list::List;
+use crate::values::core_values::map::Map;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 
 impl FromParts for CoreValue {
-    fn try_from_map_parts_with_tag(
-        parts: Map,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_map_parts_with_tag(parts: Map, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
         Ok(CoreValue::Map(parts))
     }
 
-    fn try_from_list_parts_with_tag(
-        parts: List,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_list_parts_with_tag(parts: List, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
         Ok(CoreValue::List(parts))
     }
 
-    fn try_from_single_value_with_tag(
-        value: ValueContainer,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_single_value_with_tag(value: ValueContainer, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {

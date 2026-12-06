@@ -1,26 +1,20 @@
-use crate::{
-    core_compiler::{
-        core_compilation_context::{
-            ByteCursor, CompileInput, CoreCompilationContext,
-            DXBWithSharedValues,
-        },
-        to_instructions::{ToInstructions, yield_all},
-        value_compiler::InjectedValueValidationError,
-        value_visitor::ValueVisitor,
-    },
-    global::protocol_structures::injected_values::{
-        InjectedValueDeclaration, InjectedValueType, SharedInjectedValueType,
-    },
-    instruction::{
-        instruction_data::InstructionBlockData,
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::SharedContainer,
-    values::value_container::ValueContainer,
+use crate::core_compiler::core_compilation_context::{
+    ByteCursor, CompileInput, CoreCompilationContext, DXBWithSharedValues,
 };
-use binrw::{BinWrite, io::Write};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all};
+use crate::core_compiler::value_compiler::InjectedValueValidationError;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::global::protocol_structures::injected_values::{
+    InjectedValueDeclaration, InjectedValueType, SharedInjectedValueType,
+};
+use crate::instruction::instruction_data::InstructionBlockData;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::SharedContainer;
+use crate::values::value_container::ValueContainer;
+use binrw::BinWrite;
+use binrw::io::Write;
 
 struct InjectedValues {
     pub values: Vec<ValueContainer>,
@@ -45,30 +39,22 @@ pub fn compile_injected_values(
             shared_values: vec![],
         })
     } else {
-        validate_injected_value_declaration_for_values(
-            &instruction_block_data.injected_values,
-            &injected_values,
-        )?;
+        validate_injected_value_declaration_for_values(&instruction_block_data.injected_values, &injected_values)?;
 
         let DXBWithSharedValues {
             dxb: preambles_dxb,
             shared_values,
-        } = CoreCompilationContext::new(compile_input)
-            .compile_to_dxb_with_shared_values(
-                &InjectedValues {
-                    values: injected_values,
-                },
-                cache,
-            );
+        } = CoreCompilationContext::new(compile_input).compile_to_dxb_with_shared_values(
+            &InjectedValues {
+                values: injected_values,
+            },
+            cache,
+        );
 
         // prepend statements block
         let mut cursor = ByteCursor::new(Vec::new());
-        RegularInstruction::statements(2, false)
-            .write(&mut cursor)
-            .unwrap();
-        RegularInstruction::push_list_to_stack()
-            .write(&mut cursor)
-            .unwrap();
+        RegularInstruction::statements(2, false).write(&mut cursor).unwrap();
+        RegularInstruction::push_list_to_stack().write(&mut cursor).unwrap();
 
         cursor.write_all(&preambles_dxb).unwrap();
         cursor.write_all(&instruction_block_data.body).unwrap();
@@ -77,9 +63,10 @@ pub fn compile_injected_values(
     }
 }
 
-/// Compiles injected values into a DXB buffer with shared values, using the provided compilation context.
-/// # Safety
-/// The caller must ensure that minimum a single injected value is provided, as this function assumes that the injected values are not empty
+/// Compiles injected values into a DXB buffer with shared values, using the
+/// provided compilation context. # Safety
+/// The caller must ensure that minimum a single injected value is provided, as
+/// this function assumes that the injected values are not empty
 impl ToInstructions for InjectedValues {
     fn to_instructions<'a>(
         &'a self,
@@ -99,11 +86,13 @@ impl ToInstructions for InjectedValues {
     }
 }
 
-/// Validates that the injected values match the injected value declarations in the instruction block data
+/// Validates that the injected values match the injected value declarations in
+/// the instruction block data
 ///  - local injected values must be local containers
 ///  - shared injected move values must be owned shared containers
-///  - shared injected ref values must be shared containers (owned or referenced)
-///    TODO: check full type constraints for values here in the future, not just ownership
+///  - shared injected ref values must be shared containers (owned or
+///    referenced) TODO: check full type constraints for values here in the
+///    future, not just ownership
 fn validate_injected_value_declaration_for_values(
     injected_value_declarations: &[InjectedValueDeclaration],
     injected_values: &[ValueContainer],
@@ -112,37 +101,25 @@ fn validate_injected_value_declaration_for_values(
         unreachable!(); // length must always match
     }
 
-    for (injected_value_declaration, value_container) in
-        injected_value_declarations
-            .iter()
-            .zip(injected_values.iter())
+    for (injected_value_declaration, value_container) in injected_value_declarations.iter().zip(injected_values.iter())
     {
         match &injected_value_declaration.ty {
             // local injected value expects local container
             InjectedValueType::Local(_ty) => {
                 if let ValueContainer::Shared(_) = value_container {
-                    return Err(
-                        InjectedValueValidationError::ExpectedLocalValue,
-                    );
+                    return Err(InjectedValueValidationError::ExpectedLocalValue);
                 }
             }
             InjectedValueType::Shared(ty) => match ty {
                 // shared injected move expects owned shared container
                 SharedInjectedValueType::Move => match value_container {
-                    ValueContainer::Shared(SharedContainer::Owned(
-                        _owned_container,
-                    )) => {}
-                    _ => return Err(
-                        InjectedValueValidationError::ExpectedOwnedSharedValue,
-                    ),
+                    ValueContainer::Shared(SharedContainer::Owned(_owned_container)) => {}
+                    _ => return Err(InjectedValueValidationError::ExpectedOwnedSharedValue),
                 },
                 // shared injected ref expects shared container
-                SharedInjectedValueType::Ref
-                | SharedInjectedValueType::RefMut => match value_container {
+                SharedInjectedValueType::Ref | SharedInjectedValueType::RefMut => match value_container {
                     ValueContainer::Shared(_container) => {}
-                    _ => return Err(
-                        InjectedValueValidationError::ExpectedOwnedSharedValue,
-                    ),
+                    _ => return Err(InjectedValueValidationError::ExpectedOwnedSharedValue),
                 },
             },
         }
@@ -154,42 +131,26 @@ fn validate_injected_value_declaration_for_values(
 #[cfg(test)]
 #[cfg(feature = "disassembler")]
 mod tests {
-    use crate::{
-        core_compiler::{
-            self,
-            core_compilation_context::{CompileInput, DXBWithSharedValues},
-            value_compiler::InjectedValueValidationError,
-        },
-        disassembler::assertions::{assert_instructions_equal, instructions},
-        global::{
-            protocol_structures::injected_values::{
-                InjectedValueDeclaration, InjectedValueType,
-                SharedInjectedValueType,
-            },
-            stack_index::StackIndex,
-        },
-        instruction::{
-            instruction_codes::InstructionCode,
-            instruction_data::{
-                InstructionBlockData, Int32Data, MoveWithValue,
-                SharedRefWithValue,
-            },
-            regular_instruction::RegularInstruction,
-        },
-        prelude::*,
-        runtime::{
-            cache::shared_references_cache::SharedReferencesCache,
-            pointer_address_provider::SelfOwnedPointerAddressProvider,
-            pointer_availability_lookup::PointerAvailabilityLookup,
-        },
-        shared_values::{
-            OwnedSharedContainer, PointerAddress, ReferenceMutability,
-            SharedContainer, SharedContainerMutability,
-        },
-        values::{
-            core_values::endpoint::Endpoint, value_container::ValueContainer,
-        },
+    use crate::core_compiler::core_compilation_context::{CompileInput, DXBWithSharedValues};
+    use crate::core_compiler::value_compiler::InjectedValueValidationError;
+    use crate::core_compiler::{self};
+    use crate::disassembler::assertions::{assert_instructions_equal, instructions};
+    use crate::global::protocol_structures::injected_values::{
+        InjectedValueDeclaration, InjectedValueType, SharedInjectedValueType,
     };
+    use crate::global::stack_index::StackIndex;
+    use crate::instruction::instruction_codes::InstructionCode;
+    use crate::instruction::instruction_data::{InstructionBlockData, Int32Data, MoveWithValue, SharedRefWithValue};
+    use crate::instruction::regular_instruction::RegularInstruction;
+    use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+    use crate::runtime::pointer_availability_lookup::PointerAvailabilityLookup;
+    use crate::shared_values::{
+        OwnedSharedContainer, PointerAddress, ReferenceMutability, SharedContainer, SharedContainerMutability,
+    };
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::value_container::ValueContainer;
 
     fn compile_injected_values_test_with_receivers(
         instruction_block_data: InstructionBlockData,
@@ -197,8 +158,7 @@ mod tests {
         receivers: &[Endpoint],
         cache: &mut SharedReferencesCache,
     ) -> Result<DXBWithSharedValues, InjectedValueValidationError> {
-        let pointer_availability_lookup =
-            PointerAvailabilityLookup::new(Endpoint::default());
+        let pointer_availability_lookup = PointerAvailabilityLookup::new(Endpoint::default());
         core_compiler::injected_values::compile_injected_values(
             instruction_block_data,
             injected_values,
@@ -214,12 +174,7 @@ mod tests {
         injected_values: Vec<ValueContainer>,
         cache: &mut SharedReferencesCache,
     ) -> Result<DXBWithSharedValues, InjectedValueValidationError> {
-        compile_injected_values_test_with_receivers(
-            instruction_block_data,
-            injected_values,
-            &[],
-            cache,
-        )
+        compile_injected_values_test_with_receivers(instruction_block_data, injected_values, &[], cache)
     }
 
     #[test]
@@ -242,12 +197,11 @@ mod tests {
         let cache = &mut SharedReferencesCache::default();
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
 
-        let owned_container =
-            OwnedSharedContainer::new_with_inferred_allowed_type(
-                42,
-                SharedContainerMutability::Immutable,
-                address_provider,
-            );
+        let owned_container = OwnedSharedContainer::new_with_inferred_allowed_type(
+            42,
+            SharedContainerMutability::Immutable,
+            address_provider,
+        );
         let owned_address = owned_container.pointer_address().clone();
 
         let exec_block_data = InstructionBlockData {
@@ -271,34 +225,41 @@ mod tests {
 
         assert_instructions_equal!(
             &res,
-               (
-                    RegularInstruction::statements_with_children(false, instructions!(
-                        RegularInstruction::PushListToStack,
-                        RegularInstruction::statements_with_children(false, instructions!(
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
+                    RegularInstruction::PushListToStack,
+                    RegularInstruction::statements_with_children(
+                        false,
+                        instructions!(
                             // injected values preamble
                             RegularInstruction::PushListToStack,
-                            RegularInstruction::statements_with_children(false, instructions!(
-                                RegularInstruction::PushToStack,
-                                RegularInstruction::SharedRefWithValue(SharedRefWithValue {
-                                    address: owned_address,
-                                    ref_mutability: ReferenceMutability::Immutable,
-                                    container_mutability: SharedContainerMutability::Immutable,
-                                    is_debug: false,
-                                }),
-                                RegularInstruction::Int32(Int32Data(42)),
-                                RegularInstruction::list_with_children(instructions!(
-                                    RegularInstruction::TakeStackValue(StackIndex(0)),
-                                )),
-                            )),
+                            RegularInstruction::statements_with_children(
+                                false,
+                                instructions!(
+                                    RegularInstruction::PushToStack,
+                                    RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                        address: owned_address,
+                                        ref_mutability: ReferenceMutability::Immutable,
+                                        container_mutability: SharedContainerMutability::Immutable,
+                                        is_debug: false,
+                                    }),
+                                    RegularInstruction::Int32(Int32Data(42)),
+                                    RegularInstruction::list_with_children(instructions!(
+                                        RegularInstruction::TakeStackValue(StackIndex(0)),
+                                    )),
+                                )
+                            ),
                             // remote execution preamble
                             RegularInstruction::list_with_children(instructions!(
                                 RegularInstruction::GetStackValueSharedRef(StackIndex(0)),
                             )),
-                        )),
-                        // original body
-                        RegularInstruction::Null,
-                    )),
-               )
+                        )
+                    ),
+                    // original body
+                    RegularInstruction::Null,
+                )
+            ),)
         );
     }
 
@@ -342,9 +303,7 @@ mod tests {
                 },
                 InjectedValueDeclaration {
                     index: StackIndex(1),
-                    ty: InjectedValueType::Shared(
-                        SharedInjectedValueType::RefMut,
-                    ),
+                    ty: InjectedValueType::Shared(SharedInjectedValueType::RefMut),
                 },
             ],
             body: vec![InstructionCode::NULL as u8],
@@ -355,85 +314,6 @@ mod tests {
                 ValueContainer::Shared(shared_value1),
                 ValueContainer::Shared(shared_value2),
             ],
-            cache,
-        )
-        .unwrap()
-        .dxb;
-
-        assert_instructions_equal!(
-            &res,
-            (
-                RegularInstruction::statements_with_children(false, instructions!(
-                    RegularInstruction::PushListToStack,
-                    RegularInstruction::statements_with_children(false, instructions!(
-                        // injected values preamble
-                        RegularInstruction::PushListToStack,
-                        RegularInstruction::statements_with_children(false, instructions!(
-                            RegularInstruction::PushToStack,
-                            RegularInstruction::SharedRefWithValue(SharedRefWithValue {
-                                address: owned_address_1,
-                                ref_mutability: ReferenceMutability::Immutable,
-                                container_mutability: SharedContainerMutability::Immutable,
-                                is_debug: false,
-                            }),
-                            RegularInstruction::Int32(Int32Data(42)),
-                            RegularInstruction::PushToStack,
-                            RegularInstruction::SharedRefWithValue(SharedRefWithValue {
-                                address: owned_address_2,
-                                ref_mutability: ReferenceMutability::Mutable,
-                                container_mutability: SharedContainerMutability::Mutable,
-                                is_debug: false,
-                            }),
-                            RegularInstruction::Int32(Int32Data(100)),
-                            RegularInstruction::list_with_children(instructions!(
-                                RegularInstruction::TakeStackValue(StackIndex(0)),
-                                RegularInstruction::TakeStackValue(StackIndex(1)),
-                            )),
-                        )),
-
-                        // remote execution preamble
-                        RegularInstruction::list_with_children(instructions!(
-                            RegularInstruction::GetStackValueSharedRef(StackIndex(0)),
-                            RegularInstruction::GetStackValueSharedRefMut(StackIndex(1)),
-                        )),
-                    )),
-
-                    // original body
-                    RegularInstruction::Null,
-                )),
-            )
-        );
-    }
-
-    #[test]
-    fn remote_execution_with_injected_moved_value() {
-        let address_provider = &mut SelfOwnedPointerAddressProvider::default();
-        let cache = &mut SharedReferencesCache::default();
-
-        let shared_value =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                42,
-                SharedContainerMutability::Immutable,
-                address_provider,
-            );
-
-        let owned_address = match shared_value.pointer_address().clone() {
-            PointerAddress::SelfOwned(address) => address,
-            _ => unreachable!(),
-        };
-
-        let exec_block_data = InstructionBlockData {
-            injected_value_count: 1,
-            length: 1,
-            injected_values: vec![InjectedValueDeclaration {
-                index: StackIndex(0),
-                ty: InjectedValueType::Shared(SharedInjectedValueType::Move),
-            }],
-            body: vec![InstructionCode::NULL as u8],
-        };
-        let res = compile_injected_values_test(
-            exec_block_data,
-            vec![ValueContainer::Shared(shared_value)],
             cache,
         )
         .unwrap()
@@ -454,30 +334,99 @@ mod tests {
                                 false,
                                 instructions!(
                                     RegularInstruction::PushToStack,
-                                    RegularInstruction::MoveWithValue(
-                                        MoveWithValue {
-                                            mutability: SharedContainerMutability::Immutable,
-                                            previous_address: owned_address
-                                        }
-                                    ),
+                                    RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                        address: owned_address_1,
+                                        ref_mutability: ReferenceMutability::Immutable,
+                                        container_mutability: SharedContainerMutability::Immutable,
+                                        is_debug: false,
+                                    }),
                                     RegularInstruction::Int32(Int32Data(42)),
-                                    RegularInstruction::list_with_children(
-                                        instructions!(
-                                            RegularInstruction::TakeStackValue(
-                                                StackIndex(0)
-                                            ),
-                                        )
-                                    ),
+                                    RegularInstruction::PushToStack,
+                                    RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                        address: owned_address_2,
+                                        ref_mutability: ReferenceMutability::Mutable,
+                                        container_mutability: SharedContainerMutability::Mutable,
+                                        is_debug: false,
+                                    }),
+                                    RegularInstruction::Int32(Int32Data(100)),
+                                    RegularInstruction::list_with_children(instructions!(
+                                        RegularInstruction::TakeStackValue(StackIndex(0)),
+                                        RegularInstruction::TakeStackValue(StackIndex(1)),
+                                    )),
                                 )
                             ),
                             // remote execution preamble
-                            RegularInstruction::list_with_children(
+                            RegularInstruction::list_with_children(instructions!(
+                                RegularInstruction::GetStackValueSharedRef(StackIndex(0)),
+                                RegularInstruction::GetStackValueSharedRefMut(StackIndex(1)),
+                            )),
+                        )
+                    ),
+                    // original body
+                    RegularInstruction::Null,
+                )
+            ),)
+        );
+    }
+
+    #[test]
+    fn remote_execution_with_injected_moved_value() {
+        let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
+
+        let shared_value = SharedContainer::new_owned_with_inferred_allowed_type(
+            42,
+            SharedContainerMutability::Immutable,
+            address_provider,
+        );
+
+        let owned_address = match shared_value.pointer_address().clone() {
+            PointerAddress::SelfOwned(address) => address,
+            _ => unreachable!(),
+        };
+
+        let exec_block_data = InstructionBlockData {
+            injected_value_count: 1,
+            length: 1,
+            injected_values: vec![InjectedValueDeclaration {
+                index: StackIndex(0),
+                ty: InjectedValueType::Shared(SharedInjectedValueType::Move),
+            }],
+            body: vec![InstructionCode::NULL as u8],
+        };
+        let res = compile_injected_values_test(exec_block_data, vec![ValueContainer::Shared(shared_value)], cache)
+            .unwrap()
+            .dxb;
+
+        assert_instructions_equal!(
+            &res,
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
+                    RegularInstruction::PushListToStack,
+                    RegularInstruction::statements_with_children(
+                        false,
+                        instructions!(
+                            // injected values preamble
+                            RegularInstruction::PushListToStack,
+                            RegularInstruction::statements_with_children(
+                                false,
                                 instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(0)
-                                    ),
+                                    RegularInstruction::PushToStack,
+                                    RegularInstruction::MoveWithValue(MoveWithValue {
+                                        mutability: SharedContainerMutability::Immutable,
+                                        previous_address: owned_address
+                                    }),
+                                    RegularInstruction::Int32(Int32Data(42)),
+                                    RegularInstruction::list_with_children(instructions!(
+                                        RegularInstruction::TakeStackValue(StackIndex(0)),
+                                    )),
                                 )
                             ),
+                            // remote execution preamble
+                            RegularInstruction::list_with_children(instructions!(RegularInstruction::TakeStackValue(
+                                StackIndex(0)
+                            ),)),
                         )
                     ),
                     // original body
@@ -492,31 +441,27 @@ mod tests {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
         let cache = &mut SharedReferencesCache::default();
 
-        let shared_value1 =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                42,
-                SharedContainerMutability::Immutable,
-                address_provider,
-            );
+        let shared_value1 = SharedContainer::new_owned_with_inferred_allowed_type(
+            42,
+            SharedContainerMutability::Immutable,
+            address_provider,
+        );
 
-        let shared_value1_address =
-            match shared_value1.pointer_address().clone() {
-                PointerAddress::SelfOwned(address) => address,
-                _ => unreachable!(),
-            };
+        let shared_value1_address = match shared_value1.pointer_address().clone() {
+            PointerAddress::SelfOwned(address) => address,
+            _ => unreachable!(),
+        };
 
-        let shared_value2 =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                100,
-                SharedContainerMutability::Immutable,
-                address_provider,
-            );
+        let shared_value2 = SharedContainer::new_owned_with_inferred_allowed_type(
+            100,
+            SharedContainerMutability::Immutable,
+            address_provider,
+        );
 
-        let shared_value2_address =
-            match shared_value2.pointer_address().clone() {
-                PointerAddress::SelfOwned(address) => address,
-                _ => unreachable!(),
-            };
+        let shared_value2_address = match shared_value2.pointer_address().clone() {
+            PointerAddress::SelfOwned(address) => address,
+            _ => unreachable!(),
+        };
 
         let exec_block_data = InstructionBlockData {
             injected_value_count: 2,
@@ -524,9 +469,7 @@ mod tests {
             injected_values: vec![
                 InjectedValueDeclaration {
                     index: StackIndex(0),
-                    ty: InjectedValueType::Shared(
-                        SharedInjectedValueType::Move,
-                    ),
+                    ty: InjectedValueType::Shared(SharedInjectedValueType::Move),
                 },
                 InjectedValueDeclaration {
                     index: StackIndex(1),
@@ -550,46 +493,49 @@ mod tests {
 
         assert_instructions_equal!(
             &res,
-            (
-                RegularInstruction::statements_with_children(false, instructions!(
+            (RegularInstruction::statements_with_children(
+                false,
+                instructions!(
                     RegularInstruction::PushListToStack,
-                    RegularInstruction::statements_with_children(false, instructions!(
-                        // injected values preamble
-                        RegularInstruction::PushListToStack,
-                        RegularInstruction::statements_with_children(false, instructions!(
-                            RegularInstruction::PushToStack,
-                            RegularInstruction::MoveWithValue(MoveWithValue {
-                                mutability: SharedContainerMutability::Immutable,
-                                previous_address: shared_value1_address
-                            }),
-                            RegularInstruction::Int32(Int32Data(42)),
-
-                            RegularInstruction::PushToStack,
-                            RegularInstruction::SharedRefWithValue(SharedRefWithValue {
-                                address: shared_value2_address,
-                                ref_mutability: ReferenceMutability::Immutable,
-                                container_mutability: SharedContainerMutability::Immutable,
-                                is_debug: false
-                            }),
-                            RegularInstruction::Int32(Int32Data(100)),
-
+                    RegularInstruction::statements_with_children(
+                        false,
+                        instructions!(
+                            // injected values preamble
+                            RegularInstruction::PushListToStack,
+                            RegularInstruction::statements_with_children(
+                                false,
+                                instructions!(
+                                    RegularInstruction::PushToStack,
+                                    RegularInstruction::MoveWithValue(MoveWithValue {
+                                        mutability: SharedContainerMutability::Immutable,
+                                        previous_address: shared_value1_address
+                                    }),
+                                    RegularInstruction::Int32(Int32Data(42)),
+                                    RegularInstruction::PushToStack,
+                                    RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                        address: shared_value2_address,
+                                        ref_mutability: ReferenceMutability::Immutable,
+                                        container_mutability: SharedContainerMutability::Immutable,
+                                        is_debug: false
+                                    }),
+                                    RegularInstruction::Int32(Int32Data(100)),
+                                    RegularInstruction::list_with_children(instructions!(
+                                        RegularInstruction::TakeStackValue(StackIndex(0)),
+                                        RegularInstruction::TakeStackValue(StackIndex(1)),
+                                    )),
+                                )
+                            ),
+                            // remote execution preamble
                             RegularInstruction::list_with_children(instructions!(
                                 RegularInstruction::TakeStackValue(StackIndex(0)),
-                                RegularInstruction::TakeStackValue(StackIndex(1)),
+                                RegularInstruction::GetStackValueSharedRef(StackIndex(1)),
                             )),
-                        )),
-
-                        // remote execution preamble
-                        RegularInstruction::list_with_children(instructions!(
-                            RegularInstruction::TakeStackValue(StackIndex(0)),
-                            RegularInstruction::GetStackValueSharedRef(StackIndex(1)),
-                        )),
-                    )),
-
+                        )
+                    ),
                     // original body
                     RegularInstruction::Null,
-                )),
-            )
+                )
+            ),)
         );
     }
 }

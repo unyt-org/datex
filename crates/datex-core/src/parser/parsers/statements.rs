@@ -1,23 +1,13 @@
-use crate::{
-    ast::{
-        expressions::{
-            NormalExpression, NormalExpressionData, Statements,
-            expression::Expression,
-        },
-        spanned::Spanned,
-    },
-    parser::{
-        Parser,
-        errors::SpannedParserError,
-        lexer::{SpannedToken, Token},
-    },
-};
+use crate::ast::expressions::expression::Expression;
+use crate::ast::expressions::{NormalExpression, NormalExpressionData, Statements};
+use crate::ast::spanned::Spanned;
+use crate::parser::Parser;
+use crate::parser::errors::SpannedParserError;
+use crate::parser::lexer::{SpannedToken, Token};
 
 use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_parenthesized_statements(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_parenthesized_statements(&mut self) -> Result<NormalExpression, SpannedParserError> {
         let start = self.expect(Token::LeftParen)?.span.start;
         let statements_data = self.parse_statements()?;
 
@@ -25,9 +15,7 @@ impl Parser {
         Ok(statements_data.data.with_span(start..end))
     }
 
-    pub(crate) fn parse_statements(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_statements(&mut self) -> Result<NormalExpression, SpannedParserError> {
         let mut statements = Vec::new();
         let mut is_terminated = false;
 
@@ -45,21 +33,16 @@ impl Parser {
                     is_terminated = false;
                     // parse next statement or recover from error
                     let maybe_statement = self.parse_statement();
-                    let statement = self.recover_on_error(
-                        maybe_statement,
-                        &[Token::Semicolon, Token::RightParen],
-                    )?;
+                    let statement = self.recover_on_error(maybe_statement, &[Token::Semicolon, Token::RightParen])?;
                     statements.push(statement);
                 }
             }
         }
 
         // only if preserve_scoping is disabled:
-        // if single statement and not terminated, return that statement directly
-        if !self.options.preserve_scoping
-            && statements.len() == 1
-            && !is_terminated
-        {
+        // if single statement and not terminated, return that statement
+        // directly
+        if !self.options.preserve_scoping && statements.len() == 1 && !is_terminated {
             Ok(statements.remove(0))
         }
         // otherwise, return as statements
@@ -73,9 +56,7 @@ impl Parser {
         }
     }
 
-    pub(crate) fn parse_top_level_statements(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_top_level_statements(&mut self) -> Result<NormalExpression, SpannedParserError> {
         // skip optional shebang line at the start
         if let Ok(SpannedToken {
             token: Token::Shebang(_),
@@ -90,8 +71,7 @@ impl Parser {
         Ok(match statements_data.data() {
             // if statements expression, set span correctly
             NormalExpressionData::Statements(_) => {
-                let full_token_span =
-                    0..self.tokens.last().map(|i| i.span.end).unwrap_or(0);
+                let full_token_span = 0..self.tokens.last().map(|i| i.span.end).unwrap_or(0);
                 statements_data.data.with_span(full_token_span)
             }
             // otherwise, just return as is
@@ -99,9 +79,7 @@ impl Parser {
         })
     }
 
-    fn parse_statement(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    fn parse_statement(&mut self) -> Result<NormalExpression, SpannedParserError> {
         match self.peek()?.token {
             Token::Variable | Token::Const => self.parse_variable_declaration(),
             Token::TypeAlias => self.parse_type_declaration(),
@@ -114,16 +92,11 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                NormalExpressionData, Statements, expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        parser::tests::parse,
-        prelude::*,
-    };
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{NormalExpressionData, Statements};
+    use crate::ast::spanned::Spanned;
+    use crate::parser::tests::parse;
+    use crate::prelude::*;
 
     #[test]
     fn parse_empty_statements() {
@@ -145,10 +118,8 @@ mod tests {
             expr.data(),
             &NormalExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    NormalExpressionData::Boolean(false.into())
-                        .with_default_span(),
+                    NormalExpressionData::Boolean(true.into()).with_default_span(),
+                    NormalExpressionData::Boolean(false.into()).with_default_span(),
                     NormalExpressionData::Null.with_default_span(),
                 ],
                 is_terminated: true,
@@ -164,10 +135,8 @@ mod tests {
             expr.data(),
             &NormalExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    NormalExpressionData::Boolean(false.into())
-                        .with_default_span(),
+                    NormalExpressionData::Boolean(true.into()).with_default_span(),
+                    NormalExpressionData::Boolean(false.into()).with_default_span(),
                     NormalExpressionData::Null.with_default_span(),
                 ],
                 is_terminated: false,
@@ -196,10 +165,8 @@ mod tests {
             expr.data(),
             &NormalExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    NormalExpressionData::Boolean(false.into())
-                        .with_default_span(),
+                    NormalExpressionData::Boolean(true.into()).with_default_span(),
+                    NormalExpressionData::Boolean(false.into()).with_default_span(),
                     NormalExpressionData::Null.with_default_span(),
                 ],
                 is_terminated: true,
@@ -224,10 +191,8 @@ mod tests {
             expr.data(),
             &NormalExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    NormalExpressionData::Boolean(false.into())
-                        .with_default_span(),
+                    NormalExpressionData::Boolean(true.into()).with_default_span(),
+                    NormalExpressionData::Boolean(false.into()).with_default_span(),
                     NormalExpressionData::Null.with_default_span(),
                 ],
                 is_terminated: true,
@@ -248,10 +213,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::Statements(Statements {
-                statements: vec![
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                ],
+                statements: vec![NormalExpressionData::Boolean(true.into()).with_default_span(),],
                 is_terminated: true,
                 unbounded: None,
             })
@@ -265,10 +227,8 @@ mod tests {
             expr.data(),
             &NormalExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    NormalExpressionData::Boolean(false.into())
-                        .with_default_span(),
+                    NormalExpressionData::Boolean(true.into()).with_default_span(),
+                    NormalExpressionData::Boolean(false.into()).with_default_span(),
                 ],
                 is_terminated: true,
                 unbounded: None,

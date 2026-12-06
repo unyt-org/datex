@@ -1,7 +1,8 @@
 use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::DeriveInput;
-/// Unfinished and broken, for serde use only to convert bitfield structs to/from json
+/// Unfinished and broken, for serde use only to convert bitfield structs
+/// to/from json
 pub fn derive_bitfield_serde(input: DeriveInput) -> TokenStream {
     let ident = input.ident;
 
@@ -37,10 +38,7 @@ pub fn derive_bitfield_serde(input: DeriveInput) -> TokenStream {
         .iter()
         .map(|f| {
             let field_ident = f.ident.as_ref().unwrap();
-            let setter_ident = proc_macro2::Ident::new(
-                &format!("with_{}", field_ident),
-                Span::call_site(),
-            );
+            let setter_ident = proc_macro2::Ident::new(&format!("with_{}", field_ident), Span::call_site());
             quote! { #setter_ident(helper.#field_ident) }
         })
         .collect();

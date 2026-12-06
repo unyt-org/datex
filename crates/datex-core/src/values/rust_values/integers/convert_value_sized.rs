@@ -1,25 +1,15 @@
-use crate::{
-    traits::convert_value::ConvertValue,
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_value::{
-            CoreValue,
-            borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut},
-        },
-        core_value_with_classification::{
-            CoreValueWithClassification,
-            borrowed_core_value_with_classification::{
-                BorrowedCoreValueWithClassification,
-                BorrowedCoreValueWithClassificationMut,
-            },
-        },
-        core_values::integer::typed_integer::TypedInteger,
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    },
+use crate::traits::convert_value::ConvertValue;
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value::borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut};
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_value_with_classification::borrowed_core_value_with_classification::{
+    BorrowedCoreValueWithClassification, BorrowedCoreValueWithClassificationMut,
 };
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 
 macro_rules! impl_pointer_sized_core_value_conversions {
     ($($ty:ident => $variant:ident, $repr:ty, $borrow:ident, $borrow_mut:ident;)* $(,)?) => {

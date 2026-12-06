@@ -1,9 +1,7 @@
-use crate::{
-    traits::try_clone::TryClone,
-    values::{
-        core_value::CoreValue, core_values::endpoint::Endpoint, value::Value,
-    },
-};
+use crate::traits::try_clone::TryClone;
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value::Value;
 
 impl TryClone for Endpoint {
     fn try_clone(&self) -> Result<Value, ()> {

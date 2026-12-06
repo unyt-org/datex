@@ -1,7 +1,6 @@
-use crate::{
-    prelude::*,
-    traits::{datex_hash::impl_datex_hash, value_access::ValueAccess},
-};
+use crate::prelude::*;
+use crate::traits::datex_hash::impl_datex_hash;
+use crate::traits::value_access::ValueAccess;
 
 mod convert_value;
 mod to_instructions;

@@ -1,53 +1,34 @@
-use serde::{Serializer, ser::SerializeSeq};
+use serde::Serializer;
+use serde::ser::SerializeSeq;
 
-use crate::{
-    dif::{
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-    },
-    types::type_definition::impl_type::ImplMarkers,
-};
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::types::type_definition::impl_type::ImplMarkers;
 
 impl SerializeWithSerdeContext for ImplMarkers {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        _ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, _ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let mut seq = serializer.serialize_seq(Some(2))?;
         seq.serialize_element(&self.impl_markers)?;
         seq.end()
     }
 }
 
-use crate::dif::{
-    deserialize_serde_context::DeserializeSerdeContext,
-    deserialize_with_serde_context::DeserializeWithSerdeContext,
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
 use core::fmt;
-use serde::{
-    Deserializer,
-    de::{self, SeqAccess, Visitor},
-};
+use serde::Deserializer;
+use serde::de::{self, SeqAccess, Visitor};
 
 impl<'de> DeserializeWithSerdeContext<'de> for ImplMarkers {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_tuple(
-            2,
-            DeserializeSerdeContext::<ImplMarkers>::new(ctx),
-        )
+        deserializer.deserialize_tuple(2, DeserializeSerdeContext::<ImplMarkers>::new(ctx))
     }
 }
 
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, ImplMarkers>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, ImplMarkers> {
     type Value = ImplMarkers;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {

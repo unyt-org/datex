@@ -1,29 +1,25 @@
+use crate::channel::mpsc::{UnboundedReceiver, create_unbounded_channel};
+use crate::network::com_hub::errors::ComInterfaceCreateError;
 pub use crate::network::com_hub::managers::com_interface_manager::ComInterfaceAsyncFactoryResult;
-use crate::{
-    channel::mpsc::{UnboundedReceiver, create_unbounded_channel},
-    network::{
-        com_hub::errors::ComInterfaceCreateError,
-        com_interfaces::com_interface::{
-            ComInterfaceUUID,
-            properties::{
-                ComInterfaceProperties, InterfaceDirection, ReconnectionConfig,
-            },
-            socket::ComInterfaceSocketUUID,
-        },
-    },
-    prelude::*,
-    std_sync::Mutex,
-    traits::{convert_parts::FromParts, convert_value::ConvertValue},
-    utils::async_callback::AsyncCallback,
-    values::{core_values::endpoint::Endpoint, value::Value},
+use crate::network::com_interfaces::com_interface::ComInterfaceUUID;
+use crate::network::com_interfaces::com_interface::properties::{
+    ComInterfaceProperties, InterfaceDirection, ReconnectionConfig,
 };
-use core::{async_iter::AsyncIterator, fmt::Debug, pin::Pin};
+use crate::network::com_interfaces::com_interface::socket::ComInterfaceSocketUUID;
+use crate::prelude::*;
+use crate::std_sync::Mutex;
+use crate::traits::convert_parts::FromParts;
+use crate::traits::convert_value::ConvertValue;
+use crate::utils::async_callback::AsyncCallback;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value::Value;
+use core::async_iter::AsyncIterator;
+use core::fmt::Debug;
+use core::pin::Pin;
 use futures::channel::oneshot::Sender;
 use futures_core::future::LocalBoxFuture;
 
-pub type NewSocketsIterator = Pin<
-    Box<dyn AsyncIterator<Item = Result<SocketConfiguration, ()>> + 'static>,
->;
+pub type NewSocketsIterator = Pin<Box<dyn AsyncIterator<Item = Result<SocketConfiguration, ()>> + 'static>>;
 
 #[derive(Debug, Clone)]
 
@@ -45,11 +41,7 @@ impl SocketProperties {
             uuid: ComInterfaceSocketUUID::new(),
         }
     }
-    pub fn new_with_direct_endpoint(
-        direction: InterfaceDirection,
-        channel_factor: u32,
-        endpoint: Endpoint,
-    ) -> Self {
+    pub fn new_with_direct_endpoint(direction: InterfaceDirection, channel_factor: u32, endpoint: Endpoint) -> Self {
         SocketProperties {
             direction,
             channel_factor,
@@ -78,20 +70,21 @@ impl SocketProperties {
     }
 }
 
-pub type SocketDataIterator =
-    Pin<Box<dyn AsyncIterator<Item = Result<Vec<u8>, ()>>>>;
+pub type SocketDataIterator = Pin<Box<dyn AsyncIterator<Item = Result<Vec<u8>, ()>>>>;
 
 pub struct SocketConfiguration {
     pub properties: SocketProperties,
 
-    /// An asynchronous iterator that yields incoming data from the socket as Vec<u8>
-    /// It is driven by the com hub to receive data from the socket
+    /// An asynchronous iterator that yields incoming data from the socket as
+    /// Vec<u8> It is driven by the com hub to receive data from the socket
     pub iterator: Option<SocketDataIterator>,
 
     /// A callback that is called by the com hub to send data through the socket
-    /// This can be either a synchronous or asynchronous callback depending on the interface implementation
+    /// This can be either a synchronous or asynchronous callback depending on
+    /// the interface implementation
     pub send_callback: Option<SendCallback>,
-    /// An optional asynchronous callback that is called by the com hub when the socket is closed
+    /// An optional asynchronous callback that is called by the com hub when the
+    /// socket is closed
     pub close_async_callback: Option<CloseAsyncCallback>,
 }
 
@@ -104,8 +97,10 @@ impl Debug for SocketConfiguration {
 }
 
 impl SocketConfiguration {
-    /// Creates a SocketDataIterator for a given socket with the provided parameters.
-    /// This is the most general constructor for SocketConfiguration, allowing for optional incoming data iterator, send callback, and close callback.
+    /// Creates a SocketDataIterator for a given socket with the provided
+    /// parameters. This is the most general constructor for
+    /// SocketConfiguration, allowing for optional incoming data iterator, send
+    /// callback, and close callback.
     pub fn new<I, F, Fut>(
         socket_configuration: SocketProperties,
         maybe_iter: Option<I>,
@@ -119,24 +114,17 @@ impl SocketConfiguration {
     {
         SocketConfiguration {
             properties: socket_configuration,
-            iterator: maybe_iter
-                .map(|iter| Box::pin(iter) as SocketDataIterator),
+            iterator: maybe_iter.map(|iter| Box::pin(iter) as SocketDataIterator),
             send_callback,
-            close_async_callback: close_async_callback.map(|cb| {
-                Box::new(move || {
-                    Box::pin(cb()) as Pin<Box<dyn Future<Output = ()>>>
-                }) as CloseAsyncCallback
-            }),
+            close_async_callback: close_async_callback
+                .map(|cb| Box::new(move || Box::pin(cb()) as Pin<Box<dyn Future<Output = ()>>>) as CloseAsyncCallback),
         }
     }
 
-    /// Creates a SocketDataIterator for a given socket with the provided parameters.
-    /// Expects both an iterator for incoming data and a send callback for outgoing data.
-    pub fn new_in_out<I>(
-        socket_configuration: SocketProperties,
-        iter: I,
-        send_callback: SendCallback,
-    ) -> Self
+    /// Creates a SocketDataIterator for a given socket with the provided
+    /// parameters. Expects both an iterator for incoming data and a send
+    /// callback for outgoing data.
+    pub fn new_in_out<I>(socket_configuration: SocketProperties, iter: I, send_callback: SendCallback) -> Self
     where
         I: AsyncIterator<Item = Result<Vec<u8>, ()>> + 'static,
     {
@@ -148,12 +136,9 @@ impl SocketConfiguration {
         }
     }
 
-    /// Creates a SocketDataIterator for a given socket with the provided parameters.
-    /// Only handles incoming data; no send callback is provided.
-    pub fn new_in<I>(
-        socket_configuration: SocketProperties,
-        maybe_iter: I,
-    ) -> Self
+    /// Creates a SocketDataIterator for a given socket with the provided
+    /// parameters. Only handles incoming data; no send callback is provided.
+    pub fn new_in<I>(socket_configuration: SocketProperties, maybe_iter: I) -> Self
     where
         I: AsyncIterator<Item = Result<Vec<u8>, ()>> + 'static,
     {
@@ -165,12 +150,10 @@ impl SocketConfiguration {
         }
     }
 
-    /// Creates a SocketDataIterator for a given socket with the provided parameters.
-    /// Only handles outgoing data; no incoming data iterator is provided.
-    pub fn new_out(
-        socket_configuration: SocketProperties,
-        send_callback: SendCallback,
-    ) -> Self {
+    /// Creates a SocketDataIterator for a given socket with the provided
+    /// parameters. Only handles outgoing data; no incoming data iterator is
+    /// provided.
+    pub fn new_out(socket_configuration: SocketProperties, send_callback: SendCallback) -> Self {
         SocketConfiguration {
             properties: socket_configuration,
             iterator: None,
@@ -179,23 +162,17 @@ impl SocketConfiguration {
         }
     }
 
-    /// Creates a SocketDataIterator with a combined approach for handling both incoming and outgoing data in the same async generator
+    /// Creates a SocketDataIterator with a combined approach for handling both
+    /// incoming and outgoing data in the same async generator
     pub fn new_combined<I>(
         socket_configuration: SocketProperties,
-        generator_initializer: impl FnOnce(
-            UnboundedReceiver<(
-                Vec<u8>,
-                Sender<Result<SendSuccess, SendFailure>>,
-            )>,
-        ) -> I,
+        generator_initializer: impl FnOnce(UnboundedReceiver<(Vec<u8>, Sender<Result<SendSuccess, SendFailure>>)>) -> I,
     ) -> Self
     where
         I: AsyncIterator<Item = Result<Vec<u8>, ()>> + 'static,
     {
-        let (out_sender, out_receiver) = create_unbounded_channel::<(
-            Vec<u8>,
-            Sender<Result<SendSuccess, SendFailure>>,
-        )>();
+        let (out_sender, out_receiver) =
+            create_unbounded_channel::<(Vec<u8>, Sender<Result<SendSuccess, SendFailure>>)>();
         let out_sender = Rc::new(Mutex::new(out_sender));
 
         SocketConfiguration::new_in_out(
@@ -204,15 +181,8 @@ impl SocketConfiguration {
             SendCallback::new_async(move |block: Vec<u8>| {
                 let out_sender = out_sender.clone();
                 async move {
-                    let (sender, receiver) = futures::channel::oneshot::channel::<
-                        Result<SendSuccess, SendFailure>,
-                    >();
-                    out_sender
-                        .try_lock()
-                        .unwrap()
-                        .send((block, sender))
-                        .await
-                        .unwrap();
+                    let (sender, receiver) = futures::channel::oneshot::channel::<Result<SendSuccess, SendFailure>>();
+                    out_sender.try_lock().unwrap().send((block, sender)).await.unwrap();
                     receiver.await.unwrap()
                 }
             }),
@@ -224,17 +194,19 @@ impl SocketConfiguration {
 #[derive(Clone)]
 pub enum SendCallback {
     /// A synchronous send callback.
-    /// The callback receives a DXB block and the UUID of the socket to send the data through.
-    /// It returns a SendSuccess result which can contain already received data from the remote side.
-    /// The failure case returns a SendFailure containing the original DXB block.
+    /// The callback receives a DXB block and the UUID of the socket to send the
+    /// data through. It returns a SendSuccess result which can contain already
+    /// received data from the remote side. The failure case returns a
+    /// SendFailure containing the original DXB block.
     Sync(Rc<dyn Fn(Vec<u8>) -> Result<SendSuccess, SendFailure> + 'static>),
     SyncOnce(Rc<dyn Fn(Vec<u8>) -> Result<SendSuccess, SendFailure>>),
     /// An asynchronous send callback.
-    /// The callback receives a DXB block and the UUID of the socket to send the data through.
-    /// It returns a future that resolves to a Result indicating success or failure.
-    /// The success case should always return [SendSuccess::Sent] without any response data,
-    /// as any received data should be handled through the receive iterator.
-    /// The failure case returns a SendFailure containing the original DXB block.
+    /// The callback receives a DXB block and the UUID of the socket to send the
+    /// data through. It returns a future that resolves to a Result indicating
+    /// success or failure. The success case should always return
+    /// [SendSuccess::Sent] without any response data, as any received data
+    /// should be handled through the receive iterator. The failure case returns
+    /// a SendFailure containing the original DXB block.
     Async(AsyncCallback<Vec<u8>, Result<SendSuccess, SendFailure>>),
 }
 
@@ -252,7 +224,8 @@ impl Debug for SendCallback {
 
 #[derive(Default, Debug)]
 pub enum SendSuccess {
-    /// Indicates that the data was sent successfully without any immediate received data.
+    /// Indicates that the data was sent successfully without any immediate
+    /// received data.
     #[default]
     Sent,
     /// Indicates that the data was sent successfully and includes data received
@@ -274,19 +247,13 @@ impl SendFailure {
 }
 
 impl SendCallback {
-    pub fn new_sync(
-        f: impl Fn(Vec<u8>) -> Result<SendSuccess, SendFailure> + 'static,
-    ) -> Self {
+    pub fn new_sync(f: impl Fn(Vec<u8>) -> Result<SendSuccess, SendFailure> + 'static) -> Self {
         SendCallback::Sync(Rc::new(f))
     }
 
-    // Sync send callback that can only be called once - after that, it returns SendFailure
-    pub fn new_sync_once(
-        f: impl FnOnce(Vec<u8>) -> Result<SendSuccess, SendFailure>
-        + 'static
-        + Send
-        + Sync,
-    ) -> Self {
+    // Sync send callback that can only be called once - after that, it returns
+    // SendFailure
+    pub fn new_sync_once(f: impl FnOnce(Vec<u8>) -> Result<SendSuccess, SendFailure> + 'static + Send + Sync) -> Self {
         let once_fn = Box::new(Mutex::new(Some(f)));
         let wrapper = move |block: Vec<u8>| {
             let mut lock = once_fn.try_lock().unwrap();
@@ -302,8 +269,7 @@ impl SendCallback {
     pub fn new_async<F, Fut>(f: F) -> Self
     where
         F: Fn(Vec<u8>) -> Fut + 'static,
-        Fut: core::future::Future<Output = Result<SendSuccess, SendFailure>>
-            + 'static,
+        Fut: core::future::Future<Output = Result<SendSuccess, SendFailure>> + 'static,
     {
         SendCallback::Async(AsyncCallback::new(f))
     }
@@ -314,13 +280,15 @@ pub struct ComInterfaceConfiguration {
     uuid: ComInterfaceUUID,
     /// The properties of the interface instance
     pub properties: Rc<ComInterfaceProperties>,
-    /// Indicates that this interface only establishes a single socket connection
-    /// And stops the sockets iterator after yielding the first socket configuration.
-    /// When set to true, the first socket connection is awaited on interface creation.
+    /// Indicates that this interface only establishes a single socket
+    /// connection And stops the sockets iterator after yielding the first
+    /// socket configuration. When set to true, the first socket connection is
+    /// awaited on interface creation.
     pub has_single_socket: bool,
     // TODO #725: docs
     pub new_sockets_iterator: NewSocketsIterator,
-    /// An optional asynchronous callback that is called by the com hub when the interface is closed
+    /// An optional asynchronous callback that is called by the com hub when the
+    /// interface is closed
     pub close_async_callback: Option<CloseAsyncCallback>,
 }
 
@@ -334,11 +302,9 @@ impl Debug for ComInterfaceConfiguration {
 }
 
 impl ComInterfaceConfiguration {
-    /// Creates a new ComInterfaceConfiguration with the given properties and socket iterator.
-    pub fn new_multi_socket<I>(
-        properties: ComInterfaceProperties,
-        new_sockets_iterator: I,
-    ) -> Self
+    /// Creates a new ComInterfaceConfiguration with the given properties and
+    /// socket iterator.
+    pub fn new_multi_socket<I>(properties: ComInterfaceProperties, new_sockets_iterator: I) -> Self
     where
         I: AsyncIterator<Item = Result<SocketConfiguration, ()>> + 'static,
     {
@@ -351,18 +317,14 @@ impl ComInterfaceConfiguration {
         }
     }
 
-    /// Creates a new ComInterfaceConfiguration with a single socket configuration.
-    pub fn new_single_socket(
-        properties: ComInterfaceProperties,
-        socket_configuration: SocketConfiguration,
-    ) -> Self {
+    /// Creates a new ComInterfaceConfiguration with a single socket
+    /// configuration.
+    pub fn new_single_socket(properties: ComInterfaceProperties, socket_configuration: SocketConfiguration) -> Self {
         ComInterfaceConfiguration {
             uuid: ComInterfaceUUID::new(),
             properties: Rc::new(properties),
             has_single_socket: true,
-            new_sockets_iterator: Box::pin(async gen move {
-                yield Ok(socket_configuration)
-            }),
+            new_sockets_iterator: Box::pin(async gen move { yield Ok(socket_configuration) }),
             close_async_callback: None,
         }
     }
@@ -384,11 +346,8 @@ impl ComInterfaceConfiguration {
             properties: Rc::new(properties),
             has_single_socket,
             new_sockets_iterator: Box::pin(new_sockets_iterator),
-            close_async_callback: close_async_callback.map(|cb| {
-                Box::new(move || {
-                    Box::pin(cb()) as Pin<Box<dyn Future<Output = ()>>>
-                }) as CloseAsyncCallback
-            }),
+            close_async_callback: close_async_callback
+                .map(|cb| Box::new(move || Box::pin(cb()) as Pin<Box<dyn Future<Output = ()>>>) as CloseAsyncCallback),
         }
     }
 
@@ -399,10 +358,10 @@ impl ComInterfaceConfiguration {
 
 pub type CloseAsyncCallback = Box<dyn FnOnce() -> LocalBoxFuture<'static, ()>>;
 
-/// This trait can be implemented to provide a factory with a synchronous setup process
-/// for a ComInterface implementation that can be registered on a ComHub.
-/// The trait should be implemented for the setup data type of the interface.
-/// Example:
+/// This trait can be implemented to provide a factory with a synchronous setup
+/// process for a ComInterface implementation that can be registered on a
+/// ComHub. The trait should be implemented for the setup data type of the
+/// interface. Example:
 /// ```
 /// #![feature(gen_blocks)]
 ///
@@ -439,12 +398,10 @@ pub trait ComInterfaceSyncFactory
 where
     Self: ConvertValue + FromParts + Sized,
 {
-    /// The factory method that is called from the ComHub on a registered interface
-    /// to create a new instance of the interface.
+    /// The factory method that is called from the ComHub on a registered
+    /// interface to create a new instance of the interface.
     /// The setup data is passed as a ValueContainer and has to be downcasted
-    fn factory(
-        setup_data: Value,
-    ) -> Result<ComInterfaceConfiguration, ComInterfaceCreateError> {
+    fn factory(setup_data: Value) -> Result<ComInterfaceConfiguration, ComInterfaceCreateError> {
         let setup_data = setup_data
             .try_convert_into_value()
             .map_err(|_| ComInterfaceCreateError::SetupDataParseError)?;
@@ -454,9 +411,7 @@ where
     /// Create a new instance of the interface with the given setup data.
     /// If no instance could be created with the given setup data,
     /// None is returned.
-    fn create_interface(
-        self,
-    ) -> Result<ComInterfaceConfiguration, ComInterfaceCreateError>;
+    fn create_interface(self) -> Result<ComInterfaceConfiguration, ComInterfaceCreateError>;
 
     /// Get the default interface properties for the interface.
     fn get_default_properties() -> ComInterfaceProperties;
@@ -469,10 +424,10 @@ where
     }
 }
 
-/// This trait can be implemented to provide a factory with an asynchronous setup process
-/// for a ComInterface implementation that can be registered on a ComHub.
-/// The trait should be implemented for the setup data type of the interface.
-/// Example:
+/// This trait can be implemented to provide a factory with an asynchronous
+/// setup process for a ComInterface implementation that can be registered on a
+/// ComHub. The trait should be implemented for the setup data type of the
+/// interface. Example:
 /// ```
 /// #![feature(gen_blocks)]
 ///
@@ -512,8 +467,8 @@ pub trait ComInterfaceAsyncFactory
 where
     Self: ConvertValue + FromParts + Sized,
 {
-    /// The factory method that is called from the ComHub on a registered interface
-    /// to create a new instance of the interface.
+    /// The factory method that is called from the ComHub on a registered
+    /// interface to create a new instance of the interface.
     /// The setup data is passed as a ValueContainer and has to be downcasted
     fn factory(setup_data: Value) -> ComInterfaceAsyncFactoryResult {
         Box::pin(async move {

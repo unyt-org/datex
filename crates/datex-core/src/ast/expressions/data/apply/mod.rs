@@ -1,10 +1,13 @@
-//! This module defines the representation for [Apply] that represents the application of a function or callable expression to a set of arguments.
-use crate::{ast::expressions::NormalExpression, prelude::*};
+//! This module defines the representation for [Apply] that represents the
+//! application of a function or callable expression to a set of arguments.
+use crate::ast::expressions::NormalExpression;
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
 
-/// Represents the application of a function or callable expression to a set of arguments.
+/// Represents the application of a function or callable expression to a set of
+/// arguments.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Apply {
     /// The function or callable expression being applied.

@@ -1,15 +1,11 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{
-    ExprClosure, FnArg, ImplItemFn, ItemFn, Signature, Type, fold, fold::Fold,
-};
+use syn::fold::Fold;
+use syn::{ExprClosure, FnArg, ImplItemFn, ItemFn, Signature, Type, fold};
 
 use crate::datex_proxy::helpers::parse_doc_comments;
 
-pub fn generate_native_callable_from_impl_fn(
-    function: &mut ImplItemFn,
-    self_type: &Type,
-) -> TokenStream {
+pub fn generate_native_callable_from_impl_fn(function: &mut ImplItemFn, self_type: &Type) -> TokenStream {
     generate_native_callable(
         function.sig.asyncness.is_some(),
         &mut function.sig,
@@ -29,9 +25,7 @@ pub fn generate_native_callable_from_fn(function: &mut ItemFn) -> TokenStream {
 
 // TODO #846: Implement native callable macro for closures
 #[allow(unused)]
-pub fn generate_native_callable_from_closure(
-    function: &ExprClosure,
-) -> TokenStream {
+pub fn generate_native_callable_from_closure(function: &ExprClosure) -> TokenStream {
     let is_async = function.asyncness.is_some();
     let inputs = &function.inputs;
     let body = &function.body;
@@ -49,7 +43,8 @@ enum FunctionArg {
     Arg(FnArg),
 }
 
-/// Generates the code that creates a [Callable] from a given rust function signature and optional self type.
+/// Generates the code that creates a [Callable] from a given rust function
+/// signature and optional self type.
 pub fn generate_native_callable(
     is_async: bool,
     sig: &mut Signature,
@@ -61,14 +56,11 @@ pub fn generate_native_callable(
 
     let return_type = match &sig.output {
         syn::ReturnType::Default => None,
-        syn::ReturnType::Type(_, Type::Tuple(tuple))
-            if tuple.elems.is_empty() =>
-        {
-            None
-        }
+        syn::ReturnType::Type(_, Type::Tuple(tuple)) if tuple.elems.is_empty() => None,
         syn::ReturnType::Type(_, ty) => Some(ty),
     };
-    // if return type is Result<T, E>, extract T and E for yeet_type and return_type
+    // if return type is Result<T, E>, extract T and E for yeet_type and
+    // return_type
     let (return_type, yeet_type) = extract_return_and_yeet_type(return_type);
 
     let return_type = return_type.map(|ty| replace_self_type(&ty, self_ty));
@@ -96,8 +88,7 @@ pub fn generate_native_callable(
         .map(|arg| {
             match arg {
                 syn::FnArg::Receiver(_ty) => {
-                    let ty = self_ty
-                        .expect("Self type must be provided for methods");
+                    let ty = self_ty.expect("Self type must be provided for methods");
                     parameter_defs.push(quote! {
                         (
                             Some("self".to_string()),
@@ -113,10 +104,7 @@ pub fn generate_native_callable(
                         }
                     };
                     // check if #[runtime] parameter exists
-                    let is_runtime_arg = pat_type
-                        .attrs
-                        .iter()
-                        .any(|a| a.path().is_ident("runtime"));
+                    let is_runtime_arg = pat_type.attrs.iter().any(|a| a.path().is_ident("runtime"));
                     // Strip #[runtime] so compiler never sees it
                     pat_type.attrs.retain(|a| !a.path().is_ident("runtime"));
 
@@ -124,22 +112,20 @@ pub fn generate_native_callable(
                         if has_runtime_param {
                             panic!("Only one #[runtime] parameter is allowed");
                         }
-                        let runtime_param_type =
-                            if let Type::Reference(type_reference) =
-                                &*pat_type.ty
-                            {
-                                if type_reference.mutability.is_some() {
-                                    RuntimeParamType::MutableRef
-                                } else {
-                                    RuntimeParamType::ImmutableRef
-                                }
+                        let runtime_param_type = if let Type::Reference(type_reference) = &*pat_type.ty {
+                            if type_reference.mutability.is_some() {
+                                RuntimeParamType::MutableRef
                             } else {
-                                RuntimeParamType::Owned
-                            };
+                                RuntimeParamType::ImmutableRef
+                            }
+                        } else {
+                            RuntimeParamType::Owned
+                        };
                         has_runtime_param = true;
                         return FunctionArg::Runtime(runtime_param_type);
                     } else {
-                        // normalize type name (replace Self with the actual type name)
+                        // normalize type name (replace Self with the actual
+                        // type name)
                         let ty = replace_self_type(&pat_type.ty, self_ty);
                         parameter_defs.push(quote! {
                             (
@@ -157,11 +143,7 @@ pub fn generate_native_callable(
 
     let has_mutable_inputs = actual_inputs.iter().any(|param| match param {
         FunctionArg::Arg(syn::FnArg::Receiver(receiver)) => {
-            receiver.mutability.is_some()
-                || matches!(
-                    receiver.kind,
-                    syn::ReceiverKind::Reference(_, _, Some(_))
-                )
+            receiver.mutability.is_some() || matches!(receiver.kind, syn::ReceiverKind::Reference(_, _, Some(_)))
         }
         FunctionArg::Arg(syn::FnArg::Typed(pat_type)) => {
             if let Type::Reference(type_reference) = &*pat_type.ty {
@@ -182,40 +164,28 @@ pub fn generate_native_callable(
 
     for (index, arg) in actual_inputs.iter().enumerate() {
         match arg {
-            FunctionArg::Runtime(runtime_param_type) => {
-                call_arguments.push(match runtime_param_type {
-                    RuntimeParamType::MutableRef => {
-                        quote! { &mut runtime }
-                    }
-                    RuntimeParamType::ImmutableRef => {
-                        quote! { &runtime }
-                    }
-                    RuntimeParamType::Owned => {
-                        quote! { runtime.clone() }
-                    }
-                })
-            }
+            FunctionArg::Runtime(runtime_param_type) => call_arguments.push(match runtime_param_type {
+                RuntimeParamType::MutableRef => {
+                    quote! { &mut runtime }
+                }
+                RuntimeParamType::ImmutableRef => {
+                    quote! { &runtime }
+                }
+                RuntimeParamType::Owned => {
+                    quote! { runtime.clone() }
+                }
+            }),
             FunctionArg::Arg(arg) => {
                 let ty = match arg {
                     syn::FnArg::Receiver(_receiver) => self_ty.unwrap().clone(),
-                    syn::FnArg::Typed(pat_type) => {
-                        replace_self_type(&pat_type.ty, self_ty)
-                    }
+                    syn::FnArg::Typed(pat_type) => replace_self_type(&pat_type.ty, self_ty),
                 };
-                let var_ident_container = syn::Ident::new(
-                    &format!("arg_container_{}", index),
-                    proc_macro2::Span::call_site(),
-                );
-                let var_ident = syn::Ident::new(
-                    &format!("arg_{}", index),
-                    proc_macro2::Span::call_site(),
-                );
+                let var_ident_container =
+                    syn::Ident::new(&format!("arg_container_{}", index), proc_macro2::Span::call_site());
+                let var_ident = syn::Ident::new(&format!("arg_{}", index), proc_macro2::Span::call_site());
                 let is_borrowed = match arg {
                     syn::FnArg::Receiver(receiver) => {
-                        matches!(
-                            receiver.kind,
-                            syn::ReceiverKind::Reference(..)
-                        )
+                        matches!(receiver.kind, syn::ReceiverKind::Reference(..))
                     }
                     syn::FnArg::Typed(pat_type) => {
                         matches!(&*pat_type.ty, Type::Reference(..))
@@ -271,7 +241,8 @@ pub fn generate_native_callable(
         }
     }
 
-    // reverse the call_arguments initialization, but keep usage in the original order
+    // reverse the call_arguments initialization, but keep usage in the original
+    // order
     call_argument_accesses.reverse();
 
     let method_path = if let Some(self_ty) = self_ty {
@@ -293,8 +264,9 @@ pub fn generate_native_callable(
 
     // with return type, wrap in Some, otherwise return None
     let method_call_conversion = if return_type.is_some() {
-        // Note: since the borrowed cache is no longer accessible inside the function body,
-        // the return type is fetched during creation and stored in the closure context.
+        // Note: since the borrowed cache is no longer accessible inside the
+        // function body, the return type is fetched during creation and stored
+        // in the closure context.
         quote! {{
             let mut val_iter = vals.into_iter();
 
@@ -365,8 +337,8 @@ pub fn generate_native_callable(
     }}
 }
 
-/// A helper struct to replace occurrences of `Self` in a type with a specific type.
-/// TODO: Move to utils
+/// A helper struct to replace occurrences of `Self` in a type with a specific
+/// type. TODO: Move to utils
 struct SelfTypeReplacer<'a> {
     self_ty: &'a syn::Type,
 }
@@ -374,16 +346,13 @@ struct SelfTypeReplacer<'a> {
 impl Fold for SelfTypeReplacer<'_> {
     fn fold_type(&mut self, ty: syn::Type) -> syn::Type {
         match &ty {
-            syn::Type::Path(path)
-                if path.qself.is_none() && path.path.is_ident("Self") =>
-            {
-                self.self_ty.clone()
-            }
+            syn::Type::Path(path) if path.qself.is_none() && path.path.is_ident("Self") => self.self_ty.clone(),
             _ => fold::fold_type(self, ty),
         }
     }
 }
-/// A helper function to replace occurrences of `Self` in a type with a specific type.
+/// A helper function to replace occurrences of `Self` in a type with a specific
+/// type.
 fn replace_self_type(ty: &syn::Type, self_ty: Option<&syn::Type>) -> syn::Type {
     match self_ty {
         Some(self_ty) => SelfTypeReplacer { self_ty }.fold_type(ty.clone()),
@@ -391,16 +360,12 @@ fn replace_self_type(ty: &syn::Type, self_ty: Option<&syn::Type>) -> syn::Type {
     }
 }
 
-fn extract_return_and_yeet_type(
-    return_type: Option<&Box<Type>>,
-) -> (Option<Type>, Option<Type>) {
+fn extract_return_and_yeet_type(return_type: Option<&Box<Type>>) -> (Option<Type>, Option<Type>) {
     if let Some(ty) = return_type {
         if let syn::Type::Path(type_path) = &**ty {
             if let Some(segment) = type_path.path.segments.last() {
                 if segment.ident == "Result" {
-                    if let syn::PathArguments::AngleBracketed(args) =
-                        &segment.arguments
-                    {
+                    if let syn::PathArguments::AngleBracketed(args) = &segment.arguments {
                         let mut args_iter = args.args.iter();
                         let ok_type = args_iter.next().and_then(|arg| {
                             if let syn::GenericArgument::Type(ty) = arg {

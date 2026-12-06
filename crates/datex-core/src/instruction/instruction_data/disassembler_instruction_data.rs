@@ -1,16 +1,10 @@
-use crate::{
-    disassembler::InstructionTree,
-    dxb_parser::body::InstructionWithSpan,
-    global::protocol_structures::injected_values::InjectedValueDeclaration,
-    instruction::instruction_data::{
-        CallableDataBody, CallableSignatureData, InstructionBlockData,
-    },
-    prelude::*,
-};
-use binrw::{
-    BinResult, BinWrite, Endian,
-    io::{Cursor, Seek, Write},
-};
+use crate::disassembler::InstructionTree;
+use crate::dxb_parser::body::InstructionWithSpan;
+use crate::global::protocol_structures::injected_values::InjectedValueDeclaration;
+use crate::instruction::instruction_data::{CallableDataBody, CallableSignatureData, InstructionBlockData};
+use crate::prelude::*;
+use binrw::io::{Cursor, Seek, Write};
+use binrw::{BinResult, BinWrite, Endian};
 use core::fmt::Display;
 use itertools::Itertools;
 
@@ -29,10 +23,7 @@ impl Display for InstructionBlockDataDebugTree {
             "[length: {}, injected_variable_count: {}, injected_values: [{}]]",
             self.length,
             self.injected_variable_count,
-            self.injected_values
-                .iter()
-                .map(|v| format!("{}", v))
-                .join(", "),
+            self.injected_values.iter().map(|v| format!("{}", v)).join(", "),
         )
     }
 }
@@ -52,10 +43,7 @@ impl Display for InstructionBlockDataDebugFlat {
             "[length: {}, injected_variable_count: {}, injected_values: [{}]]",
             self.length,
             self.injected_variable_count,
-            self.injected_values
-                .iter()
-                .map(|v| format!("{}", v))
-                .join(", "),
+            self.injected_values.iter().map(|v| format!("{}", v)).join(", "),
         )
     }
 }
@@ -126,8 +114,7 @@ impl From<&InstructionBlockDataDebugTree> for InstructionBlockDataDebugFlat {
     fn from(instruction_block_data: &InstructionBlockDataDebugTree) -> Self {
         InstructionBlockDataDebugFlat {
             length: instruction_block_data.length,
-            injected_variable_count: instruction_block_data
-                .injected_variable_count,
+            injected_variable_count: instruction_block_data.injected_variable_count,
             injected_values: instruction_block_data.injected_values.clone(),
             body: instruction_block_data.body.flatten(),
         }
@@ -138,10 +125,7 @@ impl From<&InstructionBlockDataDebugFlat> for InstructionBlockData {
     fn from(value: &InstructionBlockDataDebugFlat) -> Self {
         let mut cursor = Cursor::new(Vec::new());
         for instruction_with_span in &value.body {
-            instruction_with_span
-                .instruction
-                .write(&mut cursor)
-                .unwrap();
+            instruction_with_span.instruction.write(&mut cursor).unwrap();
         }
         Self {
             length: value.length,
@@ -166,10 +150,7 @@ impl From<&CallableDataBodyDebugFlat> for CallableDataBody {
     fn from(value: &CallableDataBodyDebugFlat) -> Self {
         let mut cursor = Cursor::new(Vec::new());
         for instruction_with_span in &value.body {
-            instruction_with_span
-                .instruction
-                .write(&mut cursor)
-                .unwrap();
+            instruction_with_span.instruction.write(&mut cursor).unwrap();
         }
         CallableDataBody {
             injected_value_count: value.injected_value_count,
@@ -182,12 +163,7 @@ impl From<&CallableDataBodyDebugFlat> for CallableDataBody {
 impl BinWrite for InstructionBlockDataDebugFlat {
     type Args<'a> = ();
 
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
         let raw = InstructionBlockData::from(self);
         raw.write_options(writer, endian, ())
     }
@@ -195,15 +171,8 @@ impl BinWrite for InstructionBlockDataDebugFlat {
 
 impl BinWrite for InstructionBlockDataDebugTree {
     type Args<'a> = ();
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
-        let raw = InstructionBlockData::from(
-            &InstructionBlockDataDebugFlat::from(self),
-        );
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
+        let raw = InstructionBlockData::from(&InstructionBlockDataDebugFlat::from(self));
         raw.write_options(writer, endian, ())
     }
 }
@@ -211,12 +180,7 @@ impl BinWrite for InstructionBlockDataDebugTree {
 impl BinWrite for CallableDataBodyDebugFlat {
     type Args<'a> = ();
 
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
         let raw = CallableDataBody::from(self);
         raw.write_options(writer, endian, ())
     }
@@ -224,14 +188,8 @@ impl BinWrite for CallableDataBodyDebugFlat {
 
 impl BinWrite for CallableDataBodyDebugTree {
     type Args<'a> = ();
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
-        let raw =
-            CallableDataBody::from(&CallableDataBodyDebugFlat::from(self));
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
+        let raw = CallableDataBody::from(&CallableDataBodyDebugFlat::from(self));
         raw.write_options(writer, endian, ())
     }
 }

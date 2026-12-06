@@ -6,18 +6,12 @@ pub mod traits;
 pub mod type_instruction;
 pub mod type_instruction_codes;
 
-use crate::{
-    instruction::{
-        regular_instruction::RegularInstruction,
-        type_instruction::TypeInstruction,
-    },
-    prelude::*,
-};
-use binrw::{
-    BinResult, BinWrite, Endian,
-    io::{Seek, Write},
-    meta::{EndianKind, WriteEndian},
-};
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::instruction::type_instruction::TypeInstruction;
+use crate::prelude::*;
+use binrw::io::{Seek, Write};
+use binrw::meta::{EndianKind, WriteEndian};
+use binrw::{BinResult, BinWrite, Endian};
 use core::fmt::Display;
 mod bytecode_item;
 pub use bytecode_item::{BytecodeItem, Label};
@@ -35,9 +29,7 @@ pub enum Instruction {
 impl Instruction {
     pub fn get_next_expected_instructions(&self) -> NextExpectedInstructions {
         match self {
-            Instruction::Regular(instr) => {
-                instr.get_next_expected_instructions()
-            }
+            Instruction::Regular(instr) => instr.get_next_expected_instructions(),
             Instruction::Type(instr) => instr.get_next_expected_instructions(),
         }
     }
@@ -53,16 +45,9 @@ impl Instruction {
 impl BinWrite for Instruction {
     type Args<'a> = ();
 
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
         match self {
-            Instruction::Regular(instr) => {
-                instr.write_options(writer, endian, ())
-            }
+            Instruction::Regular(instr) => instr.write_options(writer, endian, ()),
             Instruction::Type(instr) => instr.write_options(writer, endian, ()),
         }
     }
@@ -130,16 +115,9 @@ impl NextExpectedInstructions {
                     Some(CountOrUnbounded::Count(*count))
                 }
             }
-            NextExpectedInstructions::UnboundedStart => {
-                Some(CountOrUnbounded::UnboundedStart)
-            }
-            NextExpectedInstructions::UnboundedEnd => {
-                Some(CountOrUnbounded::UnboundedEnd)
-            }
-            NextExpectedInstructions::RegularAndType(
-                regular_count,
-                type_count,
-            ) => {
+            NextExpectedInstructions::UnboundedStart => Some(CountOrUnbounded::UnboundedStart),
+            NextExpectedInstructions::UnboundedEnd => Some(CountOrUnbounded::UnboundedEnd),
+            NextExpectedInstructions::RegularAndType(regular_count, type_count) => {
                 let total_count = regular_count + type_count;
                 if total_count == 0 {
                     None
@@ -156,8 +134,10 @@ pub enum NestedInstructionResolutionStrategy {
     /// Does not resolve nested instructions scopes (e.g. for remote execution)
     #[default]
     None,
-    /// Recursively resolves nested instructions scopes (e.g. for remote execution) as an instructions vector
+    /// Recursively resolves nested instructions scopes (e.g. for remote
+    /// execution) as an instructions vector
     ResolveNestedScopesFlat,
-    /// Recursively resolves nested instructions scopes (e.g. for remote execution) as an instructions tree structure
+    /// Recursively resolves nested instructions scopes (e.g. for remote
+    /// execution) as an instructions tree structure
     ResolveNestedScopesTree,
 }

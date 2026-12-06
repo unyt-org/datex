@@ -1,12 +1,9 @@
 use core::time::Duration;
 
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 // impl IntoRegularInstruction for Instant {
 //     fn into_regular_instruction(&self) -> RegularInstruction {
 //         // TODO: Implement the conversion from Instant to RegularInstruction

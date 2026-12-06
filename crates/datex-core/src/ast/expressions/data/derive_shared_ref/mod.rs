@@ -1,7 +1,7 @@
-//! This module defines the representation for reference-related expressions in the AST, including shared and mutable references.
-use crate::{
-    ast::expressions::NormalExpression, shared_values::ReferenceMutability,
-};
+//! This module defines the representation for reference-related expressions in
+//! the AST, including shared and mutable references.
+use crate::ast::expressions::NormalExpression;
+use crate::shared_values::ReferenceMutability;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

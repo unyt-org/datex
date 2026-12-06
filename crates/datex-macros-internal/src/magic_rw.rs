@@ -1,14 +1,10 @@
 use proc_macro::TokenStream;
 use proc_macro2::TokenStream as TokenStream2;
 use quote::quote;
-use syn::{
-    Attribute, Data, DeriveInput, ExprPath, Fields, Path, Result, Variant,
-};
+use syn::{Attribute, Data, DeriveInput, ExprPath, Fields, Path, Result, Variant};
 
 pub fn derive_instruction(input: DeriveInput) -> TokenStream {
-    expand(input)
-        .unwrap_or_else(syn::Error::into_compile_error)
-        .into()
+    expand(input).unwrap_or_else(syn::Error::into_compile_error).into()
 }
 
 enum Mode {
@@ -48,8 +44,8 @@ fn expand(input: DeriveInput) -> Result<TokenStream2> {
     //                     Ok(())
     //                 } else {
     //                     Err(meta.error(
-    //                         "expected repr(u8), repr(u16), repr(u32) or repr(u64)",
-    //                     ))
+    //                         "expected repr(u8), repr(u16), repr(u32) or
+    // repr(u64)",                     ))
     //                 }
     //             })?;
     //         }
@@ -81,10 +77,7 @@ fn expand(input: DeriveInput) -> Result<TokenStream2> {
             cfg: variant
                 .attrs
                 .iter()
-                .filter(|attr| {
-                    attr.path().is_ident("cfg")
-                        || attr.path().is_ident("cfg_attr")
-                })
+                .filter(|attr| attr.path().is_ident("cfg") || attr.path().is_ident("cfg_attr"))
                 .cloned()
                 .collect(),
             ident: variant.ident,
@@ -266,10 +259,7 @@ fn parse_mode(variant: &Variant) -> Result<Mode> {
     for attr in &variant.attrs {
         if attr.path().is_ident("magic") {
             if magic.is_some() {
-                return Err(syn::Error::new_spanned(
-                    attr,
-                    "duplicate #[magic(...)]",
-                ));
+                return Err(syn::Error::new_spanned(attr, "duplicate #[magic(...)]"));
             }
 
             magic = Some(attr.parse_args::<ExprPath>()?);
@@ -307,9 +297,7 @@ fn parse_payload(variant: &Variant) -> Result<Option<syn::Type>> {
     match &variant.fields {
         Fields::Unit => Ok(None),
 
-        Fields::Unnamed(fields) if fields.unnamed.len() == 1 => {
-            Ok(Some(fields.unnamed.first().unwrap().ty.clone()))
-        }
+        Fields::Unnamed(fields) if fields.unnamed.len() == 1 => Ok(Some(fields.unnamed.first().unwrap().ty.clone())),
 
         _ => Err(syn::Error::new_spanned(
             &variant.fields,
@@ -319,10 +307,7 @@ fn parse_payload(variant: &Variant) -> Result<Option<syn::Type>> {
 }
 
 /// Find the code type from the magic values of the variants
-fn find_code_type(
-    enum_name: &syn::Ident,
-    variants: &[VariantInfo],
-) -> Result<Path> {
+fn find_code_type(enum_name: &syn::Ident, variants: &[VariantInfo]) -> Result<Path> {
     let mut result: Option<Path> = None;
 
     for variant in variants {
@@ -330,7 +315,8 @@ fn find_code_type(
             continue;
         };
 
-        // If the magic inner val is a path, we can extract the code type from it
+        // If the magic inner val is a path, we can extract the code type from
+        // it
         let current = code_type_from_magic(magic)?;
         if let Some(expected) = &result {
             if quote!(#expected).to_string() != quote!(#current).to_string() {
@@ -344,15 +330,12 @@ fn find_code_type(
         }
     }
 
-    result.ok_or_else(|| {
-        syn::Error::new_spanned(
-            enum_name,
-            "at least one variant needs #[magic(...)]",
-        )
-    })
+    result.ok_or_else(|| syn::Error::new_spanned(enum_name, "at least one variant needs #[magic(...)]"))
 }
 
-/// Convert a magic value to a path representing the code type. For example, if the magic value is `InstructionCode::VALUE`, this function will return `InstructionCode`.
+/// Convert a magic value to a path representing the code type. For example, if
+/// the magic value is `InstructionCode::VALUE`, this function will return
+/// `InstructionCode`.
 fn code_type_from_magic(magic: &ExprPath) -> Result<Path> {
     if magic.qself.is_some() || magic.path.segments.len() < 2 {
         return Err(syn::Error::new_spanned(
@@ -369,11 +352,7 @@ fn code_type_from_magic(magic: &ExprPath) -> Result<Path> {
 }
 
 /// Generate a match arm for a skipped variant in the write implementation
-fn skipped_write_arm(
-    ident: &syn::Ident,
-    cfg: &[Attribute],
-    has_payload: bool,
-) -> TokenStream2 {
+fn skipped_write_arm(ident: &syn::Ident, cfg: &[Attribute], has_payload: bool) -> TokenStream2 {
     let pattern = if has_payload {
         quote!(Self::#ident(..))
     } else {

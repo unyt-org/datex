@@ -1,41 +1,28 @@
-//! This module defines the [CoreValue] enum, which represents the fundamental value types in DATEX.
-//! Each variant of CoreValue holds the underlying value of a specific type, such as [Integer], [Text], or [List].
-//! CoreValues can be converted to and from native Rust types.
+//! This module defines the [CoreValue] enum, which represents the fundamental
+//! value types in DATEX. Each variant of CoreValue holds the underlying value
+//! of a specific type, such as [Integer], [Text], or [List]. CoreValues can be
+//! converted to and from native Rust types.
 
-use crate::{
-    libs::core::type_id::{
-        CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId,
-    },
-    prelude::*,
-    types::entities::entity_type_definition::EntityTypeDefinition,
-    values::core_values::instant::Instant,
-};
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId};
+use crate::prelude::*;
+use crate::types::entities::entity_type_definition::EntityTypeDefinition;
+use crate::values::core_values::instant::Instant;
 pub mod serde_dif;
-use crate::{
-    types::r#type::Type,
-    values::{
-        core_values::{
-            boolean::Boolean,
-            callable::Callable,
-            decimal::{
-                Decimal,
-                typed_decimal::{DecimalTypeVariant, TypedDecimal},
-            },
-            endpoint::Endpoint,
-            integer::{
-                Integer,
-                typed_integer::{IntegerTypeVariant, TypedInteger},
-            },
-            list::List,
-            map::Map,
-            range::Range,
-            receiver::ValueContainerReceiver,
-            sender::ValueContainerSender,
-            text::Text,
-        },
-        value_container::ValueContainer,
-    },
-};
+use crate::types::r#type::Type;
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::callable::Callable;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::{DecimalTypeVariant, TypedDecimal};
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::{IntegerTypeVariant, TypedInteger};
+use crate::values::core_values::list::List;
+use crate::values::core_values::map::Map;
+use crate::values::core_values::range::Range;
+use crate::values::core_values::receiver::ValueContainerReceiver;
+use crate::values::core_values::sender::ValueContainerSender;
+use crate::values::core_values::text::Text;
+use crate::values::value_container::ValueContainer;
 use core::fmt::{Debug, Display, Formatter};
 
 pub mod borrowed_core_value;
@@ -88,48 +75,24 @@ impl From<&CoreValue> for CoreLibTypeId {
             CoreValue::Map(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Map),
             CoreValue::List(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::List),
             CoreValue::Text(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Text),
-            CoreValue::Boolean(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Boolean)
-            }
-            CoreValue::TypedInteger(i) => CoreLibTypeId::Variant(
-                CoreLibVariantTypeId::Integer(i.variant()),
-            ),
-            CoreValue::TypedDecimal(d) => CoreLibTypeId::Variant(
-                CoreLibVariantTypeId::Decimal(d.variant()),
-            ),
-            CoreValue::Integer(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Integer)
-            }
-            CoreValue::Decimal(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Decimal)
-            }
-            CoreValue::Endpoint(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Endpoint)
-            }
+            CoreValue::Boolean(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Boolean),
+            CoreValue::TypedInteger(i) => CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(i.variant())),
+            CoreValue::TypedDecimal(d) => CoreLibTypeId::Variant(CoreLibVariantTypeId::Decimal(d.variant())),
+            CoreValue::Integer(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Integer),
+            CoreValue::Decimal(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Decimal),
+            CoreValue::Endpoint(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Endpoint),
             CoreValue::Null => CoreLibTypeId::Base(CoreLibBaseTypeId::Null),
             CoreValue::Type(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Type),
-            CoreValue::Callable(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Callable)
-            }
-            CoreValue::Range(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Range)
-            }
+            CoreValue::Callable(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Callable),
+            CoreValue::Range(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Range),
             CoreValue::EntityTypeDefinition(_nominal_type) => {
                 CoreLibTypeId::Base(CoreLibBaseTypeId::Never) // TODO: what is the type of nominal type? do we even need to handle this?
             }
-            CoreValue::Instant(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Instant)
-            }
-            CoreValue::Uninitialized => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Never)
-            }
+            CoreValue::Instant(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Instant),
+            CoreValue::Uninitialized => CoreLibTypeId::Base(CoreLibBaseTypeId::Never),
             CoreValue::Box(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Box),
-            CoreValue::Sender(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Sender)
-            }
-            CoreValue::Receiver(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Receiver)
-            }
+            CoreValue::Sender(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Sender),
+            CoreValue::Receiver(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Receiver),
         }
     }
 }
@@ -151,7 +114,8 @@ impl CoreValue {
     /// Get the default type of the CoreValue type definition.
     /// This method uses the CoreLibPointerId to retrieve the corresponding
     /// type reference from the core library.
-    /// For example, a CoreValue::TypedInteger(i32) will return the type ref integer/i32
+    /// For example, a CoreValue::TypedInteger(i32) will return the type ref
+    /// integer/i32
     pub fn core_lib_type_id(&self) -> CoreLibTypeId {
         CoreLibTypeId::from(self)
     }
@@ -177,87 +141,43 @@ impl CoreValue {
 
     pub fn cast_to_decimal(&self) -> Option<Decimal> {
         match self {
-            CoreValue::Text(text) => {
-                text.as_string().parse::<f64>().ok().map(Decimal::from)
-            }
-            CoreValue::TypedInteger(int) => {
-                Some(Decimal::from(int.as_i128()? as f64))
-            }
-            CoreValue::TypedDecimal(decimal) => {
-                Some(Decimal::from(decimal.clone()))
-            }
-            CoreValue::Integer(int) => {
-                Some(Decimal::from(int.as_i128()? as f64))
-            }
+            CoreValue::Text(text) => text.as_string().parse::<f64>().ok().map(Decimal::from),
+            CoreValue::TypedInteger(int) => Some(Decimal::from(int.as_i128()? as f64)),
+            CoreValue::TypedDecimal(decimal) => Some(Decimal::from(decimal.clone())),
+            CoreValue::Integer(int) => Some(Decimal::from(int.as_i128()? as f64)),
             CoreValue::Decimal(decimal) => Some(decimal.clone()),
             _ => None,
         }
     }
 
-    pub fn cast_to_typed_decimal(
-        &self,
-        variant: DecimalTypeVariant,
-    ) -> Option<TypedDecimal> {
+    pub fn cast_to_typed_decimal(&self, variant: DecimalTypeVariant) -> Option<TypedDecimal> {
         match self {
-            CoreValue::Text(text) => TypedDecimal::try_from_string_and_variant(
-                text.as_str(),
-                variant,
-            )
-            .ok(),
-            CoreValue::TypedInteger(int) => Some(
-                TypedDecimal::try_from_string_and_variant(
-                    &int.to_string(),
-                    variant,
-                )
-                .ok()?,
-            ),
-            CoreValue::TypedDecimal(decimal) => Some(
-                TypedDecimal::try_from_string_and_variant(
-                    &decimal.to_string(),
-                    variant,
-                )
-                .ok()?,
-            ),
-            CoreValue::Integer(int) => Some(
-                TypedDecimal::try_from_string_and_variant(
-                    &int.to_string(),
-                    variant,
-                )
-                .ok()?,
-            ),
-            CoreValue::Decimal(decimal) => Some(
-                TypedDecimal::try_from_string_and_variant(
-                    &decimal.to_string(),
-                    variant,
-                )
-                .ok()?,
-            ),
+            CoreValue::Text(text) => TypedDecimal::try_from_string_and_variant(text.as_str(), variant).ok(),
+            CoreValue::TypedInteger(int) => {
+                Some(TypedDecimal::try_from_string_and_variant(&int.to_string(), variant).ok()?)
+            }
+            CoreValue::TypedDecimal(decimal) => {
+                Some(TypedDecimal::try_from_string_and_variant(&decimal.to_string(), variant).ok()?)
+            }
+            CoreValue::Integer(int) => Some(TypedDecimal::try_from_string_and_variant(&int.to_string(), variant).ok()?),
+            CoreValue::Decimal(decimal) => {
+                Some(TypedDecimal::try_from_string_and_variant(&decimal.to_string(), variant).ok()?)
+            }
             _ => None,
         }
     }
 
-    // FIXME #314 discuss here - shall we fit the integer in the minimum viable type?
+    // FIXME #314 discuss here - shall we fit the integer in the minimum viable
+    // type?
     pub fn _cast_to_integer_internal(&self) -> Option<TypedInteger> {
         match self {
-            CoreValue::Text(text) => {
-                Integer::try_from_string(&text.as_string())
-                    .map(|x| Some(x.to_smallest_fitting()))
-                    .unwrap_or(None)
-            }
-            CoreValue::TypedInteger(int) => {
-                Some(int.to_smallest_fitting().clone())
-            }
-            CoreValue::Integer(int) => {
-                Some(TypedInteger::IBig(int.clone()).to_smallest_fitting())
-            }
-            CoreValue::Decimal(decimal) => Some(
-                TypedInteger::from(decimal.into_f64() as i128)
-                    .to_smallest_fitting(),
-            ),
-            CoreValue::TypedDecimal(decimal) => Some(
-                TypedInteger::from(decimal.as_f64() as i64)
-                    .to_smallest_fitting(),
-            ),
+            CoreValue::Text(text) => Integer::try_from_string(&text.as_string())
+                .map(|x| Some(x.to_smallest_fitting()))
+                .unwrap_or(None),
+            CoreValue::TypedInteger(int) => Some(int.to_smallest_fitting().clone()),
+            CoreValue::Integer(int) => Some(TypedInteger::IBig(int.clone()).to_smallest_fitting()),
+            CoreValue::Decimal(decimal) => Some(TypedInteger::from(decimal.into_f64() as i128).to_smallest_fitting()),
+            CoreValue::TypedDecimal(decimal) => Some(TypedInteger::from(decimal.as_f64() as i64).to_smallest_fitting()),
             _ => None,
         }
     }
@@ -265,9 +185,7 @@ impl CoreValue {
     // TODO #315 improve conversion logic
     pub fn cast_to_integer(&self) -> Option<Integer> {
         match self {
-            CoreValue::Text(text) => {
-                Integer::try_from_string(&text.as_string()).ok()
-            }
+            CoreValue::Text(text) => Integer::try_from_string(&text.as_string()).ok(),
             CoreValue::TypedInteger(int) => Some(int.as_integer()),
             CoreValue::Integer(int) => Some(int.clone()),
             CoreValue::Decimal(decimal) => {
@@ -275,43 +193,20 @@ impl CoreValue {
                 // convert decimal directly to integer into_f64 is wrong here
                 Some(Integer::from(decimal.into_f64() as i128))
             }
-            CoreValue::TypedDecimal(decimal) => {
-                decimal.as_integer().map(Integer::from)
-            }
+            CoreValue::TypedDecimal(decimal) => decimal.as_integer().map(Integer::from),
             _ => None,
         }
     }
 
-    pub fn cast_to_typed_integer(
-        &self,
-        variant: IntegerTypeVariant,
-    ) -> Option<TypedInteger> {
+    pub fn cast_to_typed_integer(&self, variant: IntegerTypeVariant) -> Option<TypedInteger> {
         match self {
-            CoreValue::Text(text) => TypedInteger::try_from_string_and_variant(
-                text.as_str(),
-                variant,
-            )
-            .ok(),
-            CoreValue::TypedInteger(int) => {
-                TypedInteger::try_from_string_and_variant(
-                    &int.to_string(),
-                    variant,
-                )
-                .ok()
-            }
+            CoreValue::Text(text) => TypedInteger::try_from_string_and_variant(text.as_str(), variant).ok(),
+            CoreValue::TypedInteger(int) => TypedInteger::try_from_string_and_variant(&int.to_string(), variant).ok(),
             CoreValue::Integer(int) => {
-                TypedInteger::try_from_string_and_variant(
-                    int.to_string().as_str(),
-                    variant,
-                )
-                .ok()
+                TypedInteger::try_from_string_and_variant(int.to_string().as_str(), variant).ok()
             }
-            CoreValue::Decimal(decimal) => {
-                Some(TypedInteger::from(decimal.into_f64() as i128))
-            }
-            CoreValue::TypedDecimal(decimal) => {
-                decimal.as_integer().map(TypedInteger::from)
-            }
+            CoreValue::Decimal(decimal) => Some(TypedInteger::from(decimal.into_f64() as i128)),
+            CoreValue::TypedDecimal(decimal) => decimal.as_integer().map(TypedInteger::from),
             _ => None,
         }
     }
@@ -447,9 +342,8 @@ mod tests {
     use log::{debug, info};
 
     use super::*;
-    use crate::traits::{
-        convert_value::ConvertValue, get_core_lib_type_id::GetCoreLibTypeId,
-    };
+    use crate::traits::convert_value::ConvertValue;
+    use crate::traits::get_core_lib_type_id::GetCoreLibTypeId;
 
     #[test]
     fn type_construct() {

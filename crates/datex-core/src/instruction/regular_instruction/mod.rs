@@ -3,51 +3,34 @@ pub mod debug;
 
 #[cfg(feature = "disassembler")]
 use crate::disassembler::InnerInstructions;
-use crate::{
-    dxb_parser::body::DXBParserError,
-    global::{
-        operators::{
-            ArithmeticUnaryOperator, BinaryOperator, BitwiseUnaryOperator,
-            ComparisonOperator, SharedValueUnaryOperator, UnaryOperator,
-            binary::{ArithmeticOperator, RangeOperator},
-        },
-        root_properties::RootProperty,
-        stack_index::StackIndex,
-    },
-    instruction::{
-        NextExpectedInstructions,
-        instruction_codes::InstructionCode,
-        instruction_data::{
-            ApplyData, ClassifiedValueData, Float32Data, Float64Data,
-            FloatAsInt16Data, FloatAsInt32Data, InstantData,
-            InstructionBlockData, Int8Data, Int16Data, Int32Data, Int64Data,
-            Int128Data, JumpData, JumpWithValueData, ListData, MapData,
-            MoveWithValue, SharedRef, SharedRefWithValue, ShortListData,
-            ShortMapData, ShortStatementsData, ShortTextData, SpliceData,
-            StatementsData, TextData, UInt8Data, UInt16Data, UInt32Data,
-            UInt64Data, UInt128Data, UnboundedStatementsData,
-        },
-    },
-    libs::core::core_lib_id::CoreLibIdIndex,
-    prelude::*,
-    shared_values::{
-        PointerAddress, ReferenceMutability, RemotePointerAddress,
-        SelfOwnedPointerAddress,
-    },
-    values::{
-        core_values::{
-            decimal::{Decimal, typed_decimal::TypedDecimal},
-            endpoint::Endpoint,
-            instant::Instant,
-            integer::Integer,
-        },
-        value::value_classification::ValueClassification,
-    },
+use crate::dxb_parser::body::DXBParserError;
+use crate::global::operators::binary::{ArithmeticOperator, RangeOperator};
+use crate::global::operators::{
+    ArithmeticUnaryOperator, BinaryOperator, BitwiseUnaryOperator, ComparisonOperator, SharedValueUnaryOperator,
+    UnaryOperator,
 };
-use binrw::{
-    BinRead,
-    io::{Read, Seek},
+use crate::global::root_properties::RootProperty;
+use crate::global::stack_index::StackIndex;
+use crate::instruction::NextExpectedInstructions;
+use crate::instruction::instruction_codes::InstructionCode;
+use crate::instruction::instruction_data::{
+    ApplyData, ClassifiedValueData, Float32Data, Float64Data, FloatAsInt16Data, FloatAsInt32Data, InstantData,
+    InstructionBlockData, Int8Data, Int16Data, Int32Data, Int64Data, Int128Data, JumpData, JumpWithValueData, ListData,
+    MapData, MoveWithValue, SharedRef, SharedRefWithValue, ShortListData, ShortMapData, ShortStatementsData,
+    ShortTextData, SpliceData, StatementsData, TextData, UInt8Data, UInt16Data, UInt32Data, UInt64Data, UInt128Data,
+    UnboundedStatementsData,
 };
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::prelude::*;
+use crate::shared_values::{PointerAddress, ReferenceMutability, RemotePointerAddress, SelfOwnedPointerAddress};
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::instant::Instant;
+use crate::values::core_values::integer::Integer;
+use crate::values::value::value_classification::ValueClassification;
+use binrw::BinRead;
+use binrw::io::{Read, Seek};
 use core::fmt::{Display, Write as FmtWrite};
 use datex_macros_internal::Instruction;
 
@@ -119,7 +102,8 @@ impl RegularInstruction {
         })
     }
 
-    /// Creates a text instruction, choosing between the short and default variant based on the length of the string.
+    /// Creates a text instruction, choosing between the short and default
+    /// variant based on the length of the string.
     pub fn text(value: String) -> Self {
         match value.len() {
             0..=255 => Self::short_text(value),
@@ -127,12 +111,14 @@ impl RegularInstruction {
         }
     }
 
-    /// Creates a text instruction with the default variant, regardless of the length of the string.
+    /// Creates a text instruction with the default variant, regardless of the
+    /// length of the string.
     pub fn text_default(value: String) -> Self {
         RegularInstruction::Text(TextData(value))
     }
 
-    /// Creates a short text instruction, regardless of the length of the string.
+    /// Creates a short text instruction, regardless of the length of the
+    /// string.
     pub fn short_text(value: String) -> Self {
         RegularInstruction::ShortText(ShortTextData(value))
     }
@@ -141,22 +127,16 @@ impl RegularInstruction {
     pub fn classified_value(classification: &ValueClassification) -> Self {
         RegularInstruction::ClassifiedValue(ClassifiedValueData {
             has_tag: classification.tag.is_some(),
-            tag: classification
-                .tag
-                .as_ref()
-                .map(|tag| ShortTextData(tag.name.clone())),
-            tag_value_is_empty: classification
-                .tag
-                .as_ref()
-                .map(|tag| tag.is_empty)
-                .unwrap_or(false),
+            tag: classification.tag.as_ref().map(|tag| ShortTextData(tag.name.clone())),
+            tag_value_is_empty: classification.tag.as_ref().map(|tag| tag.is_empty).unwrap_or(false),
             is_entity: classification.entity_type.is_some(),
             impl_count: classification.impls.len() as u32,
             impls: classification.impls.clone(),
         })
     }
 
-    /// Creates a list instruction, choosing between the short and default variant based on the count of elements.
+    /// Creates a list instruction, choosing between the short and default
+    /// variant based on the count of elements.
     pub fn list(count: u32) -> Self {
         match count {
             0..=255 => Self::list_short(count as u8),
@@ -164,21 +144,20 @@ impl RegularInstruction {
         }
     }
 
-    /// Creates a list instruction with the default variant, regardless of the count of elements.
+    /// Creates a list instruction with the default variant, regardless of the
+    /// count of elements.
     pub fn list_default(count: u32) -> Self {
-        RegularInstruction::List(ListData {
-            element_count: count,
-        })
+        RegularInstruction::List(ListData { element_count: count })
     }
 
-    /// Creates a list instruction with the short variant, regardless of the count of elements.
+    /// Creates a list instruction with the short variant, regardless of the
+    /// count of elements.
     pub fn list_short(count: u8) -> Self {
-        RegularInstruction::ShortList(ShortListData {
-            element_count: count,
-        })
+        RegularInstruction::ShortList(ShortListData { element_count: count })
     }
 
-    /// Creates a map instruction, choosing between the short and default variant based on the count of elements.
+    /// Creates a map instruction, choosing between the short and default
+    /// variant based on the count of elements.
     pub fn map(count: u32, allow_only_text_keys: bool) -> Self {
         match count {
             0..=255 => Self::map_short(count as u8, allow_only_text_keys),
@@ -186,7 +165,8 @@ impl RegularInstruction {
         }
     }
 
-    /// Creates a map instruction with the default variant, regardless of the count of elements.
+    /// Creates a map instruction with the default variant, regardless of the
+    /// count of elements.
     pub fn map_default(count: u32, allow_only_text_keys: bool) -> Self {
         RegularInstruction::Map(MapData {
             element_count: count,
@@ -194,7 +174,8 @@ impl RegularInstruction {
         })
     }
 
-    /// Creates a map instruction with the short variant, regardless of the count of elements.
+    /// Creates a map instruction with the short variant, regardless of the
+    /// count of elements.
     pub fn map_short(count: u8, allow_only_text_keys: bool) -> Self {
         RegularInstruction::ShortMap(ShortMapData {
             element_count: count,
@@ -202,7 +183,8 @@ impl RegularInstruction {
         })
     }
 
-    /// Creates a statements instruction, choosing between the short and default variant based on the count of statements.
+    /// Creates a statements instruction, choosing between the short and default
+    /// variant based on the count of statements.
     pub fn statements(count: u32, terminated: bool) -> Self {
         match count {
             0..=255 => Self::statements_short(count as u8, terminated),
@@ -210,7 +192,8 @@ impl RegularInstruction {
         }
     }
 
-    /// Creates a statements instruction with the default variant, regardless of the count of statements.
+    /// Creates a statements instruction with the default variant, regardless of
+    /// the count of statements.
     pub fn statements_default(count: u32, terminated: bool) -> Self {
         RegularInstruction::Statements(StatementsData {
             statements_count: count,
@@ -218,7 +201,8 @@ impl RegularInstruction {
         })
     }
 
-    /// Creates a statements instruction with the short variant, regardless of the count of statements.
+    /// Creates a statements instruction with the short variant, regardless of
+    /// the count of statements.
     pub fn statements_short(count: u8, terminated: bool) -> Self {
         RegularInstruction::ShortStatements(ShortStatementsData {
             statements_count: count,
@@ -230,9 +214,7 @@ impl RegularInstruction {
         RegularInstruction::UnboundedStatements
     }
     pub fn unbounded_statements_end(terminated: bool) -> Self {
-        RegularInstruction::UnboundedStatementsEnd(UnboundedStatementsData {
-            terminated,
-        })
+        RegularInstruction::UnboundedStatementsEnd(UnboundedStatementsData { terminated })
     }
 
     /// Creates an apply instruction with the count of arguments.
@@ -307,15 +289,9 @@ impl RegularInstruction {
         match operator {
             UnaryOperator::Arithmetic(op) => match op {
                 ArithmeticUnaryOperator::Plus => RegularInstruction::UnaryPlus,
-                ArithmeticUnaryOperator::Minus => {
-                    RegularInstruction::UnaryMinus
-                }
-                ArithmeticUnaryOperator::Decrement => {
-                    RegularInstruction::Decrement
-                }
-                ArithmeticUnaryOperator::Increment => {
-                    RegularInstruction::Increment
-                }
+                ArithmeticUnaryOperator::Minus => RegularInstruction::UnaryMinus,
+                ArithmeticUnaryOperator::Decrement => RegularInstruction::Decrement,
+                ArithmeticUnaryOperator::Increment => RegularInstruction::Increment,
             },
             UnaryOperator::Bitwise(op) => match op {
                 BitwiseUnaryOperator::Not => RegularInstruction::BitwiseNot,
@@ -361,12 +337,8 @@ impl RegularInstruction {
         match operator {
             ComparisonOperator::Is => RegularInstruction::Is,
             ComparisonOperator::Matches => RegularInstruction::Matches,
-            ComparisonOperator::StructuralEqual => {
-                RegularInstruction::StructuralEqual
-            }
-            ComparisonOperator::NotStructuralEqual => {
-                RegularInstruction::NotStructuralEqual
-            }
+            ComparisonOperator::StructuralEqual => RegularInstruction::StructuralEqual,
+            ComparisonOperator::NotStructuralEqual => RegularInstruction::NotStructuralEqual,
             ComparisonOperator::Equal => RegularInstruction::Equal,
             ComparisonOperator::NotEqual => RegularInstruction::NotEqual,
             ComparisonOperator::LessThan => todo!(),
@@ -397,11 +369,7 @@ impl RegularInstruction {
     pub fn clear() -> Self {
         RegularInstruction::Clear
     }
-    pub fn splice(
-        start_index: u32,
-        delete_count: u32,
-        insert_count: u32,
-    ) -> Self {
+    pub fn splice(start_index: u32, delete_count: u32, insert_count: u32) -> Self {
         RegularInstruction::Splice(SpliceData {
             start_index,
             delete_count,
@@ -433,11 +401,7 @@ impl RegularInstruction {
         RegularInstruction::False
     }
     pub fn boolean(value: bool) -> Self {
-        if value {
-            Self::r#true()
-        } else {
-            Self::r#false()
-        }
+        if value { Self::r#true() } else { Self::r#false() }
     }
     pub fn set_stack_value(stack_index: StackIndex) -> Self {
         RegularInstruction::SetStackValue(stack_index)
@@ -493,9 +457,7 @@ impl RegularInstruction {
     pub fn request_remote_shared_ref(address: RemotePointerAddress) -> Self {
         RegularInstruction::RequestRemoteSharedRef(address)
     }
-    pub fn request_remote_shared_ref_mut(
-        address: RemotePointerAddress,
-    ) -> Self {
+    pub fn request_remote_shared_ref_mut(address: RemotePointerAddress) -> Self {
         RegularInstruction::RequestRemoteSharedRefMut(address)
     }
     pub fn get_local_shared_ref(address: SelfOwnedPointerAddress) -> Self {
@@ -507,9 +469,7 @@ impl RegularInstruction {
     pub fn shared_ref(shared_ref: SharedRef) -> Self {
         RegularInstruction::SharedRef(shared_ref)
     }
-    pub fn shared_ref_with_value(
-        shared_ref_with_value: SharedRefWithValue,
-    ) -> Self {
+    pub fn shared_ref_with_value(shared_ref_with_value: SharedRefWithValue) -> Self {
         RegularInstruction::SharedRefWithValue(shared_ref_with_value)
     }
     pub fn move_with_value(move_with_value: MoveWithValue) -> Self {
@@ -525,21 +485,12 @@ impl RegularInstruction {
         RegularInstruction::BoxedValue
     }
 
-    pub fn get_shared_ref(
-        address: PointerAddress,
-        mutability: &ReferenceMutability,
-    ) -> Self {
+    pub fn get_shared_ref(address: PointerAddress, mutability: &ReferenceMutability) -> Self {
         match address {
-            PointerAddress::SelfOwned(local_address) => {
-                RegularInstruction::get_local_shared_ref(local_address)
-            }
+            PointerAddress::SelfOwned(local_address) => RegularInstruction::get_local_shared_ref(local_address),
             PointerAddress::Remote(address) => match mutability {
-                ReferenceMutability::Immutable => {
-                    RegularInstruction::request_remote_shared_ref(address)
-                }
-                ReferenceMutability::Mutable => {
-                    RegularInstruction::request_remote_shared_ref_mut(address)
-                }
+                ReferenceMutability::Immutable => RegularInstruction::request_remote_shared_ref(address),
+                ReferenceMutability::Mutable => RegularInstruction::request_remote_shared_ref_mut(address),
             },
         }
     }
@@ -815,50 +766,44 @@ pub enum RegularInstruction {
     #[magic(InstructionCode::RECEIVER)]
     Receiver,
 
-    /// Debug variant for RemoteExecution, includes full remote execution instruction list (flat) instead of raw dxb
-    /// This variant is only used by the disassembler
+    /// Debug variant for RemoteExecution, includes full remote execution
+    /// instruction list (flat) instead of raw dxb This variant is only used by
+    /// the disassembler
     #[cfg(feature = "disassembler")]
     #[instruction(skip)]
-    _RemoteExecutionDebugFlat(
-        crate::instruction::instruction_data::InstructionBlockDataDebugFlat,
-    ),
-    /// Debug variant for RemoteExecution, includes full remote execution instruction tree instead of raw dxb
-    /// This variant is only used by the disassembler
+    _RemoteExecutionDebugFlat(crate::instruction::instruction_data::InstructionBlockDataDebugFlat),
+    /// Debug variant for RemoteExecution, includes full remote execution
+    /// instruction tree instead of raw dxb This variant is only used by the
+    /// disassembler
     #[cfg(feature = "disassembler")]
     #[instruction(skip)]
-    _RemoteExecutionDebugTree(
-        crate::instruction::instruction_data::InstructionBlockDataDebugTree,
-    ),
+    _RemoteExecutionDebugTree(crate::instruction::instruction_data::InstructionBlockDataDebugTree),
 
-    /// Debug variant for [CallableDeclarationData], includes full remote execution instruction list (flat) instead of raw dxb
-    /// This variant is only used by the disassembler
+    /// Debug variant for [CallableDeclarationData], includes full remote
+    /// execution instruction list (flat) instead of raw dxb This variant is
+    /// only used by the disassembler
     #[cfg(feature = "disassembler")]
     #[instruction(skip)]
-    _CallableDeclarationDebugFlat(
-        crate::instruction::instruction_data::CallableDeclarationDataDebugFlat,
-    ),
-    /// Debug variant for [CallableDeclarationData], includes full remote execution instruction tree instead of raw dxb
-    /// This variant is only used by the disassembler
+    _CallableDeclarationDebugFlat(crate::instruction::instruction_data::CallableDeclarationDataDebugFlat),
+    /// Debug variant for [CallableDeclarationData], includes full remote
+    /// execution instruction tree instead of raw dxb This variant is only used
+    /// by the disassembler
     #[cfg(feature = "disassembler")]
     #[instruction(skip)]
-    _CallableDeclarationDebugTree(
-        crate::instruction::instruction_data::CallableDeclarationDataDebugTree,
-    ),
+    _CallableDeclarationDebugTree(crate::instruction::instruction_data::CallableDeclarationDataDebugTree),
 
-    /// Debug variant for [CallableData], includes full remote execution instruction list (flat) instead of raw dxb
-    /// This variant is only used by the disassembler
+    /// Debug variant for [CallableData], includes full remote execution
+    /// instruction list (flat) instead of raw dxb This variant is only used by
+    /// the disassembler
     #[cfg(feature = "disassembler")]
     #[instruction(skip)]
-    _CallableDebugFlat(
-        crate::instruction::instruction_data::CallableDataDebugFlat,
-    ),
-    /// Debug variant for [CallableData], includes full remote execution instruction tree instead of raw dxb
-    /// This variant is only used by the disassembler
+    _CallableDebugFlat(crate::instruction::instruction_data::CallableDataDebugFlat),
+    /// Debug variant for [CallableData], includes full remote execution
+    /// instruction tree instead of raw dxb This variant is only used by the
+    /// disassembler
     #[cfg(feature = "disassembler")]
     #[instruction(skip)]
-    _CallableDebugTree(
-        crate::instruction::instruction_data::CallableDataDebugTree,
-    ),
+    _CallableDebugTree(crate::instruction::instruction_data::CallableDataDebugTree),
 }
 
 impl RegularInstruction {
@@ -875,154 +820,105 @@ impl RegularInstruction {
         }
     }
 
-    /// Returns how many (if any) regular or type instructions are expected as child instructions for a given instructions
+    /// Returns how many (if any) regular or type instructions are expected as
+    /// child instructions for a given instructions
     pub fn get_next_expected_instructions(&self) -> NextExpectedInstructions {
         match self {
-            RegularInstruction::RemoteExecution(_) => {
-                NextExpectedInstructions::Regular(1)
-            } // receivers
+            RegularInstruction::RemoteExecution(_) => NextExpectedInstructions::Regular(1), // receivers
 
             #[cfg(feature = "disassembler")]
-            RegularInstruction::_RemoteExecutionDebugTree(_)
-            | RegularInstruction::_RemoteExecutionDebugFlat(_) => {
+            RegularInstruction::_RemoteExecutionDebugTree(_) | RegularInstruction::_RemoteExecutionDebugFlat(_) => {
                 NextExpectedInstructions::Regular(1)
             } // receivers
 
             #[cfg(feature = "disassembler")]
             RegularInstruction::_CallableDeclarationDebugFlat(data) => {
-                NextExpectedInstructions::Type(
-                    data.signature.total_type_count(),
-                )
+                NextExpectedInstructions::Type(data.signature.total_type_count())
             }
             #[cfg(feature = "disassembler")]
             RegularInstruction::_CallableDeclarationDebugTree(data) => {
-                NextExpectedInstructions::Type(
-                    data.signature.total_type_count(),
-                )
+                NextExpectedInstructions::Type(data.signature.total_type_count())
             }
 
             #[cfg(feature = "disassembler")]
-            RegularInstruction::_CallableDebugFlat(data) => {
-                NextExpectedInstructions::RegularAndType(
-                    data.body.injected_value_count,
-                    data.signature.total_type_count(),
-                )
-            }
+            RegularInstruction::_CallableDebugFlat(data) => NextExpectedInstructions::RegularAndType(
+                data.body.injected_value_count,
+                data.signature.total_type_count(),
+            ),
             #[cfg(feature = "disassembler")]
-            RegularInstruction::_CallableDebugTree(data) => {
-                NextExpectedInstructions::RegularAndType(
-                    data.body.injected_value_count,
-                    data.signature.total_type_count(),
-                )
-            }
+            RegularInstruction::_CallableDebugTree(data) => NextExpectedInstructions::RegularAndType(
+                data.body.injected_value_count,
+                data.signature.total_type_count(),
+            ),
 
-            RegularInstruction::ShortList(list) => {
-                NextExpectedInstructions::Regular(list.element_count as u32)
-            } // list elements
+            RegularInstruction::ShortList(list) => NextExpectedInstructions::Regular(list.element_count as u32), /* list elements */
 
-            RegularInstruction::List(list) => {
-                NextExpectedInstructions::Regular(list.element_count)
-            } // list elements
+            RegularInstruction::List(list) => NextExpectedInstructions::Regular(list.element_count), // list elements
 
-            RegularInstruction::CompactList(_list) => {
-                NextExpectedInstructions::None
-            } // compact list, elements are inlined
+            RegularInstruction::CompactList(_list) => NextExpectedInstructions::None, /* compact list, elements are */
+            // inlined
+            RegularInstruction::ShortMap(map) => NextExpectedInstructions::Regular(map.element_count as u32), /* map entries */
 
-            RegularInstruction::ShortMap(map) => {
-                NextExpectedInstructions::Regular(map.element_count as u32)
-            } // map entries
-
-            RegularInstruction::Map(map) => {
-                NextExpectedInstructions::Regular(map.element_count)
-            } // map entries
+            RegularInstruction::Map(map) => NextExpectedInstructions::Regular(map.element_count), // map entries
 
             RegularInstruction::ShortStatements(statements) => {
-                NextExpectedInstructions::Regular(
-                    statements.statements_count as u32,
-                )
+                NextExpectedInstructions::Regular(statements.statements_count as u32)
             }
             RegularInstruction::Statements(statements) => {
                 NextExpectedInstructions::Regular(statements.statements_count)
             } // statements in block
 
-            RegularInstruction::UnboundedStatements => {
-                NextExpectedInstructions::UnboundedStart
-            }
+            RegularInstruction::UnboundedStatements => NextExpectedInstructions::UnboundedStart,
 
-            RegularInstruction::UnboundedStatementsEnd(_) => {
-                NextExpectedInstructions::UnboundedEnd
-            }
+            RegularInstruction::UnboundedStatementsEnd(_) => NextExpectedInstructions::UnboundedEnd,
 
-            RegularInstruction::Apply(apply_data) => {
-                NextExpectedInstructions::Regular(
-                    apply_data.arg_count as u32 + 1,
-                )
-            } // arguments plus base to apply to
+            RegularInstruction::Apply(apply_data) => NextExpectedInstructions::Regular(apply_data.arg_count as u32 + 1), /* arguments plus base to apply to */
 
             RegularInstruction::CallMethod(call_method_data) => {
-                NextExpectedInstructions::Regular(
-                    call_method_data.arg_count as u32 + 1,
-                )
+                NextExpectedInstructions::Regular(call_method_data.arg_count as u32 + 1)
             } // arguments plus base to call method on
 
             RegularInstruction::GetEntryText(_)
             | RegularInstruction::GetEntryIndex(_)
             | RegularInstruction::TakeEntryText(_)
-            | RegularInstruction::TakeEntryIndex(_) => {
-                NextExpectedInstructions::Regular(1)
-            } // value to get property from
-
-            RegularInstruction::GetEntryDynamic
-            | RegularInstruction::TakeEntryDynamic => {
+            | RegularInstruction::TakeEntryIndex(_) => NextExpectedInstructions::Regular(1), /* value to get property */
+            // from
+            RegularInstruction::GetEntryDynamic | RegularInstruction::TakeEntryDynamic => {
                 NextExpectedInstructions::Regular(2)
             } // value to get property from + property key
 
-            RegularInstruction::SetEntryText(_)
-            | RegularInstruction::SetEntryIndex(_) => {
+            RegularInstruction::SetEntryText(_) | RegularInstruction::SetEntryIndex(_) => {
                 NextExpectedInstructions::Regular(2)
             } // value to set property on and new value
 
-            RegularInstruction::SetEntryDynamic => {
-                NextExpectedInstructions::Regular(3)
-            } // value to set property on + property key + new value
-
+            RegularInstruction::SetEntryDynamic => NextExpectedInstructions::Regular(3), /* value to set property on */
+            // + property key + new
+            // value
             RegularInstruction::Unbox => NextExpectedInstructions::Regular(1), // value to unbox
 
-            RegularInstruction::Sender => NextExpectedInstructions::Regular(1), // contains a shared reference to the receiver
+            RegularInstruction::Sender => NextExpectedInstructions::Regular(1), /* contains a shared reference to */
+            // the receiver
             RegularInstruction::Receiver => NextExpectedInstructions::None,
 
-            RegularInstruction::AppendEntry => {
-                NextExpectedInstructions::Regular(2)
-            }
+            RegularInstruction::AppendEntry => NextExpectedInstructions::Regular(2),
             RegularInstruction::Splice(SpliceData { insert_count, .. }) => {
                 NextExpectedInstructions::Regular(*insert_count + 1)
             }
-            RegularInstruction::SpliceDynamic => {
-                NextExpectedInstructions::Regular(4)
-            }
+            RegularInstruction::SpliceDynamic => NextExpectedInstructions::Regular(4),
 
-            RegularInstruction::SetSharedContainerValue => {
-                NextExpectedInstructions::Regular(2)
-            } // container to set value on + new value
+            RegularInstruction::SetSharedContainerValue => NextExpectedInstructions::Regular(2), /* container to set */
+            // value on + new
+            // value
+            RegularInstruction::KeyValueDynamic => NextExpectedInstructions::Regular(2), // key + value
 
-            RegularInstruction::KeyValueDynamic => {
-                NextExpectedInstructions::Regular(2)
-            } // key + value
+            RegularInstruction::KeyValueShortText(_) => NextExpectedInstructions::Regular(1), // value
 
-            RegularInstruction::KeyValueShortText(_) => {
-                NextExpectedInstructions::Regular(1)
-            } // value
-
-            RegularInstruction::Matches => {
-                NextExpectedInstructions::RegularAndType(1, 1)
-            }
+            RegularInstruction::Matches => NextExpectedInstructions::RegularAndType(1, 1),
 
             RegularInstruction::Add
             | RegularInstruction::Multiply
             | RegularInstruction::Subtract
-            | RegularInstruction::Divide => {
-                NextExpectedInstructions::Regular(2)
-            } // left and right operand
+            | RegularInstruction::Divide => NextExpectedInstructions::Regular(2), // left and right operand
 
             RegularInstruction::StructuralEqual
             | RegularInstruction::NotStructuralEqual
@@ -1030,32 +926,22 @@ impl RegularInstruction {
             | RegularInstruction::NotEqual
             | RegularInstruction::Is => NextExpectedInstructions::Regular(2), // left and right operand
 
-            RegularInstruction::UnaryMinus
-            | RegularInstruction::UnaryPlus
-            | RegularInstruction::BitwiseNot => {
+            RegularInstruction::UnaryMinus | RegularInstruction::UnaryPlus | RegularInstruction::BitwiseNot => {
                 NextExpectedInstructions::Regular(1)
             }
 
             RegularInstruction::DeriveSharedReference
             | RegularInstruction::DeriveSharedReferenceMut
             | RegularInstruction::CreateShared
-            | RegularInstruction::CreateSharedMut => {
-                NextExpectedInstructions::Regular(1)
-            }
+            | RegularInstruction::CreateSharedMut => NextExpectedInstructions::Regular(1),
 
             RegularInstruction::PushToStack
             | RegularInstruction::PushListToStack
-            | RegularInstruction::SetStackValue(_) => {
-                NextExpectedInstructions::Regular(1)
-            }
+            | RegularInstruction::SetStackValue(_) => NextExpectedInstructions::Regular(1),
 
-            RegularInstruction::TypeExpression => {
-                NextExpectedInstructions::Type(1)
-            }
+            RegularInstruction::TypeExpression => NextExpectedInstructions::Type(1),
             RegularInstruction::Jump(_) => NextExpectedInstructions::None,
-            RegularInstruction::JumpIfFalse(_) => {
-                NextExpectedInstructions::Regular(1)
-            }
+            RegularInstruction::JumpIfFalse(_) => NextExpectedInstructions::Regular(1),
             RegularInstruction::Range => NextExpectedInstructions::Regular(2),
             RegularInstruction::ClassifiedValue(classified_value) => {
                 if classified_value.tag_value_is_empty {
@@ -1073,37 +959,21 @@ impl RegularInstruction {
                 }
             }
 
-            RegularInstruction::SharedRefWithValue(_) => {
-                NextExpectedInstructions::Regular(1)
-            }
-            RegularInstruction::MoveWithValue(_) => {
-                NextExpectedInstructions::Regular(1)
-            }
+            RegularInstruction::SharedRefWithValue(_) => NextExpectedInstructions::Regular(1),
+            RegularInstruction::MoveWithValue(_) => NextExpectedInstructions::Regular(1),
 
-            RegularInstruction::Increment => {
-                NextExpectedInstructions::Regular(2)
-            }
-            RegularInstruction::Decrement => {
-                NextExpectedInstructions::Regular(2)
-            }
-            RegularInstruction::BoxedValue => {
-                NextExpectedInstructions::Regular(1)
-            }
+            RegularInstruction::Increment => NextExpectedInstructions::Regular(2),
+            RegularInstruction::Decrement => NextExpectedInstructions::Regular(2),
+            RegularInstruction::BoxedValue => NextExpectedInstructions::Regular(1),
             RegularInstruction::CallableDeclaration(data) => {
-                NextExpectedInstructions::Type(
-                    data.signature.total_type_count(),
-                )
+                NextExpectedInstructions::Type(data.signature.total_type_count())
             }
-            RegularInstruction::Callable(data) => {
-                NextExpectedInstructions::RegularAndType(
-                    data.body.injected_value_count,
-                    data.signature.total_type_count(),
-                )
-            }
+            RegularInstruction::Callable(data) => NextExpectedInstructions::RegularAndType(
+                data.body.injected_value_count,
+                data.signature.total_type_count(),
+            ),
 
-            RegularInstruction::EntityTypeDefinition(_) => {
-                NextExpectedInstructions::Type(1)
-            }
+            RegularInstruction::EntityTypeDefinition(_) => NextExpectedInstructions::Type(1),
 
             _ => NextExpectedInstructions::None,
         }
@@ -1111,15 +981,11 @@ impl RegularInstruction {
 
     /// TODO do we need this still?
     #[allow(unused)]
-    fn read_regular_instruction_code<R: Read + Seek>(
-        mut reader: &mut R,
-    ) -> Result<InstructionCode, DXBParserError> {
-        let instruction_code = u8::read(&mut reader)
-            .map_err(|_| DXBParserError::FailedToReadInstructionCode)?;
+    fn read_regular_instruction_code<R: Read + Seek>(mut reader: &mut R) -> Result<InstructionCode, DXBParserError> {
+        let instruction_code = u8::read(&mut reader).map_err(|_| DXBParserError::FailedToReadInstructionCode)?;
 
-        InstructionCode::try_from(instruction_code).map_err(|_| {
-            DXBParserError::InvalidInstructionCode(instruction_code)
-        })
+        InstructionCode::try_from(instruction_code)
+            .map_err(|_| DXBParserError::InvalidInstructionCode(instruction_code))
     }
 
     pub fn metadata_string(&self) -> Option<String> {
@@ -1166,7 +1032,11 @@ impl RegularInstruction {
                 write!(string, "offset: {}", offset.offset)
             }
             RegularInstruction::CallMethod(data) => {
-                write!(string, "[method_name: {}, arg_count: {}]", data.method_name.0, data.arg_count)
+                write!(
+                    string,
+                    "[method_name: {}, arg_count: {}]",
+                    data.method_name.0, data.arg_count
+                )
             }
             RegularInstruction::BigInteger(data) => {
                 write!(string, "{}", data.0)
@@ -1188,18 +1058,10 @@ impl RegularInstruction {
                 write!(string, "{}", data.0)
             }
             RegularInstruction::DecimalF32(data) => {
-                write!(
-                    string,
-                    "{}",
-                    TypedDecimal::F32(data.0.into())
-                )
+                write!(string, "{}", TypedDecimal::F32(data.0.into()))
             }
             RegularInstruction::DecimalF64(data) => {
-                write!(
-                    string,
-                    "{}",
-                    TypedDecimal::F64(data.0.into())
-                )
+                write!(string, "{}", TypedDecimal::F64(data.0.into()))
             }
             RegularInstruction::BigDecimal(data) => {
                 write!(string, "{}", data)
@@ -1214,10 +1076,18 @@ impl RegularInstruction {
                 write!(string, "{}", data.0)
             }
             RegularInstruction::Statements(data) => {
-                write!(string, "[count: {}, terminated: {}]", data.statements_count, data.terminated)
+                write!(
+                    string,
+                    "[count: {}, terminated: {}]",
+                    data.statements_count, data.terminated
+                )
             }
             RegularInstruction::ShortStatements(data) => {
-                write!(string, "[count: {}, terminated: {}]", data.statements_count, data.terminated)
+                write!(
+                    string,
+                    "[count: {}, terminated: {}]",
+                    data.statements_count, data.terminated
+                )
             }
             RegularInstruction::List(data) => {
                 write!(string, "{}", data.element_count)
@@ -1226,17 +1096,35 @@ impl RegularInstruction {
                 write!(string, "{}", data.element_count)
             }
             RegularInstruction::CompactList(data) => {
-                let elements_hex = data.elements.iter()
+                let elements_hex = data
+                    .elements
+                    .iter()
                     .map(|b| format!("{:02x}", b))
                     .collect::<Vec<_>>()
                     .join(" ");
-                write!(string, "[count: {}, type: {}, elements: <{}>]", data.element_count, CoreLibTypeId::try_from(data.core_lib_type).map(|id| id.to_string()).unwrap_or_else(|_| "<invalid>".to_string()), elements_hex)
+                write!(
+                    string,
+                    "[count: {}, type: {}, elements: <{}>]",
+                    data.element_count,
+                    CoreLibTypeId::try_from(data.core_lib_type)
+                        .map(|id| id.to_string())
+                        .unwrap_or_else(|_| "<invalid>".to_string()),
+                    elements_hex
+                )
             }
             RegularInstruction::Map(data) => {
-                write!(string, "[count: {}, allow_only_text_keys: {}]", data.element_count, data.allow_only_text_keys)
+                write!(
+                    string,
+                    "[count: {}, allow_only_text_keys: {}]",
+                    data.element_count, data.allow_only_text_keys
+                )
             }
             RegularInstruction::ShortMap(data) => {
-                write!(string, "[count: {}, allow_only_text_keys: {}]", data.element_count, data.allow_only_text_keys)
+                write!(
+                    string,
+                    "[count: {}, allow_only_text_keys: {}]",
+                    data.element_count, data.allow_only_text_keys
+                )
             }
             RegularInstruction::KeyValueShortText(data) => {
                 write!(string, "{}", data.0)
@@ -1263,50 +1151,34 @@ impl RegularInstruction {
                 write!(string, "{}", address.0)
             }
             RegularInstruction::Splice(splice_data) => {
-                write!(string, "[start: {}, delete_count: {}, insert_count: {}]", splice_data.start_index, splice_data.delete_count, splice_data.insert_count)
+                write!(
+                    string,
+                    "[start: {}, delete_count: {}, insert_count: {}]",
+                    splice_data.start_index, splice_data.delete_count, splice_data.insert_count
+                )
             }
             RegularInstruction::RequestRemoteSharedRef(address) => {
-                write!(
-                    string,
-                    "[endpoint: {}, address:{}]",
-                    address.endpoint(),
-                    address
-                )
+                write!(string, "[endpoint: {}, address:{}]", address.endpoint(), address)
             }
             RegularInstruction::EntityTypeDefinition(data) => {
-                write!(
-                    string,
-                    "[name: {}]",
-                    data.name.0,
-                )
+                write!(string, "[name: {}]", data.name.0,)
             }
             RegularInstruction::RequestRemoteSharedRefMut(address) => {
-                write!(
-                    string,
-                    "[endpoint: {}, address:{}]",
-                    address.endpoint(),
-                    address
-                )
+                write!(string, "[endpoint: {}, address:{}]", address.endpoint(), address)
             }
             RegularInstruction::GetLocalSharedRef(address) => {
-                write!(
-                    string,
-                    "[address:{}]",
-                    address
-                )
+                write!(string, "[address:{}]", address)
             }
             RegularInstruction::GetCoreLibValue(address) => {
-                write!(
-                    string,
-                    "[id: {:4x}]",
-                    &address.0
-                )
+                write!(string, "[id: {:4x}]", &address.0)
             }
             RegularInstruction::SharedRef(shared_ref) => {
                 write!(
                     string,
                     "[ref_mutability: {:?}, address: {}, is_debug: {}]",
-                    shared_ref.ref_mutability, shared_ref.address.clone(), shared_ref.is_debug
+                    shared_ref.ref_mutability,
+                    shared_ref.address.clone(),
+                    shared_ref.is_debug
                 )
             }
             RegularInstruction::SharedRefWithValue(shared_ref) => {
@@ -1323,32 +1195,17 @@ impl RegularInstruction {
                 write!(
                     string,
                     "[mutability: {:?}, previous address: {}]",
-                    move_with_value.mutability,
-                    move_with_value.previous_address
+                    move_with_value.mutability, move_with_value.previous_address
                 )
             }
             RegularInstruction::RemoteExecution(data) => {
-                write!(
-                    string,
-                    "{}",
-                    data
-                )
+                write!(string, "{}", data)
             }
             RegularInstruction::CallableDeclaration(data) => {
-                write!(
-                    string,
-                    "[signature: {}, body: {}]",
-                    data.signature,
-                    data.body
-                )
+                write!(string, "[signature: {}, body: {}]", data.signature, data.body)
             }
             RegularInstruction::Callable(data) => {
-                write!(
-                    string,
-                    "[signature: {}, body: {}]",
-                    data.signature,
-                    data.body
-                )
+                write!(string, "[signature: {}, body: {}]", data.signature, data.body)
             }
             RegularInstruction::GetEntryIndex(uint_32_data) => {
                 write!(string, "{}", uint_32_data.0)
@@ -1373,7 +1230,11 @@ impl RegularInstruction {
                 write!(
                     string,
                     "[tag: {}, tag_is_empty: {}, impls: {:?}, is_entity: {}]",
-                    classified_value.tag.as_ref().map(|tag| tag.0.as_str()).unwrap_or_else(|| "<none>"),
+                    classified_value
+                        .tag
+                        .as_ref()
+                        .map(|tag| tag.0.as_str())
+                        .unwrap_or_else(|| "<none>"),
                     classified_value.tag_value_is_empty,
                     classified_value.impls,
                     classified_value.is_entity
@@ -1381,75 +1242,46 @@ impl RegularInstruction {
             }
             #[cfg(feature = "disassembler")]
             RegularInstruction::_CallableDeclarationDebugTree(data) => {
-                write!(
-                    string,
-                    "[signature: {}, body: {}]",
-                    data.signature,
-                    data.body
-                )
+                write!(string, "[signature: {}, body: {}]", data.signature, data.body)
             }
             #[cfg(feature = "disassembler")]
             RegularInstruction::_CallableDeclarationDebugFlat(data) => {
-                write!(
-                    string,
-                    "[signature: {}, body: {}]",
-                    data.signature,
-                    data.body
-                )
+                write!(string, "[signature: {}, body: {}]", data.signature, data.body)
             }
             #[cfg(feature = "disassembler")]
             RegularInstruction::_CallableDebugTree(data) => {
-                write!(
-                    string,
-                    "[signature: {}, body: {}]",
-                    data.signature,
-                    data.body
-                )
+                write!(string, "[signature: {}, body: {}]", data.signature, data.body)
             }
             #[cfg(feature = "disassembler")]
             RegularInstruction::_CallableDebugFlat(data) => {
-                write!(
-                    string,
-                    "[signature: {}, body: {}]",
-                    data.signature,
-                    data.body
-                )
+                write!(string, "[signature: {}, body: {}]", data.signature, data.body)
             }
             #[cfg(feature = "disassembler")]
             RegularInstruction::_RemoteExecutionDebugTree(data) => {
-                write!(
-                    string,
-                    "{}",
-                    data
-                )
+                write!(string, "{}", data)
             }
             #[cfg(feature = "disassembler")]
             RegularInstruction::_RemoteExecutionDebugFlat(data) => {
-                write!(
-                    string,
-                    "{}",
-                    data
-                )
+                write!(string, "{}", data)
             }
 
             _ => {
                 // no custom disassembly
                 return None;
             }
-        }.unwrap();
+        }
+        .unwrap();
 
         Some(string)
     }
 }
 
-use crate::{
-    instruction::instruction_data::{
-        CallMethodData, CallableData, CallableDeclarationData, CompactListData,
-        EntityTypeDefinitionData,
-    },
-    libs::core::type_id::CoreLibTypeId,
+use crate::instruction::instruction_data::{
+    CallMethodData, CallableData, CallableDeclarationData, CompactListData, EntityTypeDefinitionData,
 };
-/// Serializes RegularInstruction to tuple (instruction code as string, optional metadata as string)
+use crate::libs::core::type_id::CoreLibTypeId;
+/// Serializes RegularInstruction to tuple (instruction code as string, optional
+/// metadata as string)
 #[cfg(feature = "disassembler")]
 use serde::{Serialize, Serializer, ser::SerializeTuple};
 
@@ -1463,8 +1295,7 @@ impl Serialize for RegularInstruction {
         let metadata_string = self.metadata_string();
 
         if let Some(metadata_string) = metadata_string {
-            let inner_instructions =
-                self.inner_instructions_from_debug_instruction();
+            let inner_instructions = self.inner_instructions_from_debug_instruction();
             let count = if inner_instructions == InnerInstructions::None {
                 2
             } else {
@@ -1475,12 +1306,8 @@ impl Serialize for RegularInstruction {
             state.serialize_element(&instruction_code)?;
             state.serialize_element(&metadata_string)?;
             match inner_instructions {
-                InnerInstructions::Tree(data) => {
-                    state.serialize_element(&data)?
-                }
-                InnerInstructions::Flat(data) => {
-                    state.serialize_element(&data)?
-                }
+                InnerInstructions::Tree(data) => state.serialize_element(&data)?,
+                InnerInstructions::Flat(data) => state.serialize_element(&data)?,
                 InnerInstructions::None => {}
             }
             state.end()
@@ -1508,7 +1335,8 @@ impl Display for RegularInstruction {
 mod tests {
     use super::*;
     use crate::global::protocol_structures::serializable::Serializable;
-    use binrw::{BinResult, BinWrite, io::Cursor};
+    use binrw::io::Cursor;
+    use binrw::{BinResult, BinWrite};
 
     fn decode(bytes: &[u8]) -> BinResult<RegularInstruction> {
         let mut reader = Cursor::new(bytes);
@@ -1523,8 +1351,7 @@ mod tests {
 
     fn assert_round_trip(instruction: RegularInstruction) {
         let encoded = instruction.to_bytes();
-        let decoded =
-            decode(&encoded).expect("encoded instruction should deserialize");
+        let decoded = decode(&encoded).expect("encoded instruction should deserialize");
 
         assert_eq!(decoded, instruction);
     }
@@ -1541,10 +1368,7 @@ mod tests {
     fn negative_int8() {
         let instruction = RegularInstruction::int8(-5);
         let encoded = instruction.to_bytes();
-        assert_eq!(
-            encoded,
-            vec![InstructionCode::INT_8.as_u8(), (-5i8) as u8,]
-        );
+        assert_eq!(encoded, vec![InstructionCode::INT_8.as_u8(), (-5i8) as u8,]);
         assert_eq!(decode(&encoded).unwrap(), instruction,);
     }
 
@@ -1557,14 +1381,8 @@ mod tests {
 
     #[test]
     fn instruction_code_matches_variant() {
-        assert_eq!(
-            RegularInstruction::int8(1).code().unwrap(),
-            InstructionCode::INT_8,
-        );
-        assert_eq!(
-            RegularInstruction::int16(1).code().unwrap(),
-            InstructionCode::INT_16,
-        );
+        assert_eq!(RegularInstruction::int8(1).code().unwrap(), InstructionCode::INT_8,);
+        assert_eq!(RegularInstruction::int16(1).code().unwrap(), InstructionCode::INT_16,);
         assert_eq!(
             RegularInstruction::Int32(Int32Data(1),).code().unwrap(),
             InstructionCode::INT_32,
@@ -1619,18 +1437,13 @@ mod tests {
         ];
         let mut stream = Cursor::new(Vec::new());
         for instruction in &instructions {
-            instruction
-                .write(&mut stream)
-                .expect("instruction should serialize");
+            instruction.write(&mut stream).expect("instruction should serialize");
         }
 
         stream.set_position(0);
 
         let decoded: Vec<_> = (0..instructions.len())
-            .map(|_| {
-                RegularInstruction::read(&mut stream)
-                    .expect("instruction should deserialize")
-            })
+            .map(|_| RegularInstruction::read(&mut stream).expect("instruction should deserialize"))
             .collect();
 
         assert_eq!(decoded, instructions);
@@ -1658,8 +1471,7 @@ mod tests {
 
     #[test]
     fn reencoding_decoded() {
-        let original =
-            vec![InstructionCode::INT_32.as_u8(), 0x78, 0x56, 0x34, 0x12];
+        let original = vec![InstructionCode::INT_32.as_u8(), 0x78, 0x56, 0x34, 0x12];
         let decoded = decode(&original).expect("valid INT_32");
         let reencoded = decoded.to_bytes();
         assert_eq!(reencoded, original);

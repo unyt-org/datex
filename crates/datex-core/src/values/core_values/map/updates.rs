@@ -1,18 +1,10 @@
-use crate::{
-    shared_values::{
-        base_shared_value_container::observers::TransceiverId,
-        errors::KeyNotFoundError,
-    },
-    value_updates::{
-        update_data::UpdateOperation,
-        update_handler::InternalMutabilityUpdateHandler,
-    },
-    values::{
-        core_values::map::{Map, MapAccessError, MapEntries},
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::shared_values::errors::KeyNotFoundError;
+use crate::value_updates::update_data::UpdateOperation;
+use crate::value_updates::update_handler::InternalMutabilityUpdateHandler;
+use crate::values::core_values::map::{Map, MapAccessError, MapEntries};
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 use core::mem;
 
 impl Map {
@@ -23,27 +15,21 @@ impl Map {
         source: Option<TransceiverId>,
     ) -> Result<ValueContainer, MapAccessError> {
         let res = match &mut self.entries {
-            MapEntries::Dynamic(map) => {
-                map.shift_remove(key).ok_or_else(|| {
-                    MapAccessError::KeyNotFound(KeyNotFoundError::new(
-                        key.clone(),
-                    ))
-                })
-            }
+            MapEntries::Dynamic(map) => map
+                .shift_remove(key)
+                .ok_or_else(|| MapAccessError::KeyNotFound(KeyNotFoundError::new(key.clone()))),
             MapEntries::Structural(_) => Err(MapAccessError::Immutable),
         }?
         .without_local_observers();
 
-        self.maybe_trigger_update_callback(source, || {
-            UpdateOperation::delete_entry(key.clone())
-        });
+        self.maybe_trigger_update_callback(source, || UpdateOperation::delete_entry(key.clone()));
 
         Ok(res)
     }
 
     /// Removes a key from the map, returning the value if it existed.
-    /// Also works for structural maps, but creates a map that no longer matches the assumed type.
-    /// # Safety
+    /// Also works for structural maps, but creates a map that no longer matches
+    /// the assumed type. # Safety
     /// The map should no longer be used after this operation.
     pub unsafe fn try_delete_unchecked_with_source(
         &mut self,
@@ -51,40 +37,29 @@ impl Map {
         source: Option<TransceiverId>,
     ) -> Result<ValueContainer, KeyNotFoundError> {
         let res = match &mut self.entries {
-            MapEntries::Dynamic(map) => map
-                .shift_remove(key)
-                .ok_or_else(|| KeyNotFoundError::new(key.clone())),
+            MapEntries::Dynamic(map) => map.shift_remove(key).ok_or_else(|| KeyNotFoundError::new(key.clone())),
             MapEntries::Structural(vec) => {
                 for (k, v) in vec.iter_mut() {
                     if k == key {
-                        return Ok(core::mem::replace(
-                            v,
-                            ValueContainer::from(Value::null()),
-                        ));
+                        return Ok(core::mem::replace(v, ValueContainer::from(Value::null())));
                     }
                 }
                 Err(KeyNotFoundError::new(key.clone()))
             }
         }?;
 
-        self.maybe_trigger_update_callback(source, || {
-            UpdateOperation::delete_entry(key.clone())
-        });
+        self.maybe_trigger_update_callback(source, || UpdateOperation::delete_entry(key.clone()));
 
         Ok(res)
     }
 
-    /// Clears all entries in the map, returning an error if the map is not dynamic.
-    pub fn try_clear_with_source(
-        &mut self,
-        source: Option<TransceiverId>,
-    ) -> Result<ValueContainer, MapAccessError> {
+    /// Clears all entries in the map, returning an error if the map is not
+    /// dynamic.
+    pub fn try_clear_with_source(&mut self, source: Option<TransceiverId>) -> Result<ValueContainer, MapAccessError> {
         let res = match &mut self.entries {
             MapEntries::Dynamic(map) => {
                 let previous = mem::take(map);
-                Ok(ValueContainer::from(Map::from(MapEntries::Dynamic(
-                    previous,
-                ))))
+                Ok(ValueContainer::from(Map::from(MapEntries::Dynamic(previous))))
             }
             MapEntries::Structural(_) => Err(MapAccessError::Immutable),
         }?
@@ -125,9 +100,7 @@ impl Map {
         }?
         .map(|v| v.without_local_observers());
 
-        self.maybe_trigger_update_callback(source, || {
-            UpdateOperation::set_entry(key, value_clone)
-        });
+        self.maybe_trigger_update_callback(source, || UpdateOperation::set_entry(key, value_clone));
 
         Ok(res)
     }

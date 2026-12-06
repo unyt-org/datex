@@ -1,4 +1,5 @@
-use crate::{ast::expressions::ValueAccessType, collections::HashMap};
+use crate::ast::expressions::ValueAccessType;
+use crate::collections::HashMap;
 
 use crate::prelude::*;
 
@@ -25,10 +26,7 @@ impl PrecompilerScope {
     }
 
     /// Registers the use of an external variable in the current scope
-    pub fn register_external_variable(
-        &mut self,
-        external_variable: ExternalVariable,
-    ) {
+    pub fn register_external_variable(&mut self, external_variable: ExternalVariable) {
         self.external_variables.insert(external_variable);
     }
 }
@@ -39,6 +37,7 @@ pub enum NewScopeType {
     None,
     // create a new scope, but do not increment the realm index
     NewScope,
-    // create a new scope and increment the realm index (e.g. for remote execution calls)
+    // create a new scope and increment the realm index (e.g. for remote
+    // execution calls)
     NewScopeWithNewRealm,
 }

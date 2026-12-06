@@ -1,8 +1,6 @@
-use crate::{
-    prelude::*,
-    traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-    values::core_values::map::Map,
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::values::core_values::map::Map;
 
 impl HasPartsKind for Map {
     fn parts_kind(&self) -> PartsKind {
@@ -20,10 +18,7 @@ impl IntoParts for Map {
 }
 
 impl FromParts for Map {
-    fn try_from_map_parts_with_tag(
-        parts: Map,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_map_parts_with_tag(parts: Map, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {

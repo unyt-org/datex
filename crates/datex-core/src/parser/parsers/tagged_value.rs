@@ -1,30 +1,18 @@
-use crate::{
-    ast::{
-        expressions::{NormalExpression, NormalExpressionData, Tagged},
-        spanned::Spanned,
-    },
-    parser::{
-        Parser, SpannedParserError,
-        errors::ParserError,
-        lexer::{SpannedToken, Token},
-        parsers::expression::UNARY_BP,
-    },
-    prelude::*,
-};
+use crate::ast::expressions::{NormalExpression, NormalExpressionData, Tagged};
+use crate::ast::spanned::Spanned;
+use crate::parser::errors::ParserError;
+use crate::parser::lexer::{SpannedToken, Token};
+use crate::parser::parsers::expression::UNARY_BP;
+use crate::parser::{Parser, SpannedParserError};
+use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_tagged_value(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_tagged_value(&mut self) -> Result<NormalExpression, SpannedParserError> {
         // expect next token to be a tag
         let tag = self.expect_tag()?;
 
         // if followed by no tokens, return empty tag
         if !self.has_more_tokens() {
-            Ok(NormalExpressionData::Tag(Tagged {
-                tag,
-                expression: None,
-            })
-            .with_default_span())
+            Ok(NormalExpressionData::Tag(Tagged { tag, expression: None }).with_default_span())
         } else {
             Ok(match self.peek()?.token.clone() {
                 // if followed by bracket, handle inner expression
@@ -41,16 +29,13 @@ impl Parser {
                     .with_default_span()
                 }
                 // else, return empty tag
-                _ => NormalExpressionData::Tag(Tagged {
-                    tag,
-                    expression: None,
-                })
-                .with_default_span(),
+                _ => NormalExpressionData::Tag(Tagged { tag, expression: None }).with_default_span(),
             })
         }
     }
 
-    /// Consumes the next token and expects it to be a tag, returning the tag string if successful.
+    /// Consumes the next token and expects it to be a tag, returning the tag
+    /// string if successful.
     fn expect_tag(&mut self) -> Result<String, SpannedParserError> {
         match self.advance()? {
             SpannedToken {
@@ -71,19 +56,13 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                ComparisonOperation, List, Map, NormalExpressionData, Tagged,
-                expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        global::operators::ComparisonOperator,
-        parser::tests::parse,
-        prelude::*,
-        values::core_values::integer::typed_integer::TypedInteger,
-    };
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{ComparisonOperation, List, Map, NormalExpressionData, Tagged};
+    use crate::ast::spanned::Spanned;
+    use crate::global::operators::ComparisonOperator;
+    use crate::parser::tests::parse;
+    use crate::prelude::*;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
 
     #[test]
     fn parse_empty_tag() {
@@ -107,12 +86,8 @@ mod tests {
                 expression: Some(
                     NormalExpressionData::Map(Map {
                         entries: vec![(
-                            NormalExpressionData::Text("a".into())
-                                .with_default_span(),
-                            NormalExpressionData::TypedInteger(
-                                TypedInteger::U8(42)
-                            )
-                            .with_default_span(),
+                            NormalExpressionData::Text("a".into()).with_default_span(),
+                            NormalExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span(),
                         )]
                     })
                     .with_default_span()
@@ -131,10 +106,8 @@ mod tests {
                 expression: Some(
                     NormalExpressionData::List(List {
                         items: vec![
-                            NormalExpressionData::Boolean(true.into())
-                                .with_default_span(),
-                            NormalExpressionData::Boolean(false.into())
-                                .with_default_span(),
+                            NormalExpressionData::Boolean(true.into()).with_default_span(),
+                            NormalExpressionData::Boolean(false.into()).with_default_span(),
                         ]
                     })
                     .with_default_span()
@@ -150,10 +123,7 @@ mod tests {
             expr.data(),
             &NormalExpressionData::Tag(Tagged {
                 tag: "MyTag".to_string(),
-                expression: Some(
-                    NormalExpressionData::TypedInteger(TypedInteger::U8(42))
-                        .with_default_span()
-                )
+                expression: Some(NormalExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span())
             })
         );
     }
@@ -171,12 +141,8 @@ mod tests {
                         expression: Some(
                             NormalExpressionData::Map(Map {
                                 entries: vec![(
-                                    NormalExpressionData::Text("a".into())
-                                        .with_default_span(),
-                                    NormalExpressionData::TypedInteger(
-                                        TypedInteger::U8(1)
-                                    )
-                                    .with_default_span(),
+                                    NormalExpressionData::Text("a".into()).with_default_span(),
+                                    NormalExpressionData::TypedInteger(TypedInteger::U8(1)).with_default_span(),
                                 )]
                             })
                             .with_default_span()
@@ -190,12 +156,7 @@ mod tests {
                     .with_default_span(),
                     NormalExpressionData::Tag(Tagged {
                         tag: "Tag3".to_string(),
-                        expression: Some(
-                            NormalExpressionData::TypedInteger(
-                                TypedInteger::U8(42)
-                            )
-                            .with_default_span()
-                        )
+                        expression: Some(NormalExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span())
                     })
                     .with_default_span(),
                 ]
@@ -212,14 +173,10 @@ mod tests {
                 operator: ComparisonOperator::StructuralEqual,
                 left: NormalExpressionData::Tag(Tagged {
                     tag: "Test".to_string(),
-                    expression: Some(
-                        NormalExpressionData::TypedInteger(TypedInteger::U8(4))
-                            .with_default_span()
-                    )
+                    expression: Some(NormalExpressionData::TypedInteger(TypedInteger::U8(4)).with_default_span())
                 })
                 .with_default_span(),
-                right: NormalExpressionData::TypedInteger(TypedInteger::U8(4))
-                    .with_default_span(),
+                right: NormalExpressionData::TypedInteger(TypedInteger::U8(4)).with_default_span(),
             })
         );
     }

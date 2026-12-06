@@ -1,14 +1,10 @@
-use crate::{
-    core_compiler::{
-        to_instructions::{ToInstructions, yield_all},
-        value_visitor::ValueVisitor,
-    },
-    instruction::regular_instruction::RegularInstruction,
-    libs::core::core_lib_id::{CoreLibId, CoreLibIdIndex},
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_value::CoreValue,
-};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::libs::core::core_lib_id::{CoreLibId, CoreLibIdIndex};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_value::CoreValue;
 
 impl ToInstructions for CoreValue {
     fn to_instructions<'a>(
@@ -50,10 +46,8 @@ impl ToInstructions for CoreValue {
                 CoreValue::Type(ty) => {
                     if let Some(core_id) = ty.try_as_core_lib_type() {
                         // Shortcut for core library types
-                        yield RegularInstruction::get_core_lib_value(
-                            CoreLibIdIndex::from(CoreLibId::Type(core_id)),
-                        )
-                        .into()
+                        yield RegularInstruction::get_core_lib_value(CoreLibIdIndex::from(CoreLibId::Type(core_id)))
+                            .into()
                     } else {
                         // Switch to type space
                         yield RegularInstruction::type_expression().into();
@@ -61,9 +55,7 @@ impl ToInstructions for CoreValue {
                     }
                 }
                 CoreValue::EntityTypeDefinition(entity_type_definition) => {
-                    yield_all!(
-                        entity_type_definition.to_instructions(visitor, cache)
-                    );
+                    yield_all!(entity_type_definition.to_instructions(visitor, cache));
                 }
                 CoreValue::Callable(callable) => {
                     yield_all!(callable.to_instructions(visitor, cache));

@@ -1,9 +1,11 @@
-//! This module acts as the central type registry, to collect structs and enums annotated with `#[derive(datex)]` to make them available for external projects.
-use crate::{
-    datex_registry::registry_collect, prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    traits::get_datex_type::GetDatexType, types::r#type::Type,
-};
+//! This module acts as the central type registry, to collect structs and enums
+//! annotated with `#[derive(datex)]` to make them available for external
+//! projects.
+use crate::datex_registry::registry_collect;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::types::r#type::Type;
 use core::fmt::Debug;
 
 #[derive(Debug, Clone, Copy)]
@@ -23,7 +25,8 @@ pub struct DatexTypeMetadata {
     /// The original identifier of the struct or enum used in Rust.
     pub rust_ident: &'static str,
 
-    /// The namespace path. Default is set to the Rust call site, of where the struct or enum is decorated at.
+    /// The namespace path. Default is set to the Rust call site, of where the
+    /// struct or enum is decorated at.
     ///
     /// Set using:
     /// `#[datex(namespace = "./network/config.d.ts")]`
@@ -44,26 +47,21 @@ impl Debug for DatexTypeRegistration {
 }
 
 impl DatexTypeRegistration {
-    /// Creates a new [DatexTypeRegistration] for a type T that implements [GetDatexType].
-    pub const fn new_with_cache<T: GetDatexType>(
-        metadata: DatexTypeMetadata,
-    ) -> Self {
+    /// Creates a new [DatexTypeRegistration] for a type T that implements
+    /// [GetDatexType].
+    pub const fn new_with_cache<T: GetDatexType>(metadata: DatexTypeMetadata) -> Self {
         Self {
             metadata,
-            resolve_type: T::datex_type
-                as fn(&mut SharedReferencesCache) -> Type,
+            resolve_type: T::datex_type as fn(&mut SharedReferencesCache) -> Type,
         }
     }
 
-    /// Creates a new [DatexTypeRegistration] for a type T that implements [GetDatexType].
-    pub const fn new_without_cache<T: GetDatexType>(
-        metadata: DatexTypeMetadata,
-    ) -> Self {
+    /// Creates a new [DatexTypeRegistration] for a type T that implements
+    /// [GetDatexType].
+    pub const fn new_without_cache<T: GetDatexType>(metadata: DatexTypeMetadata) -> Self {
         Self {
             metadata,
-            resolve_type: |_| {
-                T::datex_type(&mut SharedReferencesCache::default())
-            },
+            resolve_type: |_| T::datex_type(&mut SharedReferencesCache::default()),
         }
     }
 

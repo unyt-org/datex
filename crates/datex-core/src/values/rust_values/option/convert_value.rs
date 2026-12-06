@@ -1,12 +1,8 @@
-use crate::{
-    traits::convert_value::ConvertValue,
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        core_values::native::{DatexNative, DatexNativeBase, NativeCoreValue},
-        value::Value,
-    },
-};
+use crate::traits::convert_value::ConvertValue;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_values::native::{DatexNative, DatexNativeBase, NativeCoreValue};
+use crate::values::value::Value;
 
 impl<T> ConvertValue for Option<T>
 where
@@ -22,17 +18,12 @@ where
         match value {
             // null value, convert to None
             Value::Core(CoreValueWithClassification {
-                inner: CoreValue::Null,
-                ..
+                inner: CoreValue::Null, ..
             }) => Ok(None),
             // native "None" value
             Value::Native(NativeCoreValue { value })
                 if value.as_any().is::<Option<T>>()
-                    && value
-                        .as_any()
-                        .downcast_ref::<Option<T>>()
-                        .unwrap()
-                        .is_none() =>
+                    && value.as_any().downcast_ref::<Option<T>>().unwrap().is_none() =>
             {
                 Ok(None)
             }
@@ -44,9 +35,9 @@ where
     fn try_borrow_from_value(_value: &Value) -> Result<&Self, ()> {
         // Option<T> is represented as null | T, so CoreValue never contains
         // an Option<T> that can be borrowed as &Option<T>.
-        // We could return `Ok(&None)` for the null case here, but to make the API consistent
-        // with the mutable version and avoid returning a reference to a temporary Option<T>,
-        // we simply return an error.
+        // We could return `Ok(&None)` for the null case here, but to make the
+        // API consistent with the mutable version and avoid returning a
+        // reference to a temporary Option<T>, we simply return an error.
         Err(())
     }
 
@@ -65,8 +56,7 @@ where
     fn try_from(value: &'a Value) -> Result<Self, Self::Error> {
         match value {
             Value::Core(CoreValueWithClassification {
-                inner: CoreValue::Null,
-                ..
+                inner: CoreValue::Null, ..
             }) => Ok(None),
             _ => value.try_as::<T>().map(Some).ok_or(()),
         }
@@ -81,8 +71,7 @@ where
     fn try_from(value: &'a mut Value) -> Result<Self, Self::Error> {
         match value {
             Value::Core(CoreValueWithClassification {
-                inner: CoreValue::Null,
-                ..
+                inner: CoreValue::Null, ..
             }) => Ok(None),
             _ => value.try_as_mut::<T>().map(Some).ok_or(()),
         }
@@ -91,13 +80,9 @@ where
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        traits::convert_value::ConvertValue,
-        values::{
-            core_value::CoreValue,
-            core_values::integer::typed_integer::TypedInteger,
-        },
-    };
+    use crate::traits::convert_value::ConvertValue;
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
 
     #[test]
     fn try_option_from_null() {
@@ -109,7 +94,7 @@ mod tests {
     #[test]
     fn try_option_from_native() {
         let core_value = 42u32.to_value();
-        let result = Option::<u32>::try_from_value(core_value.into());
+        let result = Option::<u32>::try_from_value(core_value);
         assert_eq!(result.unwrap(), Some(42));
     }
 
@@ -136,8 +121,7 @@ mod tests {
 
     #[test]
     fn try_option_ref_from_wrong_core_value() {
-        let core_value =
-            CoreValue::TypedInteger(TypedInteger::I32(42)).to_value();
+        let core_value = CoreValue::TypedInteger(TypedInteger::I32(42)).to_value();
         let result = Option::<&u32>::try_from(&core_value);
         assert!(result.is_err());
     }
@@ -160,8 +144,7 @@ mod tests {
 
     #[test]
     fn try_option_mut_ref_from_wrong_core_value() {
-        let mut core_value =
-            CoreValue::TypedInteger(TypedInteger::I32(42)).to_value();
+        let mut core_value = CoreValue::TypedInteger(TypedInteger::I32(42)).to_value();
         let result = Option::<&mut u32>::try_from(&mut core_value);
         assert!(result.is_err());
     }

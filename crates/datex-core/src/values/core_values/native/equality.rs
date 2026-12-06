@@ -1,7 +1,6 @@
-use crate::{
-    traits::{structural_eq::StructuralEq, value_eq::ValueEq},
-    values::core_values::native::NativeCoreValue,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::traits::value_eq::ValueEq;
+use crate::values::core_values::native::NativeCoreValue;
 use core::any::Any;
 
 impl ValueEq for NativeCoreValue {

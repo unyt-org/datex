@@ -1,7 +1,6 @@
 use crate::datex_structs_derive::dif::deserialize_from_dif_default_ctx;
-use datex_core::libs::core::{
-    core_lib_id::CoreLibIdIndex, type_id::CoreLibBaseTypeId,
-};
+use datex_core::libs::core::core_lib_id::CoreLibIdIndex;
+use datex_core::libs::core::type_id::CoreLibBaseTypeId;
 use datex_macros_internal::Datex;
 
 #[derive(Datex, Debug, Clone, PartialEq)]
@@ -20,8 +19,7 @@ fn struct_with_optional_values_from_dif_null() {
             "b": null
         }
     ]);
-    let deserialized: ExampleWithOptionalValue =
-        deserialize_from_dif_default_ctx(&json_value);
+    let deserialized: ExampleWithOptionalValue = deserialize_from_dif_default_ctx(&json_value);
 
     assert_eq!(deserialized.a, "Hello, Datex!");
     assert_eq!(deserialized.b, None);
@@ -35,8 +33,7 @@ fn struct_with_optional_values_from_dif_omitted() {
             "a": "Hello, Datex!"
         }
     ]);
-    let deserialized: ExampleWithOptionalValue =
-        deserialize_from_dif_default_ctx(&json_value);
+    let deserialized: ExampleWithOptionalValue = deserialize_from_dif_default_ctx(&json_value);
 
     assert_eq!(deserialized.a, "Hello, Datex!");
     assert_eq!(deserialized.b, None);

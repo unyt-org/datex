@@ -1,32 +1,22 @@
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::PointerAddress,
-    traits::classification::Classification,
-    types::entity_type::EntityType,
-    values::{
-        value::value_classification::ValueTag, value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::PointerAddress;
+use crate::traits::classification::Classification;
+use crate::types::entity_type::EntityType;
+use crate::values::value::value_classification::ValueTag;
+use crate::values::value_container::ValueContainer;
 
 impl Classification for ValueContainer {
-    fn entity_type(
-        &self,
-        cache: &mut SharedReferencesCache,
-    ) -> Option<EntityType> {
+    fn entity_type(&self, cache: &mut SharedReferencesCache) -> Option<EntityType> {
         match self {
-            ValueContainer::Local(value) => {
-                Classification::entity_type(value, cache)
-            }
+            ValueContainer::Local(value) => Classification::entity_type(value, cache),
             ValueContainer::Shared(_shared) => None,
         }
     }
 
     fn entity_type_address(&self) -> Option<PointerAddress> {
         match self {
-            ValueContainer::Local(value) => {
-                Classification::entity_type_address(value)
-            }
+            ValueContainer::Local(value) => Classification::entity_type_address(value),
             ValueContainer::Shared(_shared) => None,
         }
     }

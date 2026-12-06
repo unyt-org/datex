@@ -1,4 +1,5 @@
-use crate::{prelude::*, traits::datex_hash::DatexHash};
+use crate::prelude::*;
+use crate::traits::datex_hash::DatexHash;
 use core::hash::Hasher;
 
 impl<T> DatexHash for Box<T>

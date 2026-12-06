@@ -10,8 +10,8 @@ pub struct FormattingOptions {
     /// E.g., `[1, 2, 3,]` instead of `[1, 2, 3]`.
     pub trailing_comma: bool,
 
-    /// Whether to add spaces inside brackets of collections like lists and maps.
-    /// E.g., `[ 1,2,3 ]` instead of `[1,2,3]`.
+    /// Whether to add spaces inside brackets of collections like lists and
+    /// maps. E.g., `[ 1,2,3 ]` instead of `[1,2,3]`.
     pub spaced_collections: bool,
 
     /// Whether to add spaces inside collections like lists and maps.
@@ -41,7 +41,8 @@ pub enum BracketStyle {
     /// Keep original bracketing as is.
     KeepAll,
 
-    /// Remove only redundant or duplicate outer brackets, e.g. `((42))` -> `(42)`.
+    /// Remove only redundant or duplicate outer brackets, e.g. `((42))` ->
+    /// `(42)`.
     RemoveDuplicate,
 
     /// Remove all unnecessary brackets based purely on operator precedence.
@@ -91,8 +92,7 @@ impl Default for FormattingOptions {
             spaced_collections: false,
             space_in_collection: true,
             spaces_around_operators: true,
-            type_declaration_formatting:
-                TypeDeclarationFormatting::SpaceAfterColon,
+            type_declaration_formatting: TypeDeclarationFormatting::SpaceAfterColon,
             statement_formatting: StatementFormatting::NewlineBetween,
             bracket_style: BracketStyle::Minimal,
         }

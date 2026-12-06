@@ -1,7 +1,5 @@
-use crate::{
-    traits::structural_eq::StructuralEq,
-    values::core_values::integer::typed_integer::TypedInteger,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
 
 // FIXME #343 discuss on structural vs partial equality for integers
 impl StructuralEq for TypedInteger {

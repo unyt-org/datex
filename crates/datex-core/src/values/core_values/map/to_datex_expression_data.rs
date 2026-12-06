@@ -1,8 +1,7 @@
-use crate::{
-    ast::{expressions::NormalExpressionData, spanned::Spanned},
-    traits::to_datex_expression_data::ToDatexExpressionData,
-    values::core_values::map::Map,
-};
+use crate::ast::expressions::NormalExpressionData;
+use crate::ast::spanned::Spanned;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
+use crate::values::core_values::map::Map;
 
 impl ToDatexExpressionData for Map {
     fn to_datex_expression_data(&self) -> NormalExpressionData {

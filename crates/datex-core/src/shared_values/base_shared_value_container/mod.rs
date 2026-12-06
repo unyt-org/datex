@@ -1,44 +1,43 @@
-//! This module contains the implementation of the [BaseSharedValueContainer], which is the underlying data structure for shared values in DATEX.
-use crate::{
-    traits::value_eq::ValueEq,
-    types::type_definition::TypeDefinition,
-    values::{
-        core_value::CoreValue, value::Value, value_container::ValueContainer,
-    },
-};
+//! This module contains the implementation of the [BaseSharedValueContainer],
+//! which is the underlying data structure for shared values in DATEX.
+use crate::traits::value_eq::ValueEq;
+use crate::types::type_definition::TypeDefinition;
+use crate::values::core_value::CoreValue;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 pub mod update_handler;
-use crate::{
-    shared_values::{
-        SharedContainerMutability, errors::SharedValueCreationError,
-    },
-    value_updates::errors::UpdateError,
-};
+use crate::shared_values::SharedContainerMutability;
+use crate::shared_values::errors::SharedValueCreationError;
+use crate::value_updates::errors::UpdateError;
 pub mod observers;
 pub mod serde_dif;
 
-use crate::shared_values::collapsed_container_value::{
-    CollapsedContainerValue, CollapsedContainerValueMut,
-};
-use core::{
-    fmt::{Debug, Display},
-    prelude::rust_2024::*,
-};
+use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
+use core::fmt::{Debug, Display};
+use core::prelude::rust_2024::*;
 
 /// For the internal implementation of shared containers.
-/// A BaseSharedValueContainer can only exists, when it's inner value matches the allowed type.
-/// For internal modification of the value, we must ensure that the allowed type is not violated.
+/// A BaseSharedValueContainer can only exists, when it's inner value matches
+/// the allowed type. For internal modification of the value, we must ensure
+/// that the allowed type is not violated.
 pub struct BaseSharedValueContainer {
     /// The value of the container
     value_container: ValueContainer,
-    /// The [TypeDefinition] that is allowed to be assigned to the shared container. This is used for type checking when assigning a new value container to the shared container.
+    /// The [TypeDefinition] that is allowed to be assigned to the shared
+    /// container. This is used for type checking when assigning a new value
+    /// container to the shared container.
     allowed_type: TypeDefinition,
     mutability: SharedContainerMutability,
-    /// When true, DXB blocks containing updates for this value will get the debug flag set.
+    /// When true, DXB blocks containing updates for this value will get the
+    /// debug flag set.
     is_debug: bool,
 }
 
 impl BaseSharedValueContainer {
-    /// Returns a new [BaseSharedValueContainer] with a [ValueContainer] containing a [CoreValue::Null], an allowed type of [CoreLibTypeId::Base(CoreLibBaseTypeId::Null)] and a mutability of [SharedContainerMutability::Immutable].
+    /// Returns a new [BaseSharedValueContainer] with a [ValueContainer]
+    /// containing a [CoreValue::Null], an allowed type of
+    /// [CoreLibTypeId::Base(CoreLibBaseTypeId::Null)] and a mutability of
+    /// [SharedContainerMutability::Immutable].
     pub fn null() -> Self {
         Self::new_with_inferred_allowed_type(
             ValueContainer::Local(Value::new(CoreValue::Null)),
@@ -46,16 +45,17 @@ impl BaseSharedValueContainer {
         )
     }
 
-    /// Tries to create a new [BaseSharedValueContainer] with an initial [ValueContainer],
-    /// an allowed type and a [SharedContainerMutability].
-    /// If the allowed [TypeDefinition] is not a superset of the [ValueContainer]'s allowed type,
-    /// an error is returned
+    /// Tries to create a new [BaseSharedValueContainer] with an initial
+    /// [ValueContainer], an allowed type and a [SharedContainerMutability].
+    /// If the allowed [TypeDefinition] is not a superset of the
+    /// [ValueContainer]'s allowed type, an error is returned
     pub fn try_new(
         value_container: ValueContainer,
         allowed_type: TypeDefinition,
         mutability: SharedContainerMutability,
     ) -> Result<Self, SharedValueCreationError> {
-        // TODO #286: make sure allowed type is superset of reference's allowed type
+        // TODO #286: make sure allowed type is superset of reference's allowed
+        // type
 
         Ok(BaseSharedValueContainer {
             value_container,
@@ -65,16 +65,15 @@ impl BaseSharedValueContainer {
         })
     }
 
-    /// Creates a new [BaseSharedValueContainer] with an initial [ValueContainer] and
-    /// a [SharedContainerMutability].
+    /// Creates a new [BaseSharedValueContainer] with an initial
+    /// [ValueContainer] and a [SharedContainerMutability].
     /// The allowed type is inferred from the value_container's allowed type.
     pub fn new_with_inferred_allowed_type<T: Into<ValueContainer>>(
         value_container: T,
         mutability: SharedContainerMutability,
     ) -> Self {
         let value_container = value_container.into();
-        let allowed_type =
-            value_container.allowed_or_actual_type().into_owned();
+        let allowed_type = value_container.allowed_or_actual_type().into_owned();
         BaseSharedValueContainer {
             value_container,
             allowed_type,
@@ -92,9 +91,7 @@ impl BaseSharedValueContainer {
 
     pub fn collapsed_value_mut(&mut self) -> CollapsedContainerValueMut<'_> {
         match &mut self.value_container {
-            ValueContainer::Local(v) => {
-                CollapsedContainerValueMut::new_local(v)
-            }
+            ValueContainer::Local(v) => CollapsedContainerValueMut::new_local(v),
             ValueContainer::Shared(shared) => shared.collapsed_value_mut(),
         }
     }

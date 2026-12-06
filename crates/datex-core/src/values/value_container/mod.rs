@@ -1,48 +1,34 @@
-//! This module contains the implementation of the [ValueContainer] enum, which represents a container for values in the DATEX type system.
-//! A [ValueContainer] can either be a local value, which directly contains a [Value], or a shared value, which contains a reference to a [SharedContainer].
-use crate::{
-    traits::convert_value_container::ConvertValueContainer, utils::sheep::Sheep,
-};
+//! This module contains the implementation of the [ValueContainer] enum, which
+//! represents a container for values in the DATEX type system.
+//! A [ValueContainer] can either be a local value, which directly contains a
+//! [Value], or a shared value, which contains a reference to a
+//! [SharedContainer].
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::utils::sheep::Sheep;
 mod equality;
 mod identity;
 mod serde_dif;
 mod try_clone;
 use super::value::Value;
-use crate::{
-    prelude::*,
-    shared_values::SharedContainer,
-    types::{
-        r#type::Type,
-        type_definition::TypeDefinition,
-        type_definition_with_metadata::{
-            TypeDefinitionWithMetadata, TypeMetadata,
-        },
-    },
-};
+use crate::prelude::*;
+use crate::shared_values::SharedContainer;
+use crate::types::r#type::Type;
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition_with_metadata::{TypeDefinitionWithMetadata, TypeMetadata};
 
 pub mod borrowed_value_container;
 
 mod apply;
 mod update_handler;
-use crate::{
-    shared_values::{
-        OwnedSharedContainer, ReferencedSharedContainer,
-        collapsed_container_value::{
-            CollapsedContainerValue, CollapsedContainerValueMut,
-        },
-        traits::SharedContainerCommon,
-    },
-    traits::convert_parts::FromParts,
-    utils::{
-        impl_display_for_datex_value::impl_display_for_datex_value,
-        sheep_mut::SheepMut,
-    },
-    values::core_values::endpoint::Endpoint,
-};
-use core::{
-    hash::{Hash, Hasher},
-    ops::FnOnce,
-};
+use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::{OwnedSharedContainer, ReferencedSharedContainer};
+use crate::traits::convert_parts::FromParts;
+use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
+use crate::utils::sheep_mut::SheepMut;
+use crate::values::core_values::endpoint::Endpoint;
+use core::hash::{Hash, Hasher};
+use core::ops::FnOnce;
 
 pub mod classification;
 pub mod convert_parts;
@@ -80,46 +66,38 @@ impl ValueContainer {
     pub fn owner(&self) -> Endpoint {
         match self {
             ValueContainer::Local(_value) => Endpoint::LOCAL,
-            ValueContainer::Shared(shared) => {
-                shared.pointer_address().endpoint()
-            }
+            ValueContainer::Shared(shared) => shared.pointer_address().endpoint(),
         }
     }
 
-    /// Gets a reference to the inner [ValueContainer], regardless of whether it is local or shared.
+    /// Gets a reference to the inner [ValueContainer], regardless of whether it
+    /// is local or shared.
     pub fn value_container(&self) -> Sheep<'_, ValueContainer> {
         match self {
             ValueContainer::Local(_) => Sheep::Borrowed(self),
-            ValueContainer::Shared(shared) => {
-                Sheep::Ref(shared.value_container())
-            }
+            ValueContainer::Shared(shared) => Sheep::Ref(shared.value_container()),
         }
     }
 
-    /// Gets a mutable reference to the inner [ValueContainer], regardless of whether it is local or shared.
+    /// Gets a mutable reference to the inner [ValueContainer], regardless of
+    /// whether it is local or shared.
     pub fn value_container_mut(&mut self) -> SheepMut<'_, ValueContainer> {
         match self {
             ValueContainer::Local(_) => SheepMut::Borrowed(self),
-            ValueContainer::Shared(shared) => {
-                SheepMut::Ref(shared.value_container_mut())
-            }
+            ValueContainer::Shared(shared) => SheepMut::Ref(shared.value_container_mut()),
         }
     }
 
     pub fn collapsed_value(&self) -> CollapsedContainerValue<'_> {
         match self {
-            ValueContainer::Local(value) => {
-                CollapsedContainerValue::new_local(value)
-            }
+            ValueContainer::Local(value) => CollapsedContainerValue::new_local(value),
             ValueContainer::Shared(shared) => shared.collapsed_value(),
         }
     }
 
     pub fn collapsed_value_mut(&mut self) -> CollapsedContainerValueMut<'_> {
         match self {
-            ValueContainer::Local(value) => {
-                CollapsedContainerValueMut::new_local(value)
-            }
+            ValueContainer::Local(value) => CollapsedContainerValueMut::new_local(value),
             ValueContainer::Shared(shared) => shared.collapsed_value_mut(),
         }
     }
@@ -154,7 +132,8 @@ impl ValueContainer {
 
     /// Tries to get an immutable reference to the value as a string slice.
     /// Does not perform any type conversion.
-    /// In contrast to [ValueContainer::try_as::<String>()], this method also works for [Text] values containing a static string slice.
+    /// In contrast to [ValueContainer::try_as::<String>()], this method also
+    /// works for [Text] values containing a static string slice.
     pub fn try_as_str(&self) -> Option<&str> {
         match self {
             ValueContainer::Local(value) => value.try_as_str(),
@@ -173,7 +152,8 @@ impl ValueContainer {
     }
 
     /// Tries to convert the current value into the specific specified type.
-    /// Performs a cast between native and core values for local values if necessary, e.g. converting a [CoreValue::Map] into a native rust struct.
+    /// Performs a cast between native and core values for local values if
+    /// necessary, e.g. converting a [CoreValue::Map] into a native rust struct.
     pub fn try_convert_into_value<T>(self) -> Result<T, ()>
     where
         T: ConvertValueContainer + FromParts,
@@ -182,12 +162,11 @@ impl ValueContainer {
     }
 
     /// Strips any local observers from the given value container.
-    /// This method should be called when a value is moved from its [SharedContainer] parent.
+    /// This method should be called when a value is moved from its
+    /// [SharedContainer] parent.
     pub fn without_local_observers(self) -> ValueContainer {
         match self {
-            ValueContainer::Local(value) => {
-                ValueContainer::Local(value.without_local_observers())
-            }
+            ValueContainer::Local(value) => ValueContainer::Local(value.without_local_observers()),
             val => val,
         }
     }
@@ -197,14 +176,13 @@ impl ValueContainer {
     /// For shared value, the inner value container is cloned (shared x -> x)
     pub fn get_cloned(&self) -> ValueContainer {
         match self {
-            ValueContainer::Local(value) => {
-                ValueContainer::Local(value.clone())
-            }
+            ValueContainer::Local(value) => ValueContainer::Local(value.clone()),
             ValueContainer::Shared(shared) => shared.value_container().clone(),
         }
     }
 
-    /// Returns the actual type of the contained value, resolving shared values if necessary.
+    /// Returns the actual type of the contained value, resolving shared values
+    /// if necessary.
     pub fn actual_type(&self) -> TypeDefinition {
         match self {
             ValueContainer::Local(local) => local.actual_type(),
@@ -212,16 +190,15 @@ impl ValueContainer {
         }
     }
 
-    /// Returns the actual type that describes the value container (e.g. integer or 'mut shared mut integer).
+    /// Returns the actual type that describes the value container (e.g. integer
+    /// or 'mut shared mut integer).
     pub fn actual_container_type(&self) -> TypeDefinitionWithMetadata {
         match self {
-            ValueContainer::Local(value) => TypeDefinitionWithMetadata::new(
-                value.actual_type(),
-                TypeMetadata::default(),
-            ),
+            ValueContainer::Local(value) => {
+                TypeDefinitionWithMetadata::new(value.actual_type(), TypeMetadata::default())
+            }
             ValueContainer::Shared(shared) => {
-                let inner_type =
-                    shared.value_container().actual_container_type();
+                let inner_type = shared.value_container().actual_container_type();
                 TypeDefinitionWithMetadata::new(
                     TypeDefinition::Box(Box::new(Type::from(inner_type))),
                     TypeMetadata::Shared {
@@ -242,7 +219,8 @@ impl ValueContainer {
         }
     }
 
-    /// Returns the contained SharedContainer if it is a SharedContainer, otherwise returns None.
+    /// Returns the contained SharedContainer if it is a SharedContainer,
+    /// otherwise returns None.
     pub fn maybe_shared(&self) -> Option<&SharedContainer> {
         if let ValueContainer::Shared(shared) = self {
             Some(shared)
@@ -251,7 +229,8 @@ impl ValueContainer {
         }
     }
 
-    /// Returns a mutable reference to the contained SharedContainer if it is a SharedContainer, otherwise returns None.
+    /// Returns a mutable reference to the contained SharedContainer if it is a
+    /// SharedContainer, otherwise returns None.
     pub fn maybe_shared_mut(&mut self) -> Option<&mut SharedContainer> {
         if let ValueContainer::Shared(shared) = self {
             Some(shared)
@@ -260,7 +239,8 @@ impl ValueContainer {
         }
     }
 
-    /// Runs a closure with the contained SharedContainer if it is a SharedContainer, otherwise returns None.
+    /// Runs a closure with the contained SharedContainer if it is a
+    /// SharedContainer, otherwise returns None.
     pub fn with_maybe_shared<F, R>(&self, f: F) -> Option<R>
     where
         F: FnOnce(&SharedContainer) -> R,
@@ -272,7 +252,8 @@ impl ValueContainer {
         }
     }
 
-    /// Returns a reference to the contained SharedContainer, panics if it is not a SharedContainer.
+    /// Returns a reference to the contained SharedContainer, panics if it is
+    /// not a SharedContainer.
     pub fn shared_unchecked(&self) -> &SharedContainer {
         match self {
             ValueContainer::Shared(shared) => shared,
@@ -301,9 +282,7 @@ impl ValueContainer {
     pub fn is_null(&self) -> bool {
         match self {
             ValueContainer::Local(value) => value.is_null(),
-            ValueContainer::Shared(shared) => {
-                shared.value_container().is_null()
-            }
+            ValueContainer::Shared(shared) => shared.value_container().is_null(),
         }
     }
 }

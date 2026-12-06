@@ -1,18 +1,13 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    instruction::{
-        instruction_data::CompactListData,
-        regular_instruction::RegularInstruction,
-    },
-    libs::core::{core_lib_id::CoreLibIdIndex, type_id::CoreLibVariantTypeId},
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::{
-        integer::typed_integer::IntegerTypeVariant, native::DatexNativeBase,
-    },
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::instruction_data::CompactListData;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::libs::core::type_id::CoreLibVariantTypeId;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
+use crate::values::core_values::native::DatexNativeBase;
 
 impl<K> ToInstructions for Vec<K>
 where
@@ -34,7 +29,8 @@ where
     }
 }
 
-/// Optimized implementation of `ToInstructions` for `Vec<u8>`, which uses a compact list representation.
+/// Optimized implementation of `ToInstructions` for `Vec<u8>`, which uses a
+/// compact list representation.
 impl ToInstructions for Vec<u8> {
     fn to_instructions<'a>(
         &'a self,
@@ -44,9 +40,7 @@ impl ToInstructions for Vec<u8> {
         Box::new(gen move {
             yield RegularInstruction::CompactList(CompactListData {
                 element_count: self.len() as u32,
-                core_lib_type: CoreLibIdIndex::from(
-                    CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8),
-                ),
+                core_lib_type: CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)),
                 elements: self.clone(),
             })
             .into();

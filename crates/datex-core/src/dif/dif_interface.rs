@@ -1,39 +1,28 @@
-use crate::{
-    dif::error::{DIFObserveError, DIFUpdateError},
-    prelude::*,
-    runtime::{
-        Runtime,
-        cache::shared_values_cache::{
-            SharedValuesCache, ValueNotFoundInCacheError,
-        },
-        execution::ExecutionError,
-        pointer_address_provider::SelfOwnedPointerAddressProvider,
-    },
-    shared_values::{
-        OwnedSharedContainer, PointerAddress, SelfOwnedPointerAddress,
-        SelfOwnedSharedContainer, SharedContainer, SharedContainerMutability,
-        SharedContainerOwnership,
-        base_shared_value_container::{
-            BaseSharedValueContainer,
-            observers::{
-                ObserveOptions, Observer, ObserverCallback, ObserverId,
-                TransceiverId,
-            },
-        },
-        traits::SharedContainerCommon,
-    },
-    traits::apply::{Apply, ApplyArgument, ApplyError},
-    types::type_definition::{
-        TypeDefinition, callable::CallableTypeDefinition,
-    },
-    value_updates::{UpdateReturn, update_data::Update},
-    values::{
-        core_values::callable::{Callable, CallableBody, NativeCallable},
-        value_container::ValueContainer,
-    },
+use crate::dif::error::{DIFObserveError, DIFUpdateError};
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::runtime::cache::shared_values_cache::{SharedValuesCache, ValueNotFoundInCacheError};
+use crate::runtime::execution::ExecutionError;
+use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
+use crate::shared_values::base_shared_value_container::observers::{
+    ObserveOptions, Observer, ObserverCallback, ObserverId, TransceiverId,
 };
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::{
+    OwnedSharedContainer, PointerAddress, SelfOwnedPointerAddress, SelfOwnedSharedContainer, SharedContainer,
+    SharedContainerMutability, SharedContainerOwnership,
+};
+use crate::traits::apply::{Apply, ApplyArgument, ApplyError};
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition::callable::CallableTypeDefinition;
+use crate::value_updates::UpdateReturn;
+use crate::value_updates::update_data::Update;
+use crate::values::core_values::callable::{Callable, CallableBody, NativeCallable};
+use crate::values::value_container::ValueContainer;
 use alloc::rc::Rc;
-use core::{cell::RefCell, result::Result};
+use core::cell::RefCell;
+use core::result::Result;
 
 pub type DIFUpdateResult = Result<UpdateReturn, DIFUpdateError>;
 
@@ -44,10 +33,7 @@ pub struct DIFInterface {
 }
 
 impl DIFInterface {
-    pub fn new(
-        transceiver_id: TransceiverId,
-        address_provider: Rc<RefCell<SelfOwnedPointerAddressProvider>>,
-    ) -> Self {
+    pub fn new(transceiver_id: TransceiverId, address_provider: Rc<RefCell<SelfOwnedPointerAddressProvider>>) -> Self {
         DIFInterface {
             cache: RefCell::new(SharedValuesCache::default()),
             address_provider,
@@ -56,7 +42,8 @@ impl DIFInterface {
     }
 }
 impl DIFInterface {
-    /// Returns a list of all [ObserverCallback]s that are currently active for the pointer
+    /// Returns a list of all [ObserverCallback]s that are currently active for
+    /// the pointer
     pub fn get_current_observers(
         &self,
         address: &PointerAddress,
@@ -69,7 +56,8 @@ impl DIFInterface {
         Ok(shared_container.get_current_observers(source_id))
     }
 
-    /// Registers a native callable function in the DIFInterface as a shared value and returns its pointer address.
+    /// Registers a native callable function in the DIFInterface as a shared
+    /// value and returns its pointer address.
     pub fn register_callable(
         &self,
         callable: NativeCallable,
@@ -119,8 +107,7 @@ impl DIFInterface {
         callee: ValueContainer,
         method: String,
         args: Vec<ApplyArgument>,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError>
-    {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
         let callee_arg = ApplyArgument::from(callee);
         callee_arg.try_call_method_sync(&method, args, runtime)
     }
@@ -132,26 +119,18 @@ impl DIFInterface {
         callee: ValueContainer,
         method: String,
         args: Vec<ApplyArgument>,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError>
-    {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
         let callee_arg = ApplyArgument::from(callee);
-        callee_arg
-            .try_call_method_async(&method, args, runtime)
-            .await
+        callee_arg.try_call_method_async(&method, args, runtime).await
     }
 
     /// Creates a new owned local pointer and stores it in memory.
     /// Returns the [SelfOwnedPointerAddress] of the newly created pointer.
-    pub fn create_pointer(
-        &self,
-        value: BaseSharedValueContainer,
-    ) -> SelfOwnedPointerAddress {
-        let container = OwnedSharedContainer::new_from_self_owned_container(
-            SelfOwnedSharedContainer::new(
-                value,
-                &mut self.address_provider.borrow_mut(),
-            ),
-        );
+    pub fn create_pointer(&self, value: BaseSharedValueContainer) -> SelfOwnedPointerAddress {
+        let container = OwnedSharedContainer::new_from_self_owned_container(SelfOwnedSharedContainer::new(
+            value,
+            &mut self.address_provider.borrow_mut(),
+        ));
 
         let pointer_address = container.pointer_address().clone();
         self.cache
@@ -160,16 +139,14 @@ impl DIFInterface {
         pointer_address
     }
 
-    /// Resolves a pointer address of a pointer that is currently in memory to its [SharedContainer].
-    /// Returns an error if the pointer is not found in memory.
+    /// Resolves a pointer address of a pointer that is currently in memory to
+    /// its [SharedContainer]. Returns an error if the pointer is not found in
+    /// memory.
     pub fn resolve_pointer_address(
         &self,
         address: PointerAddress,
     ) -> Result<SharedContainer, ValueNotFoundInCacheError> {
-        self.cache
-            .borrow()
-            .try_get_shared_container(&address)
-            .cloned()
+        self.cache.borrow().try_get_shared_container(&address).cloned()
     }
 
     pub fn has_address_with_ownership(
@@ -201,8 +178,8 @@ impl DIFInterface {
         })?)
     }
 
-    /// Updates the options for an existing observer on the pointer at the given address.
-    /// If the observer does not exist, an error is returned.
+    /// Updates the options for an existing observer on the pointer at the given
+    /// address. If the observer does not exist, an error is returned.
     pub fn update_observer_options(
         &self,
         address: PointerAddress,
@@ -218,12 +195,9 @@ impl DIFInterface {
     }
 
     /// Stops observing changes to the pointer at the given address.
-    /// If no other references to the pointer exist, it may be garbage collected after this call.
-    pub fn unobserve_pointer(
-        &self,
-        address: PointerAddress,
-        observer_id: ObserverId,
-    ) -> Result<(), DIFObserveError> {
+    /// If no other references to the pointer exist, it may be garbage collected
+    /// after this call.
+    pub fn unobserve_pointer(&self, address: PointerAddress, observer_id: ObserverId) -> Result<(), DIFObserveError> {
         let cache = self.cache.borrow_mut();
         let shared_container_ref = cache
             .try_get_shared_container(&address)

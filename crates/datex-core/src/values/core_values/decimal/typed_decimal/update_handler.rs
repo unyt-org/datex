@@ -1,21 +1,13 @@
-use crate::{
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    value_updates::update_data::IncrementUpdateData,
-    values::core_values::decimal::typed_decimal::TypedDecimal,
-};
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::value_updates::update_data::IncrementUpdateData;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
 
-use crate::value_updates::{
-    errors::UpdateError,
-    update_data::DecrementUpdateData,
-    update_handler::{
-        UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl,
-    },
-};
-use core::{
-    cell::RefCell,
-    ops::{AddAssign, SubAssign},
-    result::Result,
-};
+use crate::value_updates::errors::UpdateError;
+use crate::value_updates::update_data::DecrementUpdateData;
+use crate::value_updates::update_handler::{UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl};
+use core::cell::RefCell;
+use core::ops::{AddAssign, SubAssign};
+use core::result::Result;
 
 impl UpdateCallbackDataAccess for TypedDecimal {
     fn get_update_callback_data(&self) -> Option<&UpdateCallbackData> {
@@ -29,10 +21,7 @@ impl UpdateHandlerImpl for TypedDecimal {
         data: IncrementUpdateData,
         _cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
-        let value = data
-            .value
-            .try_as::<TypedDecimal>()
-            .ok_or(UpdateError::InvalidUpdate)?;
+        let value = data.value.try_as::<TypedDecimal>().ok_or(UpdateError::InvalidUpdate)?;
         self.add_assign(value.clone());
         Ok(())
     }
@@ -41,10 +30,7 @@ impl UpdateHandlerImpl for TypedDecimal {
         data: DecrementUpdateData,
         _cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
-        let value = data
-            .value
-            .try_as::<TypedDecimal>()
-            .ok_or(UpdateError::InvalidUpdate)?;
+        let value = data.value.try_as::<TypedDecimal>().ok_or(UpdateError::InvalidUpdate)?;
         self.sub_assign(value.clone());
         Ok(())
     }

@@ -15,16 +15,15 @@ mod to_instructions;
 mod update_handler;
 mod value_access;
 
-use crate::{
-    channel::{mpsc, mpsc::create_unbounded_channel},
-    traits::try_clone::TryClone,
-    values::{
-        core_values::native::DatexNative, value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::channel::mpsc;
+use crate::channel::mpsc::create_unbounded_channel;
+use crate::traits::try_clone::TryClone;
+use crate::values::core_values::native::DatexNative;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 
-/// TODO: Receivers should not be referencable, or at least no be readable from reference, only from owned value
+/// TODO: Receivers should not be referencable, or at least no be readable from
+/// reference, only from owned value
 #[derive(Debug)]
 pub enum Receiver<T> {
     LocalSender {

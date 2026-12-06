@@ -1,4 +1,6 @@
-use core::{cell::Ref, fmt::Debug, ops::Deref};
+use core::cell::Ref;
+use core::fmt::Debug;
+use core::ops::Deref;
 
 /// A goat can be a Ref or a borrowed value
 pub enum Goat<'a, T: ?Sized> {
@@ -34,9 +36,7 @@ impl<'a, T: ?Sized> Goat<'a, T> {
         F: FnOnce(&T) -> Option<&U>,
     {
         match self {
-            Goat::Ref(r) => {
-                Ref::filter_map(r, f).map(Goat::Ref).map_err(Goat::Ref)
-            }
+            Goat::Ref(r) => Ref::filter_map(r, f).map(Goat::Ref).map_err(Goat::Ref),
             Goat::Borrowed(b) => {
                 let ptr: *const T = b;
                 // SAFETY: `F` is higher-ranked over the borrow's lifetime
@@ -56,10 +56,7 @@ impl<T> Debug for Goat<'_, T>
 where
     T: ?Sized,
 {
-    default fn fmt(
-        &self,
-        f: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
+    default fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "?")
     }
 }

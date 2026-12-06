@@ -1,17 +1,18 @@
 //! This module contains the implementation of the [Endpoint] struct.
-//! An endpoint is a unique identifier for a entity in the DATEX network that can be used to send and receive messages.
+//! An endpoint is a unique identifier for a entity in the DATEX network that
+//! can be used to send and receive messages.
 
-use crate::{prelude::*, utils::buffers::buffer_to_hex};
+use crate::prelude::*;
+use crate::utils::buffers::buffer_to_hex;
 mod to_instructions;
 use crate::crypto::CryptoImpl;
-use binrw::{BinRead, BinWrite, io::Cursor};
-use core::{
-    fmt::{Debug, Display, Formatter},
-    hash::Hash,
-    result::Result,
-    str,
-    str::FromStr,
-};
+use binrw::io::Cursor;
+use binrw::{BinRead, BinWrite};
+use core::fmt::{Debug, Display, Formatter};
+use core::hash::Hash;
+use core::result::Result;
+use core::str;
+use core::str::FromStr;
 pub mod equality;
 use datex_facades::crypto::Crypto;
 use hex::decode;
@@ -28,9 +29,7 @@ mod to_datex_expression_data;
 mod try_clone;
 mod value_access;
 
-#[derive(
-    BinWrite, BinRead, Debug, Clone, Copy, Hash, PartialEq, Eq, Default,
-)]
+#[derive(BinWrite, BinRead, Debug, Clone, Copy, Hash, PartialEq, Eq, Default)]
 pub enum EndpointInstance {
     // targets any instance, but exactly one endpoint
     // syntax: @x/0000 == @x
@@ -59,15 +58,13 @@ impl EndpointInstance {
 }
 
 // 1 byte
-#[derive(
-    Debug, Hash, PartialEq, Eq, Clone, Copy, Default, BinWrite, BinRead,
-)]
+#[derive(Debug, Hash, PartialEq, Eq, Clone, Copy, Default, BinWrite, BinRead)]
 #[brw(repr(u8))]
 pub enum EndpointType {
     #[default]
     Person = 0,
     Institution = 1,
-    Anonymous = 0xFF,
+    Anonymous = 0xff,
 }
 
 #[derive(BinWrite, BinRead, Clone, Hash, PartialEq, Eq)]
@@ -119,16 +116,10 @@ impl Display for InvalidEndpointError {
                 core::write!(f, "Endpoint contains invalid characters")
             }
             InvalidEndpointError::MaxLengthExceeded => {
-                core::write!(
-                    f,
-                    "Endpoint name exceeds maximum length of 18 characters"
-                )
+                core::write!(f, "Endpoint name exceeds maximum length of 18 characters")
             }
             InvalidEndpointError::MinLengthNotMet => {
-                core::write!(
-                    f,
-                    "Endpoint name must be at least 3 characters long"
-                )
+                core::write!(f, "Endpoint name must be at least 3 characters long")
             }
             InvalidEndpointError::InvalidInstance => {
                 core::write!(f, "Endpoint instance must be between 1 and 65534")
@@ -183,17 +174,15 @@ impl Endpoint {
         instance: EndpointInstance::All,
     };
 
-    // create a random anonymous endpoint (e.g. @@8D928D1F244C76289C8A558DCB6C9D82896F)
+    // create a random anonymous endpoint (e.g.
+    // @@8D928D1F244C76289C8A558DCB6C9D82896F)
     pub fn random() -> Endpoint {
-        Self::anonymous(Self::random_anonymous_id(), EndpointInstance::Any)
-            .unwrap()
+        Self::anonymous(Self::random_anonymous_id(), EndpointInstance::Any).unwrap()
     }
 
-    // create an anonymous endpoint (e.g. @@8D928D1F244C76289C8A558DCB6C9D82896F)
-    pub fn anonymous(
-        identifier: [u8; 18],
-        instance: EndpointInstance,
-    ) -> Result<Endpoint, InvalidEndpointError> {
+    // create an anonymous endpoint (e.g.
+    // @@8D928D1F244C76289C8A558DCB6C9D82896F)
+    pub fn anonymous(identifier: [u8; 18], instance: EndpointInstance) -> Result<Endpoint, InvalidEndpointError> {
         // @@any endpoint
         if identifier == [255; 18] {
             return if instance == EndpointInstance::Any {
@@ -234,29 +223,21 @@ impl Endpoint {
     /// Create a new endpoint from a name
     /// Panics if the name is invalid
     pub fn new(name: &str) -> Endpoint {
-        Endpoint::from_string(name).unwrap_or_else(|_| {
-            panic!("Failed to convert str {name} to Endpoint")
-        })
+        Endpoint::from_string(name).unwrap_or_else(|_| panic!("Failed to convert str {name} to Endpoint"))
     }
 
     /// Create alias endpoint (@person)
-    pub fn person(
-        name: &str,
-        instance: EndpointInstance,
-    ) -> Result<Endpoint, InvalidEndpointError> {
+    pub fn person(name: &str, instance: EndpointInstance) -> Result<Endpoint, InvalidEndpointError> {
         Self::named(name, instance, EndpointType::Person)
     }
 
     /// Create institution endpoint (@+institution)
-    pub fn institution(
-        name: &str,
-        instance: EndpointInstance,
-    ) -> Result<Endpoint, InvalidEndpointError> {
+    pub fn institution(name: &str, instance: EndpointInstance) -> Result<Endpoint, InvalidEndpointError> {
         Self::named(name, instance, EndpointType::Institution)
     }
 
-    /// If the endpoint is equal to the given endpoint, return the [Endpoint::LOCAL] endpoint,
-    /// otherwise return the endpoint itself
+    /// If the endpoint is equal to the given endpoint, return the
+    /// [Endpoint::LOCAL] endpoint, otherwise return the endpoint itself
     pub fn as_local_if_endpoint(&self, endpoint: &Endpoint) -> Endpoint {
         if self == endpoint {
             Endpoint::LOCAL
@@ -268,17 +249,9 @@ impl Endpoint {
     /// Create endpoint from string (@person/42, @@local, @+unyt)
     fn from_string(name: &str) -> Result<Endpoint, InvalidEndpointError> {
         let name = name.to_string();
-        if name
-            == format!("{}{}", Endpoint::PREFIX_ANONYMOUS, Endpoint::ALIAS_ANY)
-        {
+        if name == format!("{}{}", Endpoint::PREFIX_ANONYMOUS, Endpoint::ALIAS_ANY) {
             return Ok(Endpoint::ANY);
-        } else if name
-            == format!(
-                "{}{}",
-                Endpoint::PREFIX_ANONYMOUS,
-                Endpoint::ALIAS_LOCAL
-            )
-        {
+        } else if name == format!("{}{}", Endpoint::PREFIX_ANONYMOUS, Endpoint::ALIAS_LOCAL) {
             return Ok(Endpoint::LOCAL);
         }
 
@@ -303,30 +276,16 @@ impl Endpoint {
         }
 
         match name_part {
-            s if s.starts_with(&format!(
-                "{}{}",
-                Endpoint::PREFIX_ANONYMOUS,
-                Endpoint::ALIAS_ANY
-            )) =>
-            {
-                Ok(Endpoint {
-                    ty: EndpointType::Anonymous,
-                    identifier: [255u8; 18],
-                    instance,
-                })
-            }
-            s if s.starts_with(&format!(
-                "{}{}",
-                Endpoint::PREFIX_ANONYMOUS,
-                Endpoint::ALIAS_LOCAL
-            )) =>
-            {
-                Ok(Endpoint {
-                    ty: EndpointType::Anonymous,
-                    identifier: [0u8; 18],
-                    instance,
-                })
-            }
+            s if s.starts_with(&format!("{}{}", Endpoint::PREFIX_ANONYMOUS, Endpoint::ALIAS_ANY)) => Ok(Endpoint {
+                ty: EndpointType::Anonymous,
+                identifier: [255u8; 18],
+                instance,
+            }),
+            s if s.starts_with(&format!("{}{}", Endpoint::PREFIX_ANONYMOUS, Endpoint::ALIAS_LOCAL)) => Ok(Endpoint {
+                ty: EndpointType::Anonymous,
+                identifier: [0u8; 18],
+                instance,
+            }),
             s if s.starts_with(Endpoint::PREFIX_ANONYMOUS) => {
                 let s = s.trim_start_matches(Endpoint::PREFIX_ANONYMOUS);
                 if s.len() < 18 * 2 {
@@ -334,28 +293,22 @@ impl Endpoint {
                 } else if s.len() > 18 * 2 {
                     return Err(InvalidEndpointError::MaxLengthExceeded);
                 }
-                let bytes = decode(s)
-                    .map_err(|_| InvalidEndpointError::InvalidCharacters)?;
+                let bytes = decode(s).map_err(|_| InvalidEndpointError::InvalidCharacters)?;
                 let byte_slice: &[u8] = &bytes;
                 Endpoint::anonymous(byte_slice.try_into().unwrap(), instance)
             }
             s if s.starts_with(Endpoint::PREFIX_INSTITUTION) => {
                 Endpoint::named(&s[2..], instance, EndpointType::Institution)
             }
-            s if s.starts_with(Endpoint::PREFIX_PERSON) => {
-                Endpoint::named(&s[1..], instance, EndpointType::Person)
-            }
+            s if s.starts_with(Endpoint::PREFIX_PERSON) => Endpoint::named(&s[1..], instance, EndpointType::Person),
             _ => Err(InvalidEndpointError::InvalidCharacters),
         }
     }
 
     // parse endpoint from binary
-    pub fn from_slice(
-        binary: [u8; 21],
-    ) -> Result<Endpoint, EndpointParsingError> {
+    pub fn from_slice(binary: [u8; 21]) -> Result<Endpoint, EndpointParsingError> {
         let mut reader = Cursor::new(binary);
-        let endpoint =
-            Endpoint::read(&mut reader).map_err(|_| EndpointParsingError)?;
+        let endpoint = Endpoint::read(&mut reader).map_err(|_| EndpointParsingError)?;
 
         // check if endpoint is valid
         if !Self::is_endpoint_valid(&endpoint) {
@@ -364,11 +317,7 @@ impl Endpoint {
         Ok(endpoint)
     }
 
-    fn named(
-        name: &str,
-        instance: EndpointInstance,
-        type_: EndpointType,
-    ) -> Result<Endpoint, InvalidEndpointError> {
+    fn named(name: &str, instance: EndpointInstance, type_: EndpointType) -> Result<Endpoint, InvalidEndpointError> {
         // make sure instance is valid
         if !Self::is_instance_valid(&instance) {
             return Err(InvalidEndpointError::InvalidInstance);
@@ -385,9 +334,7 @@ impl Endpoint {
     }
 
     fn name_to_bytes(name: &str) -> Result<[u8; 18], InvalidEndpointError> {
-        let mut identifier = String::into_bytes(
-            name.to_string().trim_end_matches('\0').to_string(),
-        );
+        let mut identifier = String::into_bytes(name.to_string().trim_end_matches('\0').to_string());
         // make sure length does not exceed 18 bytes
         if identifier.len() > 18 {
             return Err(InvalidEndpointError::MaxLengthExceeded);
@@ -412,7 +359,8 @@ impl Endpoint {
         if buffer.iter().any(|&b| b != 0) {
             return buffer.try_into().unwrap();
         }
-        // if all bytes are 0, we panic - this should not happen under normal circumstances
+        // if all bytes are 0, we panic - this should not happen under normal
+        // circumstances
         panic!("Could not generate random anonymous id");
     }
 
@@ -509,7 +457,8 @@ impl Endpoint {
         self.instance == EndpointInstance::Any
     }
 
-    // get the main endpoint (@person) of the endpoint without a specific instance
+    // get the main endpoint (@person) of the endpoint without a specific
+    // instance
     pub fn any_instance(&self) -> Endpoint {
         Endpoint {
             ty: self.ty,
@@ -534,21 +483,11 @@ impl Display for Endpoint {
             EndpointType::Anonymous => {
                 // is @@any
                 if self.identifier == [255; 18] {
-                    core::write!(
-                        f,
-                        "{}{}",
-                        Endpoint::PREFIX_ANONYMOUS,
-                        Endpoint::ALIAS_ANY
-                    )?;
+                    core::write!(f, "{}{}", Endpoint::PREFIX_ANONYMOUS, Endpoint::ALIAS_ANY)?;
                 }
                 // is @@local
                 else if self.identifier == [0; 18] {
-                    core::write!(
-                        f,
-                        "{}{}",
-                        Endpoint::PREFIX_ANONYMOUS,
-                        Endpoint::ALIAS_LOCAL
-                    )?;
+                    core::write!(f, "{}{}", Endpoint::PREFIX_ANONYMOUS, Endpoint::ALIAS_LOCAL)?;
                 }
                 // is normal anonymous endpoint
                 else {
@@ -564,26 +503,20 @@ impl Display for Endpoint {
                 f,
                 "{}{}",
                 Endpoint::PREFIX_PERSON,
-                str::from_utf8(&self.identifier)
-                    .unwrap()
-                    .trim_end_matches('\0')
+                str::from_utf8(&self.identifier).unwrap().trim_end_matches('\0')
             )?,
             EndpointType::Institution => core::write!(
                 f,
                 "{}{}",
                 Endpoint::PREFIX_INSTITUTION,
-                str::from_utf8(&self.identifier)
-                    .unwrap()
-                    .trim_end_matches('\0')
+                str::from_utf8(&self.identifier).unwrap().trim_end_matches('\0')
             )?,
         };
 
         match self.instance {
             EndpointInstance::Any => (),
             EndpointInstance::All => f.write_str("/*")?,
-            EndpointInstance::Instance(instance) => {
-                core::write!(f, "/{instance}")?
-            }
+            EndpointInstance::Instance(instance) => core::write!(f, "/{instance}")?,
         };
 
         Ok(())
@@ -627,9 +560,7 @@ mod tests {
         assert_eq!(endpoint.to_string(), "@jonas");
         assert_eq!(
             endpoint.identifier,
-            [
-                106, 111, 110, 97, 115, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-            ]
+            [106, 111, 110, 97, 115, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         );
 
         // valid institution endpoint
@@ -639,10 +570,7 @@ mod tests {
         assert_eq!(endpoint.to_string(), "@+unyt");
 
         // valid anonymous endpoint (@@AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA)
-        let endpoint = Endpoint::from_string(
-            &format!("@@{}", "A".repeat(18 * 2)).to_string(),
-        )
-        .unwrap();
+        let endpoint = Endpoint::from_string(&format!("@@{}", "A".repeat(18 * 2)).to_string()).unwrap();
         assert_eq!(endpoint.ty, EndpointType::Anonymous);
         assert_eq!(endpoint.instance, EndpointInstance::Any);
         assert_eq!(endpoint.to_string(), format!("@@{}", "A".repeat(18 * 2)));
@@ -668,8 +596,7 @@ mod tests {
 
     #[test]
     fn too_long() {
-        let endpoint =
-            Endpoint::person("too-long-endpoint-name", EndpointInstance::Any);
+        let endpoint = Endpoint::person("too-long-endpoint-name", EndpointInstance::Any);
         assert_eq!(endpoint, Err(InvalidEndpointError::MaxLengthExceeded));
 
         let endpoint = Endpoint::from_string("@too-long-endpoint-name");
@@ -692,8 +619,7 @@ mod tests {
         let endpoint = Endpoint::person("ab", EndpointInstance::Any);
         assert_eq!(endpoint, Err(InvalidEndpointError::MinLengthNotMet));
 
-        let endpoint =
-            Endpoint::person("ab\0\0\0\0\0\0\0\0", EndpointInstance::Any);
+        let endpoint = Endpoint::person("ab\0\0\0\0\0\0\0\0", EndpointInstance::Any);
         assert_eq!(endpoint, Err(InvalidEndpointError::MinLengthNotMet));
 
         let endpoint = Endpoint::from_string("@ab");
@@ -733,8 +659,7 @@ mod tests {
         let endpoint = Endpoint::from_string("@Jonas");
         assert_eq!(endpoint, Err(InvalidEndpointError::InvalidCharacters));
 
-        let endpoint =
-            Endpoint::from_string(&format!("@@{}X", "F".repeat(18 * 2 - 1)));
+        let endpoint = Endpoint::from_string(&format!("@@{}X", "F".repeat(18 * 2 - 1)));
         assert_eq!(endpoint, Err(InvalidEndpointError::InvalidCharacters));
 
         let invalid_endpoint_names = vec![
@@ -759,8 +684,7 @@ mod tests {
         let endpoint = Endpoint::person("test", EndpointInstance::Instance(0));
         assert_eq!(endpoint, Err(InvalidEndpointError::InvalidInstance));
 
-        let endpoint =
-            Endpoint::person("test", EndpointInstance::Instance(65535));
+        let endpoint = Endpoint::person("test", EndpointInstance::Instance(65535));
         assert_eq!(endpoint, Err(InvalidEndpointError::InvalidInstance));
     }
 
@@ -802,24 +726,24 @@ mod tests {
         // @@FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF/0
         let binary = [
             EndpointType::Anonymous as u8,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
-            0xFF,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
+            0xff,
             0x00,
             0x00,
         ];
@@ -840,14 +764,10 @@ mod tests {
         assert_eq!(endpoint.to_string(), "@@local");
         assert_eq!(endpoint, Endpoint::LOCAL);
 
-        let endpoint =
-            Endpoint::from_string("@@FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF")
-                .unwrap();
+        let endpoint = Endpoint::from_string("@@FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF").unwrap();
         assert_eq!(endpoint, Endpoint::ANY);
 
-        let endpoint =
-            Endpoint::from_string("@@000000000000000000000000000000000000")
-                .unwrap();
+        let endpoint = Endpoint::from_string("@@000000000000000000000000000000000000").unwrap();
         assert_eq!(endpoint, Endpoint::LOCAL);
     }
 
@@ -856,12 +776,10 @@ mod tests {
         let endpoint = Endpoint::person("test", EndpointInstance::Any).unwrap();
         assert_eq!(endpoint.to_string(), "@test");
 
-        let endpoint =
-            Endpoint::institution("test", EndpointInstance::Any).unwrap();
+        let endpoint = Endpoint::institution("test", EndpointInstance::Any).unwrap();
         assert_eq!(endpoint.to_string(), "@+test");
 
-        let endpoint =
-            Endpoint::person("test", EndpointInstance::Instance(42)).unwrap();
+        let endpoint = Endpoint::person("test", EndpointInstance::Instance(42)).unwrap();
         assert_eq!(endpoint.to_string(), "@test/42");
 
         let endpoint = Endpoint::person("test", EndpointInstance::All).unwrap();
@@ -870,20 +788,11 @@ mod tests {
 
     #[test]
     fn format_anonymous_endpoint() {
-        let endpoint =
-            Endpoint::anonymous([0xaa; 18], EndpointInstance::Any).unwrap();
-        assert_eq!(
-            endpoint.to_string(),
-            "@@AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-        );
+        let endpoint = Endpoint::anonymous([0xaa; 18], EndpointInstance::Any).unwrap();
+        assert_eq!(endpoint.to_string(), "@@AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA");
 
-        let endpoint =
-            Endpoint::from_string("@@AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/42")
-                .unwrap();
-        assert_eq!(
-            endpoint.to_string(),
-            "@@AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/42"
-        );
+        let endpoint = Endpoint::from_string("@@AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/42").unwrap();
+        assert_eq!(endpoint.to_string(), "@@AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/42");
     }
 
     #[test]

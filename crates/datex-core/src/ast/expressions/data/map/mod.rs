@@ -1,5 +1,6 @@
 //! This module defines the representation for map expressions in the AST.
-use crate::{ast::expressions::NormalExpression, prelude::*};
+use crate::ast::expressions::NormalExpression;
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
@@ -11,11 +12,7 @@ pub struct Map {
 }
 
 impl FromIterator<(NormalExpression, NormalExpression)> for Map {
-    fn from_iter<
-        T: IntoIterator<Item = (NormalExpression, NormalExpression)>,
-    >(
-        iter: T,
-    ) -> Self {
+    fn from_iter<T: IntoIterator<Item = (NormalExpression, NormalExpression)>>(iter: T) -> Self {
         let entries = iter.into_iter().collect();
         Map { entries }
     }

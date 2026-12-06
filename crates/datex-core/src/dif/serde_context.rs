@@ -26,19 +26,14 @@ impl<'ctx> SerdeContext<'ctx> {
         }
     }
 
-    /// Try to deserialize a JSON string to a DATEX value using the provided context
+    /// Try to deserialize a JSON string to a DATEX value using the provided
+    /// context
     #[cfg(test)]
-    pub fn try_deserialize_from_json<T>(
-        &self,
-        json_string: &'ctx str,
-    ) -> Result<T, serde_json::Error>
+    pub fn try_deserialize_from_json<T>(&self, json_string: &'ctx str) -> Result<T, serde_json::Error>
     where
         T: DeserializeWithSerdeContext<'ctx>,
     {
-        DeserializeWithSerdeContext::deserialize_with_ctx(
-            self,
-            &mut serde_json::Deserializer::from_str(json_string),
-        )
+        DeserializeWithSerdeContext::deserialize_with_ctx(self, &mut serde_json::Deserializer::from_str(json_string))
     }
 
     /// Convert a serializable DATEX value to a JSON string

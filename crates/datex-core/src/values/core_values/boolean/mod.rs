@@ -1,11 +1,11 @@
-use crate::{
-    prelude::*,
-    values::value_container::{ValueContainer, error::ValueError},
-};
+use crate::prelude::*;
+use crate::values::value_container::ValueContainer;
+use crate::values::value_container::error::ValueError;
 mod to_instructions;
 
 use binrw::{BinRead, BinWrite};
-use core::{fmt::Display, result::Result};
+use core::fmt::Display;
+use core::result::Result;
 mod classification;
 pub mod convert_parts;
 mod datex_hash;
@@ -77,9 +77,7 @@ impl<T: Into<ValueContainer>> TryFrom<Option<T>> for Boolean {
         match value {
             Some(v) => {
                 let boolean: ValueContainer = v.into();
-                boolean
-                    .try_into_value()
-                    .map_err(|_| ValueError::TypeConversionError)
+                boolean.try_into_value().map_err(|_| ValueError::TypeConversionError)
             }
             None => Err(ValueError::IsVoid),
         }

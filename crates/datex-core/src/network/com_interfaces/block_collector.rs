@@ -1,11 +1,8 @@
-use crate::{
-    channel::mpsc::{
-        UnboundedReceiver, UnboundedSender, create_unbounded_channel,
-    },
-    global::dxb_block::error::DXBHeaderParsingError,
-};
+use crate::channel::mpsc::{UnboundedReceiver, UnboundedSender, create_unbounded_channel};
+use crate::global::dxb_block::error::DXBHeaderParsingError;
 
-use crate::{global::dxb_block::dxb_raw::RawDXBBlock, prelude::*};
+use crate::global::dxb_block::dxb_raw::RawDXBBlock;
+use crate::prelude::*;
 use core::async_iter::AsyncIterator;
 use log::{error, info};
 
@@ -34,45 +31,35 @@ impl BlockCollector {
     /// called until it returns `None`.
     fn next_block(&mut self) -> Option<RawDXBBlock> {
         while !self.current_partial_block.is_empty() {
-            // Extract the block length from the header if it is not already known.
+            // Extract the block length from the header if it is not already
+            // known.
             if self.current_block_specified_length.is_none() {
-                let length_result = RawDXBBlock::extract_dxb_block_length(
-                    &self.current_partial_block,
-                );
+                let length_result = RawDXBBlock::extract_dxb_block_length(&self.current_partial_block);
 
                 match length_result {
                     Ok(length) => {
                         self.current_block_specified_length = Some(length);
                         // reserve the missing bytes for this block
-                        let missing = (length as usize)
-                            .saturating_sub(self.current_partial_block.len());
+                        let missing = (length as usize).saturating_sub(self.current_partial_block.len());
                         self.current_partial_block.reserve_exact(missing);
                     }
                     Err(DXBHeaderParsingError::InsufficientLength) => {
                         break;
                     }
                     Err(DXBHeaderParsingError::InvalidMagicNumber) => {
-                        error!(
-                            "Received invalid block header: Invalid Magic Number"
-                        );
+                        error!("Received invalid block header: Invalid Magic Number");
                         self.current_partial_block.clear();
                         self.current_block_specified_length = None;
                     }
                 }
             }
 
-            // If the block length is specified and the current block is long enough, extract the block.
-            if let Some(specified_length) = self.current_block_specified_length
-            {
-                if self.current_partial_block.len() >= specified_length as usize
-                {
-                    let remaining = self
-                        .current_partial_block
-                        .split_off(specified_length as usize);
-                    let block_bytes = core::mem::replace(
-                        &mut self.current_partial_block,
-                        remaining,
-                    );
+            // If the block length is specified and the current block is long
+            // enough, extract the block.
+            if let Some(specified_length) = self.current_block_specified_length {
+                if self.current_partial_block.len() >= specified_length as usize {
+                    let remaining = self.current_partial_block.split_off(specified_length as usize);
+                    let block_bytes = core::mem::replace(&mut self.current_partial_block, remaining);
 
                     let block_result = RawDXBBlock::try_from_vec(block_bytes);
 
@@ -100,11 +87,9 @@ impl BlockCollector {
     }
 
     /// Returns a sender that accepts incoming byte slices and
-    /// an async iterator that yields DXB blocks collected from incoming byte slices.
-    pub fn create() -> (
-        UnboundedSender<Vec<u8>>,
-        impl AsyncIterator<Item = RawDXBBlock>,
-    ) {
+    /// an async iterator that yields DXB blocks collected from incoming byte
+    /// slices.
+    pub fn create() -> (UnboundedSender<Vec<u8>>, impl AsyncIterator<Item = RawDXBBlock>) {
         let (bytes_in_sender, bytes_in_receiver) = create_unbounded_channel();
         let block_collector = BlockCollector {
             current_partial_block: Vec::new(),
@@ -137,15 +122,10 @@ pub fn run_block_collector_task(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        global::{
-            dxb_block::dxb_builder::DXBBlockBuilder,
-            protocol_structures::{
-                block_header::BlockId, routing_header::Receivers,
-            },
-        },
-        values::core_values::endpoint::Endpoint,
-    };
+    use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
+    use crate::global::protocol_structures::block_header::BlockId;
+    use crate::global::protocol_structures::routing_header::Receivers;
+    use crate::values::core_values::endpoint::Endpoint;
 
     #[test]
     fn receive_complete_block() {
@@ -154,11 +134,10 @@ mod tests {
             current_block_specified_length: None,
         };
 
-        let block_bytes =
-            DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-                .with_body(b"TestBody")
-                .build_unencrypted()
-                .build_addressed_block(Receivers::None, 0, false);
+        let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(b"TestBody")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block = RawDXBBlock::try_from_slice(&block_bytes).unwrap();
 
         block_collector.push(&block_bytes);
@@ -174,11 +153,10 @@ mod tests {
             current_block_specified_length: None,
         };
 
-        let block_bytes =
-            DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-                .with_body(b"TestBody")
-                .build_unencrypted()
-                .build_addressed_block(Receivers::None, 0, false);
+        let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(b"TestBody")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block = RawDXBBlock::try_from_slice(&block_bytes).unwrap();
         let part1 = &block_bytes[0..5]; // contains full magic number and block length
         let part2 = &block_bytes[5..];
@@ -205,11 +183,10 @@ mod tests {
             current_block_specified_length: None,
         };
 
-        let block_bytes =
-            DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-                .with_body(b"TestBody")
-                .build_unencrypted()
-                .build_addressed_block(Receivers::None, 0, false);
+        let block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(b"TestBody")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block = RawDXBBlock::try_from_slice(&block_bytes).unwrap();
 
         let part1 = &block_bytes[0..2]; // smaller than header
@@ -233,20 +210,18 @@ mod tests {
             current_partial_block: Vec::new(),
             current_block_specified_length: None,
         };
-        let invalid_block_bytes = vec![0xFF, 0xFF, 0xFF, 0xFF, 0xFF]; // Invalid magic number
+        let invalid_block_bytes = vec![0xff, 0xff, 0xff, 0xff, 0xff]; // Invalid magic number
         block_collector.push(&invalid_block_bytes);
         let received_block = block_collector.next_block();
         assert!(received_block.is_none());
         assert!(block_collector.current_partial_block.is_empty());
         assert!(block_collector.current_block_specified_length.is_none());
 
-        let valid_block_bytes =
-            DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-                .with_body(b"TestBody")
-                .build_unencrypted()
-                .build_addressed_block(Receivers::None, 0, false);
-        let raw_block =
-            RawDXBBlock::try_from_slice(&valid_block_bytes).unwrap();
+        let valid_block_bytes = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(b"TestBody")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None, 0, false);
+        let raw_block = RawDXBBlock::try_from_slice(&valid_block_bytes).unwrap();
 
         block_collector.push(&valid_block_bytes);
         let received_block = block_collector.next_block();
@@ -261,16 +236,14 @@ mod tests {
             current_block_specified_length: None,
         };
 
-        let block_bytes_a =
-            DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-                .with_body(b"A")
-                .build_unencrypted()
-                .build_addressed_block(Receivers::None, 0, false);
-        let block_bytes_b =
-            DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-                .with_body(b"BB")
-                .build_unencrypted()
-                .build_addressed_block(Receivers::None, 0, false);
+        let block_bytes_a = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(b"A")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None, 0, false);
+        let block_bytes_b = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(b"BB")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block_a = RawDXBBlock::try_from_slice(&block_bytes_a).unwrap();
         let raw_block_b = RawDXBBlock::try_from_slice(&block_bytes_b).unwrap();
 
@@ -297,16 +270,14 @@ mod tests {
             current_block_specified_length: None,
         };
 
-        let block_bytes_a =
-            DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-                .with_body(b"A")
-                .build_unencrypted()
-                .build_addressed_block(Receivers::None, 0, false);
-        let block_bytes_b =
-            DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
-                .with_body(b"BB")
-                .build_unencrypted()
-                .build_addressed_block(Receivers::None, 0, false);
+        let block_bytes_a = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(b"A")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None, 0, false);
+        let block_bytes_b = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
+            .with_body(b"BB")
+            .build_unencrypted()
+            .build_addressed_block(Receivers::None, 0, false);
         let raw_block_a = RawDXBBlock::try_from_slice(&block_bytes_a).unwrap();
         let raw_block_b = RawDXBBlock::try_from_slice(&block_bytes_b).unwrap();
 
@@ -315,16 +286,12 @@ mod tests {
         combined.extend_from_slice(&block_bytes_b);
 
         let (mut bytes_sender, bytes_receiver) = create_unbounded_channel();
-        let mut block_iterator =
-            Box::pin(run_block_collector_task(block_collector, bytes_receiver));
+        let mut block_iterator = Box::pin(run_block_collector_task(block_collector, bytes_receiver));
         bytes_sender.start_send(combined).unwrap();
         drop(bytes_sender);
 
         let mut received_blocks = vec![];
-        while let Some(block) =
-            core::future::poll_fn(|cx| block_iterator.as_mut().poll_next(cx))
-                .await
-        {
+        while let Some(block) = core::future::poll_fn(|cx| block_iterator.as_mut().poll_next(cx)).await {
             received_blocks.push(block);
         }
         assert_eq!(received_blocks, vec![raw_block_a, raw_block_b]);

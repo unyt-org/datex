@@ -1,21 +1,16 @@
 use core::cell::Ref;
 use url::Url;
 
-use crate::{
-    collections::HashMap,
-    compiler::{
-        CompileOptions,
-        error::{
-            DetailedCompilerErrors, DetailedCompilerErrorsWithMaybeRichAst,
-        },
-        parse_datex_script_to_rich_ast_detailed_errors,
-        precompiler::precompiled_ast::RichAst,
-    },
-    runtime::{Runtime, cache::shared_references_cache::SharedReferencesCache},
-    types::r#type::Type,
-};
+use crate::collections::HashMap;
+use crate::compiler::error::{DetailedCompilerErrors, DetailedCompilerErrorsWithMaybeRichAst};
+use crate::compiler::precompiler::precompiled_ast::RichAst;
+use crate::compiler::{CompileOptions, parse_datex_script_to_rich_ast_detailed_errors};
+use crate::runtime::Runtime;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::types::r#type::Type;
 
-/// Represents a file in the compiler workspace with its URL, cached content and AST.
+/// Represents a file in the compiler workspace with its URL, cached content and
+/// AST.
 pub struct WorkspaceFile {
     pub url: Url,
     pub content: String,
@@ -76,19 +71,16 @@ impl CompilerWorkspace {
         self.files.get_mut(url)
     }
 
-    /// Retrieves the AST with metadata for a given file path and content after parsing and compilation.
-    /// Returns a compiler error if parsing or compilation fails.
+    /// Retrieves the AST with metadata for a given file path and content after
+    /// parsing and compilation. Returns a compiler error if parsing or
+    /// compilation fails.
     fn get_rich_ast_for_file(
         &self,
         _url: &Url,
         content: String,
     ) -> Result<RichAst, DetailedCompilerErrorsWithMaybeRichAst> {
         let mut options = CompileOptions::default();
-        let rich_ast = parse_datex_script_to_rich_ast_detailed_errors(
-            &content,
-            &mut options,
-            self.runtime.clone(),
-        )?;
+        let rich_ast = parse_datex_script_to_rich_ast_detailed_errors(&content, &mut options, self.runtime.clone())?;
         Ok(rich_ast)
     }
 

@@ -1,25 +1,15 @@
-use crate::{
-    traits::convert_value::ConvertValue,
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_value::{
-            CoreValue,
-            borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut},
-        },
-        core_value_with_classification::{
-            CoreValueWithClassification,
-            borrowed_core_value_with_classification::{
-                BorrowedCoreValueWithClassification,
-                BorrowedCoreValueWithClassificationMut,
-            },
-        },
-        core_values::boolean::Boolean,
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    },
+use crate::traits::convert_value::ConvertValue;
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value::borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut};
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_value_with_classification::borrowed_core_value_with_classification::{
+    BorrowedCoreValueWithClassification, BorrowedCoreValueWithClassificationMut,
 };
+use crate::values::core_values::boolean::Boolean;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 
 impl ConvertValue for bool {
     fn to_value(self) -> Value {
@@ -31,9 +21,7 @@ impl ConvertValue for bool {
                 inner: CoreValue::Boolean(Boolean(bool)),
                 ..
             }) => Ok(bool),
-            Value::Native(native) => {
-                native.try_into_value().map_err(Value::Native)
-            }
+            Value::Native(native) => native.try_into_value().map_err(Value::Native),
             _ => Err(value),
         }
     }
@@ -69,9 +57,7 @@ impl<'a> TryFrom<BorrowedValue<'a>> for Goat<'a, bool> {
                 inner: BorrowedCoreValue::Boolean(v),
                 ..
             }) => Ok(v.map(|v| &v.0)),
-            BorrowedValue::Native(native) => {
-                native.try_as().map_err(BorrowedValue::Native)
-            }
+            BorrowedValue::Native(native) => native.try_as().map_err(BorrowedValue::Native),
             _ => Err(value),
         }
     }
@@ -81,15 +67,11 @@ impl<'a> TryFrom<BorrowedValueMut<'a>> for GoatMut<'a, bool> {
     type Error = BorrowedValueMut<'a>;
     fn try_from(value: BorrowedValueMut<'a>) -> Result<Self, Self::Error> {
         match value {
-            BorrowedValueMut::Core(
-                BorrowedCoreValueWithClassificationMut {
-                    inner: BorrowedCoreValueMut::Boolean(v),
-                    ..
-                },
-            ) => Ok(v.map(|v| &mut v.0)),
-            BorrowedValueMut::Native(native) => {
-                native.try_as_mut().map_err(BorrowedValueMut::Native)
-            }
+            BorrowedValueMut::Core(BorrowedCoreValueWithClassificationMut {
+                inner: BorrowedCoreValueMut::Boolean(v),
+                ..
+            }) => Ok(v.map(|v| &mut v.0)),
+            BorrowedValueMut::Native(native) => native.try_as_mut().map_err(BorrowedValueMut::Native),
             _ => Err(value),
         }
     }
@@ -97,15 +79,12 @@ impl<'a> TryFrom<BorrowedValueMut<'a>> for GoatMut<'a, bool> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        traits::convert_value::ConvertValue,
-        utils::{goat::Goat, goat_mut::GoatMut},
-        values::{
-            core_value::CoreValue,
-            core_values::boolean::Boolean,
-            value::borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    };
+    use crate::traits::convert_value::ConvertValue;
+    use crate::utils::goat::Goat;
+    use crate::utils::goat_mut::GoatMut;
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_values::boolean::Boolean;
+    use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 
     #[test]
     fn try_bool_from_core_value() {

@@ -1,23 +1,17 @@
-use crate::{
-    traits::convert_value::ConvertValue,
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_values::{native::DatexNativeBase, receiver::Receiver},
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    },
-};
+use crate::traits::convert_value::ConvertValue;
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_values::native::DatexNativeBase;
+use crate::values::core_values::receiver::Receiver;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 impl<T: DatexNativeBase + 'static> ConvertValue for Receiver<T> {
     fn to_value(self) -> Value {
         Value::native(self)
     }
     fn try_from_value(value: Value) -> Result<Self, Value> {
         match value {
-            Value::Native(native) => {
-                native.try_into_value().map_err(Value::Native)
-            }
+            Value::Native(native) => native.try_into_value().map_err(Value::Native),
             _ => Err(value),
         }
     }
@@ -37,9 +31,7 @@ impl<T: DatexNativeBase + 'static> ConvertValue for Receiver<T> {
     }
 }
 
-impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValue<'a>>
-    for Goat<'a, Receiver<T>>
-{
+impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValue<'a>> for Goat<'a, Receiver<T>> {
     type Error = ();
     fn try_from(value: BorrowedValue<'a>) -> Result<Self, Self::Error> {
         match value {
@@ -51,9 +43,7 @@ impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValue<'a>>
     }
 }
 
-impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValueMut<'a>>
-    for GoatMut<'a, Receiver<T>>
-{
+impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValueMut<'a>> for GoatMut<'a, Receiver<T>> {
     type Error = ();
     fn try_from(value: BorrowedValueMut<'a>) -> Result<Self, Self::Error> {
         match value {

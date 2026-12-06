@@ -1,7 +1,5 @@
-use crate::collections::{
-    HashMap,
-    hash_map::{Iter, IterMut},
-};
+use crate::collections::HashMap;
+use crate::collections::hash_map::{Iter, IterMut};
 
 use crate::prelude::*;
 

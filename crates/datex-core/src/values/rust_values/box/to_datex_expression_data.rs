@@ -1,7 +1,6 @@
-use crate::{
-    ast::expressions::NormalExpressionData, prelude::*,
-    traits::to_datex_expression_data::ToDatexExpressionData,
-};
+use crate::ast::expressions::NormalExpressionData;
+use crate::prelude::*;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
 
 impl<T> ToDatexExpressionData for Box<T>
 where

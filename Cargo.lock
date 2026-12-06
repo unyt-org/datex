@@ -906,7 +906,7 @@ dependencies = [
 
 [[package]]
 name = "datex-core"
-version = "0.0.15"
+version = "0.0.16"
 dependencies = [
  "async-select",
  "async-timer",
@@ -988,7 +988,7 @@ dependencies = [
 
 [[package]]
 name = "datex-impls-esp32"
-version = "0.0.1"
+version = "0.0.2"
 dependencies = [
  "aes",
  "aes-kw",
@@ -1061,7 +1061,7 @@ dependencies = [
 
 [[package]]
 name = "datex_macros"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "datex-core",
  "datex-macro-utils",

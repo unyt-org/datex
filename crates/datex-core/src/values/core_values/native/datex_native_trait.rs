@@ -1,28 +1,22 @@
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContextDyn;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContextDyn;
+use crate::traits::classification::Classification;
+use crate::traits::convert_parts::{FromParts, IntoParts};
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::traits::datex_hash::DatexHash;
+use crate::traits::dyn_eq::DynEq;
+use crate::traits::get_allowed_type::GetAllowedType;
+use crate::traits::get_core_lib_type_id::GetCoreLibTypeId;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::traits::iter_parts::IterParts;
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
 #[cfg(feature = "ast")]
 use crate::traits::to_datex_expression_data::ToDatexExpressionData;
-use crate::{
-    core_compiler::to_instructions::ToInstructions,
-    dif::{
-        deserialize_with_serde_context::DeserializeWithSerdeContextDyn,
-        serialize_with_serde_context::SerializeWithSerdeContextDyn,
-    },
-    traits::{
-        classification::Classification,
-        convert_parts::{FromParts, IntoParts},
-        convert_value_container::ConvertValueContainer,
-        datex_hash::DatexHash,
-        dyn_eq::DynEq,
-        get_allowed_type::GetAllowedType,
-        get_core_lib_type_id::GetCoreLibTypeId,
-        get_datex_type::GetDatexType,
-        iter_parts::IterParts,
-        local_child_path_resolver::LocalChildPathResolver,
-        try_clone::TryClone,
-        value_access::ValueAccess,
-    },
-    value_updates::update_handler::UpdateHandlerImpl,
-    values::core_values::native::DatexNativeOps,
-};
+use crate::traits::try_clone::TryClone;
+use crate::traits::value_access::ValueAccess;
+use crate::value_updates::update_handler::UpdateHandlerImpl;
+use crate::values::core_values::native::DatexNativeOps;
 use core::any::Any;
 
 #[cfg(feature = "ast")]
@@ -86,7 +80,8 @@ impl<T> DatexNativeBase for T where
 {
 }
 
-// TODO: better solution than duplicate definition of trait for different feature flags?
+// TODO: better solution than duplicate definition of trait for different
+// feature flags?
 #[cfg(feature = "ast")]
 pub trait DatexNative:
     ToDatexExpressionData

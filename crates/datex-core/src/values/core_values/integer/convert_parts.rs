@@ -1,11 +1,8 @@
-use crate::{
-    prelude::*,
-    traits::{
-        convert_parts::{FromParts, HasPartsKind, IntoParts},
-        convert_value_container::ConvertValueContainer,
-    },
-    values::{core_values::integer::Integer, value_container::ValueContainer},
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts};
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::values::core_values::integer::Integer;
+use crate::values::value_container::ValueContainer;
 
 /// Default implementations - cannot be split into parts
 impl IntoParts for Integer {
@@ -17,10 +14,7 @@ impl IntoParts for Integer {
     }
 }
 impl FromParts for Integer {
-    fn try_from_single_value_with_tag(
-        value: ValueContainer,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_single_value_with_tag(value: ValueContainer, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
