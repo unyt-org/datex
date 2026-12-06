@@ -79,3 +79,23 @@ impl ErrorCollector<SpannedParserError> for Vec<SpannedParserError> {
         self.push(error);
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InvalidToken {
+    span: Range<usize>,
+}
+
+impl InvalidToken {
+    pub fn new(span: Range<usize>) -> Self {
+        Self { span }
+    }
+}
+
+impl From<InvalidToken> for SpannedParserError {
+    fn from(invalid: InvalidToken) -> Self {
+        SpannedParserError {
+            error: ParserError::InvalidToken,
+            span: invalid.span,
+        }
+    }
+}

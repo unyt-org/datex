@@ -10,7 +10,7 @@ use crate::{
         spanned::Spanned,
     },
     parser::{
-        errors::{ParserError, SpannedParserError},
+        errors::{InvalidToken, ParserError, SpannedParserError},
         lexer::{SpannedToken, Token},
         parser_result::{InvalidDatexParseResult, ValidDatexParseResult},
     },
@@ -50,6 +50,16 @@ impl Parser {
     /// Collects all lexing and parsing errors encountered.
     pub fn parse_collecting(src: &str, options: ParserOptions) -> ParserResult {
         let (tokens, errors) = lexer::get_spanned_tokens_from_source(src);
+        Self::parse_tokens_collecting(tokens, errors, options)
+    }
+
+    /// Parses the given tokens and collected lexer errors.
+    /// Collects all parsing errors encountered.
+    pub fn parse_tokens_collecting(
+        tokens: Vec<SpannedToken>,
+        errors: Vec<InvalidToken>,
+        options: ParserOptions,
+    ) -> ParserResult {
         let mut parser = Self::new_from_tokens(tokens, Some(errors), options);
         match parser.parse_root() {
             // this should never happen when collecting errors
@@ -84,9 +94,19 @@ impl Parser {
         options: ParserOptions,
     ) -> Result<NormalExpression, SpannedParserError> {
         let (tokens, errors) = lexer::get_spanned_tokens_from_source(src);
+        Self::parse_tokens(tokens, errors, options)
+    }
+
+    /// Parses the given tokens and collected lexer errors.
+    /// Aborts on the first parsing error encountered.
+    pub fn parse_tokens(
+        tokens: Vec<SpannedToken>,
+        errors: Vec<InvalidToken>,
+        options: ParserOptions,
+    ) -> Result<NormalExpression, SpannedParserError> {
         // already has lexer errors - aborts early when parsing starts
         if let Some(first_error) = errors.into_iter().next() {
-            Err(first_error)
+            Err(first_error.into())
         }
         // no lexer errors - can proceed with parsing (using early abort mode)
         else {
@@ -113,15 +133,20 @@ impl Parser {
 
     fn new_from_tokens(
         tokens: Vec<SpannedToken>,
-        collected_errors: Option<Vec<SpannedParserError>>,
+        collected_token_errors: Option<Vec<InvalidToken>>,
         options: ParserOptions,
     ) -> Self {
         Self {
             tokens,
             pos: 0,
-            expression_depth: 0,
-            collected_errors,
+            collected_errors: collected_token_errors.map(|errors| {
+                errors
+                    .into_iter()
+                    .map(|invalid_token| invalid_token.into())
+                    .collect()
+            }),
             options,
+            expression_depth: 0,
         }
     }
 

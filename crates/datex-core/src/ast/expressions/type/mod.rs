@@ -119,6 +119,12 @@ pub enum TypeExpressionData {
     VariantAccess(TypeVariantAccess),
 }
 
+impl From<TypeExpressionData> for TypeExpression {
+    fn from(value: TypeExpressionData) -> Self {
+        value.with_default_span()
+    }
+}
+
 impl TypeExpressionData {
     pub fn null() -> Self {
         TypeExpressionData::GetCoreLibType(CoreLibBaseTypeId::Null.into())

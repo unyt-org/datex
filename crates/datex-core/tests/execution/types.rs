@@ -270,7 +270,7 @@ fn round_trip_type(ty: Type, runtime: Runtime) {
         "?",
         vec![Some(ValueContainer::local(ty.clone()))],
         CompileOptions::new(CompilationScope::default(), vec![Endpoint::LOCAL]),
-        runtime.clone(),
+        &runtime,
     )
     .unwrap();
     print_disassembled_with_options(

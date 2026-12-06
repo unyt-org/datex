@@ -15,7 +15,7 @@ fn bench_json_file(c: &mut Criterion, file_path: &str) {
     // JSON benchmarks
     // JSON string to runtime value
     let json = get_json_test_string(file_path);
-    let (dxb, _) = compile_script(&json, CompileOptions::default(), runtime)
+    let (dxb, _) = compile_script(&json, CompileOptions::default(), &runtime)
         .expect("Failed to parse JSON string");
 
     // DATEX

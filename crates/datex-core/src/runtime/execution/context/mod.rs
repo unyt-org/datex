@@ -156,7 +156,7 @@ impl ExecutionContext {
                 .map(Some)
                 .collect::<Vec<_>>(),
             CompileOptions::new(compile_scope.clone(), receivers),
-            self.runtime().clone(),
+            self.runtime(),
         );
         match res {
             Ok(CompilationResult {

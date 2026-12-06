@@ -77,7 +77,7 @@ fn compare_datex_result_with_json(json_string: &str) {
     let runtime = Runtime::stub();
     let json_value = json_syntax::Value::parse_str(json_string).unwrap().0;
     let (dxb, _) =
-        compile_script(json_string, CompileOptions::default(), runtime.clone())
+        compile_script(json_string, CompileOptions::default(), &runtime)
             .unwrap();
     let exec_input = ExecutionInput::new(
         DXBWithSharedValues::new(dxb, vec![]),
@@ -101,7 +101,7 @@ fn compare_datex_result_with_json(json_string: &str) {
 fn get_datex_decompiled_from_json(json_string: &str) -> String {
     let runtime = Runtime::stub();
     let (dxb, _) =
-        compile_script(json_string, CompileOptions::default(), runtime)
+        compile_script(json_string, CompileOptions::default(), &runtime)
             .unwrap();
     let decompiled = dxb_to_source_code(
         &dxb,

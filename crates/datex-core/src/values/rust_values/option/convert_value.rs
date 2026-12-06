@@ -109,7 +109,7 @@ mod tests {
     #[test]
     fn try_option_from_native() {
         let core_value = 42u32.to_value();
-        let result = Option::<u32>::try_from_value(core_value.into());
+        let result = Option::<u32>::try_from_value(core_value);
         assert_eq!(result.unwrap(), Some(42));
     }
 

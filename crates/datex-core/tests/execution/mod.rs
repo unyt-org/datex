@@ -71,7 +71,7 @@ fn compile_and_execute_multiple(
         &script,
         input.into_iter().map(Some).collect::<Vec<_>>(),
         CompileOptions::new(CompilationScope::default(), vec![Endpoint::LOCAL]),
-        runtime.clone(),
+        &runtime,
     )
     .unwrap();
 

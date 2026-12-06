@@ -336,6 +336,12 @@ impl Spanned for NormalExpressionData {
     }
 }
 
+impl From<NormalExpressionData> for NormalExpression {
+    fn from(value: NormalExpressionData) -> Self {
+        value.with_default_span()
+    }
+}
+
 impl Spanned for Box<NormalExpressionData> {
     type Output = NormalExpression;
 

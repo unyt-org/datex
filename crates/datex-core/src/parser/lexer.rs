@@ -3,7 +3,7 @@ use core::{
     ops::Range,
 };
 
-use crate::prelude::*;
+use crate::{parser::errors::InvalidToken, prelude::*};
 use logos::{Lexer, Logos};
 
 pub type SourceId = usize;
@@ -390,16 +390,13 @@ pub struct SpannedToken {
 
 pub fn get_spanned_tokens_from_source(
     src: &str,
-) -> (Vec<SpannedToken>, Vec<SpannedParserError>) {
+) -> (Vec<SpannedToken>, Vec<InvalidToken>) {
     let lexer = Token::lexer(src);
     let (oks, errs): (Vec<_>, Vec<_>) = lexer
         .spanned()
         .map(|(tok, span)| {
             tok.map(|token| SpannedToken { token, span })
-                .map_err(|span| SpannedParserError {
-                    error: ParserError::InvalidToken,
-                    span,
-                })
+                .map_err(InvalidToken::new)
         })
         .partition(Result::is_ok);
 

@@ -22,7 +22,7 @@ use serde::Serialize;
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct InstructionTree<T>
 where
-    T: Debug + Clone,
+    T: Debug + Clone + PartialEq,
 {
     instruction: Box<T>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -38,7 +38,7 @@ impl Default for InstructionTree<Instruction> {
 
 impl<T> From<T> for InstructionTree<T>
 where
-    T: Debug + Clone,
+    T: Debug + Clone + PartialEq,
 {
     fn from(instruction: T) -> Self {
         InstructionTree::new(instruction)
@@ -169,7 +169,7 @@ impl InstructionTree<Instruction> {
 
 impl<T> InstructionTree<T>
 where
-    T: Debug + Clone,
+    T: Debug + Clone + PartialEq,
 {
     /// Create a new tree with a root instruction
     pub fn new(instruction: T) -> Self {
@@ -200,7 +200,7 @@ where
     }
 
     /// Maps a tree to an instruction tree with a different generic type with a mapping function, preserving the structure
-    pub fn map<N: Debug + Clone>(
+    pub fn map<N: Debug + Clone + PartialEq>(
         self,
         f: impl Fn(T) -> N + Clone,
     ) -> InstructionTree<N> {
@@ -224,7 +224,7 @@ where
 }
 
 /// An instruction tree containing an optional detailed instruction tree inside each node
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 struct DetailedInstructionTree(
     pub  InstructionTree<(
         InstructionWithSpan,
@@ -876,7 +876,7 @@ mod tests {
             )
         "#;
         let dxb =
-            compile_script(script, CompileOptions::default(), Runtime::stub())
+            compile_script(script, CompileOptions::default(), &Runtime::stub())
                 .unwrap()
                 .0;
         println!(

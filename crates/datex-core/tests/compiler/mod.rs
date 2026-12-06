@@ -11,7 +11,7 @@ use log::info;
 fn compare_compiled_with_decompiled(datex_script: &str) {
     let runtime = Runtime::stub();
     let (dxb, _) =
-        compile_script(datex_script, CompileOptions::default(), runtime)
+        compile_script(datex_script, CompileOptions::default(), &runtime)
             .unwrap();
 
     let decompiled = dxb_to_source_code(&dxb, DecompileOptions::compact())
@@ -26,7 +26,7 @@ fn compare_compiled(datex_script: &str, expected: &str) {
     let runtime = Runtime::stub();
 
     let (dxb, _) =
-        compile_script(datex_script, CompileOptions::default(), runtime)
+        compile_script(datex_script, CompileOptions::default(), &runtime)
             .unwrap();
 
     let decompiled_color = dxb_to_source_code(

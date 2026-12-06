@@ -8,6 +8,7 @@ mod index_map;
 mod integers;
 mod option;
 mod string;
+mod unit;
 mod vec;
 
 use crate::{

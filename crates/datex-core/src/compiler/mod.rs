@@ -169,7 +169,7 @@ impl Variable {
 pub fn compile_script(
     datex_script: &str,
     options: CompileOptions,
-    runtime: Runtime,
+    runtime: &Runtime,
 ) -> Result<(Vec<u8>, CompilationScope), SpannedCompilerError> {
     compile_template(datex_script, vec![], options, runtime)
         .map(|e| (e.dxb_with_shared_values.dxb, e.scope))
@@ -191,7 +191,7 @@ pub fn extract_static_value_from_script(
 pub fn compile_script_or_return_static_value(
     datex_script: &str,
     mut options: CompileOptions,
-    runtime: Runtime,
+    runtime: &Runtime,
 ) -> Result<(StaticValueOrDXB, CompilationScope), SpannedCompilerError> {
     let ast = parse_datex_script_to_rich_ast_simple_error(
         datex_script,
@@ -360,14 +360,22 @@ pub fn compile_template(
     datex_script: &str,
     inserted_values: Vec<Option<ValueContainer>>,
     mut options: CompileOptions,
-    runtime: Runtime,
+    runtime: &Runtime,
 ) -> Result<CompilationResult, SpannedCompilerError> {
     let ast = parse_datex_script_to_rich_ast_simple_error(
         datex_script,
         &mut options,
         runtime.clone(),
     )?;
+    compile_ast(ast, inserted_values, options, runtime)
+}
 
+pub fn compile_ast(
+    ast: RichAst,
+    inserted_values: Vec<Option<ValueContainer>>,
+    options: CompileOptions,
+    runtime: &Runtime,
+) -> Result<CompilationResult, SpannedCompilerError> {
     let lookup = runtime.pointer_availability_lookup();
     let input = CompileInput::new(&lookup, &options.receivers);
     let compilation_context = CompilationContext::new(
@@ -401,8 +409,8 @@ pub fn compile_template(
 /// let runtime: Runtime;
 ///
 /// # runtime = Runtime::stub();
-/// compile!(runtime, "4 + ?", 42);
-/// compile!(runtime, "? + ?", 1, 2);
+/// compile!(&runtime, "4 + ?", 42);
+/// compile!(&runtime, "? + ?", 1, 2);
 /// ```
 #[macro_export]
 macro_rules! compile {
@@ -411,7 +419,7 @@ macro_rules! compile {
             let script: &str = $fmt.into();
             let values: Vec<Option<$crate::values::value_container::ValueContainer>> = vec![$(Some($arg.into())),*];
 
-            $crate::compiler::compile_template(&script, values, $crate::compiler::CompileOptions::default(), $runtime.clone())
+            $crate::compiler::compile_template(&script, values, $crate::compiler::CompileOptions::default(), $runtime)
         }
     }
 }
@@ -583,7 +591,7 @@ pub mod tests {
 
     /// Compiles a DATEX script and unwraps the result, panicking on error.
     fn compile_unwrap(script: &str) -> Vec<u8> {
-        compile_script(script, CompileOptions::default(), Runtime::stub())
+        compile_script(script, CompileOptions::default(), &Runtime::stub())
             .unwrap()
             .0
     }
@@ -597,7 +605,7 @@ pub mod tests {
             template,
             args.into_iter().map(Some).collect(),
             CompileOptions::default(),
-            Runtime::stub(),
+            &Runtime::stub(),
         )
         .expect("Failed to compile template")
         .dxb_with_shared_values
@@ -649,7 +657,7 @@ pub mod tests {
                 let (result, new_compilation_scope) = compile_script(
                     script_part,
                     CompileOptions::new(compilation_scope, vec![]),
-                    Runtime::stub(),
+                    &Runtime::stub(),
                 )
                 .unwrap();
                 compilation_scope = new_compilation_scope;
@@ -1440,8 +1448,8 @@ pub mod tests {
     #[test]
     fn compile_macro() {
         let a = TypedInteger::from(1u8);
-        let result =
-            compile!(Runtime::stub(), "?", a).expect("Failed to compile macro");
+        let result = compile!(&Runtime::stub(), "?", a)
+            .expect("Failed to compile macro");
         assert_instructions_equal!(
             &result.dxb_with_shared_values.dxb,
             (RegularInstruction::uint8(1),)
@@ -1451,7 +1459,7 @@ pub mod tests {
     #[test]
     fn compile_macro_multi() {
         let result = compile!(
-            Runtime::stub(),
+            &Runtime::stub(),
             "? + ?",
             TypedInteger::from(1u8),
             TypedInteger::from(2u8)
@@ -1542,7 +1550,7 @@ pub mod tests {
         let res = compile_script_or_return_static_value(
             script,
             CompileOptions::default(),
-            Runtime::stub(),
+            &Runtime::stub(),
         )
         .unwrap()
         .0;
@@ -1556,7 +1564,7 @@ pub mod tests {
         let res = compile_script_or_return_static_value(
             script,
             CompileOptions::default(),
-            Runtime::stub(),
+            &Runtime::stub(),
         )
         .unwrap()
         .0;
@@ -1664,7 +1672,7 @@ pub mod tests {
     fn remote_execution_invalid_reassignment_of_external_variable() {
         let script = "var x = 42u8; 1u8 :: (x = 43u8)";
         let result =
-            compile_script(script, CompileOptions::default(), Runtime::stub());
+            compile_script(script, CompileOptions::default(), &Runtime::stub());
         assert!(result.is_err());
         assert_matches!(
             result.err().unwrap().error,
@@ -2036,7 +2044,7 @@ pub mod tests {
     fn assignment_to_const() {
         let script = "const a = 42; a = 43";
         let result =
-            compile_script(script, CompileOptions::default(), Runtime::stub())
+            compile_script(script, CompileOptions::default(), &Runtime::stub())
                 .map_err(|e| e.error);
         assert_matches!(result, Err(CompilerError::AssignmentToConst { .. }));
     }
@@ -2045,7 +2053,7 @@ pub mod tests {
     fn assignment_to_const_mut() {
         let script = "const a = &mut 42; a = 43";
         let result =
-            compile_script(script, CompileOptions::default(), Runtime::stub())
+            compile_script(script, CompileOptions::default(), &Runtime::stub())
                 .map_err(|e| e.error);
         assert_matches!(result, Err(CompilerError::AssignmentToConst { .. }));
     }
@@ -2054,7 +2062,7 @@ pub mod tests {
     fn internal_assignment_to_const_mut() {
         let script = "const a = &mut 42; *a = 43";
         let result =
-            compile_script(script, CompileOptions::default(), Runtime::stub());
+            compile_script(script, CompileOptions::default(), &Runtime::stub());
         assert_matches!(result, Ok(_));
     }
 
@@ -2062,7 +2070,7 @@ pub mod tests {
     fn addition_to_const_mut_ref() {
         let script = "const a = &mut 42; *a += 1;";
         let result =
-            compile_script(script, CompileOptions::default(), Runtime::stub());
+            compile_script(script, CompileOptions::default(), &Runtime::stub());
         assert_matches!(result, Ok(_));
     }
 
@@ -2070,7 +2078,7 @@ pub mod tests {
     fn addition_to_const_variable() {
         let script = "const a = 42; a += 1";
         let result =
-            compile_script(script, CompileOptions::default(), Runtime::stub())
+            compile_script(script, CompileOptions::default(), &Runtime::stub())
                 .map_err(|e| e.error);
         assert_matches!(result, Err(CompilerError::AssignmentToConst { .. }));
     }

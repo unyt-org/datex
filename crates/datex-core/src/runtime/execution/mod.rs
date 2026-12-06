@@ -476,12 +476,9 @@ mod tests {
         datex_script: &str,
     ) -> Option<ValueContainer> {
         let runtime = Runtime::stub();
-        let (dxb, _) = compile_script(
-            datex_script,
-            CompileOptions::default(),
-            runtime.clone(),
-        )
-        .unwrap();
+        let (dxb, _) =
+            compile_script(datex_script, CompileOptions::default(), &runtime)
+                .unwrap();
 
         flexi_logger::init();
         print_disassembled(&dxb);
@@ -526,7 +523,7 @@ mod tests {
                         compilation_scope,
                         vec![Endpoint::LOCAL],
                     ),
-                    runtime.clone(),
+                    &runtime,
                 )
                 .unwrap();
                 compilation_scope = new_compilation_scope;
@@ -560,12 +557,9 @@ mod tests {
         datex_script: &str,
     ) -> Result<Option<ValueContainer>, ExecutionError> {
         let runtime = Runtime::stub();
-        let (dxb, _) = compile_script(
-            datex_script,
-            CompileOptions::default(),
-            runtime.clone(),
-        )
-        .unwrap();
+        let (dxb, _) =
+            compile_script(datex_script, CompileOptions::default(), &runtime)
+                .unwrap();
         let context = ExecutionInput::new(
             DXBWithSharedValues::new(dxb, vec![]),
             ExecutionCallerMetadata::local_default(),
@@ -591,7 +585,7 @@ mod tests {
                 let (dxb, _) = compile_script(
                     datex_script,
                     CompileOptions::default(),
-                    runtime.clone(),
+                    &runtime,
                 )
                 .unwrap();
                 let context = ExecutionInput::new(
