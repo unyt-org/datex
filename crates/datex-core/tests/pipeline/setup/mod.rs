@@ -4,13 +4,14 @@ mod output;
 pub struct Undefined;
 
 pub struct Defined;
-
 use core::cell::RefCell;
-#[cfg(feature = "compiler")]
 use core::ops::DerefMut;
 
 #[cfg(feature = "ast")]
 use datex_core::ast::expressions::NormalExpression;
+
+use datex_core::core_compiler::core_compilation_context::CompileInput;
+use datex_core::core_compiler::value_compiler::compile_value_container;
 
 #[cfg(feature = "compiler")]
 use datex_core::{
@@ -23,7 +24,6 @@ use datex_core::{
             scope_stack::PrecompilerScopeStack,
         },
     },
-    core_compiler::{core_compilation_context::CompileInput, value_compiler::compile_value_container},
     parser::{
         Parser, ParserOptions,
         errors::{InvalidToken, SpannedParserError},
