@@ -6,6 +6,8 @@ use crate::values::value_container::ValueContainer;
 use datex_macros_internal::{Datex, datex};
 
 #[datex(name = "inspector")]
+/// The `inspector` namespace contains functions and types for inspecting the
+/// state of a DATEX runtime.
 mod datex_inspector {
     use super::*;
     use crate::network::com_hub::metadata::ComHubMetadata;
@@ -101,8 +103,8 @@ mod datex_inspector {
         // }
     }
 
+    // TODO: this should return a unique temporary reference &mut Inspector
     /// Creates a new [Inspector] instance.
-    /// TODO: this should return a unique temporary reference &mut Inspector
     /// that can be used by the caller.
     #[datex]
     pub fn create(name: String, #[runtime] runtime: &Runtime) -> SharedRef<Inspector> {

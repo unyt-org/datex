@@ -30,6 +30,9 @@ impl SerializeWithSerdeContext for InnerCallable<'_> {
         // async bool
         data.serialize_element(&self.0.signature.requires_async)?;
 
+        // doc string
+        data.serialize_element(&self.0.docs)?;
+
         data.end()
         // todo: also store function signature information
     }
@@ -71,6 +74,7 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Callable>
 
         let _name: Option<Option<String>> = seq.next_element()?;
         let _requires_async: Option<bool> = seq.next_element()?;
+        let _docs: Option<Option<String>> = seq.next_element()?;
 
         let callable = self
             .ctx
