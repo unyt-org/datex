@@ -1,7 +1,7 @@
 use crate::disassembler::InstructionTree;
 use crate::dxb_parser::body::InstructionWithSpan;
 use crate::global::protocol_structures::injected_values::InjectedValueDeclaration;
-use crate::instruction::instruction_data::{CallableDataBody, CallableSignatureData, InstructionBlockData, ShortTextData, TextData};
+use crate::instruction::instruction_data::{CallableDataBody, CallableSignatureData, InstructionBlockData, TextData};
 use crate::prelude::*;
 use binrw::io::{Cursor, Seek, Write};
 use binrw::{BinResult, BinWrite, Endian};

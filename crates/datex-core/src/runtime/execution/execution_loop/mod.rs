@@ -828,7 +828,11 @@ pub gen fn inner_execution_loop(
                                             })
                                         },
                                         creator: state.caller_metadata.endpoint.clone(),
-                                        docs: None,
+                                        docs: if callable_data.body.docs.0.is_empty() {
+                                            None
+                                        } else {
+                                            Some(callable_data.body.docs.0)
+                                        }
                                     })
                                     .into()
                                 }

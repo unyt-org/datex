@@ -1,6 +1,8 @@
 use crate::core_compiler::to_instructions::ToInstructions;
 use crate::core_compiler::value_visitor::ValueVisitor;
-use crate::instruction::instruction_data::{CallableData, CallableDataBody, CallableSignatureData, ShortTextData, TextData};
+use crate::instruction::instruction_data::{
+    CallableData, CallableDataBody, CallableSignatureData, ShortTextData, TextData,
+};
 use crate::instruction::regular_instruction::RegularInstruction;
 use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;

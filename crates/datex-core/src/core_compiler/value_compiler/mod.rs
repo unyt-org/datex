@@ -95,7 +95,10 @@ mod tests {
     use crate::disassembler::assertions::{assert_instructions_equal, instructions};
     use crate::global::stack_index::StackIndex;
     use crate::instruction::Instruction;
-    use crate::instruction::instruction_data::{CallableData, CallableDataBody, CallableSignatureData, ClassifiedValueData, Int32Data, MoveWithValue, SharedRefWithValue, ShortTextData, TextData};
+    use crate::instruction::instruction_data::{
+        CallableData, CallableDataBody, CallableSignatureData, ClassifiedValueData, Int32Data, MoveWithValue,
+        SharedRefWithValue, ShortTextData, TextData,
+    };
     use crate::instruction::regular_instruction::RegularInstruction;
     use crate::instruction::type_instruction::TypeInstruction;
     use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};

@@ -104,8 +104,7 @@ mod datex_inspector {
     }
 
     // TODO: this should return a unique temporary reference &mut Inspector
-    /// Creates a new [Inspector] instance.
-    /// that can be used by the caller.
+    /// Creates a new [Inspector] instance that can be used by the caller.
     #[datex]
     pub fn create(name: String, #[runtime] runtime: &Runtime) -> SharedRef<Inspector> {
         let inspector = Inspector {
