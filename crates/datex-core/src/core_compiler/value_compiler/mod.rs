@@ -751,7 +751,8 @@ mod tests {
                 body: CallableDataBody {
                     length: 0,
                     injected_value_count: 0,
-                    body: vec![]
+                    body: vec![],
+                    docs: ShortTextData("".to_string()),
                 },
             }),)
         );
@@ -807,7 +808,8 @@ mod tests {
                 body: CallableDataBody {
                     length: 0,
                     injected_value_count: 0,
-                    body: vec![]
+                    body: vec![],
+                    docs: ShortTextData("".to_string()),
                 },
                 // body: CallableDataBodyDebugFlat {
                 //     injected_value_count: 0,

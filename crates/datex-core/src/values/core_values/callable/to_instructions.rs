@@ -14,12 +14,15 @@ impl ToInstructions for Callable {
         cache: &'a mut SharedReferencesCache,
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
         Box::new(gen move {
+            let docs = self.docs.clone().unwrap_or_default();
+            
             let (body, injected_values) = match &self.body {
                 CallableBody::DatexBytecode(datex_bytecode) => (
                     CallableDataBody {
                         injected_value_count: datex_bytecode.injected_values.len() as u32,
                         length: datex_bytecode.body.len() as u32,
                         body: datex_bytecode.body.clone(),
+                        docs: ShortTextData(docs),
                     },
                     datex_bytecode.injected_values.clone(), // FIXME avoid clone!
                 ),
@@ -28,6 +31,7 @@ impl ToInstructions for Callable {
                         injected_value_count: 0,
                         length: 0,
                         body: vec![],
+                        docs: ShortTextData(docs),
                     },
                     vec![],
                 ),

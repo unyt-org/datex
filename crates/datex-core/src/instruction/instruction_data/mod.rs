@@ -204,7 +204,7 @@ pub struct ShortTextDataRaw {
     #[br(count = length)]
     pub text: Vec<u8>,
 }
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct ShortTextData(pub String);
 impl ShortTextData {
     pub fn new(text: impl Into<String>) -> Self {
@@ -399,14 +399,15 @@ pub struct CallableDataBody {
     pub length: u32, // if length is 0, the body has a native implementation
     #[br(count = length)]
     pub body: Vec<u8>,
+    pub docs: ShortTextData, // empty string if no docs
 }
 
 impl Display for CallableDataBody {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "[length: {}, injected_value_count: {}]",
-            self.length, self.injected_value_count,
+            "[length: {}, injected_value_count: {}, docs: {}]",
+            self.length, self.injected_value_count, self.docs.0,
         )
     }
 }

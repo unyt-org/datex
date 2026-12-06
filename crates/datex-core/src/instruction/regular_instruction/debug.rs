@@ -84,6 +84,7 @@ impl RegularInstruction {
                     length: tree.body.length,
                     injected_value_count: tree.body.injected_value_count,
                     body: instructions,
+                    docs: tree.body.docs.clone(),
                 },
             })),
             _ => None,
@@ -117,6 +118,7 @@ impl RegularInstruction {
                     length: tree.body.length,
                     injected_value_count: tree.body.injected_value_count,
                     body: instructions,
+                    docs: tree.body.docs.clone(),
                 },
             })),
             _ => None,
@@ -169,6 +171,7 @@ impl RegularInstruction {
                     length: tree.body.length,
                     injected_value_count: tree.body.injected_value_count,
                     body: self.inner_instructions().unwrap().to_vec(),
+                    docs: tree.body.docs.clone(),
                 },
             })),
             RegularInstruction::_CallableDebugFlat(tree) => Some(RegularInstruction::Callable(CallableData {
@@ -177,6 +180,7 @@ impl RegularInstruction {
                     length: tree.body.length,
                     injected_value_count: tree.body.injected_value_count,
                     body: self.inner_instructions().unwrap().to_vec(),
+                    docs: tree.body.docs.clone(),
                 },
             })),
             _ => None,
@@ -211,6 +215,7 @@ impl RegularInstruction {
                         length: tree.body.length,
                         injected_value_count: tree.body.injected_value_count,
                         body: tree.body.body.flatten_instructions(),
+                        docs: tree.body.docs,
                     },
                 }))
             }
