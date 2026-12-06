@@ -1,13 +1,10 @@
-use crate::{
-    core_compiler::{
-        to_instructions::{ToInstructions, yield_all},
-        value_visitor::ValueVisitor,
-    },
-    instruction::{Instruction, type_instruction::TypeInstruction},
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    types::entity_type::EntityType,
-};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::Instruction;
+use crate::instruction::type_instruction::TypeInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::types::entity_type::EntityType;
 
 impl ToInstructions for EntityType {
     fn to_instructions<'a>(

@@ -1,6 +1,5 @@
-use crate::{
-    ast::expressions::NormalExpression, parser::errors::SpannedParserError,
-};
+use crate::ast::expressions::NormalExpression;
+use crate::parser::errors::SpannedParserError;
 
 use crate::prelude::*;
 #[derive(Debug, Clone)]
@@ -27,9 +26,7 @@ impl ParserResult {
     pub fn unwrap(self) -> ValidDatexParseResult {
         match self {
             ParserResult::Valid(result) => result,
-            ParserResult::Invalid(InvalidDatexParseResult {
-                errors, ..
-            }) => {
+            ParserResult::Invalid(InvalidDatexParseResult { errors, .. }) => {
                 panic!("Parsing failed with errors: {:?}", errors)
             }
         }
@@ -37,9 +34,7 @@ impl ParserResult {
     pub fn errors(&self) -> Option<&Vec<SpannedParserError>> {
         match self {
             ParserResult::Valid { .. } => None,
-            ParserResult::Invalid(InvalidDatexParseResult {
-                errors, ..
-            }) => Some(errors),
+            ParserResult::Invalid(InvalidDatexParseResult { errors, .. }) => Some(errors),
         }
     }
 
@@ -50,25 +45,17 @@ impl ParserResult {
         }
     }
 
-    pub fn into_ast_and_errors(
-        self,
-    ) -> (NormalExpression, Vec<SpannedParserError>) {
+    pub fn into_ast_and_errors(self) -> (NormalExpression, Vec<SpannedParserError>) {
         match self {
             ParserResult::Valid(result) => (result.ast, vec![]),
-            ParserResult::Invalid(InvalidDatexParseResult { ast, errors }) => {
-                (ast, errors)
-            }
+            ParserResult::Invalid(InvalidDatexParseResult { ast, errors }) => (ast, errors),
         }
     }
 
-    pub fn to_result(
-        self,
-    ) -> Result<NormalExpression, Vec<SpannedParserError>> {
+    pub fn to_result(self) -> Result<NormalExpression, Vec<SpannedParserError>> {
         match self {
             ParserResult::Valid(result) => Ok(result.ast),
-            ParserResult::Invalid(InvalidDatexParseResult {
-                errors, ..
-            }) => Err(errors),
+            ParserResult::Invalid(InvalidDatexParseResult { errors, .. }) => Err(errors),
         }
     }
 }

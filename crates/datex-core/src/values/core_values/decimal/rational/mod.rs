@@ -1,6 +1,7 @@
 use crate::prelude::*;
 
-use core::{fmt::Display, result::Result};
+use core::fmt::Display;
+use core::result::Result;
 use num::BigRational;
 use num_bigint::BigInt;
 use num_integer::Integer;
@@ -34,10 +35,7 @@ impl<'de> Deserialize<'de> for Rational {
             return Ok(Rational { big_rational });
         }
 
-        Err(serde::de::Error::custom(format!(
-            "Failed to parse '{}' as Rational",
-            s
-        )))
+        Err(serde::de::Error::custom(format!("Failed to parse '{}' as Rational", s)))
     }
 }
 
@@ -83,10 +81,7 @@ impl Rational {
 
     // TODO #128: support e-notation for large numbers
     // FIXME #341: Improve this, pass args as reference and non mutable
-    pub(crate) fn finite_fraction_to_decimal_string(
-        mut numerator: BigInt,
-        denominator: BigInt,
-    ) -> String {
+    pub(crate) fn finite_fraction_to_decimal_string(mut numerator: BigInt, denominator: BigInt) -> String {
         let mut shift = denominator.to_string().len() as u32; // absolute value
 
         // TODO #129 more efficient algorithm for this?
@@ -100,7 +95,8 @@ impl Rational {
         if !Rational::is_power_of_10(denominator.clone()) {
             let mut found = false;
             for _ in 0..10000 {
-                // only try 10000 iterations, works in first iteration in most cases
+                // only try 10000 iterations, works in first iteration in most
+                // cases
 
                 // d % 10^x = 0 => solve s
 
@@ -146,10 +142,7 @@ impl Rational {
     }
 
     pub(crate) fn has_finite_decimal_rep(mut denominator: BigInt) -> bool {
-        while denominator
-            .mod_floor(&BigInt::from(2u8))
-            .eq(&BigInt::from(0u8))
-        {
+        while denominator.mod_floor(&BigInt::from(2u8)).eq(&BigInt::from(0u8)) {
             denominator /= BigInt::from(2u8);
         }
         let i = &mut BigInt::from(3u8);
@@ -164,9 +157,7 @@ impl Rational {
         }
         if denominator > BigInt::from(2u8) {
             // for primes larger than 2
-            if denominator.ne(&BigInt::from(2u8))
-                && denominator.ne(&BigInt::from(5u8))
-            {
+            if denominator.ne(&BigInt::from(2u8)) && denominator.ne(&BigInt::from(5u8)) {
                 return false; // not allowed
             }
         }
@@ -195,10 +186,7 @@ impl Rational {
 
         if Rational::has_finite_decimal_rep(denominator.clone()) {
             // finite decimal representation
-            Rational::finite_fraction_to_decimal_string(
-                numerator.clone(),
-                denominator.clone(),
-            )
+            Rational::finite_fraction_to_decimal_string(numerator.clone(), denominator.clone())
         } else {
             // fractional representation
             rational.to_string()

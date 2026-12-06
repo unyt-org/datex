@@ -1,5 +1,7 @@
-//! This module defines the representation for interface method call expressions in the AST.
-use crate::{ast::expressions::NormalExpression, prelude::*};
+//! This module defines the representation for interface method call expressions
+//! in the AST.
+use crate::ast::expressions::NormalExpression;
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
@@ -16,11 +18,7 @@ pub struct InterfaceMethodCall {
 }
 
 impl InterfaceMethodCall {
-    pub fn new(
-        target: NormalExpression,
-        method_name: String,
-        arguments: Vec<NormalExpression>,
-    ) -> Self {
+    pub fn new(target: NormalExpression, method_name: String, arguments: Vec<NormalExpression>) -> Self {
         InterfaceMethodCall {
             target,
             method_name,

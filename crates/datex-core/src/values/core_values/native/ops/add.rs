@@ -1,7 +1,5 @@
-use crate::{
-    prelude::*,
-    values::core_values::native::{DatexNative, NativeCoreValue},
-};
+use crate::prelude::*;
+use crate::values::core_values::native::{DatexNative, NativeCoreValue};
 use core::ops::Add;
 
 impl Add for &NativeCoreValue {
@@ -24,10 +22,7 @@ impl Add for NativeCoreValue {
     }
 }
 
-pub fn add_native_impl_option<T>(
-    lhs: &T,
-    rhs: &dyn DatexNative,
-) -> Option<Box<dyn DatexNative>>
+pub fn add_native_impl_option<T>(lhs: &T, rhs: &dyn DatexNative) -> Option<Box<dyn DatexNative>>
 where
     T: DatexNative + 'static,
     for<'a> &'a T: Add<&'a T, Output = Option<T>>,
@@ -37,10 +32,7 @@ where
     Some(Box::new(result))
 }
 
-pub fn add_native_impl<T>(
-    lhs: &T,
-    rhs: &dyn DatexNative,
-) -> Option<Box<dyn DatexNative>>
+pub fn add_native_impl<T>(lhs: &T, rhs: &dyn DatexNative) -> Option<Box<dyn DatexNative>>
 where
     T: DatexNative + 'static,
     for<'a> &'a T: Add<&'a T, Output = T>,

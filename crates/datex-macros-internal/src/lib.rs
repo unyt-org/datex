@@ -24,9 +24,9 @@ pub fn core_lib_string(input: TokenStream) -> TokenStream {
     core_lib::derive_core_string(input).into()
 }
 
-/// This derive macro generates implementations of the Instruction trait for a struct or enum,
-/// allowing it to be used as a DATEX instruction and converted from and to a Value
-/// Usage:
+/// This derive macro generates implementations of the Instruction trait for a
+/// struct or enum, allowing it to be used as a DATEX instruction and converted
+/// from and to a Value Usage:
 /// ```txt
 /// # use datex_macros_internal::Instruction;
 ///
@@ -52,8 +52,9 @@ pub fn derive_instruction(input: TokenStream) -> TokenStream {
     magic_rw::derive_instruction(input)
 }
 
-/// This derive macro generates implementations of the DatexValueContainerProxy trait for a struct or enum,
-/// allowing it to be used as a DATEX value and converted from and to a Value
+/// This derive macro generates implementations of the DatexValueContainerProxy
+/// trait for a struct or enum, allowing it to be used as a DATEX value and
+/// converted from and to a Value
 ///
 /// Usage:
 /// ```rust
@@ -66,8 +67,9 @@ pub fn derive_instruction(input: TokenStream) -> TokenStream {
 /// }
 /// ```
 ///
-/// Structs and Enums that implement `Serialize` and `DeserializeOwned` from the `serde` crate can be used with this derive macro
-/// by adding the `serde` attribute to the corresponding fields:
+/// Structs and Enums that implement `Serialize` and `DeserializeOwned` from the
+/// `serde` crate can be used with this derive macro by adding the `serde`
+/// attribute to the corresponding fields:
 /// ```rust
 /// # use datex_macros_internal::Datex;
 /// # use serde::{Serialize, Deserialize};
@@ -84,11 +86,14 @@ pub fn derive_instruction(input: TokenStream) -> TokenStream {
 ///     serde_field: SerdeStruct,
 /// }
 /// ```
-/// Since the serialization of a struct with serde might fail, the generated code will only provide a try_into method to convert to ValueContainer,
-/// which returns a Result that must be handled by the user.
+/// Since the serialization of a struct with serde might fail, the generated
+/// code will only provide a try_into method to convert to ValueContainer, which
+/// returns a Result that must be handled by the user.
 ///
-/// Alternatively, if you can guarantee that the serialization will not fail, you can use the `serde_infallible` attribute,
-/// which will generate an infallible into method to convert to ValueContainer, but will panic if the serialization fails:
+/// Alternatively, if you can guarantee that the serialization will not fail,
+/// you can use the `serde_infallible` attribute, which will generate an
+/// infallible into method to convert to ValueContainer, but will panic if the
+/// serialization fails:
 ///
 /// ```rust
 /// # use datex_macros_internal::Datex;

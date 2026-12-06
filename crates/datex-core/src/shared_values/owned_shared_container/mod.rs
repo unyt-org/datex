@@ -8,70 +8,66 @@ pub mod serde_dif;
 mod to_datex_expression_data;
 mod to_instructions;
 
-use crate::{
-    prelude::*,
-    runtime::{
-        cache::shared_references_cache::SharedReferencesCache,
-        pointer_address_provider::SelfOwnedPointerAddressProvider,
-    },
-    shared_values::{
-        ReferencedSharedContainer, RemotePointerAddress,
-        SelfOwnedPointerAddress, SelfOwnedSharedContainer,
-        SharedContainerInner, SharedContainerMutability,
-        base_shared_value_container::{
-            BaseSharedValueContainer, observers::ObserverData,
-        },
-        errors::UnexpectedImmutableSharedContainerError,
-        traits::{_ExposeRcInternal, SharedContainerCommon},
-    },
-    traits::{
-        identity::Identity, structural_eq::StructuralEq, value_eq::ValueEq,
-    },
-    utils::impl_display_for_datex_value::impl_display_for_datex_value,
-    values::{
-        core_values::native::DatexNative, value_container::ValueContainer,
-    },
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
+use crate::shared_values::base_shared_value_container::observers::ObserverData;
+use crate::shared_values::errors::UnexpectedImmutableSharedContainerError;
+use crate::shared_values::traits::{_ExposeRcInternal, SharedContainerCommon};
+use crate::shared_values::{
+    ReferencedSharedContainer, RemotePointerAddress, SelfOwnedPointerAddress, SelfOwnedSharedContainer,
+    SharedContainerInner, SharedContainerMutability,
 };
+use crate::traits::identity::Identity;
+use crate::traits::structural_eq::StructuralEq;
+use crate::traits::value_eq::ValueEq;
+use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
+use crate::values::core_values::native::DatexNative;
+use crate::values::value_container::ValueContainer;
 use alloc::rc::Rc;
-use core::{
-    cell::{Ref, RefCell, RefMut},
-    hash::{Hash, Hasher},
-    mem,
-};
+use core::cell::{Ref, RefCell, RefMut};
+use core::hash::{Hash, Hasher};
+use core::mem;
 
 /// Wrapper struct for an owned shared value (i.e. `shared X`)
-/// It is guaranteed that the inner value is a [SharedContainerInner::EndpointOwned].
+/// It is guaranteed that the inner value is a
+/// [SharedContainerInner::EndpointOwned].
 ///
-/// ([OwnedSharedContainer] implies [SharedContainerInner::EndpointOwned], but not vice versa,
-/// since a [SharedContainerInner::EndpointOwned] can be wrapped in a [ReferencedSharedContainer])
+/// ([OwnedSharedContainer] implies [SharedContainerInner::EndpointOwned], but
+/// not vice versa, since a [SharedContainerInner::EndpointOwned] can be wrapped
+/// in a [ReferencedSharedContainer])
 ///
-/// When holding an [OwnedSharedContainer], it is guaranteed that the contained [SharedContainerInner] is
-/// not moved and changed to [SharedContainerInner::External].
-/// Only an [OwnedSharedContainer] can be moved to another endpoint or location.
+/// When holding an [OwnedSharedContainer], it is guaranteed that the contained
+/// [SharedContainerInner] is not moved and changed to
+/// [SharedContainerInner::External]. Only an [OwnedSharedContainer] can be
+/// moved to another endpoint or location.
 #[derive(Debug)]
 pub struct OwnedSharedContainer {
-    /// It is guaranteed that the inner value is a [SharedContainerInner::EndpointOwned].
+    /// It is guaranteed that the inner value is a
+    /// [SharedContainerInner::EndpointOwned].
     inner: Rc<RefCell<SharedContainerInner>>,
-    /// This reflects the container mutability of the inner container, which is guaranteed to stay the same
+    /// This reflects the container mutability of the inner container, which is
+    /// guaranteed to stay the same
     container_mutability: SharedContainerMutability,
-    /// Observer data (e.g. observer list) for this shared container. Can be borrowed separately from the [SharedContainerInner]
+    /// Observer data (e.g. observer list) for this shared container. Can be
+    /// borrowed separately from the [SharedContainerInner]
     observer_data: Rc<RefCell<ObserverData>>,
-    /// Flag indicating that the inner value is uninitialized. This must get reset to false when the inner value is updated.
-    /// When set to true, an update to the value is allowed even if the reference is immutable, since the value is not yet initialized.
-    /// TODO: better way to handle uninitialized values, maybe don't store on top level, but this is more efficient since we don't have to deref the inner value
+    /// Flag indicating that the inner value is uninitialized. This must get
+    /// reset to false when the inner value is updated. When set to true, an
+    /// update to the value is allowed even if the reference is immutable, since
+    /// the value is not yet initialized. TODO: better way to handle
+    /// uninitialized values, maybe don't store on top level, but this is more
+    /// efficient since we don't have to deref the inner value
     pub(super) is_uninitialized: bool,
 }
 
 impl OwnedSharedContainer {
     /// Creates a new owned container from an [SelfOwnedSharedContainer]
-    pub fn new_from_self_owned_container(
-        container: SelfOwnedSharedContainer,
-    ) -> Self {
+    pub fn new_from_self_owned_container(container: SelfOwnedSharedContainer) -> Self {
         let container_mutability = *container.value().mutability();
         OwnedSharedContainer {
-            inner: Rc::new(RefCell::new(SharedContainerInner::EndpointOwned(
-                container,
-            ))),
+            inner: Rc::new(RefCell::new(SharedContainerInner::EndpointOwned(container))),
             container_mutability,
             observer_data: Rc::new(RefCell::new(ObserverData::default())),
             is_uninitialized: false,
@@ -97,8 +93,8 @@ impl OwnedSharedContainer {
         }
     }
 
-    /// Creates a new [OwnedSharedContainer] containing an initial [DatexNative] value.
-    /// The allowed type is the type of the [DatexNative].
+    /// Creates a new [OwnedSharedContainer] containing an initial [DatexNative]
+    /// value. The allowed type is the type of the [DatexNative].
     pub fn new_native<T: DatexNative>(
         value: T,
         mutability: SharedContainerMutability,
@@ -113,12 +109,11 @@ impl OwnedSharedContainer {
         // SAFETY: address provider guarantees new unique address
         unsafe {
             Self::new_from_base_shared_container_unsafe(
-                BaseSharedValueContainer::try_new(
-                    value_container,
-                    ty,
-                    mutability,
-                )
-                .unwrap(), // the unwrap is safe since the type of the native value is guaranteed to match the value
+                BaseSharedValueContainer::try_new(value_container, ty, mutability).unwrap(), /* the unwrap is safe
+                                                                                              * since the type of
+                                                                                              * the native value is
+                                                                                              * guaranteed to match
+                                                                                              * the value */
                 address_provider.get_new_self_owned_address(),
                 is_uninitialized,
             )
@@ -139,31 +134,24 @@ impl OwnedSharedContainer {
         let is_uninitialized = value_container.is_uninitialized();
         unsafe {
             Self::new_from_base_shared_container_unsafe(
-                BaseSharedValueContainer::new_with_inferred_allowed_type(
-                    value_container,
-                    mutability,
-                ),
+                BaseSharedValueContainer::new_with_inferred_allowed_type(value_container, mutability),
                 address,
                 is_uninitialized,
             )
         }
     }
 
-    /// Creates a new [OwnedSharedContainer] from a [BaseSharedValueContainer] and a [SelfOwnedPointerAddress].
-    /// # Safety
+    /// Creates a new [OwnedSharedContainer] from a [BaseSharedValueContainer]
+    /// and a [SelfOwnedPointerAddress]. # Safety
     /// The caller must ensure that the address is not used anywhere else.
     unsafe fn new_from_base_shared_container_unsafe(
         base_shared_container: BaseSharedValueContainer,
         address: SelfOwnedPointerAddress,
         is_uninitialized: bool,
     ) -> Self {
-        let mut container =
-            OwnedSharedContainer::new_from_self_owned_container(unsafe {
-                SelfOwnedSharedContainer::new_with_address(
-                    base_shared_container,
-                    address,
-                )
-            });
+        let mut container = OwnedSharedContainer::new_from_self_owned_container(unsafe {
+            SelfOwnedSharedContainer::new_with_address(base_shared_container, address)
+        });
 
         if is_uninitialized {
             container.mark_uninitialized();
@@ -176,7 +164,8 @@ impl OwnedSharedContainer {
     ///
     /// # Safety
     /// This function should only be called if you can guarantee that
-    /// no other [OwnedSharedContainer] exist that are using the same inner value.
+    /// no other [OwnedSharedContainer] exist that are using the same inner
+    /// value.
     pub unsafe fn new_unchecked(
         container_mutability: SharedContainerMutability,
         inner: Rc<RefCell<SharedContainerInner>>,
@@ -191,87 +180,82 @@ impl OwnedSharedContainer {
     }
 
     /// Get a [Ref] to the inner [SelfOwnedSharedContainer].
-    /// It is guaranteed that the contained [SharedContainerInner] is always a [SharedContainerInner::EndpointOwned].
-    pub fn as_self_owned_shared_container(
-        &self,
-    ) -> Ref<'_, SelfOwnedSharedContainer> {
+    /// It is guaranteed that the contained [SharedContainerInner] is always a
+    /// [SharedContainerInner::EndpointOwned].
+    pub fn as_self_owned_shared_container(&self) -> Ref<'_, SelfOwnedSharedContainer> {
         Ref::map(self.inner(), |inner| match inner {
             SharedContainerInner::EndpointOwned(inner) => inner,
-            _ => unreachable!(
-                "OwnedSharedContainer must contain an EndpointOwned inner value"
-            ),
+            _ => unreachable!("OwnedSharedContainer must contain an EndpointOwned inner value"),
         })
     }
 
     /// Get a [RefMut] to the inner [SelfOwnedSharedContainer].
-    /// It is guaranteed that the contained [SharedContainerInner] is always a [SharedContainerInner::EndpointOwned].
-    pub fn as_self_owned_shared_container_mut(
-        &self,
-    ) -> RefMut<'_, SelfOwnedSharedContainer> {
+    /// It is guaranteed that the contained [SharedContainerInner] is always a
+    /// [SharedContainerInner::EndpointOwned].
+    pub fn as_self_owned_shared_container_mut(&self) -> RefMut<'_, SelfOwnedSharedContainer> {
         RefMut::map(self.inner_mut(), |inner| match inner {
             SharedContainerInner::EndpointOwned(inner) => inner,
-            _ => unreachable!(
-                "OwnedSharedContainer must contain an EndpointOwned inner value"
-            ),
+            _ => unreachable!("OwnedSharedContainer must contain an EndpointOwned inner value"),
         })
     }
 
     /// Get a [Ref] to the inner [SelfOwnedPointerAddress].
-    /// It is guaranteed that the pointer address is always a [SelfOwnedPointerAddress].
+    /// It is guaranteed that the pointer address is always a
+    /// [SelfOwnedPointerAddress].
     pub fn pointer_address(&self) -> Ref<'_, SelfOwnedPointerAddress> {
-        Ref::map(self.as_self_owned_shared_container(), |inner| {
-            inner.address()
-        })
+        Ref::map(self.as_self_owned_shared_container(), |inner| inner.address())
     }
 
-    /// Creates a new immutable [ReferencedSharedContainer] pointing to the same inner value as this [OwnedSharedContainer].
+    /// Creates a new immutable [ReferencedSharedContainer] pointing to the same
+    /// inner value as this [OwnedSharedContainer].
     pub fn derive_immutable_reference(&self) -> ReferencedSharedContainer {
-        ReferencedSharedContainer::new_immutable(
-            self.inner.clone(),
-            self.observer_data.clone(),
-        )
+        ReferencedSharedContainer::new_immutable(self.inner.clone(), self.observer_data.clone())
     }
 
-    /// Tries to create a new mutable [ReferencedSharedContainer] pointing to the same inner value as this [OwnedSharedContainer].
-    /// Returns an [Err] if the container itself is not mutable
+    /// Tries to create a new mutable [ReferencedSharedContainer] pointing to
+    /// the same inner value as this [OwnedSharedContainer]. Returns an [Err] if
+    /// the container itself is not mutable
     pub fn try_derive_mutable_reference(
         &self,
-    ) -> Result<
-        ReferencedSharedContainer,
-        UnexpectedImmutableSharedContainerError,
-    > {
+    ) -> Result<ReferencedSharedContainer, UnexpectedImmutableSharedContainerError> {
         if self.container_mutability() != SharedContainerMutability::Mutable {
             return Err(UnexpectedImmutableSharedContainerError);
         }
 
-        // new_mutable_unchecked is safe to call here since we checked the container mutability before
+        // new_mutable_unchecked is safe to call here since we checked the
+        // container mutability before
         Ok(ReferencedSharedContainer::new_mutable_unchecked(
             self.inner.clone(),
             self.observer_data.clone(),
         ))
     }
 
-    /// Clones the shared container as a mutable reference if possible, otherwise as an immutable reference
+    /// Clones the shared container as a mutable reference if possible,
+    /// otherwise as an immutable reference
     pub fn derive_with_max_mutability(&self) -> ReferencedSharedContainer {
         self.try_derive_mutable_reference()
             .unwrap_or_else(|_| self.derive_immutable_reference())
     }
 
     /// Clones the shared container as a mutable reference if possible,
-    /// otherwise as an immutable reference, and sets the move indicator on the cloned reference
+    /// otherwise as an immutable reference, and sets the move indicator on the
+    /// cloned reference
     pub fn clone_with_move_indicator(&self) -> ReferencedSharedContainer {
         let mut reference = self.derive_with_max_mutability();
         unsafe {
-            // SAFETY: since this is an OwnedSharedContainer, it always has an owned address
+            // SAFETY: since this is an OwnedSharedContainer, it always has an
+            // owned address
             reference.set_move_indicator();
         }
         reference
     }
 
-    /// Moves an owned shared container by converting it to a [ReferencedSharedContainer] with a [RemotePointerAddress] pointing to the given remote address.
-    /// Drops the original owned shared container
+    /// Moves an owned shared container by converting it to a
+    /// [ReferencedSharedContainer] with a [RemotePointerAddress] pointing to
+    /// the given remote address. Drops the original owned shared container
     /// # Safety
-    /// The caller must ensure that the [RemotePointerAddress] does not yet exist in the [SharedReferencesCache]
+    /// The caller must ensure that the [RemotePointerAddress] does not yet
+    /// exist in the [SharedReferencesCache]
     pub unsafe fn move_to_remote(self, remote_address: RemotePointerAddress) {
         let mut inner = self.inner_mut();
         // replace previous with null value
@@ -288,13 +272,9 @@ impl OwnedSharedContainer {
 
         *inner = match previous {
             SharedContainerInner::EndpointOwned(owned) => {
-                SharedContainerInner::External(unsafe {
-                    owned.convert_to_external_container(remote_address)
-                })
+                SharedContainerInner::External(unsafe { owned.convert_to_external_container(remote_address) })
             }
-            _ => unreachable!(
-                "OwnedSharedContainer must contain an EndpointOwned inner value"
-            ),
+            _ => unreachable!("OwnedSharedContainer must contain an EndpointOwned inner value"),
         };
     }
 
@@ -356,9 +336,7 @@ impl StructuralEq for OwnedSharedContainer {
         self.inner()
             .base_shared_container()
             .value_container()
-            .structural_eq(
-                other.inner().base_shared_container().value_container(),
-            )
+            .structural_eq(other.inner().base_shared_container().value_container())
     }
 }
 

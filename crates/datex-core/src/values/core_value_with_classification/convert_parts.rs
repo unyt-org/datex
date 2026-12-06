@@ -1,14 +1,11 @@
-use crate::{
-    prelude::*,
-    traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        core_values::{list::List, map::Map},
-        value::value_classification::ValueClassification,
-        value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_values::list::List;
+use crate::values::core_values::map::Map;
+use crate::values::value::value_classification::ValueClassification;
+use crate::values::value_container::ValueContainer;
 
 impl HasPartsKind for CoreValueWithClassification {
     fn parts_kind(&self) -> PartsKind {
@@ -17,10 +14,7 @@ impl HasPartsKind for CoreValueWithClassification {
 }
 
 impl FromParts for CoreValueWithClassification {
-    fn try_from_map_parts_with_tag(
-        parts: Map,
-        tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_map_parts_with_tag(parts: Map, tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
@@ -30,10 +24,7 @@ impl FromParts for CoreValueWithClassification {
         })
     }
 
-    fn try_from_list_parts_with_tag(
-        parts: List,
-        tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_list_parts_with_tag(parts: List, tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
@@ -43,10 +34,7 @@ impl FromParts for CoreValueWithClassification {
         })
     }
 
-    fn try_from_single_value_with_tag(
-        value: ValueContainer,
-        tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_single_value_with_tag(value: ValueContainer, tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {

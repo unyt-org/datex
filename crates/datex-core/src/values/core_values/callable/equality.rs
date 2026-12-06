@@ -1,8 +1,6 @@
-use crate::{
-    traits::structural_eq::StructuralEq,
-    types::type_definition::callable::CallableTypeDefinition,
-    values::core_values::callable::Callable,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::types::type_definition::callable::CallableTypeDefinition;
+use crate::values::core_values::callable::Callable;
 
 impl StructuralEq for Callable {
     fn structural_eq(&self, other: &Self) -> bool {

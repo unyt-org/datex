@@ -1,21 +1,24 @@
-//! The [CollectedExecutionResult] is a holder for a intermediate result from the execution loop.
+//! The [CollectedExecutionResult] is a holder for a intermediate result from
+//! the execution loop.
 
-use crate::{
-    runtime::execution::execution_loop::runtime_value::RuntimeValue,
-    types::{r#type::Type, type_definition::TypeDefinition},
-    values::value_container::ValueContainer,
-};
+use crate::runtime::execution::execution_loop::runtime_value::RuntimeValue;
+use crate::types::r#type::Type;
+use crate::types::type_definition::TypeDefinition;
+use crate::values::value_container::ValueContainer;
 
 use crate::prelude::*;
 #[derive(Debug)]
 pub enum CollectedExecutionResult {
-    /// contains an optional runtime value that is intercepted by the consumer of a value or passed as the final result at the end of execution
+    /// contains an optional runtime value that is intercepted by the consumer
+    /// of a value or passed as the final result at the end of execution
     Value(Box<Option<RuntimeValue>>),
     /// contains a [Type] that is intercepted by a consumer of a type value
     Type(Box<Type>),
-    /// contains a [TypeDefinition] that is intercepted by a consumer of a type definition value
+    /// contains a [TypeDefinition] that is intercepted by a consumer of a type
+    /// definition value
     TypeDefinition(Box<TypeDefinition>),
-    /// contains a key-value pair that is intercepted by a map construction operation
+    /// contains a key-value pair that is intercepted by a map construction
+    /// operation
     KeyValuePair(Box<(ValueContainer, ValueContainer)>),
 }
 

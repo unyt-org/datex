@@ -1,4 +1,5 @@
-use crate::{prelude::*, values::core_values::sender::Sender};
+use crate::prelude::*;
+use crate::values::core_values::sender::Sender;
 use core::cell::RefCell;
 use datex_macros_internal::Datex;
 
@@ -34,12 +35,7 @@ pub struct LogMessage {
 }
 
 impl LogMessage {
-    pub fn new(
-        level: LogLevel,
-        module: String,
-        tag: Option<String>,
-        message: String,
-    ) -> Self {
+    pub fn new(level: LogLevel, module: String, tag: Option<String>, message: String) -> Self {
         Self {
             level,
             module,
@@ -49,13 +45,13 @@ impl LogMessage {
     }
 }
 
-// FIXME: better solution, should be thread_local here, but not supported on esp32 target
+// FIXME: better solution, should be thread_local here, but not supported on
+// esp32 target
 struct SingleContext<T>(T);
 /// SAFETY: only works for single threaded
 unsafe impl<T> Sync for SingleContext<T> {}
 
-static SENDERS: SingleContext<RefCell<Vec<Sender<LogMessage>>>> =
-    SingleContext(RefCell::new(Vec::new()));
+static SENDERS: SingleContext<RefCell<Vec<Sender<LogMessage>>>> = SingleContext(RefCell::new(Vec::new()));
 
 /// Registers a sender which is called for any global log
 pub fn register_log_sender(sender: Sender<LogMessage>) {

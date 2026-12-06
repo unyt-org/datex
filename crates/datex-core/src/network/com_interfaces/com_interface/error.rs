@@ -34,29 +34,14 @@ impl Display for ComInterfaceError {
 impl PartialEq for ComInterfaceError {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (
-                ComInterfaceError::SocketNotFound,
-                ComInterfaceError::SocketNotFound,
-            ) => true,
-            (
-                ComInterfaceError::SocketAlreadyExists,
-                ComInterfaceError::SocketAlreadyExists,
-            ) => true,
-            (
-                ComInterfaceError::ConnectionError(Some(x)),
-                ComInterfaceError::ConnectionError(Some(y)),
-            ) => format!("{}", x) == format!("{}", y),
-            (
-                ComInterfaceError::ConnectionError(None),
-                ComInterfaceError::ConnectionError(None),
-            ) => true,
-            (ComInterfaceError::SendError, ComInterfaceError::SendError) => {
-                true
+            (ComInterfaceError::SocketNotFound, ComInterfaceError::SocketNotFound) => true,
+            (ComInterfaceError::SocketAlreadyExists, ComInterfaceError::SocketAlreadyExists) => true,
+            (ComInterfaceError::ConnectionError(Some(x)), ComInterfaceError::ConnectionError(Some(y))) => {
+                format!("{}", x) == format!("{}", y)
             }
-            (
-                ComInterfaceError::ReceiveError,
-                ComInterfaceError::ReceiveError,
-            ) => true,
+            (ComInterfaceError::ConnectionError(None), ComInterfaceError::ConnectionError(None)) => true,
+            (ComInterfaceError::SendError, ComInterfaceError::SendError) => true,
+            (ComInterfaceError::ReceiveError, ComInterfaceError::ReceiveError) => true,
             _ => false,
         }
     }
@@ -82,9 +67,7 @@ impl Debug for ComInterfaceError {
 }
 
 impl ComInterfaceError {
-    pub fn connection_error_with_details<T: Display + 'static>(
-        details: T,
-    ) -> Self {
+    pub fn connection_error_with_details<T: Display + 'static>(details: T) -> Self {
         ComInterfaceError::ConnectionError(Some(Box::new(details)))
     }
     pub fn connection_error() -> Self {

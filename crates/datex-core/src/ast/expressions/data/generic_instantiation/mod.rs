@@ -1,8 +1,7 @@
-//! This module defines the representation for generic instantiation expressions in the AST.
-use crate::{
-    ast::expressions::{NormalExpression, TypeExpression},
-    prelude::*,
-};
+//! This module defines the representation for generic instantiation expressions
+//! in the AST.
+use crate::ast::expressions::{NormalExpression, TypeExpression};
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

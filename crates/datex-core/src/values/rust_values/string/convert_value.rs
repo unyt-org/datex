@@ -1,29 +1,17 @@
-use crate::{
-    prelude::*,
-    traits::convert_value::ConvertValue,
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_value::{
-            CoreValue,
-            borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut},
-        },
-        core_value_with_classification::{
-            CoreValueWithClassification,
-            borrowed_core_value_with_classification::{
-                BorrowedCoreValueWithClassification,
-                BorrowedCoreValueWithClassificationMut,
-            },
-        },
-        core_values::text::Text,
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-        value_container::borrowed_value_container::{
-            BorrowedValueContainer, BorrowedValueContainerMut,
-        },
-    },
+use crate::prelude::*;
+use crate::traits::convert_value::ConvertValue;
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value::borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut};
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_value_with_classification::borrowed_core_value_with_classification::{
+    BorrowedCoreValueWithClassification, BorrowedCoreValueWithClassificationMut,
 };
+use crate::values::core_values::text::Text;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
+use crate::values::value_container::borrowed_value_container::{BorrowedValueContainer, BorrowedValueContainerMut};
 impl ConvertValue for String {
     fn to_value(self) -> Value {
         CoreValue::Text(Text::String(self)).into()
@@ -35,9 +23,7 @@ impl ConvertValue for String {
                 inner: CoreValue::Text(text),
                 ..
             }) => Ok(text.into_string()),
-            Value::Native(native) => {
-                native.try_into_value().map_err(Value::Native)
-            }
+            Value::Native(native) => native.try_into_value().map_err(Value::Native),
             _ => Err(value),
         }
     }
@@ -86,12 +72,10 @@ impl<'a> TryFrom<BorrowedValueMut<'a>> for GoatMut<'a, str> {
     type Error = BorrowedValueMut<'a>;
     fn try_from(value: BorrowedValueMut<'a>) -> Result<Self, Self::Error> {
         match value {
-            BorrowedValueMut::Core(
-                BorrowedCoreValueWithClassificationMut {
-                    inner: BorrowedCoreValueMut::Text(v),
-                    ..
-                },
-            ) => Ok(v),
+            BorrowedValueMut::Core(BorrowedCoreValueWithClassificationMut {
+                inner: BorrowedCoreValueMut::Text(v),
+                ..
+            }) => Ok(v),
             BorrowedValueMut::Native(native) => native
                 .try_as_mut::<String>()
                 .map(|s| s.map(|s| s.as_mut_str()))
@@ -126,32 +110,25 @@ mod tests {
 
     #[test]
     fn try_string_from_core_value() {
-        let core_value =
-            CoreValue::Text(Text::String("Hello, World!".to_string()))
-                .to_value();
+        let core_value = CoreValue::Text(Text::String("Hello, World!".to_string())).to_value();
         let result = core_value.try_as::<String>();
         assert_eq!(result.unwrap(), "Hello, World!");
 
-        let core_value =
-            CoreValue::Text(Text::String("Hello, World!".to_string()))
-                .to_value();
+        let core_value = CoreValue::Text(Text::String("Hello, World!".to_string())).to_value();
         let result = core_value.try_into_value::<String>();
         assert_eq!(result.unwrap(), "Hello, World!");
     }
 
     #[test]
     fn try_borrow_string_from_core_value() {
-        let core_value =
-            CoreValue::Text(Text::String("Hello, World!".to_string()))
-                .to_value();
+        let core_value = CoreValue::Text(Text::String("Hello, World!".to_string())).to_value();
         let result = core_value.try_as::<String>();
         assert_eq!(result.unwrap(), "Hello, World!");
     }
 
     #[test]
     fn try_borrow_mut_string_from_core_value() {
-        let mut core_value =
-            Text::String("Hello, World!".to_string()).to_value();
+        let mut core_value = Text::String("Hello, World!".to_string()).to_value();
         let result = core_value.try_as_mut::<String>();
 
         let value = result.unwrap();

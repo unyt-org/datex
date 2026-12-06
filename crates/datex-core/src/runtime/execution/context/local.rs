@@ -1,22 +1,21 @@
 #[cfg(feature = "compiler")]
 use crate::compiler::scope::CompilationScope;
-use crate::runtime::{
-    Runtime,
-    execution::{
-        ExecutionOptions, context::ExecutionContext,
-        execution_loop::state::ExecutionLoopState,
-    },
-};
+use crate::runtime::Runtime;
+use crate::runtime::execution::ExecutionOptions;
+use crate::runtime::execution::context::ExecutionContext;
+use crate::runtime::execution::execution_loop::state::ExecutionLoopState;
 
 use crate::runtime::execution::execution_input::ExecutionCallerMetadata;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ExecutionMode {
-    /// A single execution of a program that is completely known at compile time.
+    /// A single execution of a program that is completely known at compile
+    /// time.
     #[default]
     Static,
     /// An execution of a program that may be extended at runtime.
-    /// This mode is used for REPLs and dynamic remote executions with persistent contexts.
+    /// This mode is used for REPLs and dynamic remote executions with
+    /// persistent contexts.
     Unbounded { has_next: bool },
 }
 
@@ -43,11 +42,7 @@ pub struct LocalExecutionContext {
 }
 
 impl LocalExecutionContext {
-    pub fn new(
-        execution_mode: ExecutionMode,
-        runtime: Runtime,
-        caller_metadata: ExecutionCallerMetadata,
-    ) -> Self {
+    pub fn new(execution_mode: ExecutionMode, runtime: Runtime, caller_metadata: ExecutionCallerMetadata) -> Self {
         LocalExecutionContext {
             #[cfg(feature = "compiler")]
             compile_scope: CompilationScope::new(execution_mode),
@@ -61,11 +56,7 @@ impl LocalExecutionContext {
     }
 
     /// Creates a new local execution context with the given compile scope.
-    pub fn debug(
-        execution_mode: ExecutionMode,
-        runtime: Runtime,
-        caller_metadata: ExecutionCallerMetadata,
-    ) -> Self {
+    pub fn debug(execution_mode: ExecutionMode, runtime: Runtime, caller_metadata: ExecutionCallerMetadata) -> Self {
         LocalExecutionContext {
             #[cfg(feature = "compiler")]
             compile_scope: CompilationScope::new(execution_mode),
@@ -84,23 +75,12 @@ impl LocalExecutionContext {
 }
 
 impl ExecutionContext {
-    pub fn local(
-        execution_mode: ExecutionMode,
-        runtime: Runtime,
-        caller_metadata: ExecutionCallerMetadata,
-    ) -> Self {
-        ExecutionContext::Local(LocalExecutionContext::new(
-            execution_mode,
-            runtime,
-            caller_metadata,
-        ))
+    pub fn local(execution_mode: ExecutionMode, runtime: Runtime, caller_metadata: ExecutionCallerMetadata) -> Self {
+        ExecutionContext::Local(LocalExecutionContext::new(execution_mode, runtime, caller_metadata))
     }
 
     /// Creates a new local static execution context (can only be used once).
-    pub fn local_static(
-        runtime: Runtime,
-        caller_metadata: ExecutionCallerMetadata,
-    ) -> Self {
+    pub fn local_static(runtime: Runtime, caller_metadata: ExecutionCallerMetadata) -> Self {
         ExecutionContext::Local(LocalExecutionContext::new(
             ExecutionMode::Static,
             runtime,
@@ -109,10 +89,7 @@ impl ExecutionContext {
     }
 
     /// Creates a new local execution context (can be used multiple times).
-    pub fn local_unbounded(
-        runtime: Runtime,
-        caller_metadata: ExecutionCallerMetadata,
-    ) -> Self {
+    pub fn local_unbounded(runtime: Runtime, caller_metadata: ExecutionCallerMetadata) -> Self {
         ExecutionContext::Local(LocalExecutionContext::new(
             ExecutionMode::Unbounded { has_next: true },
             runtime,
@@ -127,10 +104,6 @@ impl ExecutionContext {
         runtime: Runtime,
         caller_metadata: ExecutionCallerMetadata,
     ) -> Self {
-        ExecutionContext::Local(LocalExecutionContext::debug(
-            execution_mode,
-            runtime,
-            caller_metadata,
-        ))
+        ExecutionContext::Local(LocalExecutionContext::debug(execution_mode, runtime, caller_metadata))
     }
 }

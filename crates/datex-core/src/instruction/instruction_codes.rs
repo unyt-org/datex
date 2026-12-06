@@ -5,17 +5,7 @@ use strum_macros::EnumIter;
 
 #[allow(non_camel_case_types)]
 #[derive(
-    EnumIter,
-    Debug,
-    Eq,
-    PartialEq,
-    TryFromPrimitive,
-    Copy,
-    Clone,
-    Display,
-    BinRead,
-    BinWrite,
-    num_enum::IntoPrimitive,
+    EnumIter, Debug, Eq, PartialEq, TryFromPrimitive, Copy, Clone, Display, BinRead, BinWrite, num_enum::IntoPrimitive,
 )]
 #[brw(repr = u8)]
 #[repr(u8)]
@@ -28,8 +18,10 @@ pub enum InstructionCode {
     UNBOUNDED_STATEMENTS,
     UNBOUNDED_STATEMENTS_END, // end of statements block (only needed for unbounded blocks)
 
-    JUMP,          // unconditional jump (relative byte offset)
-    JUMP_IF_FALSE, // conditional jump, jumps if false. example of usage is: "var a = 5; if(false) (a=3) else (a=2)" -> here it will jump to "(a=2)" block if "if(false)" is false and will not read the hole "if" block
+    JUMP, // unconditional jump (relative byte offset)
+    JUMP_IF_FALSE, /* conditional jump, jumps if false. example of usage is: "var a = 5; if(false) (a=3) else
+           * (a=2)" -> here it will jump to "(a=2)" block if "if(false)" is false and will not read the
+           * hole "if" block */
     JUMP_WITH_VALUE,
 
     APPLY_ZERO,
@@ -87,7 +79,7 @@ pub enum InstructionCode {
 
     // stack value
     // TODO #669: refactor with stack variable system?
-    CLONE_STACK_VALUE, // clone #stack[i]   0x0000-0x00ff = variables passed on between scopes, 0x0100-0xfdff = normal variables, 0xfe00-0xffff = it variables (#it.0, #it.1, ...) for function arguments
+    CLONE_STACK_VALUE, /* clone #stack[i]   0x0000-0x00ff = variables passed on between scopes, 0x0100-0xfdff = normal variables, 0xfe00-0xffff = it variables (#it.0, #it.1, ...) for function arguments */
     BORROW_STACK_VALUE, // &#stack[i]
     GET_STACK_VALUE_SHARED_REF, // '#stack[i]
     GET_STACK_VALUE_SHARED_REF_MUT, // 'mut #stack[i]
@@ -165,16 +157,17 @@ pub enum InstructionCode {
 
     ENDPOINT,
 
-    BOXED_VALUE, // boxed value (for Option<T> and other types that require boxing)
+    BOXED_VALUE,  // boxed value (for Option<T> and other types that require boxing)
     TAGGED_VALUE, // e.g. #Example or #Example {example: 42}
-    INSTANT,     // ISO 8601 datetime stored as i128 milliseconds since epoch
+    INSTANT,      // ISO 8601 datetime stored as i128 milliseconds since epoch
 
     // lists and maps 0xe0 - 0xef
-    LIST,         // (1,2,3)
-    SHORT_LIST,   // (1,2,3) - optimized short list with up to 255 elements
-    COMPACT_LIST, // optimized representation for a list containing core values of the same type (e.g. List<integer/u8>)
-    MAP,          // (a:1, b:2)
-    SHORT_MAP,    // {a:1, b:2} - optimized short map with up to 255 elements
+    LIST,       // (1,2,3)
+    SHORT_LIST, // (1,2,3) - optimized short list with up to 255 elements
+    COMPACT_LIST, /* optimized representation for a list containing core values of the same type (e.g.
+                 * List<integer/u8>) */
+    MAP,       // (a:1, b:2)
+    SHORT_MAP, // {a:1, b:2} - optimized short map with up to 255 elements
 
     KEY_VALUE_SHORT_TEXT,
     KEY_VALUE_DYNAMIC, // for object elements with dynamic key
@@ -199,7 +192,8 @@ mod tests {
     #[test]
     fn instruction_code_values() {
         flexi_logger::init();
-        // print a list of all instruction codes and their values for debugging purposes
+        // print a list of all instruction codes and their values for debugging
+        // purposes
         for code in InstructionCode::iter() {
             info!("{:?} = {:2X}", code, code as u8);
         }

@@ -1,12 +1,8 @@
-use crate::{
-    ast::{
-        expressions::{DeriveSharedRef, NormalExpressionData},
-        spanned::Spanned,
-    },
-    shared_values::SharedContainer,
-    traits::to_datex_expression_data::ToDatexExpressionData,
-    values::value_container::ValueContainer,
-};
+use crate::ast::expressions::{DeriveSharedRef, NormalExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::shared_values::SharedContainer;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
+use crate::values::value_container::ValueContainer;
 
 impl ToDatexExpressionData for ValueContainer {
     fn to_datex_expression_data(&self) -> NormalExpressionData {
@@ -16,14 +12,10 @@ impl ToDatexExpressionData for ValueContainer {
                 SharedContainer::Referenced(referenced_container) => {
                     NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
                         mutability: referenced_container.reference_mutability(),
-                        expression: referenced_container
-                            .to_datex_expression_data()
-                            .with_default_span(),
+                        expression: referenced_container.to_datex_expression_data().with_default_span(),
                     })
                 }
-                SharedContainer::Owned(owned_container) => {
-                    owned_container.to_datex_expression_data()
-                }
+                SharedContainer::Owned(owned_container) => owned_container.to_datex_expression_data(),
             },
         }
     }

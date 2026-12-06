@@ -1,6 +1,9 @@
-//! This module contains the implementation of the [Text] struct, which represents a string value in the type system.
-use crate::{prelude::*, shared_values::errors::IndexOutOfBoundsError};
-use core::{fmt::Display, result::Result};
+//! This module contains the implementation of the [Text] struct, which
+//! represents a string value in the type system.
+use crate::prelude::*;
+use crate::shared_values::errors::IndexOutOfBoundsError;
+use core::fmt::Display;
+use core::result::Result;
 pub mod equality;
 mod to_instructions;
 
@@ -79,7 +82,8 @@ impl Text {
     }
 
     /// Converts the Text into a String, consuming the Text in the process.
-    /// If the Text is a StaticStr variant, it will allocate a new String from the static string slice.
+    /// If the Text is a StaticStr variant, it will allocate a new String from
+    /// the static string slice.
     pub fn into_string(self) -> String {
         match self {
             Text::String(s) => s,
@@ -89,14 +93,8 @@ impl Text {
 
     pub fn char_at(&self, index: u32) -> Result<char, IndexOutOfBoundsError> {
         match self {
-            Text::String(s) => s
-                .chars()
-                .nth(index as usize)
-                .ok_or(IndexOutOfBoundsError { index }),
-            Text::StaticStr(s) => s
-                .chars()
-                .nth(index as usize)
-                .ok_or(IndexOutOfBoundsError { index }),
+            Text::String(s) => s.chars().nth(index as usize).ok_or(IndexOutOfBoundsError { index }),
+            Text::StaticStr(s) => s.chars().nth(index as usize).ok_or(IndexOutOfBoundsError { index }),
         }
     }
 
@@ -137,11 +135,7 @@ impl Text {
             .collect()
     }
     pub fn join(texts: &[Text], separator: &str) -> Text {
-        let joined = texts
-            .iter()
-            .map(|t| t.as_str())
-            .collect::<Vec<&str>>()
-            .join(separator);
+        let joined = texts.iter().map(|t| t.as_str()).collect::<Vec<&str>>().join(separator);
         Text::String(joined)
     }
     pub fn repeat(&self, n: usize) -> Text {
@@ -151,8 +145,9 @@ impl Text {
 
 // modifiers
 impl Text {
-    /// Returns a mutable reference to the inner String if the Text is a String variant, otherwise returns an error.
-    /// This allows for modifying the inner String directly, but will fail if the Text is a StaticStr variant.
+    /// Returns a mutable reference to the inner String if the Text is a String
+    /// variant, otherwise returns an error. This allows for modifying the inner
+    /// String directly, but will fail if the Text is a StaticStr variant.
     pub fn try_as_mut_string(&mut self) -> Result<&mut String, ()> {
         match self {
             Text::String(s) => Ok(s),
@@ -179,7 +174,8 @@ impl Text {
     }
 
     /// Inserts a string slice at the specified index in the Text.
-    /// Returns an error if the Text is a StaticStr variant or if the index is out of bounds.
+    /// Returns an error if the Text is a StaticStr variant or if the index is
+    /// out of bounds.
     pub fn insert(&mut self, index: usize, s: &str) -> Result<(), ()> {
         self.try_as_mut_string().and_then(|inner| {
             if index > inner.len() {
@@ -190,7 +186,8 @@ impl Text {
         })
     }
 
-    // TODO #320: Add proper error handling, also for insert and other analog to MapAccessError
+    // TODO #320: Add proper error handling, also for insert and other analog to
+    // MapAccessError
     pub fn remove(&mut self, index: usize) -> Result<char, ()> {
         self.try_as_mut_string().and_then(|inner| {
             if index >= inner.len() {
@@ -204,11 +201,7 @@ impl Text {
             *inner = inner.replace(from, to);
         })
     }
-    pub fn replace_range(
-        &mut self,
-        range: core::ops::Range<usize>,
-        replace_with: &str,
-    ) -> Result<(), ()> {
+    pub fn replace_range(&mut self, range: core::ops::Range<usize>, replace_with: &str) -> Result<(), ()> {
         self.try_as_mut_string().and_then(|inner| {
             if range.start > range.end || range.end > inner.len() {
                 return Err(());
@@ -217,11 +210,7 @@ impl Text {
             Ok(())
         })
     }
-    pub fn set_char_at(
-        &mut self,
-        index: u32,
-        c: char,
-    ) -> Result<(), SetCharAtError> {
+    pub fn set_char_at(&mut self, index: u32, c: char) -> Result<(), SetCharAtError> {
         self.try_as_mut_string()
             .map(|inner| {
                 let mut chars: Vec<char> = inner.chars().collect();

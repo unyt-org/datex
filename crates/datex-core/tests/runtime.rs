@@ -1,7 +1,5 @@
-use datex_core::{
-    runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner},
-    values::core_values::endpoint::Endpoint,
-};
+use datex_core::runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner};
+use datex_core::values::core_values::endpoint::Endpoint;
 
 /**
  * test if the DATEX Runtime is initialized correctly

@@ -4,39 +4,28 @@ mod key;
 mod list;
 mod map;
 
-use crate::{
-    ast::{
-        expressions::{
-            Intersection, RangeTypeExpression, TypeExpression,
-            TypeExpressionData, TypeVariantAccess, Union,
-        },
-        spanned::Spanned,
-    },
-    global::operators::{ArithmeticUnaryOperator, UnaryOperator},
-    parser::{
-        Parser,
-        errors::{ParserError, SpannedParserError},
-        lexer::{SpannedToken, Token},
-    },
-    prelude::*,
-    values::core_values::error::NumberParseError,
+use crate::ast::expressions::{
+    Intersection, RangeTypeExpression, TypeExpression, TypeExpressionData, TypeVariantAccess, Union,
 };
+use crate::ast::spanned::Spanned;
+use crate::global::operators::{ArithmeticUnaryOperator, UnaryOperator};
+use crate::parser::Parser;
+use crate::parser::errors::{ParserError, SpannedParserError};
+use crate::parser::lexer::{SpannedToken, Token};
+use crate::prelude::*;
+use crate::values::core_values::error::NumberParseError;
 
 static UNARY_BP: u8 = 19; // less binding power than variant access and property access, but more than all other infix operators
 
 impl Parser {
-    pub(crate) fn parse_type_expression(
-        &mut self,
-        min_bp: u8,
-    ) -> Result<TypeExpression, SpannedParserError> {
+    pub(crate) fn parse_type_expression(&mut self, min_bp: u8) -> Result<TypeExpression, SpannedParserError> {
         let mut lhs = self.parse_type_prefix()?;
 
         while self.has_more_tokens() {
-            let (_, r_bp) =
-                match Parser::type_infix_binding_power(&self.peek()?.token) {
-                    Some(bp) if bp.0 >= min_bp => bp,
-                    _ => break,
-                };
+            let (_, r_bp) = match Parser::type_infix_binding_power(&self.peek()?.token) {
+                Some(bp) if bp.0 >= min_bp => bp,
+                _ => break,
+            };
 
             let op = self.peek()?.clone();
 
@@ -75,8 +64,7 @@ impl Parser {
                 self.advance()?; // consume operator
                 let rhs = self.parse_type_expression(r_bp)?;
                 let span = lhs.span.start..rhs.span.end;
-                TypeExpressionData::Intersection(Intersection(vec![lhs, rhs]))
-                    .with_span(span)
+                TypeExpressionData::Intersection(Intersection(vec![lhs, rhs])).with_span(span)
             }
 
             // variant access operator (/)
@@ -95,12 +83,10 @@ impl Parser {
                         })
                         .with_span(span)
                     }
-                    _ => self.collect_error_and_continue_with_type_expression(
-                        SpannedParserError {
-                            error: ParserError::InvalidTypeVariantAccess,
-                            span: op.span.clone(),
-                        },
-                    )?,
+                    _ => self.collect_error_and_continue_with_type_expression(SpannedParserError {
+                        error: ParserError::InvalidTypeVariantAccess,
+                        span: op.span.clone(),
+                    })?,
                 }
             }
 
@@ -117,9 +103,7 @@ impl Parser {
         })
     }
 
-    fn parse_type_prefix(
-        &mut self,
-    ) -> Result<TypeExpression, SpannedParserError> {
+    fn parse_type_prefix(&mut self) -> Result<TypeExpression, SpannedParserError> {
         match self.peek()?.token {
             // unary operators
             Token::Minus => {
@@ -128,36 +112,25 @@ impl Parser {
                 let span = op.span.start..rhs.span.end;
 
                 Ok(match *rhs.data {
-                    // if the rhs is a literal integer/decimal, parse it as negative literal
-                    TypeExpressionData::Integer(value) => {
-                        TypeExpressionData::Integer(-value)
-                    }
-                    TypeExpressionData::Decimal(value) => {
-                        TypeExpressionData::Decimal(-value)
-                    }
+                    // if the rhs is a literal integer/decimal, parse it as
+                    // negative literal
+                    TypeExpressionData::Integer(value) => TypeExpressionData::Integer(-value),
+                    TypeExpressionData::Decimal(value) => TypeExpressionData::Decimal(-value),
                     TypeExpressionData::TypedInteger(value) => match -value {
-                        Ok(neg_value) => {
-                            TypeExpressionData::TypedInteger(neg_value)
-                        }
+                        Ok(neg_value) => TypeExpressionData::TypedInteger(neg_value),
                         Err(_e) => {
                             return Err(SpannedParserError {
-                                error: ParserError::NumberParseError(
-                                    NumberParseError::OutOfRange,
-                                ),
+                                error: ParserError::NumberParseError(NumberParseError::OutOfRange),
                                 span: rhs.span.clone(),
                             });
                         }
                     },
-                    TypeExpressionData::TypedDecimal(value) => {
-                        TypeExpressionData::TypedDecimal(-value)
-                    }
+                    TypeExpressionData::TypedDecimal(value) => TypeExpressionData::TypedDecimal(-value),
                     // otherwise not a valid unary operation
                     _ => {
                         return Err(SpannedParserError {
                             error: ParserError::InvalidUnaryOperation {
-                                operator: UnaryOperator::Arithmetic(
-                                    ArithmeticUnaryOperator::Minus,
-                                ),
+                                operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus),
                             },
                             span: op.span.clone(),
                         });
@@ -201,11 +174,11 @@ impl Parser {
     }
 
     /// Returns the left and right binding powers for infix operators.
-    /// The left binding power is used to determine if the operator can be parsed
-    /// given the current minimum binding power, while the right binding power
-    /// is used to determine the minimum binding power for the right-hand side expression.
-    /// Left-associative operators have a binding power of (n, n+1),
-    /// while right-associative operators have a binding power of (n, n).
+    /// The left binding power is used to determine if the operator can be
+    /// parsed given the current minimum binding power, while the right binding
+    /// power is used to determine the minimum binding power for the right-hand
+    /// side expression. Left-associative operators have a binding power of (n,
+    /// n+1), while right-associative operators have a binding power of (n, n).
     fn type_infix_binding_power(op: &Token) -> Option<(u8, u8)> {
         match op {
             // intersection type operator
@@ -227,28 +200,21 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                Intersection, RangeTypeExpression, TypeExpression,
-                TypeExpressionData, TypeVariantAccess, Union,
-                expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        parser::{
-            Parser, ParserOptions, lexer::get_spanned_tokens_from_source,
-        },
-        prelude::*,
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{
+        Intersection, RangeTypeExpression, TypeExpression, TypeExpressionData, TypeVariantAccess, Union,
     };
+    use crate::ast::spanned::Spanned;
+    use crate::parser::lexer::get_spanned_tokens_from_source;
+    use crate::parser::{Parser, ParserOptions};
+    use crate::prelude::*;
 
     pub fn parse_type_expression(src: &str) -> TypeExpression {
         let (tokens, errors) = get_spanned_tokens_from_source(src);
         if !errors.is_empty() {
             panic!("Lexer errors: {:?}", errors);
         }
-        let mut parser =
-            Parser::new_from_tokens(tokens, None, ParserOptions::default());
+        let mut parser = Parser::new_from_tokens(tokens, None, ParserOptions::default());
         parser.parse_type_expression(0).unwrap()
     }
 
@@ -258,10 +224,8 @@ mod tests {
         assert_eq!(
             expr.data(),
             &TypeExpressionData::Intersection(Intersection(vec![
-                TypeExpressionData::Identifier("a".to_string())
-                    .with_default_span(),
-                TypeExpressionData::Identifier("b".to_string())
-                    .with_default_span()
+                TypeExpressionData::Identifier("a".to_string()).with_default_span(),
+                TypeExpressionData::Identifier("b".to_string()).with_default_span()
             ]))
         );
     }
@@ -272,14 +236,8 @@ mod tests {
         assert_eq!(
             expr.data(),
             &TypeExpressionData::Range(RangeTypeExpression {
-                start: Box::new(
-                    TypeExpressionData::Identifier("a".to_string())
-                        .with_default_span()
-                ),
-                end: Box::new(
-                    TypeExpressionData::Identifier("b".to_string())
-                        .with_default_span()
-                )
+                start: Box::new(TypeExpressionData::Identifier("a".to_string()).with_default_span()),
+                end: Box::new(TypeExpressionData::Identifier("b".to_string()).with_default_span())
             })
         );
     }
@@ -290,10 +248,8 @@ mod tests {
         assert_eq!(
             expr.data(),
             &TypeExpressionData::Union(Union(vec![
-                TypeExpressionData::Identifier("a".to_string())
-                    .with_default_span(),
-                TypeExpressionData::Identifier("b".to_string())
-                    .with_default_span()
+                TypeExpressionData::Identifier("a".to_string()).with_default_span(),
+                TypeExpressionData::Identifier("b".to_string()).with_default_span()
             ]))
         );
     }
@@ -317,8 +273,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &TypeExpressionData::Ref(Box::new(
-                TypeExpressionData::Identifier("MyType".to_string())
-                    .with_default_span()
+                TypeExpressionData::Identifier("MyType".to_string()).with_default_span()
             ))
         );
     }
@@ -329,8 +284,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &TypeExpressionData::RefMut(Box::new(
-                TypeExpressionData::Identifier("MyType".to_string())
-                    .with_default_span()
+                TypeExpressionData::Identifier("MyType".to_string()).with_default_span()
             ))
         );
     }
@@ -342,8 +296,7 @@ mod tests {
             expr.data(),
             &TypeExpressionData::RefMut(Box::new(
                 TypeExpressionData::Ref(Box::new(
-                    TypeExpressionData::Identifier("MyType".to_string())
-                        .with_default_span()
+                    TypeExpressionData::Identifier("MyType".to_string()).with_default_span()
                 ))
                 .with_default_span()
             ))
@@ -372,8 +325,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &TypeExpressionData::Mut(Box::new(
-                TypeExpressionData::Identifier("MyType".to_string())
-                    .with_default_span()
+                TypeExpressionData::Identifier("MyType".to_string()).with_default_span()
             ))
         );
     }
@@ -384,8 +336,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &TypeExpressionData::Shared(Box::new(
-                TypeExpressionData::Identifier("MyType".to_string())
-                    .with_default_span()
+                TypeExpressionData::Identifier("MyType".to_string()).with_default_span()
             ))
         );
     }
@@ -397,8 +348,7 @@ mod tests {
             expr.data(),
             &TypeExpressionData::Shared(Box::new(
                 TypeExpressionData::Mut(Box::new(
-                    TypeExpressionData::Identifier("MyType".to_string())
-                        .with_default_span()
+                    TypeExpressionData::Identifier("MyType".to_string()).with_default_span()
                 ))
                 .with_default_span()
             ))
@@ -413,8 +363,7 @@ mod tests {
             &TypeExpressionData::RefMut(Box::new(
                 TypeExpressionData::Shared(Box::new(
                     TypeExpressionData::Mut(Box::new(
-                        TypeExpressionData::Identifier("MyType".to_string())
-                            .with_default_span()
+                        TypeExpressionData::Identifier("MyType".to_string()).with_default_span()
                     ))
                     .with_default_span()
                 ))

@@ -1,13 +1,7 @@
-use crate::{
-    shared_values::SharedContainer,
-    traits::convert_value_container::ConvertValueContainer,
-    values::value_container::{
-        ValueContainer,
-        borrowed_value_container::{
-            BorrowedValueContainer, BorrowedValueContainerMut,
-        },
-    },
-};
+use crate::shared_values::SharedContainer;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::values::value_container::ValueContainer;
+use crate::values::value_container::borrowed_value_container::{BorrowedValueContainer, BorrowedValueContainerMut};
 
 impl ConvertValueContainer for SharedContainer {
     fn to_value_container(self) -> ValueContainer {
@@ -17,15 +11,11 @@ impl ConvertValueContainer for SharedContainer {
     fn as_borrowed_value_container(&self) -> BorrowedValueContainer<'_> {
         BorrowedValueContainer::Shared(self.clone())
     }
-    fn as_borrowed_value_container_mut(
-        &mut self,
-    ) -> BorrowedValueContainerMut<'_> {
+    fn as_borrowed_value_container_mut(&mut self) -> BorrowedValueContainerMut<'_> {
         BorrowedValueContainerMut::Shared(self.clone())
     }
 
-    fn try_from_value_container(
-        value_container: ValueContainer,
-    ) -> Result<Self, ValueContainer>
+    fn try_from_value_container(value_container: ValueContainer) -> Result<Self, ValueContainer>
     where
         Self: Sized,
     {
@@ -35,9 +25,7 @@ impl ConvertValueContainer for SharedContainer {
         }
     }
 
-    fn try_borrow_from_value_container(
-        value_container: &ValueContainer,
-    ) -> Result<&Self, ()>
+    fn try_borrow_from_value_container(value_container: &ValueContainer) -> Result<&Self, ()>
     where
         Self: Sized,
     {
@@ -47,9 +35,7 @@ impl ConvertValueContainer for SharedContainer {
         }
     }
 
-    fn try_borrow_mut_from_value_container(
-        value_container: &mut ValueContainer,
-    ) -> Result<&mut Self, ()>
+    fn try_borrow_mut_from_value_container(value_container: &mut ValueContainer) -> Result<&mut Self, ()>
     where
         Self: Sized,
     {

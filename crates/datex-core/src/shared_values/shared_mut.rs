@@ -1,10 +1,9 @@
 use crate::shared_values::SharedContainer;
-use core::{
-    cell::RefMut,
-    ops::{Deref, DerefMut},
-};
+use core::cell::RefMut;
+use core::ops::{Deref, DerefMut};
 
-/// Wrapper around a RefMut used for accessing mutable references to values of [SharedContainer]s
+/// Wrapper around a RefMut used for accessing mutable references to values of
+/// [SharedContainer]s
 pub struct SharedMut<'a, T> {
     ref_mut: Option<RefMut<'a, T>>,
     container: &'a SharedContainer,
@@ -21,7 +20,8 @@ impl<'a, T> SharedMut<'a, T> {
 
 impl<T> Drop for SharedMut<'_, T> {
     fn drop(&mut self) {
-        // drop the ref_mut directly and notify the container that the borrow has been dropped
+        // drop the ref_mut directly and notify the container that the borrow
+        // has been dropped
         self.ref_mut.take();
         self.container.notify_borrow_dropped();
     }

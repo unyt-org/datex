@@ -75,10 +75,7 @@ pub fn ansi_rgb(r: u8, g: u8, b: u8) -> String {
 
 impl Color {
     pub fn as_ansi_rgb_bg(&self) -> String {
-        self.as_ansi_rgb()
-            .as_str()
-            .replacen("38", "48", 1)
-            .to_string()
+        self.as_ansi_rgb().as_str().replacen("38", "48", 1).to_string()
     }
 
     pub fn as_ansi_rgb(&self) -> String {

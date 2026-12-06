@@ -1,6 +1,5 @@
-use crate::{
-    traits::datex_hash::impl_datex_hash, values::core_value::CoreValue,
-};
+use crate::traits::datex_hash::impl_datex_hash;
+use crate::values::core_value::CoreValue;
 use core::hash::{Hash, Hasher};
 
 impl Hash for CoreValue {

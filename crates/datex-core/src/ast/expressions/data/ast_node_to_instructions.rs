@@ -1,16 +1,14 @@
-use crate::{
-    ast::expressions::NormalExpressionData,
-    compiler::{
-        ast_node_to_instructions::AstNodeToInstructions,
-        context::CompilationContext, error::CompilerError,
-        metadata::CompileContextMetadata,
-        precompiler::precompiled_ast::AstMetadata,
-    },
-    core_compiler::to_instructions::{ToInstructions, yield_all, yield_all_ok},
-    instruction::{BytecodeItem, regular_instruction::RegularInstruction},
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::ast::expressions::NormalExpressionData;
+use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::CompilerError;
+use crate::compiler::metadata::CompileContextMetadata;
+use crate::compiler::precompiler::precompiled_ast::AstMetadata;
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all, yield_all_ok};
+use crate::instruction::BytecodeItem;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 
 impl AstNodeToInstructions for NormalExpressionData {
     fn ast_node_to_instructions<'a>(
@@ -19,60 +17,38 @@ impl AstNodeToInstructions for NormalExpressionData {
         cache: &'a mut SharedReferencesCache,
         ast_metadata: &'a mut AstMetadata,
         ctx_metadata: CompileContextMetadata,
-    ) -> Box<
-        dyn Iterator<
-                Item = Result<crate::instruction::BytecodeItem, CompilerError>,
-            > + 'a,
-    > {
+    ) -> Box<dyn Iterator<Item = Result<crate::instruction::BytecodeItem, CompilerError>> + 'a> {
         Box::new(gen move {
             match self {
                 NormalExpressionData::Integer(integer) => {
-                    yield Ok(BytecodeItem::from(RegularInstruction::Integer(
-                        integer.clone(),
-                    )))
+                    yield Ok(BytecodeItem::from(RegularInstruction::Integer(integer.clone())))
                 }
                 NormalExpressionData::TypedInteger(typed_integer) => {
-                    yield_all_ok!(
-                        typed_integer
-                            .to_instructions(compilation_context, cache)
-                    );
+                    yield_all_ok!(typed_integer.to_instructions(compilation_context, cache));
                 }
 
                 NormalExpressionData::Instant(instant) => {
-                    yield_all_ok!(
-                        instant.to_instructions(compilation_context, cache)
-                    );
+                    yield_all_ok!(instant.to_instructions(compilation_context, cache));
                 }
 
                 NormalExpressionData::Decimal(decimal) => {
-                    yield_all_ok!(
-                        decimal.to_instructions(compilation_context, cache)
-                    );
+                    yield_all_ok!(decimal.to_instructions(compilation_context, cache));
                 }
 
                 NormalExpressionData::TypedDecimal(typed_decimal) => {
-                    yield_all_ok!(
-                        typed_decimal
-                            .to_instructions(compilation_context, cache)
-                    );
+                    yield_all_ok!(typed_decimal.to_instructions(compilation_context, cache));
                 }
 
                 NormalExpressionData::Text(text) => {
-                    yield_all_ok!(
-                        text.to_instructions(compilation_context, cache)
-                    );
+                    yield_all_ok!(text.to_instructions(compilation_context, cache));
                 }
 
                 NormalExpressionData::Boolean(boolean) => {
-                    yield_all_ok!(
-                        boolean.to_instructions(compilation_context, cache)
-                    );
+                    yield_all_ok!(boolean.to_instructions(compilation_context, cache));
                 }
 
                 NormalExpressionData::Endpoint(endpoint) => {
-                    yield_all_ok!(
-                        endpoint.to_instructions(compilation_context, cache)
-                    );
+                    yield_all_ok!(endpoint.to_instructions(compilation_context, cache));
                 }
 
                 NormalExpressionData::Null => {
@@ -80,21 +56,11 @@ impl AstNodeToInstructions for NormalExpressionData {
                 }
 
                 NormalExpressionData::List(list) => {
-                    yield_all!(list.ast_node_to_instructions(
-                        compilation_context,
-                        cache,
-                        ast_metadata,
-                        ctx_metadata
-                    ));
+                    yield_all!(list.ast_node_to_instructions(compilation_context, cache, ast_metadata, ctx_metadata));
                 }
 
                 NormalExpressionData::Map(map) => {
-                    yield_all!(map.ast_node_to_instructions(
-                        compilation_context,
-                        cache,
-                        ast_metadata,
-                        ctx_metadata
-                    ));
+                    yield_all!(map.ast_node_to_instructions(compilation_context, cache, ast_metadata, ctx_metadata));
                 }
 
                 // unary operations
@@ -118,9 +84,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                 }
 
                 // comparisons
-                NormalExpressionData::ComparisonOperation(
-                    comparison_operation,
-                ) => {
+                NormalExpressionData::ComparisonOperation(comparison_operation) => {
                     yield_all!(comparison_operation.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -131,18 +95,11 @@ impl AstNodeToInstructions for NormalExpressionData {
 
                 // apply
                 NormalExpressionData::Apply(apply) => {
-                    yield_all!(apply.ast_node_to_instructions(
-                        compilation_context,
-                        cache,
-                        ast_metadata,
-                        ctx_metadata
-                    ));
+                    yield_all!(apply.ast_node_to_instructions(compilation_context, cache, ast_metadata, ctx_metadata));
                 }
 
                 // interface methods
-                NormalExpressionData::InterfaceMethodCall(
-                    interface_method_call,
-                ) => {
+                NormalExpressionData::InterfaceMethodCall(interface_method_call) => {
                     yield_all!(interface_method_call.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -161,9 +118,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                     ));
                 }
 
-                NormalExpressionData::GenericInstantiation(
-                    generic_instantiation,
-                ) => {
+                NormalExpressionData::GenericInstantiation(generic_instantiation) => {
                     yield_all!(generic_instantiation.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -172,9 +127,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                     ));
                 }
 
-                NormalExpressionData::PropertyAssignment(
-                    property_assignment,
-                ) => {
+                NormalExpressionData::PropertyAssignment(property_assignment) => {
                     yield_all!(property_assignment.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -202,9 +155,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                 }
 
                 // root property
-                NormalExpressionData::RootPropertyAccess(
-                    root_property_access,
-                ) => {
+                NormalExpressionData::RootPropertyAccess(root_property_access) => {
                     yield_all!(root_property_access.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -263,12 +214,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                 }
 
                 NormalExpressionData::Unbox(unbox) => {
-                    yield_all!(unbox.ast_node_to_instructions(
-                        compilation_context,
-                        cache,
-                        ast_metadata,
-                        ctx_metadata
-                    ));
+                    yield_all!(unbox.ast_node_to_instructions(compilation_context, cache, ast_metadata, ctx_metadata));
                 }
 
                 NormalExpressionData::Tag(tag_expression) => {
@@ -281,15 +227,10 @@ impl AstNodeToInstructions for NormalExpressionData {
                 }
 
                 NormalExpressionData::ResolveCoreLibId(core_lib_id) => {
-                    yield Ok(RegularInstruction::get_core_lib_value(
-                        (*core_lib_id).into(),
-                    )
-                    .into());
+                    yield Ok(RegularInstruction::get_core_lib_value((*core_lib_id).into()).into());
                 }
 
-                NormalExpressionData::CallableDeclaration(
-                    callable_declaration,
-                ) => {
+                NormalExpressionData::CallableDeclaration(callable_declaration) => {
                     yield_all!(callable_declaration.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -315,9 +256,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                     ));
                 }
 
-                NormalExpressionData::VariableDeclaration(
-                    _variable_declaration,
-                ) => {
+                NormalExpressionData::VariableDeclaration(_variable_declaration) => {
                     yield_all!(_variable_declaration.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -334,9 +273,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                     ));
                 }
 
-                NormalExpressionData::VariableAssignment(
-                    variable_assignment,
-                ) => {
+                NormalExpressionData::VariableAssignment(variable_assignment) => {
                     yield_all!(variable_assignment.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -368,9 +305,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                 NormalExpressionData::Identifier(_) => todo!(),
                 NormalExpressionData::Sender => todo!(),
                 NormalExpressionData::Receiver => todo!(),
-                NormalExpressionData::MoveSharedValue(
-                    _self_owned_pointer_address,
-                ) => todo!(),
+                NormalExpressionData::MoveSharedValue(_self_owned_pointer_address) => todo!(),
                 NormalExpressionData::Compile(compile_expression) => {
                     yield_all!(compile_expression.ast_node_to_instructions(
                         compilation_context,
@@ -379,29 +314,21 @@ impl AstNodeToInstructions for NormalExpressionData {
                         ctx_metadata
                     ));
                 }
-                NormalExpressionData::TypeDeclaration(
-                    type_declaration_expression,
-                ) => {
-                    yield_all!(
-                        type_declaration_expression.ast_node_to_instructions(
-                            compilation_context,
-                            cache,
-                            ast_metadata,
-                            ctx_metadata
-                        )
-                    );
+                NormalExpressionData::TypeDeclaration(type_declaration_expression) => {
+                    yield_all!(type_declaration_expression.ast_node_to_instructions(
+                        compilation_context,
+                        cache,
+                        ast_metadata,
+                        ctx_metadata
+                    ));
                 }
-                NormalExpressionData::EntityDeclaration(
-                    entity_declaration_expression,
-                ) => {
-                    yield_all!(
-                        entity_declaration_expression.ast_node_to_instructions(
-                            compilation_context,
-                            cache,
-                            ast_metadata,
-                            ctx_metadata
-                        )
-                    );
+                NormalExpressionData::EntityDeclaration(entity_declaration_expression) => {
+                    yield_all!(entity_declaration_expression.ast_node_to_instructions(
+                        compilation_context,
+                        cache,
+                        ast_metadata,
+                        ctx_metadata
+                    ));
                 }
                 NormalExpressionData::CreateMut(create_mut) => {
                     yield_all!(create_mut.ast_node_to_instructions(
@@ -423,9 +350,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                 NormalExpressionData::StackAssignment(_stack_assignment) => {
                     todo!()
                 }
-                NormalExpressionData::StackListAssignment(
-                    stack_list_assignment,
-                ) => {
+                NormalExpressionData::StackListAssignment(stack_list_assignment) => {
                     yield_all!(stack_list_assignment.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -433,9 +358,7 @@ impl AstNodeToInstructions for NormalExpressionData {
                         ctx_metadata
                     ));
                 }
-                NormalExpressionData::UnboxSlotAssignment(
-                    unbox_slot_assignment,
-                ) => {
+                NormalExpressionData::UnboxSlotAssignment(unbox_slot_assignment) => {
                     yield_all!(unbox_slot_assignment.ast_node_to_instructions(
                         compilation_context,
                         cache,
@@ -452,14 +375,12 @@ impl AstNodeToInstructions for NormalExpressionData {
                     ));
                 }
                 NormalExpressionData::EntityValue(entity_value_expression) => {
-                    yield_all!(
-                        entity_value_expression.ast_node_to_instructions(
-                            compilation_context,
-                            cache,
-                            ast_metadata,
-                            ctx_metadata
-                        )
-                    );
+                    yield_all!(entity_value_expression.ast_node_to_instructions(
+                        compilation_context,
+                        cache,
+                        ast_metadata,
+                        ctx_metadata
+                    ));
                 }
 
                 NormalExpressionData::Recover => unreachable!(),

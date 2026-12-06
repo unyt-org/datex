@@ -1,20 +1,16 @@
-use crate::{
-    dif::{
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-    },
-    traits::convert_value::ConvertValue,
-    values::value::Value,
-};
-use serde::{Deserializer, de, de::DeserializeSeed};
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::traits::convert_value::ConvertValue;
+use crate::values::value::Value;
+use serde::de::DeserializeSeed;
+use serde::{Deserializer, de};
 
 // Serde erased deserialize function that deserializes into a Value
-pub type DeFn = for<'a> fn(
-    &SerdeContext<'_>,
-    &mut dyn erased_serde::Deserializer<'a>,
-) -> Result<Value, erased_serde::Error>;
+pub type DeFn =
+    for<'a> fn(&SerdeContext<'_>, &mut dyn erased_serde::Deserializer<'a>) -> Result<Value, erased_serde::Error>;
 
-// helper function to convert [T] that implements [DeserializeWithSerdeContext] to a [DeFn].
+// helper function to convert [T] that implements [DeserializeWithSerdeContext]
+// to a [DeFn].
 pub fn de_as<T>(
     ctx: &SerdeContext<'_>,
     d: &mut dyn erased_serde::Deserializer<'_>,
@@ -33,10 +29,7 @@ pub struct DynSeed<'c, 'x> {
 impl<'de> DeserializeSeed<'de> for DynSeed<'_, '_> {
     type Value = Value;
 
-    fn deserialize<D: Deserializer<'de>>(
-        self,
-        d: D,
-    ) -> Result<Value, D::Error> {
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Value, D::Error> {
         let mut erased = <dyn erased_serde::Deserializer>::erase(d);
         (self.f)(self.ctx, &mut erased).map_err(de::Error::custom)
     }

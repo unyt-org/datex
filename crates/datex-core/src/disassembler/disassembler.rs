@@ -1,28 +1,21 @@
-use crate::{
-    disassembler::options::DisassemblerOptions,
-    dxb_parser::body::{
-        DXBParserError, InstructionWithSpan, iterate_instructions,
-    },
-    instruction::{
-        CountOrUnbounded, Instruction, NestedInstructionResolutionStrategy,
-        regular_instruction::RegularInstruction,
-        type_instruction::TypeInstruction,
-    },
-    prelude::*,
-    utils::ansi_colors::{AnsiColor, AnsiWrite},
-};
-use alloc::{rc::Rc, vec::IntoIter};
-use core::{
-    cell::RefCell,
-    fmt::{Debug, Write},
-};
+use crate::disassembler::options::DisassemblerOptions;
+use crate::dxb_parser::body::{DXBParserError, InstructionWithSpan, iterate_instructions};
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::instruction::type_instruction::TypeInstruction;
+use crate::instruction::{CountOrUnbounded, Instruction, NestedInstructionResolutionStrategy};
+use crate::prelude::*;
+use crate::utils::ansi_colors::{AnsiColor, AnsiWrite};
+use alloc::rc::Rc;
+use alloc::vec::IntoIter;
+use core::cell::RefCell;
+use core::fmt::{Debug, Write};
 use serde::Serialize;
 
 /// A generic tree structure for instructions with child instructions.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct InstructionTree<T>
 where
-    T: Debug + Clone,
+    T: Debug + Clone + PartialEq,
 {
     instruction: Box<T>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -30,15 +23,13 @@ where
 }
 impl Default for InstructionTree<Instruction> {
     fn default() -> Self {
-        InstructionTree::new(Instruction::Regular(
-            RegularInstruction::UnboundedStatements,
-        ))
+        InstructionTree::new(Instruction::Regular(RegularInstruction::UnboundedStatements))
     }
 }
 
 impl<T> From<T> for InstructionTree<T>
 where
-    T: Debug + Clone,
+    T: Debug + Clone + PartialEq,
 {
     fn from(instruction: T) -> Self {
         InstructionTree::new(instruction)
@@ -59,17 +50,13 @@ impl From<TypeInstruction> for InstructionTree<Instruction> {
 
 impl From<RegularInstruction> for InstructionTree<InstructionWithSpan> {
     fn from(instruction: RegularInstruction) -> Self {
-        InstructionTree::new(InstructionWithSpan::from(Instruction::Regular(
-            instruction,
-        )))
+        InstructionTree::new(InstructionWithSpan::from(Instruction::Regular(instruction)))
     }
 }
 
 impl From<TypeInstruction> for InstructionTree<InstructionWithSpan> {
     fn from(instruction: TypeInstruction) -> Self {
-        InstructionTree::new(InstructionWithSpan::from(Instruction::Type(
-            instruction,
-        )))
+        InstructionTree::new(InstructionWithSpan::from(Instruction::Type(instruction)))
     }
 }
 
@@ -93,12 +80,10 @@ impl From<Vec<InstructionTree<Instruction>>> for InstructionTree<Instruction> {
                     None => return false,
                 };
 
-                // if instruction with next expected instructions, skip the next n instructions
+                // if instruction with next expected instructions, skip the next
+                // n instructions
                 if current.children().is_empty()
-                    && let Some(child_count) = current
-                        .instruction()
-                        .get_next_expected_instructions()
-                        .total_count()
+                    && let Some(child_count) = current.instruction().get_next_expected_instructions().total_count()
                     && let CountOrUnbounded::Count(child_count) = child_count
                 {
                     for _ in 0..child_count {
@@ -119,8 +104,7 @@ impl From<Vec<InstructionTree<Instruction>>> for InstructionTree<Instruction> {
 
             let mut iterator = instruction_trees.into_iter();
 
-            let mut root: InstructionTree<Instruction> =
-                iterator.next().unwrap();
+            let mut root: InstructionTree<Instruction> = iterator.next().unwrap();
             if !root.children().is_empty() {
                 panic!("Multiple root nodes found in instruction tree.");
             }
@@ -134,11 +118,11 @@ impl From<Vec<InstructionTree<Instruction>>> for InstructionTree<Instruction> {
 
 impl InstructionTree<InstructionWithSpan> {
     /// Flattens the tree into a list of instructions,
-    /// also recursively flattens instructions like [RegularInstruction::_RemoteExecutionDebugTree]
+    /// also recursively flattens instructions like
+    /// [RegularInstruction::_RemoteExecutionDebugTree]
     /// into [RegularInstruction::_RemoteExecutionDebugFlat]
     pub fn flatten_instructions(self) -> Vec<InstructionWithSpan> {
-        let mut result = if let Instruction::Regular(instruction) =
-            &self.instruction.instruction
+        let mut result = if let Instruction::Regular(instruction) = &self.instruction.instruction
             && let Some(flattened) = instruction.clone().flatten_instruction()
         {
             vec![InstructionWithSpan {
@@ -169,7 +153,7 @@ impl InstructionTree<Instruction> {
 
 impl<T> InstructionTree<T>
 where
-    T: Debug + Clone,
+    T: Debug + Clone + PartialEq,
 {
     /// Create a new tree with a root instruction
     pub fn new(instruction: T) -> Self {
@@ -180,10 +164,7 @@ where
     }
 
     /// Create a new tree with a root instruction and children
-    pub fn new_with_children(
-        instruction: T,
-        children: Vec<InstructionTree<T>>,
-    ) -> Self {
+    pub fn new_with_children(instruction: T, children: Vec<InstructionTree<T>>) -> Self {
         Self {
             instruction: Box::new(instruction),
             children,
@@ -199,18 +180,12 @@ where
         result
     }
 
-    /// Maps a tree to an instruction tree with a different generic type with a mapping function, preserving the structure
-    pub fn map<N: Debug + Clone>(
-        self,
-        f: impl Fn(T) -> N + Clone,
-    ) -> InstructionTree<N> {
+    /// Maps a tree to an instruction tree with a different generic type with a
+    /// mapping function, preserving the structure
+    pub fn map<N: Debug + Clone + PartialEq>(self, f: impl Fn(T) -> N + Clone) -> InstructionTree<N> {
         InstructionTree {
             instruction: Box::new(f(*self.instruction)),
-            children: self
-                .children
-                .into_iter()
-                .map(|child| child.map(f.clone()))
-                .collect(),
+            children: self.children.into_iter().map(|child| child.map(f.clone())).collect(),
         }
     }
 
@@ -223,14 +198,10 @@ where
     }
 }
 
-/// An instruction tree containing an optional detailed instruction tree inside each node
-#[derive(Debug, Clone)]
-struct DetailedInstructionTree(
-    pub  InstructionTree<(
-        InstructionWithSpan,
-        Option<Box<DetailedInstructionTree>>,
-    )>,
-);
+/// An instruction tree containing an optional detailed instruction tree inside
+/// each node
+#[derive(Debug, Clone, PartialEq)]
+struct DetailedInstructionTree(pub InstructionTree<(InstructionWithSpan, Option<Box<DetailedInstructionTree>>)>);
 
 #[derive(Default, Clone, Debug, PartialEq)]
 pub enum InnerInstructions<'a> {
@@ -240,35 +211,27 @@ pub enum InnerInstructions<'a> {
     Tree(&'a InstructionTree<InstructionWithSpan>),
 }
 
-impl From<InstructionTree<InstructionWithSpan>>
-    for InstructionTree<Instruction>
-{
+impl From<InstructionTree<InstructionWithSpan>> for InstructionTree<Instruction> {
     fn from(value: InstructionTree<InstructionWithSpan>) -> Self {
         value.map(|i| i.instruction)
     }
 }
 
-impl From<InstructionTree<Instruction>>
-    for InstructionTree<InstructionWithSpan>
-{
+impl From<InstructionTree<Instruction>> for InstructionTree<InstructionWithSpan> {
     fn from(value: InstructionTree<Instruction>) -> Self {
         value.map(InstructionWithSpan::from)
     }
 }
 
-/// Converts a raw DXB body in to human-readable disassembled instructions string
-pub(super) fn disassemble_body_to_string(
-    body: &[u8],
-    options: DisassemblerOptions,
-) -> String {
-    let (instructions, err) = disassemble_body(
-        body,
-        options.nested_instructions_resolution_strategy(),
-    );
+/// Converts a raw DXB body in to human-readable disassembled instructions
+/// string
+pub(super) fn disassemble_body_to_string(body: &[u8], options: DisassemblerOptions) -> String {
+    let (instructions, err) = disassemble_body(body, options.nested_instructions_resolution_strategy());
     disassemble_instruction_tree_to_string(instructions, err, options)
 }
 
-/// Converts an instruction tree in to human-readable disassembled instructions string
+/// Converts an instruction tree in to human-readable disassembled instructions
+/// string
 pub fn disassemble_instruction_tree_to_string(
     instruction_tree: InstructionTree<InstructionWithSpan>,
     error: Option<DXBParserError>,
@@ -279,33 +242,14 @@ pub fn disassemble_instruction_tree_to_string(
     let mut output = String::new();
 
     if options.tree {
-        disassemble_body_to_string_inner(
-            &mut output,
-            instructions,
-            0,
-            true,
-            true,
-            false,
-            options.colorized,
-            0,
-        );
+        disassemble_body_to_string_inner(&mut output, instructions, 0, true, true, false, options.colorized, 0);
     } else {
-        write_flat_instructions(
-            &mut output,
-            instructions,
-            options.colorized,
-            0,
-        );
+        write_flat_instructions(&mut output, instructions, options.colorized, 0);
     }
 
     if let Some(err) = error {
         if options.colorized {
-            write!(
-                &mut output,
-                "\x1b[38;2;245;39;60m\n[!] Parser Error: {}\x1b[0m",
-                err
-            )
-            .unwrap();
+            write!(&mut output, "\x1b[38;2;245;39;60m\n[!] Parser Error: {}\x1b[0m", err).unwrap();
         } else {
             write!(&mut output, "[!] Parser Error: {}", err).unwrap();
         }
@@ -334,13 +278,12 @@ pub fn get_instruction_tree_from_list(
     get_instruction_tree(&mut iterator)
 }
 
-/// Converts an instruction iterator into a list of disassembled Instruction values
+/// Converts an instruction iterator into a list of disassembled Instruction
+/// values
 pub fn get_instruction_tree(
     instructions: impl Iterator<Item = Result<InstructionWithSpan, DXBParserError>>,
 ) -> (InstructionTree<InstructionWithSpan>, Option<DXBParserError>) {
-    let mut tree = InstructionTree::new(
-        Instruction::Regular(RegularInstruction::UnboundedStatements).into(),
-    ); // initial tree root, gets overridden
+    let mut tree = InstructionTree::new(Instruction::Regular(RegularInstruction::UnboundedStatements).into()); // initial tree root, gets overridden
     let err = disassemble_body_inner(
         &mut instructions.into_iter(),
         &mut tree,
@@ -350,34 +293,21 @@ pub fn get_instruction_tree(
     (tree, err)
 }
 
-/// Writes a detailed instruction tree to an output string recursively with optional colorization and indentation
-fn write_flat_instructions(
-    output: &mut String,
-    instructions: DetailedInstructionTree,
-    colorized: bool,
-    level: u32,
-) {
+/// Writes a detailed instruction tree to an output string recursively with
+/// optional colorization and indentation
+fn write_flat_instructions(output: &mut String, instructions: DetailedInstructionTree, colorized: bool, level: u32) {
     for (instruction, inner_instructions) in instructions.0.flatten() {
         write!(output, "{}", " ".repeat(level as usize * 2),).unwrap();
         write_instruction(output, &instruction, level, colorized);
         if let Some(inner_instructions) = inner_instructions {
-            write_flat_instructions(
-                output,
-                *inner_instructions,
-                colorized,
-                level + 1,
-            );
+            write_flat_instructions(output, *inner_instructions, colorized, level + 1);
         }
     }
 }
 
-/// Writes a single instruction to an output string with optional colorization and indentation
-fn write_instruction(
-    output: &mut String,
-    instruction: &Instruction,
-    level: u32,
-    colorized: bool,
-) {
+/// Writes a single instruction to an output string with optional colorization
+/// and indentation
+fn write_instruction(output: &mut String, instruction: &Instruction, level: u32, colorized: bool) {
     if colorized {
         let color = color_for_level(level);
         output.write_fg(color);
@@ -407,11 +337,11 @@ fn write_instruction(
 /// Returns an instruction text color for a given level
 fn color_for_level(level: u32) -> AnsiColor {
     match level % 10 {
-        0 => AnsiColor::Rgb(0, 153, 204), // deep sky blue
-        1 => AnsiColor::Rgb(0, 204, 153), // teal
-        2 => AnsiColor::Rgb(51, 204, 102), // green
-        3 => AnsiColor::Rgb(153, 255, 51), // lime green
-        4 => AnsiColor::Rgb(255, 221, 51), // golden yellow
+        0 => AnsiColor::Rgb(0, 153, 204),   // deep sky blue
+        1 => AnsiColor::Rgb(0, 204, 153),   // teal
+        2 => AnsiColor::Rgb(51, 204, 102),  // green
+        3 => AnsiColor::Rgb(153, 255, 51),  // lime green
+        4 => AnsiColor::Rgb(255, 221, 51),  // golden yellow
         5 => AnsiColor::Rgb(204, 204, 255), // light periwinkle
         6 => AnsiColor::Rgb(153, 153, 255), // soft purple
         7 => AnsiColor::Rgb(153, 102, 204), // medium purple
@@ -481,25 +411,17 @@ fn disassemble_body_to_string_inner(
     }
 }
 
-fn instruction_tree_to_detailed_tree(
-    instructions: InstructionTree<InstructionWithSpan>,
-) -> DetailedInstructionTree {
+fn instruction_tree_to_detailed_tree(instructions: InstructionTree<InstructionWithSpan>) -> DetailedInstructionTree {
     DetailedInstructionTree(instructions.map(|i| {
         let inner = get_inner_instructions_as_detailed_tree(&i).map(Box::new);
         (i, inner)
     }))
 }
 
-fn get_inner_instructions_as_detailed_tree(
-    instruction: &InstructionWithSpan,
-) -> Option<DetailedInstructionTree> {
+fn get_inner_instructions_as_detailed_tree(instruction: &InstructionWithSpan) -> Option<DetailedInstructionTree> {
     match &instruction.instruction {
-        Instruction::Regular(instruction) => match instruction
-            .inner_instructions_from_debug_instruction()
-        {
-            InnerInstructions::Tree(tree) => {
-                Some(instruction_tree_to_detailed_tree(tree.clone()))
-            }
+        Instruction::Regular(instruction) => match instruction.inner_instructions_from_debug_instruction() {
+            InnerInstructions::Tree(tree) => Some(instruction_tree_to_detailed_tree(tree.clone())),
             InnerInstructions::Flat(flat) => {
                 let (tree, err) = get_instruction_tree_from_list(flat.clone());
                 if let Some(err) = err {
@@ -528,26 +450,17 @@ fn disassemble_body_inner(
                     }
                     Ok(instruction) => {
                         // get next expected children
-                        let next_expected_count = instruction
-                            .get_next_expected_instructions()
-                            .total_count();
+                        let next_expected_count = instruction.get_next_expected_instructions().total_count();
                         let mut tree = InstructionTree::new(instruction);
 
                         let err = match next_expected_count {
-                            Some(next_expected_count) => {
-                                match next_expected_count {
-                                    CountOrUnbounded::UnboundedEnd => {
-                                        parent.children.push(tree);
-                                        return None;
-                                    }
-                                    _ => disassemble_body_inner(
-                                        iterator,
-                                        &mut tree,
-                                        next_expected_count,
-                                        false,
-                                    ),
+                            Some(next_expected_count) => match next_expected_count {
+                                CountOrUnbounded::UnboundedEnd => {
+                                    parent.children.push(tree);
+                                    return None;
                                 }
-                            }
+                                _ => disassemble_body_inner(iterator, &mut tree, next_expected_count, false),
+                            },
                             None => None,
                         };
 
@@ -563,8 +476,7 @@ fn disassemble_body_inner(
                         }
 
                         // all expected children collected
-                        if let CountOrUnbounded::Count(expected_count) =
-                            count_or_unbounded
+                        if let CountOrUnbounded::Count(expected_count) = count_or_unbounded
                             && parent.children.len() as u32 >= expected_count
                         {
                             break;
@@ -582,22 +494,15 @@ fn disassemble_body_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        disassembler::assertions::instructions_with_span,
-        dxb_parser::next_instructions_stack::{
-            NextInstructionsStack, NextScopeInstruction,
-        },
-        global::protocol_structures::serializable::Serializable,
-        instruction::{
-            instruction_codes::InstructionCode,
-            instruction_data::{
-                InstructionBlockData, InstructionBlockDataDebugFlat,
-                InstructionBlockDataDebugTree, StatementsData, UInt8Data,
-                UnboundedStatementsData,
-            },
-            regular_instruction::RegularInstruction,
-        },
+    use crate::disassembler::assertions::instructions_with_span;
+    use crate::dxb_parser::next_instructions_stack::{NextInstructionsStack, NextScopeInstruction};
+    use crate::global::protocol_structures::serializable::Serializable;
+    use crate::instruction::instruction_codes::InstructionCode;
+    use crate::instruction::instruction_data::{
+        InstructionBlockData, InstructionBlockDataDebugFlat, InstructionBlockDataDebugTree, StatementsData, UInt8Data,
+        UnboundedStatementsData,
     };
+    use crate::instruction::regular_instruction::RegularInstruction;
     use test_case::test_case;
 
     #[test_case(
@@ -732,10 +637,7 @@ mod tests {
         expected_err: Option<DXBParserError>,
     ) {
         let dxb = instructions.to_bytes();
-        let (tree, err) = disassemble_body(
-            &dxb,
-            NestedInstructionResolutionStrategy::default(),
-        );
+        let (tree, err) = disassemble_body(&dxb, NestedInstructionResolutionStrategy::default());
 
         assert_eq!(err, expected_err);
         assert_eq!(tree, expected_tree.into())
@@ -744,53 +646,40 @@ mod tests {
     #[test]
     fn disassemble_nested_flat() {
         let instructions = vec![
-            Instruction::Regular(RegularInstruction::RemoteExecution(
-                InstructionBlockData {
-                    length: 5,
-                    injected_value_count: 0,
-                    injected_values: vec![],
-                    body: vec![
-                        InstructionCode::ADD as u8,
-                        InstructionCode::UINT_8 as u8,
-                        42,
-                        InstructionCode::UINT_8 as u8,
-                        43,
-                    ],
-                },
-            )),
+            Instruction::Regular(RegularInstruction::RemoteExecution(InstructionBlockData {
+                length: 5,
+                injected_value_count: 0,
+                injected_values: vec![],
+                body: vec![
+                    InstructionCode::ADD as u8,
+                    InstructionCode::UINT_8 as u8,
+                    42,
+                    InstructionCode::UINT_8 as u8,
+                    43,
+                ],
+            })),
             Instruction::Regular(RegularInstruction::True),
         ];
         let dxb = instructions.to_bytes();
-        let (tree, err) = disassemble_body(
-            &dxb,
-            NestedInstructionResolutionStrategy::ResolveNestedScopesFlat,
-        );
+        let (tree, err) = disassemble_body(&dxb, NestedInstructionResolutionStrategy::ResolveNestedScopesFlat);
 
         assert_eq!(err, None);
         assert_eq!(
             InstructionTree::<Instruction>::from(tree),
             InstructionTree {
-                instruction: Box::new(Instruction::Regular(
-                    RegularInstruction::_RemoteExecutionDebugFlat(
-                        InstructionBlockDataDebugFlat {
-                            length: 5,
-                            injected_variable_count: 0,
-                            injected_values: vec![],
-                            body: instructions_with_span!(
-                                Instruction::Regular(RegularInstruction::Add),
-                                Instruction::Regular(
-                                    RegularInstruction::UInt8(UInt8Data(42))
-                                ),
-                                Instruction::Regular(
-                                    RegularInstruction::UInt8(UInt8Data(43))
-                                ),
-                            )
-                        }
-                    )
-                )),
-                children: vec![InstructionTree::new(Instruction::Regular(
-                    RegularInstruction::True
-                )),]
+                instruction: Box::new(Instruction::Regular(RegularInstruction::_RemoteExecutionDebugFlat(
+                    InstructionBlockDataDebugFlat {
+                        length: 5,
+                        injected_variable_count: 0,
+                        injected_values: vec![],
+                        body: instructions_with_span!(
+                            Instruction::Regular(RegularInstruction::Add),
+                            Instruction::Regular(RegularInstruction::UInt8(UInt8Data(42))),
+                            Instruction::Regular(RegularInstruction::UInt8(UInt8Data(43))),
+                        )
+                    }
+                ))),
+                children: vec![InstructionTree::new(Instruction::Regular(RegularInstruction::True)),]
             }
         );
     }
@@ -798,62 +687,43 @@ mod tests {
     #[test]
     fn disassemble_nested_tree() {
         let instructions = vec![
-            Instruction::Regular(RegularInstruction::RemoteExecution(
-                InstructionBlockData {
-                    length: 5,
-                    injected_value_count: 0,
-                    injected_values: vec![],
-                    body: vec![
-                        InstructionCode::ADD as u8,
-                        InstructionCode::UINT_8 as u8,
-                        42,
-                        InstructionCode::UINT_8 as u8,
-                        43,
-                    ],
-                },
-            )),
+            Instruction::Regular(RegularInstruction::RemoteExecution(InstructionBlockData {
+                length: 5,
+                injected_value_count: 0,
+                injected_values: vec![],
+                body: vec![
+                    InstructionCode::ADD as u8,
+                    InstructionCode::UINT_8 as u8,
+                    42,
+                    InstructionCode::UINT_8 as u8,
+                    43,
+                ],
+            })),
             Instruction::Regular(RegularInstruction::True),
         ];
         let dxb = instructions.to_bytes();
-        let (tree, err) = disassemble_body(
-            &dxb,
-            NestedInstructionResolutionStrategy::ResolveNestedScopesTree,
-        );
+        let (tree, err) = disassemble_body(&dxb, NestedInstructionResolutionStrategy::ResolveNestedScopesTree);
 
         assert_eq!(err, None);
         assert_eq!(
             InstructionTree::<Instruction>::from(tree),
             InstructionTree {
-                instruction: Box::new(Instruction::Regular(
-                    RegularInstruction::_RemoteExecutionDebugTree(
-                        InstructionBlockDataDebugTree {
-                            length: 5,
-                            injected_variable_count: 0,
-                            injected_values: vec![],
-                            body: InstructionTree {
-                                instruction: Box::new(Instruction::Regular(
-                                    RegularInstruction::Add
-                                )),
-                                children: vec![
-                                    InstructionTree::new(Instruction::Regular(
-                                        RegularInstruction::UInt8(UInt8Data(
-                                            42
-                                        ))
-                                    )),
-                                    InstructionTree::new(Instruction::Regular(
-                                        RegularInstruction::UInt8(UInt8Data(
-                                            43
-                                        ))
-                                    )),
-                                ]
-                            }
-                            .into()
+                instruction: Box::new(Instruction::Regular(RegularInstruction::_RemoteExecutionDebugTree(
+                    InstructionBlockDataDebugTree {
+                        length: 5,
+                        injected_variable_count: 0,
+                        injected_values: vec![],
+                        body: InstructionTree {
+                            instruction: Box::new(Instruction::Regular(RegularInstruction::Add)),
+                            children: vec![
+                                InstructionTree::new(Instruction::Regular(RegularInstruction::UInt8(UInt8Data(42)))),
+                                InstructionTree::new(Instruction::Regular(RegularInstruction::UInt8(UInt8Data(43)))),
+                            ]
                         }
-                    )
-                )),
-                children: vec![InstructionTree::new(Instruction::Regular(
-                    RegularInstruction::True
-                )),]
+                        .into()
+                    }
+                ))),
+                children: vec![InstructionTree::new(Instruction::Regular(RegularInstruction::True)),]
             }
         );
     }
@@ -862,10 +732,8 @@ mod tests {
     #[cfg(all(feature = "std", feature = "compiler"))]
     #[test]
     fn disassemble_string_test() {
-        use crate::{
-            compiler::{CompileOptions, compile_script},
-            runtime::Runtime,
-        };
+        use crate::compiler::{CompileOptions, compile_script};
+        use crate::runtime::Runtime;
 
         let script = r#"
             var x = 5;
@@ -875,10 +743,9 @@ mod tests {
                 @test :: (1 + 2);
             )
         "#;
-        let dxb =
-            compile_script(script, CompileOptions::default(), Runtime::stub())
-                .unwrap()
-                .0;
+        let dxb = compile_script(script, CompileOptions::default(), &Runtime::stub())
+            .unwrap()
+            .0;
         println!(
             "{}",
             disassemble_body_to_string(

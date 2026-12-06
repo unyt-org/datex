@@ -1,31 +1,22 @@
-//! Remote execution tests, this module requires the `compiler` feature to be enabled, as it uses the `execute` function which relies on compilation.
-use crate::{
-    prelude::*,
-    runtime::{
-        execution::{
-            context::{ExecutionContext, ExecutionMode},
-            execution_input::ExecutionCallerMetadata,
-        },
-        test_utils::use_mock_setup_with_two_connected_runtimes,
-    },
-    shared_values::{
-        PointerAddress, SharedContainer, SharedContainerMutability,
-        base_shared_value_container::observers::TransceiverId,
-        traits::SharedContainerCommon,
-    },
-    value_updates::{
-        update_data::{Update, UpdateOperation},
-        update_handler::UpdateHandler,
-    },
-    values::{
-        core_values::{
-            endpoint::Endpoint, instant::Instant, integer::Integer, list::List,
-        },
-        value_container::ValueContainer,
-    },
-};
+//! Remote execution tests, this module requires the `compiler` feature to be
+//! enabled, as it uses the `execute` function which relies on compilation.
+use crate::prelude::*;
+use crate::runtime::execution::context::{ExecutionContext, ExecutionMode};
+use crate::runtime::execution::execution_input::ExecutionCallerMetadata;
+use crate::runtime::test_utils::use_mock_setup_with_two_connected_runtimes;
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::{PointerAddress, SharedContainer, SharedContainerMutability};
+use crate::value_updates::update_data::{Update, UpdateOperation};
+use crate::value_updates::update_handler::UpdateHandler;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::instant::Instant;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::list::List;
+use crate::values::value_container::ValueContainer;
 
-use core::{assert_matches, ops::DerefMut};
+use core::assert_matches;
+use core::ops::DerefMut;
 
 use tokio::task::yield_now;
 
@@ -35,45 +26,24 @@ pub async fn basic_remote_execution() {
     let endpoint_a = Endpoint::new("@test_a");
     let endpoint_b = Endpoint::new("@test_b");
 
-    use_mock_setup_with_two_connected_runtimes(
-        endpoint_a.clone(),
-        endpoint_b.clone(),
-        async |runtime_a, runtime_b| {
-            runtime_a.com_hub().print_metadata();
-            runtime_b.com_hub().print_metadata();
+    use_mock_setup_with_two_connected_runtimes(endpoint_a.clone(), endpoint_b.clone(), async |runtime_a, runtime_b| {
+        runtime_a.com_hub().print_metadata();
+        runtime_b.com_hub().print_metadata();
 
-            // create an execution context for @test_b
-            let mut remote_execution_context =
-                ExecutionContext::remote_unbounded(vec![endpoint_b], runtime_b);
+        // create an execution context for @test_b
+        let mut remote_execution_context = ExecutionContext::remote_unbounded(vec![endpoint_b], runtime_b);
 
-            // execute script remotely on @test_b
-            let result = runtime_a
-                .execute(
-                    "1 + 2",
-                    &[],
-                    Some(&mut remote_execution_context),
-                    false,
-                )
-                .await;
-            assert_eq!(
-                result.unwrap().unwrap(),
-                ValueContainer::from(Integer::from(3i8))
-            );
+        // execute script remotely on @test_b
+        let result = runtime_a
+            .execute("1 + 2", &[], Some(&mut remote_execution_context), false)
+            .await;
+        assert_eq!(result.unwrap().unwrap(), ValueContainer::from(Integer::from(3i8)));
 
-            let result = runtime_a
-                .execute(
-                    "2 + 3",
-                    &[],
-                    Some(&mut remote_execution_context),
-                    false,
-                )
-                .await;
-            assert_eq!(
-                result.unwrap().unwrap(),
-                ValueContainer::from(Integer::from(5i8))
-            );
-        },
-    )
+        let result = runtime_a
+            .execute("2 + 3", &[], Some(&mut remote_execution_context), false)
+            .await;
+        assert_eq!(result.unwrap().unwrap(), ValueContainer::from(Integer::from(5i8)));
+    })
     .await;
 }
 
@@ -83,38 +53,27 @@ pub async fn remote_execution_persistent_context() {
     let endpoint_a = Endpoint::new("@test_a");
     let endpoint_b = Endpoint::new("@test_b");
 
-    use_mock_setup_with_two_connected_runtimes(
-        endpoint_a.clone(),
-        endpoint_b.clone(),
-        async |runtime_a, runtime_b| {
-            // create an execution context for @test_b
-            let mut remote_execution_context =
-                ExecutionContext::remote_unbounded(vec![endpoint_b], runtime_b);
+    use_mock_setup_with_two_connected_runtimes(endpoint_a.clone(), endpoint_b.clone(), async |runtime_a, runtime_b| {
+        // create an execution context for @test_b
+        let mut remote_execution_context = ExecutionContext::remote_unbounded(vec![endpoint_b], runtime_b);
 
-            // execute script remotely on @test_b
-            let result = runtime_a
-                .execute(
-                    "const x = 10; clone x", // FIXME: auto copy for integer?
-                    &[],
-                    Some(&mut remote_execution_context),
-                    false,
-                )
-                .await;
-            assert_eq!(
-                result.unwrap().unwrap(),
-                ValueContainer::from(Integer::from(10i8))
-            );
+        // execute script remotely on @test_b
+        let result = runtime_a
+            .execute(
+                "const x = 10; clone x", // FIXME: auto copy for integer?
+                &[],
+                Some(&mut remote_execution_context),
+                false,
+            )
+            .await;
+        assert_eq!(result.unwrap().unwrap(), ValueContainer::from(Integer::from(10i8)));
 
-            // execute another script that uses the previous context
-            let result = runtime_a
-                .execute("x + 5", &[], Some(remote_execution_context), false)
-                .await;
-            assert_eq!(
-                result.unwrap().unwrap(),
-                ValueContainer::from(Integer::from(15i8))
-            );
-        },
-    )
+        // execute another script that uses the previous context
+        let result = runtime_a
+            .execute("x + 5", &[], Some(remote_execution_context), false)
+            .await;
+        assert_eq!(result.unwrap().unwrap(), ValueContainer::from(Integer::from(15i8)));
+    })
     .await;
 }
 
@@ -136,17 +95,9 @@ pub async fn remote_inline() {
 
             // execute script remotely on @test_b
             let result = runtime_a
-                .execute(
-                    "@test_b :: 1 + 2",
-                    &[],
-                    Some(&mut execution_context),
-                    false,
-                )
+                .execute("@test_b :: 1 + 2", &[], Some(&mut execution_context), false)
                 .await;
-            assert_eq!(
-                result.unwrap().unwrap(),
-                ValueContainer::from(Integer::from(3i8))
-            );
+            assert_eq!(result.unwrap().unwrap(), ValueContainer::from(Integer::from(3i8)));
         },
     )
     .await;
@@ -163,17 +114,9 @@ pub async fn remote_inline_implicit_context() {
         async |runtime_a, _runtime_b| {
             // execute script remotely on @test_b
             let result = runtime_a
-                .execute(
-                    "@test_b :: 1 + 2",
-                    &[],
-                    None::<ExecutionContext>,
-                    false,
-                )
+                .execute("@test_b :: 1 + 2", &[], None::<ExecutionContext>, false)
                 .await;
-            assert_eq!(
-                result.unwrap().unwrap(),
-                ValueContainer::from(Integer::from(3i8))
-            );
+            assert_eq!(result.unwrap().unwrap(), ValueContainer::from(Integer::from(3i8)));
         },
     )
     .await;
@@ -198,10 +141,7 @@ pub async fn remote_shared_value_inject_move() {
                     false,
                 )
                 .await;
-            assert_eq!(
-                result.unwrap().unwrap(),
-                ValueContainer::from(Integer::from(43))
-            );
+            assert_eq!(result.unwrap().unwrap(), ValueContainer::from(Integer::from(43)));
         },
     )
     .await;
@@ -237,19 +177,10 @@ pub async fn remote_shared_value_inject_ref() {
 
             // 'x
             if let ValueContainer::Shared(shared_container) = &result_vec[1] {
-                assert_matches!(
-                    shared_container,
-                    SharedContainer::Referenced(..)
-                );
-                assert_matches!(
-                    shared_container.pointer_address(),
-                    PointerAddress::SelfOwned(..)
-                );
+                assert_matches!(shared_container, SharedContainer::Referenced(..));
+                assert_matches!(shared_container.pointer_address(), PointerAddress::SelfOwned(..));
                 assert_eq!(
-                    *shared_container
-                        .inner()
-                        .base_shared_container()
-                        .mutability(),
+                    *shared_container.inner().base_shared_container().mutability(),
                     SharedContainerMutability::Immutable
                 );
                 assert_eq!(
@@ -267,10 +198,7 @@ pub async fn remote_shared_value_inject_ref() {
 #[test_case::test_case("shared", SharedContainerMutability::Immutable ; "immutable")]
 #[test_case::test_case("shared mut", SharedContainerMutability::Mutable ; "mutable")]
 #[tokio::test]
-pub async fn remote_shared_value_return(
-    shared_string: &'static str,
-    mutable_value: SharedContainerMutability,
-) {
+pub async fn remote_shared_value_return(shared_string: &'static str, mutable_value: SharedContainerMutability) {
     let endpoint_a = Endpoint::new("@test_a");
     let endpoint_b = Endpoint::new("@test_b");
 
@@ -294,15 +222,9 @@ pub async fn remote_shared_value_return(
                 shared_container
                     .try_get_owned()
                     .expect("shared container should be owned");
-                assert_matches!(
-                    shared_container.pointer_address(),
-                    PointerAddress::SelfOwned(..)
-                );
+                assert_matches!(shared_container.pointer_address(), PointerAddress::SelfOwned(..));
                 assert_eq!(
-                    *shared_container
-                        .inner()
-                        .base_shared_container()
-                        .mutability(),
+                    *shared_container.inner().base_shared_container().mutability(),
                     mutable_value
                 );
                 assert_eq!(
@@ -320,10 +242,7 @@ pub async fn remote_shared_value_return(
 #[test_case::test_case("shared", SharedContainerMutability::Immutable ; "immutable")]
 #[test_case::test_case("shared mut", SharedContainerMutability::Mutable; "mutable")]
 #[tokio::test]
-pub async fn remote_shared_roundtrip_move(
-    shared_string: &'static str,
-    mutable_value: SharedContainerMutability,
-) {
+pub async fn remote_shared_roundtrip_move(shared_string: &'static str, mutable_value: SharedContainerMutability) {
     flexi_logger::init();
     let endpoint_a = Endpoint::new("@test_a");
     let endpoint_b = Endpoint::new("@test_b");
@@ -335,9 +254,7 @@ pub async fn remote_shared_roundtrip_move(
             // execute script remotely on @test_b
             let result = runtime_a
                 .execute(
-                    &format!(
-                        "const x = {shared_string} 42; @test_b :: (write_line 'x; x)"
-                    ),
+                    &format!("const x = {shared_string} 42; @test_b :: (write_line 'x; x)"),
                     &[],
                     None::<ExecutionContext>,
                     false,
@@ -349,15 +266,9 @@ pub async fn remote_shared_roundtrip_move(
                 shared_container
                     .try_get_owned()
                     .expect("shared container should be owned");
-                assert_matches!(
-                    shared_container.pointer_address(),
-                    PointerAddress::SelfOwned(..)
-                );
+                assert_matches!(shared_container.pointer_address(), PointerAddress::SelfOwned(..));
                 assert_eq!(
-                    *shared_container
-                        .inner()
-                        .base_shared_container()
-                        .mutability(),
+                    *shared_container.inner().base_shared_container().mutability(),
                     mutable_value
                 );
                 assert_eq!(
@@ -398,8 +309,7 @@ pub async fn test_remote_datetime_literal() {
                 .unwrap()
                 .unwrap();
 
-            let expected =
-                Instant::instant_from_iso("2026-04-13T18:28:09.415Z");
+            let expected = Instant::instant_from_iso("2026-04-13T18:28:09.415Z");
             assert_eq!(result, ValueContainer::from(Integer::new(expected.0)));
         },
     )
@@ -432,8 +342,7 @@ pub async fn test_remote_datetime_arithmetic() {
                 .unwrap()
                 .unwrap();
 
-            let expected =
-                Instant::instant_from_iso("2026-04-13T18:28:10.415Z");
+            let expected = Instant::instant_from_iso("2026-04-13T18:28:10.415Z");
             assert_eq!(result, ValueContainer::from(Integer::new(expected.0)));
         },
     )
@@ -446,47 +355,32 @@ pub async fn test_remote_endpoint_property() {
     let endpoint_b = Endpoint::new("@test_b");
 
     flexi_logger::init();
-    use_mock_setup_with_two_connected_runtimes(
-        endpoint_a.clone(),
-        endpoint_b.clone(),
-        async |runtime_a, runtime_b| {
-            let mut execution_context = ExecutionContext::local(
-                ExecutionMode::unbounded(),
-                runtime_a.clone(),
-                ExecutionCallerMetadata::local_default(),
-            );
+    use_mock_setup_with_two_connected_runtimes(endpoint_a.clone(), endpoint_b.clone(), async |runtime_a, runtime_b| {
+        let mut execution_context = ExecutionContext::local(
+            ExecutionMode::unbounded(),
+            runtime_a.clone(),
+            ExecutionCallerMetadata::local_default(),
+        );
 
-            // set property
-            runtime_a
-                .execute(
-                    "@test_b.example = 42",
-                    &[],
-                    Some(&mut execution_context),
-                    false,
-                )
-                .await
-                .unwrap();
+        // set property
+        runtime_a
+            .execute("@test_b.example = 42", &[], Some(&mut execution_context), false)
+            .await
+            .unwrap();
 
-            let example_on_b =
-                runtime_b.get_endpoint_property_by_name("example").unwrap();
-            assert_eq!(*example_on_b, ValueContainer::from(Integer::from(42)));
-            drop(example_on_b);
+        let example_on_b = runtime_b.get_endpoint_property_by_name("example").unwrap();
+        assert_eq!(*example_on_b, ValueContainer::from(Integer::from(42)));
+        drop(example_on_b);
 
-            // get property
-            let result = runtime_a
-                .execute(
-                    "@test_b.example",
-                    &[],
-                    Some(&mut execution_context),
-                    false,
-                )
-                .await
-                .unwrap()
-                .unwrap();
+        // get property
+        let result = runtime_a
+            .execute("@test_b.example", &[], Some(&mut execution_context), false)
+            .await
+            .unwrap()
+            .unwrap();
 
-            assert_eq!(result, ValueContainer::from(Integer::from(42)));
-        },
-    )
+        assert_eq!(result, ValueContainer::from(Integer::from(42)));
+    })
     .await;
 }
 
@@ -496,125 +390,105 @@ pub async fn test_remote_sync() {
     let endpoint_b = Endpoint::new("@test_b");
 
     flexi_logger::init();
-    use_mock_setup_with_two_connected_runtimes(
-        endpoint_a.clone(),
-        endpoint_b.clone(),
-        async |runtime_a, runtime_b| {
-            use crate::value_updates::update_data::UpdateData;
+    use_mock_setup_with_two_connected_runtimes(endpoint_a.clone(), endpoint_b.clone(), async |runtime_a, runtime_b| {
+        use crate::value_updates::update_data::UpdateData;
 
-            let mut execution_context = ExecutionContext::local(
-                ExecutionMode::unbounded(),
-                runtime_a.clone(),
-                ExecutionCallerMetadata::local_default(),
-            );
+        let mut execution_context = ExecutionContext::local(
+            ExecutionMode::unbounded(),
+            runtime_a.clone(),
+            ExecutionCallerMetadata::local_default(),
+        );
 
-            let mut shared_value_on_a =
-                SharedContainer::new_owned_with_inferred_allowed_type(
-                    42,
-                    SharedContainerMutability::Mutable,
-                    runtime_a.pointer_address_provider_mut().deref_mut(),
-                );
+        let mut shared_value_on_a = SharedContainer::new_owned_with_inferred_allowed_type(
+            42,
+            SharedContainerMutability::Mutable,
+            runtime_a.pointer_address_provider_mut().deref_mut(),
+        );
 
-            let reference =
-                ValueContainer::Shared(SharedContainer::Referenced(
-                    shared_value_on_a.derive_reference_with_max_mutability(),
-                ));
+        let reference = ValueContainer::Shared(SharedContainer::Referenced(
+            shared_value_on_a.derive_reference_with_max_mutability(),
+        ));
 
-            let result = runtime_a
-                .execute(
-                    "@test_b :: (@@local.a = 'mut ?; @@local.a)",
-                    core::slice::from_ref(&reference),
-                    Some(&mut execution_context),
-                    false,
-                )
-                .await
-                .unwrap()
-                .unwrap();
+        let result = runtime_a
+            .execute(
+                "@test_b :: (@@local.a = 'mut ?; @@local.a)",
+                core::slice::from_ref(&reference),
+                Some(&mut execution_context),
+                false,
+            )
+            .await
+            .unwrap()
+            .unwrap();
 
-            assert_eq!(
-                match result {
-                    ValueContainer::Shared(shared) => shared,
-                    _ => unreachable!(),
-                },
-                shared_value_on_a
-            );
-
-            // trigger update a -> b
+        assert_eq!(
+            match result {
+                ValueContainer::Shared(shared) => shared,
+                _ => unreachable!(),
+            },
             shared_value_on_a
+        );
+
+        // trigger update a -> b
+        shared_value_on_a
+            .try_handle_update(
+                Update::new(
+                    TransceiverId::Local,
+                    UpdateData::new(UpdateOperation::replace(ValueContainer::from(100))),
+                ),
+                runtime_a.shared_references_cache_refcell(),
+            )
+            .unwrap();
+
+        // wait for update sync
+        yield_now().await;
+        yield_now().await;
+
+        {
+            let mut shared_value_on_b = runtime_b.get_endpoint_property_by_name_mut("a").unwrap();
+            let shared_value_on_b = shared_value_on_b.shared_unchecked_mut();
+            // same pointer addresses
+            assert_eq!(
+                shared_value_on_b.pointer_address().normalize_for_local(&endpoint_a),
+                shared_value_on_a.pointer_address()
+            );
+            // not the same RCs
+            assert_ne!(shared_value_on_b, &shared_value_on_a);
+
+            // same values after sync
+            assert_eq!(*shared_value_on_a.value_container(), ValueContainer::from(100));
+            assert_eq!(
+                *shared_value_on_b.value_container(),
+                *shared_value_on_a.value_container()
+            );
+
+            // trigger update b -> a
+            shared_value_on_b
                 .try_handle_update(
                     Update::new(
                         TransceiverId::Local,
-                        UpdateData::new(UpdateOperation::replace(
-                            ValueContainer::from(100),
-                        )),
+                        UpdateData::new(UpdateOperation::replace(ValueContainer::from(200))),
                     ),
-                    runtime_a.shared_references_cache_refcell(),
+                    runtime_b.shared_references_cache_refcell(),
                 )
                 .unwrap();
+        }
 
-            // wait for update sync
-            yield_now().await;
-            yield_now().await;
+        // wait for update sync
+        yield_now().await;
+        yield_now().await;
+        yield_now().await;
 
-            {
-                let mut shared_value_on_b =
-                    runtime_b.get_endpoint_property_by_name_mut("a").unwrap();
-                let shared_value_on_b =
-                    shared_value_on_b.shared_unchecked_mut();
-                // same pointer addresses
-                assert_eq!(
-                    shared_value_on_b
-                        .pointer_address()
-                        .normalize_for_local(&endpoint_a),
-                    shared_value_on_a.pointer_address()
-                );
-                // not the same RCs
-                assert_ne!(shared_value_on_b, &shared_value_on_a);
+        assert_eq!(
+            *runtime_b
+                .get_endpoint_property_by_name("a")
+                .unwrap()
+                .maybe_shared()
+                .unwrap()
+                .value_container(),
+            ValueContainer::from(200)
+        );
 
-                // same values after sync
-                assert_eq!(
-                    *shared_value_on_a.value_container(),
-                    ValueContainer::from(100)
-                );
-                assert_eq!(
-                    *shared_value_on_b.value_container(),
-                    *shared_value_on_a.value_container()
-                );
-
-                // trigger update b -> a
-                shared_value_on_b
-                    .try_handle_update(
-                        Update::new(
-                            TransceiverId::Local,
-                            UpdateData::new(UpdateOperation::replace(
-                                ValueContainer::from(200),
-                            )),
-                        ),
-                        runtime_b.shared_references_cache_refcell(),
-                    )
-                    .unwrap();
-            }
-
-            // wait for update sync
-            yield_now().await;
-            yield_now().await;
-            yield_now().await;
-
-            assert_eq!(
-                *runtime_b
-                    .get_endpoint_property_by_name("a")
-                    .unwrap()
-                    .maybe_shared()
-                    .unwrap()
-                    .value_container(),
-                ValueContainer::from(200)
-            );
-
-            assert_eq!(
-                *shared_value_on_a.value_container(),
-                ValueContainer::from(200)
-            );
-        },
-    )
+        assert_eq!(*shared_value_on_a.value_container(), ValueContainer::from(200));
+    })
     .await;
 }

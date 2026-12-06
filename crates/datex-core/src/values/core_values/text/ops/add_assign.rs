@@ -1,4 +1,5 @@
-use crate::{prelude::*, values::core_values::text::Text};
+use crate::prelude::*;
+use crate::values::core_values::text::Text;
 use core::ops::AddAssign;
 
 /// Allow TypedDatexValue<Text> += String and TypedDatexValue<Text> += &str

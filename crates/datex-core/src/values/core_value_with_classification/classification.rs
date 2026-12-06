@@ -1,23 +1,14 @@
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::PointerAddress,
-    traits::classification::Classification,
-    types::entity_type::EntityType,
-    values::{
-        core_value_with_classification::CoreValueWithClassification,
-        value::value_classification::{
-            ValueClassification, ValueTag,
-            unresolved_value_classification::UnresolvedValueClassification,
-        },
-    },
-};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::PointerAddress;
+use crate::traits::classification::Classification;
+use crate::types::entity_type::EntityType;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::value::value_classification::unresolved_value_classification::UnresolvedValueClassification;
+use crate::values::value::value_classification::{ValueClassification, ValueTag};
 
 impl Classification for CoreValueWithClassification {
-    fn entity_type(
-        &self,
-        _cache: &mut SharedReferencesCache,
-    ) -> Option<EntityType> {
+    fn entity_type(&self, _cache: &mut SharedReferencesCache) -> Option<EntityType> {
         self.classification.entity_type.clone()
     }
     fn entity_type_address(&self) -> Option<PointerAddress> {
@@ -35,10 +26,7 @@ impl Classification for CoreValueWithClassification {
         self.classification.impls.clone()
     }
 
-    fn classification(
-        &self,
-        _cache: &mut SharedReferencesCache,
-    ) -> ValueClassification {
+    fn classification(&self, _cache: &mut SharedReferencesCache) -> ValueClassification {
         self.classification.clone()
     }
 

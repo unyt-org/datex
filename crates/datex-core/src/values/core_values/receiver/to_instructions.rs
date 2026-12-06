@@ -1,12 +1,11 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    instruction::{Instruction, regular_instruction::RegularInstruction},
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::{native::DatexNativeBase, receiver::Receiver},
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::Instruction;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::native::DatexNativeBase;
+use crate::values::core_values::receiver::Receiver;
 
 impl<T> ToInstructions for Receiver<T>
 where

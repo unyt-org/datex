@@ -1,8 +1,6 @@
-use crate::{
-    ast::expressions::{NormalExpression, VariableId},
-    global::operators::ModificationOperator,
-    prelude::*,
-};
+use crate::ast::expressions::{NormalExpression, VariableId};
+use crate::global::operators::ModificationOperator;
+use crate::prelude::*;
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
 

@@ -1,21 +1,21 @@
-//! This module contains the implementation of the [TypedInteger] enum, which represents a typed integer value in the DATEX type system.
-//! It supports various integer types, including signed and unsigned integers of different sizes, as well as an arbitrary precision integer type (IBig).
+//! This module contains the implementation of the [TypedInteger] enum, which
+//! represents a typed integer value in the DATEX type system. It supports
+//! various integer types, including signed and unsigned integers of different
+//! sizes, as well as an arbitrary precision integer type (IBig).
 mod to_instructions;
-use crate::values::core_values::{
-    error::NumberParseError,
-    integer::{
-        Integer,
-        utils::{smallest_fitting_signed, smallest_fitting_unsigned},
-    },
-};
+use crate::values::core_values::error::NumberParseError;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::utils::{smallest_fitting_signed, smallest_fitting_unsigned};
 pub mod equality;
 pub mod update_handler;
-use crate::{
-    libs::core::type_id::CoreLibTypeId, prelude::*,
-    traits::get_core_lib_type_id::GetCoreLibTypeId,
-};
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::prelude::*;
+use crate::traits::get_core_lib_type_id::GetCoreLibTypeId;
 use ::binrw::{BinRead, BinWrite};
-use core::{fmt::Display, hash::Hash, result::Result, unreachable};
+use core::fmt::Display;
+use core::hash::Hash;
+use core::result::Result;
+use core::unreachable;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use serde::{Deserialize, Serialize};
 use strum::Display;
@@ -129,10 +129,7 @@ impl TypedInteger {
 
     /// Parses a string into a TypedInteger with the given variant.
     /// If the string is not a valid integer, returns an error.
-    pub fn try_from_string_and_variant(
-        s: &str,
-        variant: IntegerTypeVariant,
-    ) -> Result<TypedInteger, NumberParseError> {
+    pub fn try_from_string_and_variant(s: &str, variant: IntegerTypeVariant) -> Result<TypedInteger, NumberParseError> {
         Self::try_from_string_radix_with_variant(s, 10, variant)
     }
 
@@ -144,54 +141,27 @@ impl TypedInteger {
         variant: IntegerTypeVariant,
     ) -> Result<TypedInteger, NumberParseError> {
         if core::matches!(variant, IntegerTypeVariant::IBig) {
-            return Ok(TypedInteger::IBig(Integer::from_string_radix(
-                s, radix,
-            )?));
+            return Ok(TypedInteger::IBig(Integer::from_string_radix(s, radix)?));
         }
 
         match variant {
-            IntegerTypeVariant::U8 => {
-                u8::from_str_radix(s, radix).map(TypedInteger::U8)
-            }
-            IntegerTypeVariant::U16 => {
-                u16::from_str_radix(s, radix).map(TypedInteger::U16)
-            }
-            IntegerTypeVariant::U32 => {
-                u32::from_str_radix(s, radix).map(TypedInteger::U32)
-            }
-            IntegerTypeVariant::U64 => {
-                u64::from_str_radix(s, radix).map(TypedInteger::U64)
-            }
-            IntegerTypeVariant::U128 => {
-                u128::from_str_radix(s, radix).map(TypedInteger::U128)
-            }
-            IntegerTypeVariant::I8 => {
-                i8::from_str_radix(s, radix).map(TypedInteger::I8)
-            }
-            IntegerTypeVariant::I16 => {
-                i16::from_str_radix(s, radix).map(TypedInteger::I16)
-            }
-            IntegerTypeVariant::I32 => {
-                i32::from_str_radix(s, radix).map(TypedInteger::I32)
-            }
-            IntegerTypeVariant::I64 => {
-                i64::from_str_radix(s, radix).map(TypedInteger::I64)
-            }
-            IntegerTypeVariant::I128 => {
-                i128::from_str_radix(s, radix).map(TypedInteger::I128)
-            }
+            IntegerTypeVariant::U8 => u8::from_str_radix(s, radix).map(TypedInteger::U8),
+            IntegerTypeVariant::U16 => u16::from_str_radix(s, radix).map(TypedInteger::U16),
+            IntegerTypeVariant::U32 => u32::from_str_radix(s, radix).map(TypedInteger::U32),
+            IntegerTypeVariant::U64 => u64::from_str_radix(s, radix).map(TypedInteger::U64),
+            IntegerTypeVariant::U128 => u128::from_str_radix(s, radix).map(TypedInteger::U128),
+            IntegerTypeVariant::I8 => i8::from_str_radix(s, radix).map(TypedInteger::I8),
+            IntegerTypeVariant::I16 => i16::from_str_radix(s, radix).map(TypedInteger::I16),
+            IntegerTypeVariant::I32 => i32::from_str_radix(s, radix).map(TypedInteger::I32),
+            IntegerTypeVariant::I64 => i64::from_str_radix(s, radix).map(TypedInteger::I64),
+            IntegerTypeVariant::I128 => i128::from_str_radix(s, radix).map(TypedInteger::I128),
             _ => unreachable!(""),
         }
         .map_err(|e| match e.kind() {
-            core::num::IntErrorKind::Zero
-            | core::num::IntErrorKind::Empty
-            | core::num::IntErrorKind::InvalidDigit => {
+            core::num::IntErrorKind::Zero | core::num::IntErrorKind::Empty | core::num::IntErrorKind::InvalidDigit => {
                 NumberParseError::InvalidFormat
             }
-            core::num::IntErrorKind::PosOverflow
-            | core::num::IntErrorKind::NegOverflow => {
-                NumberParseError::OutOfRange
-            }
+            core::num::IntErrorKind::PosOverflow | core::num::IntErrorKind::NegOverflow => NumberParseError::OutOfRange,
             _ => panic!("Unhandled integer parse error: {:?}", e.kind()),
         })
     }

@@ -1,32 +1,24 @@
-use crate::{
-    ast::expressions::{
-        List, Map, NormalExpression, NormalExpressionData, Statements,
-        VariableAccess, VariableAssignment, VariableDeclaration,
-    },
-    compiler::{
-        error::DetailedCompilerErrors,
-        precompiler::precompiled_ast::VariableMetadata,
-    },
-    lsp::{
-        LanguageServerBackend, errors::SpannedLSPCompilerError,
-        type_hint_collector::TypeHintCollector,
-    },
-    types::r#type::Type,
-    values::core_values::{
-        boolean::Boolean,
-        decimal::{Decimal, typed_decimal::TypedDecimal},
-        endpoint::Endpoint,
-        integer::{Integer, typed_integer::TypedInteger},
-        text::Text,
-    },
-    visitor::{
-        VisitAction, expression::ExpressionVisitor,
-        type_expression::TypeExpressionVisitor,
-    },
+use crate::ast::expressions::{
+    List, Map, NormalExpression, NormalExpressionData, Statements, VariableAccess, VariableAssignment,
+    VariableDeclaration,
 };
-use realhydroper_lsp::lsp_types::{
-    MessageType, Position, Range, TextDocumentPositionParams,
-};
+use crate::compiler::error::DetailedCompilerErrors;
+use crate::compiler::precompiler::precompiled_ast::VariableMetadata;
+use crate::lsp::LanguageServerBackend;
+use crate::lsp::errors::SpannedLSPCompilerError;
+use crate::lsp::type_hint_collector::TypeHintCollector;
+use crate::types::r#type::Type;
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::core_values::text::Text;
+use crate::visitor::VisitAction;
+use crate::visitor::expression::ExpressionVisitor;
+use crate::visitor::type_expression::TypeExpressionVisitor;
+use realhydroper_lsp::lsp_types::{MessageType, Position, Range, TextDocumentPositionParams};
 use url::Url;
 
 impl LanguageServerBackend {
@@ -46,10 +38,7 @@ impl LanguageServerBackend {
         }
         if let Some(rich_ast) = &file.rich_ast {
             self.client
-                .log_message(
-                    MessageType::INFO,
-                    format!("AST: {:#?}", rich_ast.ast),
-                )
+                .log_message(MessageType::INFO, format!("AST: {:#?}", rich_ast.ast))
                 .await;
             self.client
                 .log_message(
@@ -60,10 +49,7 @@ impl LanguageServerBackend {
         }
     }
 
-    pub(crate) fn get_type_hints(
-        &self,
-        url: Url,
-    ) -> Option<Vec<(Position, Option<Type>)>> {
+    pub(crate) fn get_type_hints(&self, url: Url) -> Option<Vec<(Position, Option<Type>)>> {
         let mut workspace = self.compiler_workspace.borrow_mut();
         let file = workspace.get_file_mut(&url).unwrap();
         if let Some(rich_ast) = &mut file.rich_ast {
@@ -76,8 +62,7 @@ impl LanguageServerBackend {
                     .into_iter()
                     .map(|hint| {
                         (
-                            self.byte_offset_to_position(hint.0, &file.content)
-                                .unwrap(),
+                            self.byte_offset_to_position(hint.0, &file.content).unwrap(),
                             rich_ast
                                 .metadata
                                 .borrow()
@@ -97,39 +82,22 @@ impl LanguageServerBackend {
 
     /// Clears all compiler errors associated with the given file URL.
     fn clear_compiler_errors(&self, url: &Url) {
-        let mut spanned_compiler_errors =
-            self.spanned_compiler_errors.borrow_mut();
+        let mut spanned_compiler_errors = self.spanned_compiler_errors.borrow_mut();
         spanned_compiler_errors.remove(url);
     }
 
-    /// Recursively collects spanned compiler errors into the spanned_compiler_errors field.
-    fn collect_compiler_errors(
-        &self,
-        errors: &DetailedCompilerErrors,
-        url: Url,
-        file_content: &String,
-    ) {
-        let mut spanned_compiler_errors =
-            self.spanned_compiler_errors.borrow_mut();
-        let file_errors =
-            spanned_compiler_errors.entry(url.clone()).or_default();
+    /// Recursively collects spanned compiler errors into the
+    /// spanned_compiler_errors field.
+    fn collect_compiler_errors(&self, errors: &DetailedCompilerErrors, url: Url, file_content: &String) {
+        let mut spanned_compiler_errors = self.spanned_compiler_errors.borrow_mut();
+        let file_errors = spanned_compiler_errors.entry(url.clone()).or_default();
 
         for error in &errors.errors {
             let span = error
                 .span
                 .as_ref()
-                .map(|span| {
-                    self.convert_byte_range_to_document_range(
-                        span,
-                        file_content,
-                    )
-                })
-                .unwrap_or_else(|| {
-                    self.convert_byte_range_to_document_range(
-                        &(0..file_content.len()),
-                        file_content,
-                    )
-                });
+                .map(|span| self.convert_byte_range_to_document_range(span, file_content))
+                .unwrap_or_else(|| self.convert_byte_range_to_document_range(&(0..file_content.len()), file_content));
             file_errors.push(SpannedLSPCompilerError {
                 span,
                 error: error.error.clone(),
@@ -137,11 +105,9 @@ impl LanguageServerBackend {
         }
     }
 
-    /// Finds all variables in the workspace whose names start with the given prefix.
-    pub fn find_variable_starting_with(
-        &self,
-        prefix: &str,
-    ) -> Vec<VariableMetadata> {
+    /// Finds all variables in the workspace whose names start with the given
+    /// prefix.
+    pub fn find_variable_starting_with(&self, prefix: &str) -> Vec<VariableMetadata> {
         let compiler_workspace = self.compiler_workspace.borrow();
         let mut results = Vec::new();
         for file in compiler_workspace.files().values() {
@@ -171,18 +137,14 @@ impl LanguageServerBackend {
         None
     }
 
-    /// Converts an LSP position (line and character) to a byte offset in the file content.
-    fn position_to_byte_offset(
-        &self,
-        position: &TextDocumentPositionParams,
-    ) -> usize {
+    /// Converts an LSP position (line and character) to a byte offset in the
+    /// file content.
+    fn position_to_byte_offset(&self, position: &TextDocumentPositionParams) -> usize {
         let workspace = self.compiler_workspace.borrow();
         // first get file contents at position.text_document.uri
-        // then calculate byte offset from position.position.line and position.position.character
-        let file_content = &workspace
-            .get_file(&position.text_document.uri)
-            .unwrap()
-            .content;
+        // then calculate byte offset from position.position.line and
+        // position.position.character
+        let file_content = &workspace.get_file(&position.text_document.uri).unwrap().content;
 
         Self::line_char_to_byte_index(
             file_content,
@@ -192,34 +154,22 @@ impl LanguageServerBackend {
         .unwrap_or(0)
     }
 
-    /// Converts a byte range (start, end) to a document Range (start Position, end Position) in the file content.
-    pub fn convert_byte_range_to_document_range(
-        &self,
-        span: &core::ops::Range<usize>,
-        file_content: &String,
-    ) -> Range {
+    /// Converts a byte range (start, end) to a document Range (start Position,
+    /// end Position) in the file content.
+    pub fn convert_byte_range_to_document_range(&self, span: &core::ops::Range<usize>, file_content: &String) -> Range {
         let start = self
             .byte_offset_to_position(span.start, file_content)
-            .unwrap_or(Position {
-                line: 0,
-                character: 0,
-            });
+            .unwrap_or(Position { line: 0, character: 0 });
         let end = self
             .byte_offset_to_position(span.end, file_content)
-            .unwrap_or(Position {
-                line: 0,
-                character: 0,
-            });
+            .unwrap_or(Position { line: 0, character: 0 });
         Range { start, end }
     }
 
-    /// Converts a byte offset to an LSP position (line and character) in the file content.
-    /// TODO #678: check if this is correct, generated with copilot
-    pub fn byte_offset_to_position(
-        &self,
-        byte_offset: usize,
-        file_content: &String,
-    ) -> Option<Position> {
+    /// Converts a byte offset to an LSP position (line and character) in the
+    /// file content. TODO #678: check if this is correct, generated with
+    /// copilot
+    pub fn byte_offset_to_position(&self, byte_offset: usize, file_content: &String) -> Option<Position> {
         let mut current_offset = 0;
         for (line_idx, line) in file_content.lines().enumerate() {
             let line_length = line.len() + 1; // +1 for the newline character
@@ -240,18 +190,12 @@ impl LanguageServerBackend {
         None
     }
 
-    /// Retrieves the text immediately preceding the given position in the document.
-    /// This is used for autocompletion suggestions.
-    pub fn get_previous_text_at_position(
-        &self,
-        position: &TextDocumentPositionParams,
-    ) -> String {
+    /// Retrieves the text immediately preceding the given position in the
+    /// document. This is used for autocompletion suggestions.
+    pub fn get_previous_text_at_position(&self, position: &TextDocumentPositionParams) -> String {
         let byte_offset = self.position_to_byte_offset(position);
         let workspace = self.compiler_workspace.borrow();
-        let file_content = &workspace
-            .get_file(&position.text_document.uri)
-            .unwrap()
-            .content;
+        let file_content = &workspace.get_file(&position.text_document.uri).unwrap().content;
         // Get the text before the byte offset, only matching word characters
         let previous_text = &file_content[..byte_offset];
         let last_word = previous_text
@@ -262,17 +206,10 @@ impl LanguageServerBackend {
     }
 
     /// Retrieves the NormalExpression AST node at the given byte offset.
-    pub fn get_expression_at_position(
-        &self,
-        position: &TextDocumentPositionParams,
-    ) -> Option<NormalExpression> {
+    pub fn get_expression_at_position(&self, position: &TextDocumentPositionParams) -> Option<NormalExpression> {
         let byte_offset = self.position_to_byte_offset(position);
         let mut workspace = self.compiler_workspace.borrow_mut();
-        if let Some(rich_ast) = &mut workspace
-            .get_file_mut(&position.text_document.uri)
-            .unwrap()
-            .rich_ast
-        {
+        if let Some(rich_ast) = &mut workspace.get_file_mut(&position.text_document.uri).unwrap().rich_ast {
             let ast = &mut rich_ast.ast;
             let mut finder = ExpressionFinder::new(byte_offset);
             finder.visit_datex_expression(ast);
@@ -289,11 +226,7 @@ impl LanguageServerBackend {
     /// Converts a (line, character) pair to a byte index in the given text.
     /// Lines and characters are zero-indexed.
     /// Returns None if the line or character is out of bounds.
-    pub fn line_char_to_byte_index(
-        text: &str,
-        line: usize,
-        character: usize,
-    ) -> Option<usize> {
+    pub fn line_char_to_byte_index(text: &str, line: usize, character: usize) -> Option<usize> {
         let mut lines = text.split('\n');
 
         // Get the line
@@ -306,7 +239,8 @@ impl LanguageServerBackend {
             .map(|l| l.len() + 1) // +1 for '\n'
             .sum::<usize>();
 
-        // Now find the byte index within that line for the given character offset
+        // Now find the byte index within that line for the given character
+        // offset
         let byte_offset_within_line = line_text
             .char_indices()
             .nth(character)
@@ -317,8 +251,9 @@ impl LanguageServerBackend {
     }
 }
 
-/// Visitor that finds the most specific NormalExpression containing a given byte position.
-/// If multiple expressions contain the position, the one with the smallest span is chosen.
+/// Visitor that finds the most specific NormalExpression containing a given
+/// byte position. If multiple expressions contain the position, the one with
+/// the smallest span is chosen.
 struct ExpressionFinder {
     pub search_pos: usize,
     pub found_expr: Option<(NormalExpressionData, core::ops::Range<usize>)>,
@@ -333,19 +268,19 @@ impl ExpressionFinder {
     }
 
     /// Checks if the given span includes the search position.
-    /// If it does, updates found_expr if this expression is more specific (smaller span).
-    /// Returns true if the span includes the search position, false otherwise.
+    /// If it does, updates found_expr if this expression is more specific
+    /// (smaller span). Returns true if the span includes the search position,
+    /// false otherwise.
     fn match_span(
         &mut self,
         span: &core::ops::Range<usize>,
         expr_data: NormalExpressionData,
     ) -> Result<VisitAction<NormalExpression>, ()> {
         if span.start <= self.search_pos && self.search_pos <= span.end {
-            // If we already found an expression, only replace it if this one is smaller (more specific)
+            // If we already found an expression, only replace it if this one is
+            // smaller (more specific)
             if let Some((_, existing_expr_span)) = &self.found_expr {
-                if (span.end - span.start)
-                    < (existing_expr_span.end - existing_expr_span.start)
-                {
+                if (span.end - span.start) < (existing_expr_span.end - existing_expr_span.start) {
                     self.found_expr = Some((expr_data, span.clone()));
                 }
             } else {
@@ -374,10 +309,7 @@ impl ExpressionVisitor<()> for ExpressionFinder {
         var_decl: &mut VariableDeclaration,
         span: &core::ops::Range<usize>,
     ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(
-            span,
-            NormalExpressionData::VariableDeclaration(var_decl.clone()),
-        )
+        self.match_span(span, NormalExpressionData::VariableDeclaration(var_decl.clone()))
     }
 
     fn visit_variable_assignment(
@@ -385,10 +317,7 @@ impl ExpressionVisitor<()> for ExpressionFinder {
         var_assign: &mut VariableAssignment,
         span: &core::ops::Range<usize>,
     ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(
-            span,
-            NormalExpressionData::VariableAssignment(var_assign.clone()),
-        )
+        self.match_span(span, NormalExpressionData::VariableAssignment(var_assign.clone()))
     }
 
     fn visit_variable_access(
@@ -396,10 +325,7 @@ impl ExpressionVisitor<()> for ExpressionFinder {
         var_access: &mut VariableAccess,
         span: &core::ops::Range<usize>,
     ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(
-            span,
-            NormalExpressionData::VariableAccess(var_access.clone()),
-        )
+        self.match_span(span, NormalExpressionData::VariableAccess(var_access.clone()))
     }
 
     fn visit_list(
@@ -474,10 +400,7 @@ impl ExpressionVisitor<()> for ExpressionFinder {
         self.match_span(span, NormalExpressionData::Endpoint(value.clone()))
     }
 
-    fn visit_null(
-        &mut self,
-        span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
+    fn visit_null(&mut self, span: &core::ops::Range<usize>) -> Result<VisitAction<NormalExpression>, ()> {
         self.match_span(span, NormalExpressionData::Null)
     }
 }

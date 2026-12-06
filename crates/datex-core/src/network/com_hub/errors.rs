@@ -1,9 +1,7 @@
 use core::fmt::{Debug, Display};
 
-use crate::{
-    network::com_interfaces::com_interface::error::ComInterfaceError,
-    prelude::*,
-};
+use crate::network::com_interfaces::com_interface::error::ComInterfaceError;
+use crate::prelude::*;
 
 #[derive(Debug, PartialEq)]
 pub enum InterfaceAddError {
@@ -53,9 +51,7 @@ impl ComInterfaceCreateError {
         ComInterfaceCreateError::InvalidSetupData(details.to_string())
     }
 
-    pub fn connection_error_with_details<T: Display + 'static>(
-        details: T,
-    ) -> Self {
+    pub fn connection_error_with_details<T: Display + 'static>(details: T) -> Self {
         ComInterfaceCreateError::ConnectionError(Some(Box::new(details)))
     }
     pub fn connection_error() -> Self {

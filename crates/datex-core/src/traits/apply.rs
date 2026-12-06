@@ -1,15 +1,12 @@
 use core::fmt::Display;
 
-use crate::{
-    global::stack_index::StackIndex,
-    prelude::*,
-    runtime::Runtime,
-    types::type_definition::callable::InvalidArgumentError,
-    values::{
-        core_values::callable::error::CallableError, value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::global::stack_index::StackIndex;
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::types::type_definition::callable::InvalidArgumentError;
+use crate::values::core_values::callable::error::CallableError;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 use alloc::boxed::Box;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -53,7 +50,8 @@ impl From<InvalidArgumentError> for ApplyError {
 pub struct ApplyArgument {
     /// The value of the argument to be applied.
     pub value: ValueContainer,
-    /// If the argument is passed as a local reference, the `passed_as_ref` field is set to true.
+    /// If the argument is passed as a local reference, the `passed_as_ref`
+    /// field is set to true.
     pub passed_as_ref: bool,
 }
 
@@ -93,10 +91,9 @@ impl From<ApplyArgument> for ValueContainer {
     }
 }
 
-/// Returns a vector of ValueContainers for all arguments that were passed as local references.
-pub fn get_borrowed_apply_argument_values(
-    values: Vec<ApplyArgument>,
-) -> Vec<ValueContainer> {
+/// Returns a vector of ValueContainers for all arguments that were passed as
+/// local references.
+pub fn get_borrowed_apply_argument_values(values: Vec<ApplyArgument>) -> Vec<ValueContainer> {
     values
         .into_iter()
         .filter(|arg| arg.passed_as_ref)
@@ -104,7 +101,8 @@ pub fn get_borrowed_apply_argument_values(
         .collect()
 }
 
-/// Returns a vector of ApplyArguments with the passed_as_ref field set based on the provided borrowed_args_stack_indices.
+/// Returns a vector of ApplyArguments with the passed_as_ref field set based on
+/// the provided borrowed_args_stack_indices.
 pub fn into_apply_arguments_with_stack_indices(
     values: Vec<ValueContainer>,
     borrowed_args_stack_indices: &[Option<StackIndex>],
@@ -119,17 +117,18 @@ pub fn into_apply_arguments_with_stack_indices(
         .collect()
 }
 
-// TODO #351: return ApplyErrors including call stack information (or store call stack directly in ExecutionError)
+// TODO #351: return ApplyErrors including call stack information (or store call
+// stack directly in ExecutionError)
 pub trait Apply {
-    /// Calls the [try_apply_sync] method and checks that the number of returned local references
-    /// matches the number of arguments that were passed as local references.
+    /// Calls the [try_apply_sync] method and checks that the number of returned
+    /// local references matches the number of arguments that were passed as
+    /// local references.
     fn try_apply_sync_checked(
         &self,
         runtime: &Runtime,
         args: Vec<ApplyArgument>,
     ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ApplyError> {
-        let expected_ref_count =
-            args.iter().filter(|arg| arg.passed_as_ref).count();
+        let expected_ref_count = args.iter().filter(|arg| arg.passed_as_ref).count();
         let res = self.try_apply_sync(runtime, args)?;
 
         if res.1.len() != expected_ref_count {
@@ -144,15 +143,15 @@ pub trait Apply {
         Ok(res)
     }
 
-    /// Calls the [try_apply_async] method and checks that the number of returned local references
-    /// matches the number of arguments that were passed as local references.
+    /// Calls the [try_apply_async] method and checks that the number of
+    /// returned local references matches the number of arguments that were
+    /// passed as local references.
     async fn try_apply_async_checked(
         &self,
         runtime: &Runtime,
         args: Vec<ApplyArgument>,
     ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ApplyError> {
-        let expected_ref_count =
-            args.iter().filter(|arg| arg.passed_as_ref).count();
+        let expected_ref_count = args.iter().filter(|arg| arg.passed_as_ref).count();
         let res = self.try_apply_async(runtime, args).await?;
 
         if res.1.len() != expected_ref_count {
@@ -170,18 +169,22 @@ pub trait Apply {
     /// Applies multiple ValueContainer arguments to self
     /// Returns an Error if the value does not support sync apply.
     /// The return value is a tuple of the return value of the apply operation,
-    /// and a vector containing all value containers for apply arguments that were passed as local references.
-    /// Note: the count of the returned [Vec<ValueContainer>] corresponds to the count of arguments that have [passed_as_ref] set to [true].
+    /// and a vector containing all value containers for apply arguments that
+    /// were passed as local references. Note: the count of the returned
+    /// [Vec<ValueContainer>] corresponds to the count of arguments that have
+    /// [passed_as_ref] set to [true].
     fn try_apply_sync(
         &self,
         runtime: &Runtime,
         args: Vec<ApplyArgument>,
     ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ApplyError>;
 
-    /// Applies multiple ValueContainer arguments to self on a sync or async callable.
-    /// The return value is a tuple of the return value of the apply operation,
-    /// and a vector containing all value containers for apply arguments that were passed as local references.
-    /// Note: the count of the returned [Vec<ValueContainer>] corresponds to the count of arguments that have [passed_as_ref] set to [true].
+    /// Applies multiple ValueContainer arguments to self on a sync or async
+    /// callable. The return value is a tuple of the return value of the apply
+    /// operation, and a vector containing all value containers for apply
+    /// arguments that were passed as local references. Note: the count of the
+    /// returned [Vec<ValueContainer>] corresponds to the count of arguments
+    /// that have [passed_as_ref] set to [true].
     async fn try_apply_async(
         &self,
         runtime: &Runtime,

@@ -37,10 +37,7 @@ impl SrcId {
     #[cfg(feature = "std")]
     pub fn from_path<P: AsRef<std::path::Path>>(path: P) -> Self {
         SrcId(Intern::new(
-            path.as_ref()
-                .iter()
-                .map(|c| c.to_string_lossy().into_owned())
-                .collect(),
+            path.as_ref().iter().map(|c| c.to_string_lossy().into_owned()).collect(),
         ))
     }
 

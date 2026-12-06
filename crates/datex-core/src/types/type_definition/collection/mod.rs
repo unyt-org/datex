@@ -1,13 +1,10 @@
 use strum::{AsRefStr, EnumString, VariantNames};
 pub mod type_definition;
-use crate::types::type_definition::{
-    collection::type_definition::{
-        ListCollectionTypeDefinition, ListSliceCollectionTypeDefinition,
-        MapCollectionTypeDefinition, ReceiverTypeDefinition,
-        SenderTypeDefinition,
-    },
-    range::RangeTypeDefinition,
+use crate::types::type_definition::collection::type_definition::{
+    ListCollectionTypeDefinition, ListSliceCollectionTypeDefinition, MapCollectionTypeDefinition,
+    ReceiverTypeDefinition, SenderTypeDefinition,
 };
+use crate::types::type_definition::range::RangeTypeDefinition;
 use core::fmt::Display;
 pub mod serde_dif;
 mod to_instructions;
@@ -31,9 +28,7 @@ pub enum CollectionTypeDefinition {
     Receiver(ReceiverTypeDefinition),
 }
 
-#[derive(
-    Debug, Clone, PartialEq, Eq, Hash, AsRefStr, EnumString, VariantNames,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, AsRefStr, EnumString, VariantNames)]
 #[strum(serialize_all = "snake_case")]
 pub enum CollectionTypeDefinitionKind {
     List,

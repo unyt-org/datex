@@ -1,7 +1,6 @@
-use crate::{
-    traits::{structural_eq::StructuralEq, value_eq::ValueEq},
-    values::core_values::decimal::Decimal,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::traits::value_eq::ValueEq;
+use crate::values::core_values::decimal::Decimal;
 
 impl StructuralEq for Decimal {
     fn structural_eq(&self, other: &Self) -> bool {

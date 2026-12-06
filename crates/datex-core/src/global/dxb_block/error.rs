@@ -1,4 +1,5 @@
-use crate::{network::com_hub::errors::SignatureValidationError, prelude::*};
+use crate::network::com_hub::errors::SignatureValidationError;
+use crate::prelude::*;
 use strum::Display;
 use thiserror::Error;
 

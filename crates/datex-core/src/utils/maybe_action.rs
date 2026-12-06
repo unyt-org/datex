@@ -13,9 +13,10 @@ pub trait ErrorCollector<E> {
 
 /// Handles a generic Result with an SpannedCompilerError error.
 /// If the result is Ok(), an Ok(MaybeAction::Do) with the result is returned
-/// If result is Error() and collected_errors is Some, the error is appended to the collected_errors
-/// and an Ok(MaybeAction::Skip) is returned
-/// If result is Error() and collected_errors is None, the error is directly returned
+/// If result is Error() and collected_errors is Some, the error is appended to
+/// the collected_errors and an Ok(MaybeAction::Skip) is returned
+/// If result is Error() and collected_errors is None, the error is directly
+/// returned
 pub fn collect_or_pass_error<T, E, Collector: ErrorCollector<E>>(
     collected_errors: &mut Option<Collector>,
     result: Result<T, E>,

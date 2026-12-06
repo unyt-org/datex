@@ -1,9 +1,7 @@
 use crate::types::type_definition_with_metadata::metadata::TypeMetadata;
 
-use crate::{
-    types::traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset},
-    values::value_container::ValueContainer,
-};
+use crate::types::traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset};
+use crate::values::value_container::ValueContainer;
 
 impl TypeSuperset<TypeMetadata> for TypeMetadata {
     fn is_superset_of(&self, other: &Self) -> bool {
@@ -17,10 +15,7 @@ impl TypeSuperset<TypeMetadata> for TypeMetadata {
                     mutability: mutability2,
                     ownership: reference_mutability2,
                 },
-            ) => {
-                mutability1 == mutability2
-                    && reference_mutability1 == reference_mutability2
-            }
+            ) => mutability1 == mutability2 && reference_mutability1 == reference_mutability2,
             (
                 TypeMetadata::Shared {
                     mutability: mutability1,
@@ -55,5 +50,6 @@ impl TypeSatisfiesValueContainer for TypeMetadata {
 // var y: integer[] = [4]
 // procedure(x: 4 | 5) { ... }
 
-// prodedure(y[0]) // <--- y[0] : integer !!!! Incorrect function agrs for 4 | 5, can not pass integer
-// if y[0] matches 4 | 5 then prodedure(y[0]) // <--- y[0] : 4 | 5 | 7, can pass 4 | 5
+// prodedure(y[0]) // <--- y[0] : integer !!!! Incorrect function agrs for 4 |
+// 5, can not pass integer if y[0] matches 4 | 5 then prodedure(y[0]) // <---
+// y[0] : 4 | 5 | 7, can pass 4 | 5

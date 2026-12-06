@@ -1,4 +1,5 @@
-use crate::{random::RandomState, traits::datex_hash::DatexHash};
+use crate::random::RandomState;
+use crate::traits::datex_hash::DatexHash;
 use core::hash::Hasher;
 use indexmap::IndexMap;
 

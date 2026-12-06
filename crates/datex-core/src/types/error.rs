@@ -1,7 +1,6 @@
-use crate::{
-    global::operators::binary::ArithmeticOperator, prelude::*,
-    types::r#type::Type,
-};
+use crate::global::operators::binary::ArithmeticOperator;
+use crate::prelude::*;
+use crate::types::r#type::Type;
 use core::fmt::Display;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -52,16 +51,8 @@ impl TypeError {
     pub fn unimplemented(msg: String) -> Self {
         TypeError::Unimplemented(msg)
     }
-    pub fn mismatched_operands(
-        operator: ArithmeticOperator,
-        lhs: Type,
-        rhs: Type,
-    ) -> Self {
-        TypeError::MismatchedOperands(Box::new(MismatchedOperandsError {
-            operator,
-            lhs,
-            rhs,
-        }))
+    pub fn mismatched_operands(operator: ArithmeticOperator, lhs: Type, rhs: Type) -> Self {
+        TypeError::MismatchedOperands(Box::new(MismatchedOperandsError { operator, lhs, rhs }))
     }
     pub fn assignment_to_immutable_reference(var_name: String) -> Self {
         TypeError::AssignmentToImmutableReference(var_name)
@@ -82,14 +73,10 @@ impl TypeError {
         TypeError::UnsupportedApply(Box::new(ty))
     }
     pub fn unsupported_property_access(base: Type, property: Type) -> Self {
-        TypeError::UnsupportedPropertyAccess(Box::new(
-            UnsupportedPropertyAccessError { base, property },
-        ))
+        TypeError::UnsupportedPropertyAccess(Box::new(UnsupportedPropertyAccessError { base, property }))
     }
     pub fn assignment_type_mismatch(expected: Type, found: Type) -> Self {
-        TypeError::AssignmentTypeMismatch(Box::new(
-            AssignmentTypeMismatchError { expected, found },
-        ))
+        TypeError::AssignmentTypeMismatch(Box::new(AssignmentTypeMismatchError { expected, found }))
     }
 }
 
@@ -152,18 +139,10 @@ impl Display for TypeError {
                 write!(f, "Cannot assign to constant variable '{}'", var_name)
             }
             TypeError::AssignmentToImmutableReference(var_name) => {
-                write!(
-                    f,
-                    "Cannot assign to immutable reference variable '{}'",
-                    var_name
-                )
+                write!(f, "Cannot assign to immutable reference variable '{}'", var_name)
             }
             TypeError::SubvariantNotFound(ty, variant) => {
-                write!(
-                    f,
-                    "Type {} does not have a subvariant named {}",
-                    ty, variant
-                )
+                write!(f, "Type {} does not have a subvariant named {}", ty, variant)
             }
             TypeError::InvalidUnboxType(ty) => {
                 write!(f, "Cannot unbox value of type {}", ty)

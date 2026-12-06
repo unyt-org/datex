@@ -2,9 +2,7 @@ use binrw::{BinRead, BinWrite};
 use core::fmt::Display;
 use num_enum::TryFromPrimitive;
 
-#[derive(
-    Clone, Debug, PartialEq, Copy, BinWrite, BinRead, TryFromPrimitive,
-)]
+#[derive(Clone, Debug, PartialEq, Copy, BinWrite, BinRead, TryFromPrimitive)]
 #[brw(little, repr(u8))]
 #[repr(u8)]
 pub enum ModificationOperator {

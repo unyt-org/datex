@@ -1,12 +1,8 @@
-use crate::{
-    core_compiler::{
-        to_instructions::{ToInstructions, yield_all},
-        value_visitor::ValueVisitor,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    types::type_definition_with_metadata::TypeDefinitionWithMetadata,
-};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::types::type_definition_with_metadata::TypeDefinitionWithMetadata;
 
 impl ToInstructions for TypeDefinitionWithMetadata {
     fn to_instructions<'a>(

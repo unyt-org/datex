@@ -1,13 +1,9 @@
-use crate::{
-    prelude::*,
-    runtime::Runtime,
-    traits::apply::{Apply, ApplyArgument, ApplyError},
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::traits::apply::{Apply, ApplyArgument, ApplyError};
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::value_container::ValueContainer;
 
 impl Apply for CoreValueWithClassification {
     fn try_apply_sync(
@@ -16,9 +12,7 @@ impl Apply for CoreValueWithClassification {
         args: Vec<ApplyArgument>,
     ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ApplyError> {
         match self.inner {
-            CoreValue::Callable(ref callable) => {
-                callable.try_apply_sync(runtime, args)
-            }
+            CoreValue::Callable(ref callable) => callable.try_apply_sync(runtime, args),
             _ => Err(ApplyError::UnsupportedApply),
         }
     }
@@ -29,9 +23,7 @@ impl Apply for CoreValueWithClassification {
         args: Vec<ApplyArgument>,
     ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ApplyError> {
         match self.inner {
-            CoreValue::Callable(ref callable) => {
-                callable.try_apply_async(runtime, args).await
-            }
+            CoreValue::Callable(ref callable) => callable.try_apply_async(runtime, args).await,
             _ => Err(ApplyError::UnsupportedApply),
         }
     }

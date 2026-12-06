@@ -1,4 +1,6 @@
-use core::{cell::Ref, fmt::Debug, ops::Deref};
+use core::cell::Ref;
+use core::fmt::Debug;
+use core::ops::Deref;
 
 /// A sheep can be a reference, a borrowed value, or an owned value.
 pub enum Sheep<'a, T> {

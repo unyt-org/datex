@@ -1,26 +1,15 @@
 use log::info;
 
-use crate::{
-    collections::HashMap,
-    network::{
-        com_hub::{
-            ComHub, managers::socket_manager::DynamicEndpointProperties,
-        },
-        com_interfaces::com_interface::ComInterfaceUUID,
-    },
-};
+use crate::collections::HashMap;
+use crate::network::com_hub::ComHub;
+use crate::network::com_hub::managers::socket_manager::DynamicEndpointProperties;
+use crate::network::com_interfaces::com_interface::ComInterfaceUUID;
 
-use crate::{
-    network::com_interfaces::com_interface::properties::{
-        ComInterfaceProperties, InterfaceDirection,
-    },
-    values::core_values::endpoint::Endpoint,
-};
+use crate::network::com_interfaces::com_interface::properties::{ComInterfaceProperties, InterfaceDirection};
+use crate::values::core_values::endpoint::Endpoint;
 
-use crate::{
-    network::com_hub::managers::com_interface_manager::InterfaceInfo,
-    prelude::*,
-};
+use crate::network::com_hub::managers::com_interface_manager::InterfaceInfo;
+use crate::prelude::*;
 use core::fmt::Display;
 use datex_macros_internal::Datex;
 use itertools::Itertools;
@@ -84,11 +73,9 @@ impl Display for ComHubMetadata {
             )?;
 
             // print sockets
-            let sorted_sockets = interface.sockets.iter().sorted_by_key(|s| {
-                match &s.properties {
-                    Some(properties) => properties.distance,
-                    None => i8::MAX,
-                }
+            let sorted_sockets = interface.sockets.iter().sorted_by_key(|s| match &s.properties {
+                Some(properties) => properties.distance,
+                None => i8::MAX,
             });
 
             for socket in sorted_sockets {
@@ -133,25 +120,15 @@ impl ComHub {
             reconnecting_interfaces: Vec::new(),
         };
 
-        let mut sockets_by_com_interface_uuid: HashMap<
-            ComInterfaceUUID,
-            Vec<ComHubMetadataInterfaceSocket>,
-        > = HashMap::new();
+        let mut sockets_by_com_interface_uuid: HashMap<ComInterfaceUUID, Vec<ComHubMetadataInterfaceSocket>> =
+            HashMap::new();
 
-        for (endpoint, sockets) in
-            self.socket_manager.endpoint_sockets.borrow().iter()
-        {
+        for (endpoint, sockets) in self.socket_manager.endpoint_sockets.borrow().iter() {
             for (socket_uuid, properties) in sockets {
-                let socket = self
-                    .socket_manager
-                    .get_socket_by_uuid(socket_uuid)
-                    .unwrap();
+                let socket = self.socket_manager.get_socket_by_uuid(socket_uuid).unwrap();
                 let com_interface_uuid = socket.interface_uuid.clone();
-                if !sockets_by_com_interface_uuid
-                    .contains_key(&com_interface_uuid)
-                {
-                    sockets_by_com_interface_uuid
-                        .insert(com_interface_uuid.clone(), Vec::new());
+                if !sockets_by_com_interface_uuid.contains_key(&com_interface_uuid) {
+                    sockets_by_com_interface_uuid.insert(com_interface_uuid.clone(), Vec::new());
                 }
                 sockets_by_com_interface_uuid
                     .get_mut(&com_interface_uuid)
@@ -165,16 +142,13 @@ impl ComHub {
             }
         }
 
-        for (socket_uuid, socket) in self.socket_manager.sockets.borrow().iter()
-        {
-            // if no endpoints are registered, we consider it a socket without an endpoint
+        for (socket_uuid, socket) in self.socket_manager.sockets.borrow().iter() {
+            // if no endpoints are registered, we consider it a socket without
+            // an endpoint
             if socket.endpoints.is_empty() {
                 let com_interface_uuid = socket.interface_uuid.clone();
-                if !sockets_by_com_interface_uuid
-                    .contains_key(&com_interface_uuid)
-                {
-                    sockets_by_com_interface_uuid
-                        .insert(com_interface_uuid.clone(), Vec::new());
+                if !sockets_by_com_interface_uuid.contains_key(&com_interface_uuid) {
+                    sockets_by_com_interface_uuid.insert(com_interface_uuid.clone(), Vec::new());
                 }
                 sockets_by_com_interface_uuid
                     .get_mut(&com_interface_uuid)
@@ -198,13 +172,11 @@ impl ComHub {
         }
 
         for (uuid, info) in self.reconnecting_interfaces.borrow().iter() {
-            metadata
-                .reconnecting_interfaces
-                .push(interface_info_to_metadata(
-                    uuid,
-                    info,
-                    &mut sockets_by_com_interface_uuid,
-                ));
+            metadata.reconnecting_interfaces.push(interface_info_to_metadata(
+                uuid,
+                info,
+                &mut sockets_by_com_interface_uuid,
+            ));
         }
 
         metadata
@@ -220,10 +192,7 @@ impl ComHub {
 fn interface_info_to_metadata(
     uuid: &ComInterfaceUUID,
     info: &InterfaceInfo,
-    sockets_by_com_interface_uuid: &mut HashMap<
-        ComInterfaceUUID,
-        Vec<ComHubMetadataInterfaceSocket>,
-    >,
+    sockets_by_com_interface_uuid: &mut HashMap<ComInterfaceUUID, Vec<ComHubMetadataInterfaceSocket>>,
 ) -> ComHubMetadataInterface {
     let InterfaceInfo {
         properties,
@@ -234,9 +203,7 @@ fn interface_info_to_metadata(
     ComHubMetadataInterface {
         uuid: uuid.to_string(),
         properties: properties.as_ref().clone(),
-        sockets: sockets_by_com_interface_uuid
-            .remove(uuid)
-            .unwrap_or_default(),
+        sockets: sockets_by_com_interface_uuid.remove(uuid).unwrap_or_default(),
         is_waiting_for_socket_connections: *is_waiting_for_socket_connections,
     }
 }

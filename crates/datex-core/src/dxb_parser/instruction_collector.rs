@@ -1,21 +1,11 @@
-use crate::{
-    global::stack_index::StackIndex,
-    instruction::{
-        Instruction, NextExpectedInstructions,
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-};
+use crate::global::stack_index::StackIndex;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::instruction::{Instruction, NextExpectedInstructions};
+use crate::prelude::*;
 use core::fmt::Debug;
 
-pub trait CollectionResultsPopper<
-    Result: Debug,
-    Val,
-    Key,
-    KeyVal,
-    Type,
-    TypeDefinition,
->: GetResults<Result> + Sized
+pub trait CollectionResultsPopper<Result: Debug, Val, Key, KeyVal, Type, TypeDefinition>:
+    GetResults<Result> + Sized
 {
     fn try_extract_value(result: Result) -> Option<Val>;
     fn try_extract_type(result: Result) -> Option<Type>;
@@ -66,13 +56,11 @@ pub trait CollectionResultsPopper<
     }
     #[track_caller]
     fn pop_type_definition(&mut self) -> TypeDefinition {
-        self.try_pop_type_definition()
-            .expect("Expected type definition result")
+        self.try_pop_type_definition().expect("Expected type definition result")
     }
     #[track_caller]
     fn pop_key_value_pair(&mut self) -> (Key, KeyVal) {
-        self.try_pop_key_value_pair()
-            .expect("Expected key-value pair result")
+        self.try_pop_key_value_pair().expect("Expected key-value pair result")
     }
 
     fn pop(&mut self) -> Option<Result> {
@@ -136,9 +124,7 @@ pub struct CollectedResults<T> {
 
 impl<T> Default for CollectedResults<T> {
     fn default() -> Self {
-        CollectedResults {
-            results: Vec::new(),
-        }
+        CollectedResults { results: Vec::new() }
     }
 }
 
@@ -172,8 +158,9 @@ pub enum FullOrPartialResult<T> {
     Partial {
         instruction: Instruction,
         result: Option<T>,
-        /// The stack index (size) before entering the instruction (normally Statements instruction) that
-        /// produced this result. This is used to correctly clean up the stack at the end of a statements block.
+        /// The stack index (size) before entering the instruction (normally
+        /// Statements instruction) that produced this result. This is used to
+        /// correctly clean up the stack at the end of a statements block.
         previous_stack_index: StackIndex,
     },
 }
@@ -191,8 +178,9 @@ pub struct LastResultCollector<T> {
     expected_count: u32,
     collected_count: u32,
     last_result: Option<T>,
-    /// The stack index (size) before entering the instruction (normally Statements instruction) that
-    /// produced this result. This is used to correctly clean up the stack at the end of a statements block.
+    /// The stack index (size) before entering the instruction (normally
+    /// Statements instruction) that produced this result. This is used to
+    /// correctly clean up the stack at the end of a statements block.
     previous_stack_index: StackIndex,
 }
 
@@ -206,8 +194,9 @@ pub struct FullUnboundedResultCollector<T> {
 pub struct LastUnboundedResultCollector<T> {
     instruction: Option<Instruction>,
     pub(crate) last_result: Option<T>,
-    /// The stack index (size) before entering the instruction (normally Statements instruction) that
-    /// produced this result. This is used to correctly clean up the stack at the end of a statements block.
+    /// The stack index (size) before entering the instruction (normally
+    /// Statements instruction) that produced this result. This is used to
+    /// correctly clean up the stack at the end of a statements block.
     previous_stack_index: StackIndex,
 }
 
@@ -215,32 +204,20 @@ impl<T> ResultCollector<T> {
     pub fn push_result(&mut self, result: impl Into<T>) {
         match self {
             ResultCollector::Full(collector) => {
-                if collector.collected_results.get_results().len() as u32
-                    >= collector.expected_count
-                {
-                    panic!(
-                        "Collected more results than expected for the instruction"
-                    );
+                if collector.collected_results.get_results().len() as u32 >= collector.expected_count {
+                    panic!("Collected more results than expected for the instruction");
                 }
-                collector
-                    .collected_results
-                    .get_results_mut()
-                    .push(result.into());
+                collector.collected_results.get_results_mut().push(result.into());
             }
             ResultCollector::Last(collector) => {
                 if collector.collected_count >= collector.expected_count {
-                    panic!(
-                        "Collected more results than expected for the instruction"
-                    );
+                    panic!("Collected more results than expected for the instruction");
                 }
                 collector.last_result = Some(result.into());
                 collector.collected_count += 1;
             }
             ResultCollector::FullUnbounded(collector) => {
-                collector
-                    .collected_results
-                    .get_results_mut()
-                    .push(result.into());
+                collector.collected_results.get_results_mut().push(result.into());
             }
             ResultCollector::LastUnbounded(collector) => {
                 collector.last_result = Some(result.into());
@@ -251,21 +228,13 @@ impl<T> ResultCollector<T> {
     pub fn try_pop_collected(&mut self) -> Option<FullOrPartialResult<T>> {
         match self {
             ResultCollector::Full(collector) => {
-                if collector.collected_results.get_results().len() as u32
-                    == collector.expected_count
-                {
+                if collector.collected_results.get_results().len() as u32 == collector.expected_count {
                     Some(FullOrPartialResult::Full {
                         instruction: collector.instruction.take().unwrap(),
-                        results: core::mem::take(
-                            &mut collector.collected_results,
-                        ),
+                        results: core::mem::take(&mut collector.collected_results),
                     })
-                } else if collector.collected_results.get_results().len() as u32
-                    > collector.expected_count
-                {
-                    panic!(
-                        "Collected more results than expected for the last instruction"
-                    );
+                } else if collector.collected_results.get_results().len() as u32 > collector.expected_count {
+                    panic!("Collected more results than expected for the last instruction");
                 } else {
                     None
                 }
@@ -278,14 +247,13 @@ impl<T> ResultCollector<T> {
                         previous_stack_index: collector.previous_stack_index,
                     })
                 } else if collector.collected_count > collector.expected_count {
-                    panic!(
-                        "Collected more results than expected for the last instruction"
-                    );
+                    panic!("Collected more results than expected for the last instruction");
                 } else {
                     None
                 }
             }
-            // unbounded results must be explicitly popped with try_pop_unbounded
+            // unbounded results must be explicitly popped with
+            // try_pop_unbounded
             ResultCollector::LastUnbounded(_) => None,
             ResultCollector::FullUnbounded(_) => None,
         }
@@ -293,19 +261,15 @@ impl<T> ResultCollector<T> {
 
     pub fn try_pop_unbounded(&mut self) -> Option<FullOrPartialResult<T>> {
         match self {
-            ResultCollector::LastUnbounded(collector) => {
-                Some(FullOrPartialResult::Partial {
-                    instruction: collector.instruction.take().unwrap(),
-                    result: collector.last_result.take(),
-                    previous_stack_index: collector.previous_stack_index,
-                })
-            }
-            ResultCollector::FullUnbounded(collector) => {
-                Some(FullOrPartialResult::Full {
-                    instruction: collector.instruction.take().unwrap(),
-                    results: core::mem::take(&mut collector.collected_results),
-                })
-            }
+            ResultCollector::LastUnbounded(collector) => Some(FullOrPartialResult::Partial {
+                instruction: collector.instruction.take().unwrap(),
+                result: collector.last_result.take(),
+                previous_stack_index: collector.previous_stack_index,
+            }),
+            ResultCollector::FullUnbounded(collector) => Some(FullOrPartialResult::Full {
+                instruction: collector.instruction.take().unwrap(),
+                results: core::mem::take(&mut collector.collected_results),
+            }),
             _ => None,
         }
     }
@@ -333,58 +297,39 @@ pub enum StatementResultCollectionStrategy {
 }
 
 impl<T> InstructionCollector<T> {
-    pub fn collect_full(
-        &mut self,
-        instruction: Instruction,
-        expected_count: u32,
-    ) {
-        self.result_collectors.push(ResultCollector::Full(
-            FullResultCollector {
-                instruction: Some(instruction),
-                expected_count,
-                collected_results: CollectedResults::default(),
-            },
-        ));
+    pub fn collect_full(&mut self, instruction: Instruction, expected_count: u32) {
+        self.result_collectors.push(ResultCollector::Full(FullResultCollector {
+            instruction: Some(instruction),
+            expected_count,
+            collected_results: CollectedResults::default(),
+        }));
     }
 
-    pub fn collect_last(
-        &mut self,
-        instruction: Instruction,
-        expected_count: u32,
-        current_stack_index: StackIndex,
-    ) {
-        self.result_collectors.push(ResultCollector::Last(
-            LastResultCollector {
-                instruction: Some(instruction),
-                expected_count,
-                collected_count: 0,
-                last_result: None,
-                previous_stack_index: current_stack_index,
-            },
-        ));
+    pub fn collect_last(&mut self, instruction: Instruction, expected_count: u32, current_stack_index: StackIndex) {
+        self.result_collectors.push(ResultCollector::Last(LastResultCollector {
+            instruction: Some(instruction),
+            expected_count,
+            collected_count: 0,
+            last_result: None,
+            previous_stack_index: current_stack_index,
+        }));
     }
 
     pub fn collect_full_unbounded(&mut self, instruction: Instruction) {
-        self.result_collectors.push(ResultCollector::FullUnbounded(
-            FullUnboundedResultCollector {
+        self.result_collectors
+            .push(ResultCollector::FullUnbounded(FullUnboundedResultCollector {
                 instruction: Some(instruction),
                 collected_results: CollectedResults::default(),
-            },
-        ));
+            }));
     }
 
-    pub fn collect_last_unbounded(
-        &mut self,
-        instruction: Instruction,
-        current_stack_index: StackIndex,
-    ) {
-        self.result_collectors.push(ResultCollector::LastUnbounded(
-            LastUnboundedResultCollector {
+    pub fn collect_last_unbounded(&mut self, instruction: Instruction, current_stack_index: StackIndex) {
+        self.result_collectors
+            .push(ResultCollector::LastUnbounded(LastUnboundedResultCollector {
                 instruction: Some(instruction),
                 last_result: None,
                 previous_stack_index: current_stack_index,
-            },
-        ));
+            }));
     }
 
     pub fn is_collecting(&self) -> bool {
@@ -430,17 +375,17 @@ impl<T> InstructionCollector<T> {
         self.root_result.take()
     }
 
-    /// Processes an instruction with default behavior for recursive instructions that need to
-    /// collect more results.
-    /// Returns Some(instruction) if the instruction was not handled (has no child instructions) and should be directly processed by the caller.
+    /// Processes an instruction with default behavior for recursive
+    /// instructions that need to collect more results.
+    /// Returns Some(instruction) if the instruction was not handled (has no
+    /// child instructions) and should be directly processed by the caller.
     pub fn default_instruction_collection(
         &mut self,
         instruction: Instruction,
         statement_result_collection_strategy: StatementResultCollectionStrategy,
         current_stack_index: StackIndex,
     ) -> Option<Instruction> {
-        let next_expected_instructions =
-            instruction.get_next_expected_instructions();
+        let next_expected_instructions = instruction.get_next_expected_instructions();
 
         match next_expected_instructions {
             NextExpectedInstructions::Regular(regular_count) => {
@@ -451,15 +396,9 @@ impl<T> InstructionCollector<T> {
                 ) && matches!(
                     instruction,
                     Instruction::Regular(RegularInstruction::Statements(_))
-                        | Instruction::Regular(
-                            RegularInstruction::ShortStatements(_)
-                        )
+                        | Instruction::Regular(RegularInstruction::ShortStatements(_))
                 ) {
-                    self.collect_last(
-                        instruction,
-                        regular_count,
-                        current_stack_index,
-                    );
+                    self.collect_last(instruction, regular_count, current_stack_index);
                 }
                 // normal collect
                 else {
@@ -471,10 +410,7 @@ impl<T> InstructionCollector<T> {
                 self.collect_full(instruction, type_count);
                 None
             }
-            NextExpectedInstructions::RegularAndType(
-                regular_count,
-                type_count,
-            ) => {
+            NextExpectedInstructions::RegularAndType(regular_count, type_count) => {
                 let total_count = regular_count + type_count;
                 self.collect_full(instruction, total_count);
                 None
@@ -485,10 +421,7 @@ impl<T> InstructionCollector<T> {
                         self.collect_full_unbounded(instruction);
                     }
                     StatementResultCollectionStrategy::Last => {
-                        self.collect_last_unbounded(
-                            instruction,
-                            current_stack_index,
-                        );
+                        self.collect_last_unbounded(instruction, current_stack_index);
                     }
                 }
                 None

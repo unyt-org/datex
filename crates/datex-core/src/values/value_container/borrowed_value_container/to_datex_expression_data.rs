@@ -1,33 +1,21 @@
-use crate::{
-    ast::{
-        expressions::{DeriveSharedRef, NormalExpressionData},
-        spanned::Spanned,
-    },
-    shared_values::SharedContainer,
-    traits::to_datex_expression_data::ToDatexExpressionData,
-    values::value_container::borrowed_value_container::{
-        BorrowedValueContainer, BorrowedValueContainerMut,
-    },
-};
+use crate::ast::expressions::{DeriveSharedRef, NormalExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::shared_values::SharedContainer;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
+use crate::values::value_container::borrowed_value_container::{BorrowedValueContainer, BorrowedValueContainerMut};
 
 impl<'a> ToDatexExpressionData for BorrowedValueContainer<'a> {
     fn to_datex_expression_data(&self) -> NormalExpressionData {
         match self {
-            BorrowedValueContainer::Local(value) => {
-                value.to_datex_expression_data()
-            }
+            BorrowedValueContainer::Local(value) => value.to_datex_expression_data(),
             BorrowedValueContainer::Shared(shared) => match shared {
                 SharedContainer::Referenced(referenced_container) => {
                     NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
                         mutability: referenced_container.reference_mutability(),
-                        expression: referenced_container
-                            .to_datex_expression_data()
-                            .with_default_span(),
+                        expression: referenced_container.to_datex_expression_data().with_default_span(),
                     })
                 }
-                SharedContainer::Owned(owned_container) => {
-                    owned_container.to_datex_expression_data()
-                }
+                SharedContainer::Owned(owned_container) => owned_container.to_datex_expression_data(),
             },
         }
     }
@@ -36,21 +24,15 @@ impl<'a> ToDatexExpressionData for BorrowedValueContainer<'a> {
 impl<'a> ToDatexExpressionData for BorrowedValueContainerMut<'a> {
     fn to_datex_expression_data(&self) -> NormalExpressionData {
         match self {
-            BorrowedValueContainerMut::Local(value) => {
-                value.to_datex_expression_data()
-            }
+            BorrowedValueContainerMut::Local(value) => value.to_datex_expression_data(),
             BorrowedValueContainerMut::Shared(shared) => match shared {
                 SharedContainer::Referenced(referenced_container) => {
                     NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
                         mutability: referenced_container.reference_mutability(),
-                        expression: referenced_container
-                            .to_datex_expression_data()
-                            .with_default_span(),
+                        expression: referenced_container.to_datex_expression_data().with_default_span(),
                     })
                 }
-                SharedContainer::Owned(owned_container) => {
-                    owned_container.to_datex_expression_data()
-                }
+                SharedContainer::Owned(owned_container) => owned_container.to_datex_expression_data(),
             },
         }
     }

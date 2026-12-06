@@ -1,21 +1,15 @@
-use crate::{
-    channel::{mpsc, mpsc::create_unbounded_channel},
-    prelude::*,
-    shared_values::{
-        ReferencedSharedContainer,
-        base_shared_value_container::observers::TransceiverId,
-        traits::SharedContainerCommon,
-        weak_shared_container::WeakSharedContainer,
-    },
-    traits::convert_value_container::ConvertValueContainer,
-    value_updates::update_data::{
-        AppendEntryUpdateData, Update, UpdateData, UpdateOperation,
-    },
-    values::{
-        core_values::{native::DatexNativeBase, receiver::Receiver},
-        value_container::ValueContainer,
-    },
-};
+use crate::channel::mpsc;
+use crate::channel::mpsc::create_unbounded_channel;
+use crate::prelude::*;
+use crate::shared_values::ReferencedSharedContainer;
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::weak_shared_container::WeakSharedContainer;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::value_updates::update_data::{AppendEntryUpdateData, Update, UpdateData, UpdateOperation};
+use crate::values::core_values::native::DatexNativeBase;
+use crate::values::core_values::receiver::Receiver;
+use crate::values::value_container::ValueContainer;
 mod classification;
 mod convert_parts;
 mod convert_value;
@@ -46,18 +40,18 @@ impl<T: ConvertValueContainer> Sender<T> {
     }
 
     /// Creates a new Sender that sends to a remote receiver.
-    /// The receiver is expected to be a SharedContainer that contains a Receiver<T>.
-    /// # Safety
-    /// The caller must ensure that the receiver is a valid SharedContainer that contains a Receiver<T>.
-    pub unsafe fn new_with_remote_receiver(
-        receiver: &ReferencedSharedContainer,
-    ) -> Self {
+    /// The receiver is expected to be a SharedContainer that contains a
+    /// Receiver<T>. # Safety
+    /// The caller must ensure that the receiver is a valid SharedContainer that
+    /// contains a Receiver<T>.
+    pub unsafe fn new_with_remote_receiver(receiver: &ReferencedSharedContainer) -> Self {
         Sender::RemoteReceiver {
             receiver: receiver.downgrade(),
         }
     }
 
-    /// Sends a value through the sender. Returns an error if the receiver has been dropped.
+    /// Sends a value through the sender. Returns an error if the receiver has
+    /// been dropped.
     pub fn send(&mut self, value: T) -> Result<(), ()> {
         match self {
             Sender::LocalReceiver { sender } => sender.start_send(value),
@@ -65,11 +59,9 @@ impl<T: ConvertValueContainer> Sender<T> {
                 if let Some(receiver) = receiver.upgrade() {
                     receiver.observer_data().call_observers(&Update::new(
                         TransceiverId::Local,
-                        UpdateData::new(UpdateOperation::AppendEntry(
-                            Box::new(AppendEntryUpdateData {
-                                value: value.to_value_container(),
-                            }),
-                        )),
+                        UpdateData::new(UpdateOperation::AppendEntry(Box::new(AppendEntryUpdateData {
+                            value: value.to_value_container(),
+                        }))),
                     ));
                     Ok(())
                 } else {
@@ -80,14 +72,11 @@ impl<T: ConvertValueContainer> Sender<T> {
     }
 }
 
-impl<T: DatexNativeBase + 'static> TryFrom<&ReferencedSharedContainer>
-    for Sender<T>
-{
+impl<T: DatexNativeBase + 'static> TryFrom<&ReferencedSharedContainer> for Sender<T> {
     type Error = ();
-    fn try_from(
-        value: &ReferencedSharedContainer,
-    ) -> Result<Self, Self::Error> {
-        // TODO: also check if immutable, but currently not supported by SharedRef
+    fn try_from(value: &ReferencedSharedContainer) -> Result<Self, Self::Error> {
+        // TODO: also check if immutable, but currently not supported by
+        // SharedRef
 
         // check if the contained value is a receiver
         let is_receiver = {

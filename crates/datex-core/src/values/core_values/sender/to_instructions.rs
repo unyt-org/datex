@@ -1,13 +1,11 @@
-use crate::{
-    core_compiler::{
-        to_instructions::{ToInstructions, yield_all_collected},
-        value_visitor::ValueVisitor,
-    },
-    instruction::{Instruction, regular_instruction::RegularInstruction},
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::{native::DatexNativeBase, sender::Sender},
-};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all_collected};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::Instruction;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::native::DatexNativeBase;
+use crate::values::core_values::sender::Sender;
 
 impl<K> ToInstructions for Sender<K>
 where
@@ -26,13 +24,9 @@ where
                     panic!("Local sender cannot be converted to instructions")
                 }
                 Sender::RemoteReceiver { receiver } => {
-                    // TODO: handle what happens when the receiver was dropped here - an unlinked sender must still be able to exist
-                    yield_all_collected!(
-                        receiver
-                            .upgrade()
-                            .unwrap()
-                            .to_instructions(visitor, cache)
-                    );
+                    // TODO: handle what happens when the receiver was dropped
+                    // here - an unlinked sender must still be able to exist
+                    yield_all_collected!(receiver.upgrade().unwrap().to_instructions(visitor, cache));
                 }
             }
         })

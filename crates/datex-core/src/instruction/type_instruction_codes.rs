@@ -1,14 +1,8 @@
-use crate::{
-    shared_values::SharedContainerMutability,
-    types::type_definition_with_metadata::LocalOwnership,
-};
+use crate::shared_values::SharedContainerMutability;
+use crate::types::type_definition_with_metadata::LocalOwnership;
 
-use crate::{
-    shared_values::{ReferenceMutability, SharedContainerOwnership},
-    types::type_definition_with_metadata::{
-        LocalMutability, LocalReferenceMutability,
-    },
-};
+use crate::shared_values::{ReferenceMutability, SharedContainerOwnership};
+use crate::types::type_definition_with_metadata::{LocalMutability, LocalReferenceMutability};
 use modular_bitfield::Specifier;
 use strum::Display;
 
@@ -23,15 +17,9 @@ pub enum TypeOwnershipCode {
 impl From<&TypeOwnershipCode> for SharedContainerOwnership {
     fn from(value: &TypeOwnershipCode) -> Self {
         match value {
-            TypeOwnershipCode::MutableReference => {
-                SharedContainerOwnership::Referenced(
-                    ReferenceMutability::Mutable,
-                )
-            }
+            TypeOwnershipCode::MutableReference => SharedContainerOwnership::Referenced(ReferenceMutability::Mutable),
             TypeOwnershipCode::ImmutableReference => {
-                SharedContainerOwnership::Referenced(
-                    ReferenceMutability::Immutable,
-                )
+                SharedContainerOwnership::Referenced(ReferenceMutability::Immutable)
             }
             TypeOwnershipCode::Owned => SharedContainerOwnership::Owned,
         }
@@ -41,15 +29,11 @@ impl From<&TypeOwnershipCode> for SharedContainerOwnership {
 impl From<&SharedContainerOwnership> for TypeOwnershipCode {
     fn from(value: &SharedContainerOwnership) -> Self {
         match value {
-            SharedContainerOwnership::Referenced(
-                ReferenceMutability::Mutable,
-            ) => TypeOwnershipCode::MutableReference,
-            SharedContainerOwnership::Referenced(
-                ReferenceMutability::Immutable,
-            ) => TypeOwnershipCode::ImmutableReference,
-            SharedContainerOwnership::Owned => {
+            SharedContainerOwnership::Referenced(ReferenceMutability::Mutable) => TypeOwnershipCode::MutableReference,
+            SharedContainerOwnership::Referenced(ReferenceMutability::Immutable) => {
                 TypeOwnershipCode::ImmutableReference
             }
+            SharedContainerOwnership::Owned => TypeOwnershipCode::ImmutableReference,
         }
     }
 }
@@ -58,12 +42,8 @@ impl From<&LocalOwnership> for TypeOwnershipCode {
     fn from(value: &LocalOwnership) -> Self {
         match value {
             LocalOwnership::Owned => TypeOwnershipCode::Owned,
-            LocalOwnership::Referenced(LocalReferenceMutability::Mutable) => {
-                TypeOwnershipCode::MutableReference
-            }
-            LocalOwnership::Referenced(LocalReferenceMutability::Immutable) => {
-                TypeOwnershipCode::ImmutableReference
-            }
+            LocalOwnership::Referenced(LocalReferenceMutability::Mutable) => TypeOwnershipCode::MutableReference,
+            LocalOwnership::Referenced(LocalReferenceMutability::Immutable) => TypeOwnershipCode::ImmutableReference,
         }
     }
 }
@@ -72,12 +52,8 @@ impl From<&TypeOwnershipCode> for LocalOwnership {
     fn from(value: &TypeOwnershipCode) -> Self {
         match value {
             TypeOwnershipCode::Owned => LocalOwnership::Owned,
-            TypeOwnershipCode::MutableReference => {
-                LocalOwnership::Referenced(LocalReferenceMutability::Mutable)
-            }
-            TypeOwnershipCode::ImmutableReference => {
-                LocalOwnership::Referenced(LocalReferenceMutability::Immutable)
-            }
+            TypeOwnershipCode::MutableReference => LocalOwnership::Referenced(LocalReferenceMutability::Mutable),
+            TypeOwnershipCode::ImmutableReference => LocalOwnership::Referenced(LocalReferenceMutability::Immutable),
         }
     }
 }
@@ -93,9 +69,7 @@ impl From<&TypeMutabilityCode> for SharedContainerMutability {
     fn from(value: &TypeMutabilityCode) -> Self {
         match value {
             TypeMutabilityCode::Mutable => SharedContainerMutability::Mutable,
-            TypeMutabilityCode::Immutable => {
-                SharedContainerMutability::Immutable
-            }
+            TypeMutabilityCode::Immutable => SharedContainerMutability::Immutable,
         }
     }
 }
@@ -104,9 +78,7 @@ impl From<&SharedContainerMutability> for TypeMutabilityCode {
     fn from(value: &SharedContainerMutability) -> Self {
         match value {
             SharedContainerMutability::Mutable => TypeMutabilityCode::Mutable,
-            SharedContainerMutability::Immutable => {
-                TypeMutabilityCode::Immutable
-            }
+            SharedContainerMutability::Immutable => TypeMutabilityCode::Immutable,
         }
     }
 }

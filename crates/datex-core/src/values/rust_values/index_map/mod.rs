@@ -1,4 +1,5 @@
-//! Implements [DatexValueProxy] for [IndexMap<K, V, RandomState>] where K: [DatexValueProxy] + Eq + Hash and V: [DatexValueProxy].
+//! Implements [DatexValueProxy] for [IndexMap<K, V, RandomState>] where K:
+//! [DatexValueProxy] + Eq + Hash and V: [DatexValueProxy].
 
 pub mod classification;
 mod convert_parts;
@@ -18,14 +19,11 @@ mod value_access;
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        traits::get_datex_type::GetDatexType,
-        values::{
-            core_values::{endpoint::Endpoint, integer::Integer},
-            value::Value,
-            value_container::ValueContainer,
-        },
-    };
+    use crate::traits::get_datex_type::GetDatexType;
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::value::Value;
+    use crate::values::value_container::ValueContainer;
     use indexmap::IndexMap;
 
     #[test]
@@ -35,9 +33,7 @@ mod tests {
         let index_map_clone = index_map.clone();
         let value = Value::new(index_map);
         assert_eq!(
-            value
-                .try_into_value::<IndexMap<Integer, Endpoint, _>>()
-                .unwrap(),
+            value.try_into_value::<IndexMap<Integer, Endpoint, _>>().unwrap(),
             index_map_clone,
         );
     }
@@ -47,13 +43,9 @@ mod tests {
     fn from_value() {
         // map with [Value], [Value] as key and value
         let mut map = IndexMap::default();
-        map.insert(
-            Value::from(Integer::from(1)),
-            Value::from(Endpoint::new("@jonas")),
-        );
+        map.insert(Value::from(Integer::from(1)), Value::from(Endpoint::new("@jonas")));
         let value: Value = Value::native(map.clone());
-        let map_from_value: IndexMap<Value, Value, _> =
-            value.try_into_value().unwrap();
+        let map_from_value: IndexMap<Value, Value, _> = value.try_into_value().unwrap();
         assert_eq!(map, map_from_value);
 
         // map with [ValueContainer], [ValueContainer] as key and value
@@ -72,9 +64,7 @@ mod tests {
         let mut map = IndexMap::default();
         map.insert(Integer::from(1), Endpoint::new("@jonas"));
         let value: Value = Value::native(map.clone());
-        let map_from_value = value
-            .try_into_value::<IndexMap<Integer, Endpoint, _>>()
-            .unwrap();
+        let map_from_value = value.try_into_value::<IndexMap<Integer, Endpoint, _>>().unwrap();
         assert_eq!(map, map_from_value);
     }
 
@@ -82,30 +72,18 @@ mod tests {
     fn datex_type() {
         use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 
-        let map_type = IndexMap::<Integer, Endpoint, _>::datex_type(
-            &mut SharedReferencesCache::default(),
-        );
+        let map_type = IndexMap::<Integer, Endpoint, _>::datex_type(&mut SharedReferencesCache::default());
         map_type.with_collapsed_type_definition(|d| {
-            use crate::types::type_definition::{
-                TypeDefinition,
-                collection::{
-                    CollectionTypeDefinition,
-                    type_definition::MapCollectionTypeDefinition,
-                },
-            };
+            use crate::types::type_definition::TypeDefinition;
+            use crate::types::type_definition::collection::CollectionTypeDefinition;
+            use crate::types::type_definition::collection::type_definition::MapCollectionTypeDefinition;
 
             assert_eq!(
                 d,
-                &TypeDefinition::Collection(CollectionTypeDefinition::Map(
-                    MapCollectionTypeDefinition::new(
-                        Integer::datex_type(
-                            &mut SharedReferencesCache::default()
-                        ),
-                        Endpoint::datex_type(
-                            &mut SharedReferencesCache::default()
-                        ),
-                    )
-                ))
+                &TypeDefinition::Collection(CollectionTypeDefinition::Map(MapCollectionTypeDefinition::new(
+                    Integer::datex_type(&mut SharedReferencesCache::default()),
+                    Endpoint::datex_type(&mut SharedReferencesCache::default()),
+                )))
             )
         });
     }

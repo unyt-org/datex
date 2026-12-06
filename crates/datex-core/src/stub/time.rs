@@ -1,13 +1,12 @@
 pub use core::time::Duration;
 
-use core::{
-    cmp::Ordering,
-    ops::{Add, AddAssign, Sub, SubAssign},
-};
+use core::cmp::Ordering;
+use core::ops::{Add, AddAssign, Sub, SubAssign};
 
 /// A `no_std`-friendly stand-in for `std::time::Instant`.
 ///
-/// - If the target has 64-bit atomics, `Instant::now()` is monotonic-ish (a counter).
+/// - If the target has 64-bit atomics, `Instant::now()` is monotonic-ish (a
+///   counter).
 /// - Otherwise, `Instant::now()` is always the same instant (so elapsed = 0).
 ///
 /// This is meant as a compile-time fallback, not a real clock.
@@ -16,7 +15,8 @@ pub struct Instant {
     ticks: u64,
 }
 
-// A "tick" is an abstract unit; we treat 1 tick == 1ns for Duration conversions.
+// A "tick" is an abstract unit; we treat 1 tick == 1ns for Duration
+// conversions.
 const TICK_NANOS: u64 = 1;
 
 impl Instant {
@@ -34,7 +34,8 @@ impl Instant {
         Self::now().saturating_duration_since(*self)
     }
 
-    /// Returns the duration between two instants, or panics if `earlier` is later than `self`.
+    /// Returns the duration between two instants, or panics if `earlier` is
+    /// later than `self`.
     #[inline]
     pub fn duration_since(&self, earlier: Instant) -> Duration {
         match self.ticks.cmp(&earlier.ticks) {
@@ -45,13 +46,15 @@ impl Instant {
         }
     }
 
-    /// Returns the duration between two instants, or `None` if `earlier` is later than `self`.
+    /// Returns the duration between two instants, or `None` if `earlier` is
+    /// later than `self`.
     #[inline]
     pub fn checked_duration_since(&self, earlier: Instant) -> Option<Duration> {
         self.ticks.checked_sub(earlier.ticks).map(ticks_to_duration)
     }
 
-    /// Returns the duration between two instants, saturating at zero if `earlier` is later than `self`.
+    /// Returns the duration between two instants, saturating at zero if
+    /// `earlier` is later than `self`.
     #[inline]
     pub fn saturating_duration_since(&self, earlier: Instant) -> Duration {
         match self.ticks.checked_sub(earlier.ticks) {
@@ -60,14 +63,16 @@ impl Instant {
         }
     }
 
-    /// Returns `Some(t)` where `t` is the time `self + duration` if it does not overflow.
+    /// Returns `Some(t)` where `t` is the time `self + duration` if it does not
+    /// overflow.
     #[inline]
     pub fn checked_add(&self, duration: Duration) -> Option<Instant> {
         let dt = duration_to_ticks(duration)?;
         self.ticks.checked_add(dt).map(|t| Instant { ticks: t })
     }
 
-    /// Returns `Some(t)` where `t` is the time `self - duration` if it does not underflow.
+    /// Returns `Some(t)` where `t` is the time `self - duration` if it does not
+    /// underflow.
     #[inline]
     pub fn checked_sub(&self, duration: Duration) -> Option<Instant> {
         let dt = duration_to_ticks(duration)?;
@@ -93,8 +98,7 @@ impl Add<Duration> for Instant {
     type Output = Instant;
     #[inline]
     fn add(self, rhs: Duration) -> Instant {
-        self.checked_add(rhs)
-            .expect("stub::time::Instant + Duration overflow")
+        self.checked_add(rhs).expect("stub::time::Instant + Duration overflow")
     }
 }
 
@@ -109,8 +113,7 @@ impl Sub<Duration> for Instant {
     type Output = Instant;
     #[inline]
     fn sub(self, rhs: Duration) -> Instant {
-        self.checked_sub(rhs)
-            .expect("stub::time::Instant - Duration underflow")
+        self.checked_sub(rhs).expect("stub::time::Instant - Duration underflow")
     }
 }
 
@@ -132,7 +135,8 @@ impl Sub<Instant> for Instant {
 /// A conservative stand-in for `std::time::SystemTime`.
 ///
 /// In this stub:
-/// - `SystemTime::now()` returns `UNIX_EPOCH` (so it compiles deterministically).
+/// - `SystemTime::now()` returns `UNIX_EPOCH` (so it compiles
+///   deterministically).
 /// - `duration_since` / `elapsed` behave consistently based on that.
 #[derive(Copy, Clone, Eq, PartialEq, Hash, Debug)]
 pub struct SystemTime {
@@ -164,10 +168,7 @@ impl SystemTime {
     }
 
     #[inline]
-    pub fn duration_since(
-        &self,
-        earlier: SystemTime,
-    ) -> Result<Duration, SystemTimeError> {
+    pub fn duration_since(&self, earlier: SystemTime) -> Result<Duration, SystemTimeError> {
         match self.since_epoch.checked_sub(earlier.since_epoch) {
             Some(d) => Ok(d),
             None => Err(SystemTimeError { _priv: () }),

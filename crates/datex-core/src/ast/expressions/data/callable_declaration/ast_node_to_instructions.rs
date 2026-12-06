@@ -1,23 +1,17 @@
-use crate::{
-    ast::expressions::CallableDeclaration,
-    compiler::{
-        Variable, ast_node_to_instructions::AstNodeToInstructions,
-        compile_child_realm_instructions, context::CompilationContext,
-        error::CompilerError, metadata::CompileContextMetadata,
-        precompiler::precompiled_ast::AstMetadata,
-    },
-    core_compiler::to_instructions::yield_all,
-    global::stack_index::StackIndex,
-    instruction::{
-        instruction_data::{
-            CallableDeclarationData, CallableSignatureData, ShortTextData,
-        },
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    utils::yield_unwrap::yield_unwrap,
-};
+use crate::ast::expressions::CallableDeclaration;
+use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::CompilerError;
+use crate::compiler::metadata::CompileContextMetadata;
+use crate::compiler::precompiler::precompiled_ast::AstMetadata;
+use crate::compiler::{Variable, compile_child_realm_instructions};
+use crate::core_compiler::to_instructions::yield_all;
+use crate::global::stack_index::StackIndex;
+use crate::instruction::instruction_data::{CallableDeclarationData, CallableSignatureData, ShortTextData};
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::utils::yield_unwrap::yield_unwrap;
 
 impl AstNodeToInstructions for CallableDeclaration {
     fn ast_node_to_instructions<'a>(
@@ -26,11 +20,7 @@ impl AstNodeToInstructions for CallableDeclaration {
         cache: &'a mut SharedReferencesCache,
         ast_metadata: &'a mut AstMetadata,
         ctx_metadata: CompileContextMetadata,
-    ) -> Box<
-        dyn Iterator<
-                Item = Result<crate::instruction::BytecodeItem, CompilerError>,
-            > + 'a,
-    > {
+    ) -> Box<dyn Iterator<Item = Result<crate::instruction::BytecodeItem, CompilerError>> + 'a> {
         Box::new(gen move {
             let CallableDeclaration {
                 signature,
@@ -68,31 +58,24 @@ impl AstNodeToInstructions for CallableDeclaration {
 
             compilation_context.scope = new_scope;
 
-            yield Ok(RegularInstruction::CallableDeclaration(
-                CallableDeclarationData {
-                    signature: CallableSignatureData {
-                        name: ShortTextData(
-                            signature.name.clone().unwrap_or_default(),
-                        ),
-                        kind: signature.kind,
-                        requires_async: signature.requires_async,
-                        parameter_count: signature.parameters.len() as u8,
-                        has_rest_parameter: signature.rest_parameter.is_some(),
-                        has_return_type: signature.return_type.is_some(),
-                        has_yeet_type: signature.yeet_type.is_some(),
-                        parameter_names: signature
-                            .parameters
-                            .iter()
-                            .map(|(name, _)| ShortTextData(name.clone()))
-                            .collect(),
-                        rest_parameter_name: signature
-                            .rest_parameter
-                            .clone()
-                            .map(|(name, _)| ShortTextData(name)),
-                    },
-                    body: instruction_block_data,
+            yield Ok(RegularInstruction::CallableDeclaration(CallableDeclarationData {
+                signature: CallableSignatureData {
+                    name: ShortTextData(signature.name.clone().unwrap_or_default()),
+                    kind: signature.kind,
+                    requires_async: signature.requires_async,
+                    parameter_count: signature.parameters.len() as u8,
+                    has_rest_parameter: signature.rest_parameter.is_some(),
+                    has_return_type: signature.return_type.is_some(),
+                    has_yeet_type: signature.yeet_type.is_some(),
+                    parameter_names: signature
+                        .parameters
+                        .iter()
+                        .map(|(name, _)| ShortTextData(name.clone()))
+                        .collect(),
+                    rest_parameter_name: signature.rest_parameter.clone().map(|(name, _)| ShortTextData(name)),
                 },
-            )
+                body: instruction_block_data,
+            })
             .into());
 
             // add parameter types
@@ -115,21 +98,11 @@ impl AstNodeToInstructions for CallableDeclaration {
             }
             // add return type
             if let Some(ty) = &signature.return_type {
-                yield_all!(ty.ast_node_to_instructions(
-                    compilation_context,
-                    cache,
-                    ast_metadata,
-                    ctx_metadata.inner()
-                ));
+                yield_all!(ty.ast_node_to_instructions(compilation_context, cache, ast_metadata, ctx_metadata.inner()));
             }
             // add yield type
             if let Some(ty) = &signature.yeet_type {
-                yield_all!(ty.ast_node_to_instructions(
-                    compilation_context,
-                    cache,
-                    ast_metadata,
-                    ctx_metadata
-                ));
+                yield_all!(ty.ast_node_to_instructions(compilation_context, cache, ast_metadata, ctx_metadata));
             }
         })
     }

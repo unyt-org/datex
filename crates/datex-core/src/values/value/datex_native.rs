@@ -1,7 +1,5 @@
-use crate::values::{
-    core_values::native::{DatexNative, DatexNativeOps},
-    value::Value,
-};
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
+use crate::values::value::Value;
 use core::any::Any;
 
 impl DatexNative for Value {

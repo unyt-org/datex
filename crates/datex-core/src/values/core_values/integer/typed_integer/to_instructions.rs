@@ -1,12 +1,9 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::integer::typed_integer::TypedInteger,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
 
 impl ToInstructions for TypedInteger {
     fn to_instructions<'a>(
@@ -66,9 +63,7 @@ impl ToInstructions for TypedInteger {
                         yield i;
                     }
                 }
-                TypedInteger::IBig(val) => {
-                    yield RegularInstruction::big_integer(val.clone()).into()
-                }
+                TypedInteger::IBig(val) => yield RegularInstruction::big_integer(val.clone()).into(),
             };
         })
     }

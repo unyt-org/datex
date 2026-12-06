@@ -1,11 +1,9 @@
 //! A minimal single-threaded async semaphore
 
 use crate::prelude::*;
-use core::{
-    cell::{Cell, RefCell},
-    future::poll_fn,
-    task::{Poll, Waker},
-};
+use core::cell::{Cell, RefCell};
+use core::future::poll_fn;
+use core::task::{Poll, Waker};
 
 /// Limits how many holders of a [SemaphorePermit] can exist at the same time.
 /// Waiters are woken when a permit is released and re-check availability.

@@ -1,16 +1,13 @@
-use crate::datex_proxy::{
-    data::{
-        AnyField, CommonFieldAttributes, EnumVariant, FieldIdent, FieldMapping,
-        FieldType, Fields, IndexedField, NamedField, Structure, StructureData,
-    },
-    generator::helpers::{
-        SelfAccess, generate_struct_or_enum_variants_fields_mapping, is_option,
-    },
+use crate::datex_proxy::data::{
+    AnyField, CommonFieldAttributes, EnumVariant, FieldIdent, FieldMapping, FieldType, Fields, IndexedField,
+    NamedField, Structure, StructureData,
 };
+use crate::datex_proxy::generator::helpers::{SelfAccess, generate_struct_or_enum_variants_fields_mapping, is_option};
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::quote;
 
-/// Creates the implementation of the [SerializeWithSerdeContext] and [DeserializeWithSerdeContext] trait for the given structure data.
+/// Creates the implementation of the [SerializeWithSerdeContext] and
+/// [DeserializeWithSerdeContext] trait for the given structure data.
 /// Returns a TokenStream of the implementation.
 pub fn generate_serde_dif(structure_data: &StructureData) -> TokenStream {
     let serialize_impl = generate_serde_serialize(structure_data);
@@ -34,9 +31,7 @@ pub fn generate_serde_dif(structure_data: &StructureData) -> TokenStream {
 }
 
 fn generate_serde_serialize(structure_data: &StructureData) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+    let StructureData { ident, generics, .. } = structure_data;
 
     let serialize = generate_struct_or_enum_variants_fields_mapping(
         &structure_data.structure,
@@ -69,52 +64,34 @@ fn generate_serde_deserialize(structure_data: &StructureData) -> TokenStream {
         Structure::Struct(fields) => generate_dif_deserialize_for_struct(
             &structure_data.ident,
             fields,
-            &Ident::new(
-                &format!("{}InnerDeserializeCollector", ident),
-                Span::call_site(),
-            ),
-            &Ident::new(
-                &format!("{}OuterDeserializeCollector", ident),
-                Span::call_site(),
-            ),
+            &Ident::new(&format!("{}InnerDeserializeCollector", ident), Span::call_site()),
+            &Ident::new(&format!("{}OuterDeserializeCollector", ident), Span::call_site()),
             &Ident::new(&format!("{}InnerWrapper", ident), Span::call_site()),
         ),
-        Structure::Enum(variants) => {
-            generate_dif_deserialize_for_enum(structure_data, variants)
-        }
+        Structure::Enum(variants) => generate_dif_deserialize_for_enum(structure_data, variants),
     };
 
-    generate_serde_deserialize_skeleton(
-        structure_data,
-        deserialize_impl,
-        visitor_impl,
-    )
+    generate_serde_deserialize_skeleton(structure_data, deserialize_impl, visitor_impl)
 }
 
-/// Generates a deserialization implementation that returns an error indicating that deserialization is not implemented for the given structure.
-fn generate_unimplemented_serde_deserialize(
-    struct_data: &StructureData,
-) -> TokenStream {
+/// Generates a deserialization implementation that returns an error indicating
+/// that deserialization is not implemented for the given structure.
+fn generate_unimplemented_serde_deserialize(struct_data: &StructureData) -> TokenStream {
     let deserialize_impl = quote! {
         Err(D::Error::custom("Deserialization is not implemented for this type"))
     };
 
-    generate_serde_deserialize_skeleton(
-        struct_data,
-        deserialize_impl,
-        quote! {},
-    )
+    generate_serde_deserialize_skeleton(struct_data, deserialize_impl, quote! {})
 }
 
-/// Generates the skeleton of the deserialization implementation and Visitor for a struct
+/// Generates the skeleton of the deserialization implementation and Visitor for
+/// a struct
 fn generate_serde_deserialize_skeleton(
     structure_data: &StructureData,
     deserialize_impl: TokenStream,
     visitor_impl: TokenStream,
 ) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+    let StructureData { ident, generics, .. } = structure_data;
 
     let (_impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
@@ -135,10 +112,7 @@ fn generate_serde_deserialize_skeleton(
     }
 }
 
-fn generate_dif_serialize_for_fields(
-    fields: &Fields,
-    tag: Option<&String>,
-) -> TokenStream {
+fn generate_dif_serialize_for_fields(fields: &Fields, tag: Option<&String>) -> TokenStream {
     if let Fields::Transparent(inner) = fields {
         let field_ident = inner.normalized_ident();
 
@@ -405,29 +379,29 @@ fn generate_dif_serialize_for_fields(
 
         None => quote! {{
             serde::Serialize::serialize(&#wrapped_value, serializer)
-        }}, // None => match fields {
-            //     Fields::Named(_) => quote! {{
-            //         let mut seq = serializer.serialize_seq(Some(2))?;
-            //         seq.serialize_element(
-            //             &CoreLibIdIndex::from(CoreLibBaseTypeId::Map),
-            //         )?;
-            //         seq.serialize_element(&#value)?;
-            //         seq.end()
-            //     }},
-            //
-            //     Fields::Unnamed(_) => quote! {{
-            //         let mut seq = serializer.serialize_seq(Some(2))?;
-            //         seq.serialize_element(
-            //             &CoreLibIdIndex::from(CoreLibBaseTypeId::List),
-            //         )?;
-            //         seq.serialize_element(&#value)?;
-            //         seq.end()
-            //     }},
-            //
-            //     Fields::Transparent(_) | Fields::Unit => quote! {
-            //         serde::Serialize::serialize(&#value, serializer)
-            //     },
-            // },
+        }}, /* None => match fields {
+             *     Fields::Named(_) => quote! {{
+             *         let mut seq = serializer.serialize_seq(Some(2))?;
+             *         seq.serialize_element(
+             *             &CoreLibIdIndex::from(CoreLibBaseTypeId::Map),
+             *         )?;
+             *         seq.serialize_element(&#value)?;
+             *         seq.end()
+             *     }},
+             *
+             *     Fields::Unnamed(_) => quote! {{
+             *         let mut seq = serializer.serialize_seq(Some(2))?;
+             *         seq.serialize_element(
+             *             &CoreLibIdIndex::from(CoreLibBaseTypeId::List),
+             *         )?;
+             *         seq.serialize_element(&#value)?;
+             *         seq.end()
+             *     }},
+             *
+             *     Fields::Transparent(_) | Fields::Unit => quote! {
+             *         serde::Serialize::serialize(&#value, serializer)
+             *     },
+             * }, */
     }
 }
 
@@ -437,10 +411,7 @@ fn generate_dif_deserialize_for_enum(
 ) -> (TokenStream, TokenStream) {
     let StructureData { ident, .. } = structure_data;
 
-    let collector_ident = Ident::new(
-        &format!("{}EnumDeserializeCollector", ident),
-        Span::call_site(),
-    );
+    let collector_ident = Ident::new(&format!("{}EnumDeserializeCollector", ident), Span::call_site());
     let variants_construct = variants.iter().map(|variant| {
         let variant_ident = variant.ident();
         let tag = variant_ident.to_string();
@@ -599,16 +570,13 @@ fn generate_dif_deserialize_for_struct(
     };
 
     let outer_visitor_methods = match fields {
-        Fields::Named(_named) => generate_outer_visit_seq(
-            inner_wrapper_ident,
-            &Ident::new("Map", Span::call_site()),
-        ),
-        Fields::Unnamed(_unnamed) => generate_outer_visit_seq(
-            inner_wrapper_ident,
-            &Ident::new("List", Span::call_site()),
-        ),
+        Fields::Named(_named) => generate_outer_visit_seq(inner_wrapper_ident, &Ident::new("Map", Span::call_site())),
+        Fields::Unnamed(_unnamed) => {
+            generate_outer_visit_seq(inner_wrapper_ident, &Ident::new("List", Span::call_site()))
+        }
         Fields::Transparent(inner) => {
-            // does not need the custom visitor, just pass through to the inner type's deserialization
+            // does not need the custom visitor, just pass through to the inner
+            // type's deserialization
             return (
                 generate_deserialize_impl_for_transparent_struct(ident, inner),
                 quote! {},
@@ -617,13 +585,8 @@ fn generate_dif_deserialize_for_struct(
         Fields::Unit => generate_inner_visitor_methods_for_unit(ident),
     };
 
-    let inner_visitor_impl = generate_dif_deserialize_for_fields(
-        ident,
-        None,
-        fields,
-        inner_collector_ident,
-        inner_wrapper_ident,
-    );
+    let inner_visitor_impl =
+        generate_dif_deserialize_for_fields(ident, None, fields, inner_collector_ident, inner_wrapper_ident);
 
     let outer_visitor_impl = quote! {
         struct #outer_collector_ident<'a, 'ctx> {
@@ -658,7 +621,8 @@ fn generate_dif_deserialize_for_struct(
     )
 }
 
-/// Generates the visitor impl for the provided ident to deserialize the fields into the type of the ident
+/// Generates the visitor impl for the provided ident to deserialize the fields
+/// into the type of the ident
 fn generate_dif_deserialize_for_fields(
     ident: &Ident,
     variant_ident: Option<&Ident>,
@@ -667,24 +631,19 @@ fn generate_dif_deserialize_for_fields(
     inner_wrapper_ident: &Ident,
 ) -> Option<TokenStream> {
     let inner_visitor_methods = match fields {
-        Fields::Named(named) => {
-            generate_inner_visitor_methods_for_named_fields(named)
-        }
-        Fields::Unnamed(unnamed) => {
-            generate_inner_visitor_methods_for_unnamed_fields(unnamed)
-        }
+        Fields::Named(named) => generate_inner_visitor_methods_for_named_fields(named),
+        Fields::Unnamed(unnamed) => generate_inner_visitor_methods_for_unnamed_fields(unnamed),
         Fields::Transparent(_inner) => {
-            // does not need the custom visitor, just pass through to the inner type's deserialization
+            // does not need the custom visitor, just pass through to the inner
+            // type's deserialization
             return None;
         }
         Fields::Unit => return None,
     };
 
-    let (properties, property_defaults, property_collapses) =
-        generate_property_mappings(fields);
+    let (properties, property_defaults, property_collapses) = generate_property_mappings(fields);
 
-    let collapse_init =
-        fields.wrap_in_initializer(property_collapses.into_iter());
+    let collapse_init = fields.wrap_in_initializer(property_collapses.into_iter());
 
     let collapse_impl = if let Some(variant_ident) = variant_ident {
         quote! {
@@ -760,9 +719,7 @@ fn generate_dif_deserialize_for_fields(
     })
 }
 
-fn generate_inner_visitor_methods_for_named_fields(
-    fields: &[NamedField],
-) -> TokenStream {
+fn generate_inner_visitor_methods_for_named_fields(fields: &[NamedField]) -> TokenStream {
     let map_key_deserializers = fields.iter().map(|field| {
         let field_name = field.datex_field_name();
         let normalized_ident = field.normalized_ident();
@@ -805,10 +762,7 @@ fn generate_inner_visitor_methods_for_named_fields(
     }
 }
 
-fn generate_outer_visit_seq(
-    inner_wrapper: &Ident,
-    core_lib_name: &Ident,
-) -> TokenStream {
+fn generate_outer_visit_seq(inner_wrapper: &Ident, core_lib_name: &Ident) -> TokenStream {
     quote! {
         fn visit_seq<_SeqAccess>(
             self,
@@ -859,8 +813,7 @@ fn generate_outer_wrapper(
         Fields::Unnamed(_) => Ident::new("List", Span::call_site()),
         _ => unreachable!("outer wrapper only for named/unnamed fields"),
     };
-    let outer_visit_seq =
-        generate_outer_visit_seq(inner_wrapper_ident, &core_lib_name);
+    let outer_visit_seq = generate_outer_visit_seq(inner_wrapper_ident, &core_lib_name);
 
     quote! {
         struct #outer_collector_ident<'a, 'ctx> {
@@ -906,9 +859,7 @@ fn generate_outer_wrapper(
     }
 }
 
-fn generate_inner_visitor_methods_for_unnamed_fields(
-    fields: &[IndexedField],
-) -> TokenStream {
+fn generate_inner_visitor_methods_for_unnamed_fields(fields: &[IndexedField]) -> TokenStream {
     let list_key_deserializers = fields.iter().map(|field| {
         let field_index = field.accessor();
         let normalized_ident = field.normalized_ident();
@@ -957,10 +908,7 @@ fn generate_inner_visitor_methods_for_unit(ident: &syn::Ident) -> TokenStream {
     }
 }
 
-fn generate_deserialize_impl_for_transparent_struct(
-    ident: &syn::Ident,
-    field: &IndexedField,
-) -> TokenStream {
+fn generate_deserialize_impl_for_transparent_struct(ident: &syn::Ident, field: &IndexedField) -> TokenStream {
     let inner_ty = field.ty();
     quote! {
         let value: #inner_ty = DeserializeSerdeContext::<#inner_ty>::new(ctx).deserialize(deserializer)?;
@@ -968,9 +916,7 @@ fn generate_deserialize_impl_for_transparent_struct(
     }
 }
 
-fn generate_property_mappings(
-    fields: &Fields,
-) -> (Vec<TokenStream>, Vec<TokenStream>, Vec<TokenStream>) {
+fn generate_property_mappings(fields: &Fields) -> (Vec<TokenStream>, Vec<TokenStream>, Vec<TokenStream>) {
     fields
         .iter()
         .map(|field: &dyn AnyField| {
@@ -987,10 +933,12 @@ fn generate_property_mappings(
             };
 
             // special case: null values and omitted properties are treated
-            // the same for structural types, so a missing property for an Option field is set to None per default
+            // the same for structural types, so a missing property for an
+            // Option field is set to None per default
             let is_option_field = is_option(field_ty);
 
-            // also fall back to default value if not set if datex(default) is set
+            // also fall back to default value if not set if datex(default) is
+            // set
             let skip_with_default = field
                 .try_as_named_field()
                 .map(|named_field| named_field.attributes.skip_with_default)

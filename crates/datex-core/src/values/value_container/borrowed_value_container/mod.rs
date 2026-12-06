@@ -1,18 +1,11 @@
-use crate::{
-    shared_values::{
-        OwnedSharedContainer, ReferencedSharedContainer, SharedContainer,
-    },
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_value::CoreValue,
-        core_values::native::DatexNative,
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-        value_container::ValueContainer,
-    },
-};
+use crate::shared_values::{OwnedSharedContainer, ReferencedSharedContainer, SharedContainer};
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::native::DatexNative;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
+use crate::values::value_container::ValueContainer;
 mod classification;
 mod datex_hash;
 mod equality;
@@ -64,10 +57,9 @@ impl Display for BorrowedValueContainerMut<'_> {
 }
 
 impl<'a> BorrowedValueContainer<'a> {
-    /// Creates a new `BorrowedValueContainer` from a reference to a native value.
-    pub fn native_borrowed<T: DatexNative>(
-        val: impl Into<Goat<'a, T>>,
-    ) -> Self {
+    /// Creates a new `BorrowedValueContainer` from a reference to a native
+    /// value.
+    pub fn native_borrowed<T: DatexNative>(val: impl Into<Goat<'a, T>>) -> Self {
         BorrowedValueContainer::Local(BorrowedValue::native_borrowed(val))
     }
 
@@ -79,9 +71,7 @@ impl<'a> BorrowedValueContainer<'a> {
         Goat<'a, T>: TryFrom<BorrowedValue<'a>, Error = BorrowedValue<'a>>,
     {
         match self {
-            BorrowedValueContainer::Local(value) => {
-                value.try_as().map_err(BorrowedValueContainer::Local)
-            }
+            BorrowedValueContainer::Local(value) => value.try_as().map_err(BorrowedValueContainer::Local),
             BorrowedValueContainer::Shared(_) => Err(self),
         }
     }
@@ -91,12 +81,8 @@ impl<'a> BorrowedValueContainer<'a> {
         CoreValue: Clone,
     {
         match self {
-            BorrowedValueContainer::Local(value) => {
-                Ok(ValueContainer::Local(value.try_clone_to_value()?))
-            }
-            BorrowedValueContainer::Shared(shared) => {
-                Ok(ValueContainer::Shared(shared.clone()))
-            }
+            BorrowedValueContainer::Local(value) => Ok(ValueContainer::Local(value.try_clone_to_value()?)),
+            BorrowedValueContainer::Shared(shared) => Ok(ValueContainer::Shared(shared.clone())),
         }
     }
 }
@@ -108,10 +94,9 @@ pub enum BorrowedValueContainerMut<'a> {
 }
 
 impl<'a> BorrowedValueContainerMut<'a> {
-    /// Creates a new `BorrowedValueContainer` from a reference to a native value.
-    pub fn native_borrowed<T: DatexNative>(
-        val: impl Into<GoatMut<'a, T>>,
-    ) -> Self {
+    /// Creates a new `BorrowedValueContainer` from a reference to a native
+    /// value.
+    pub fn native_borrowed<T: DatexNative>(val: impl Into<GoatMut<'a, T>>) -> Self {
         BorrowedValueContainerMut::Local(BorrowedValueMut::native_borrowed(val))
     }
 
@@ -151,12 +136,8 @@ impl<'a> From<BorrowedValue<'a>> for BorrowedValueContainer<'a> {
 impl<'a> From<&'a ValueContainer> for BorrowedValueContainer<'a> {
     fn from(value_container: &'a ValueContainer) -> Self {
         match value_container {
-            ValueContainer::Shared(shared_container) => {
-                BorrowedValueContainer::Shared(shared_container.clone())
-            }
-            ValueContainer::Local(local_value) => {
-                BorrowedValueContainer::Local(BorrowedValue::from(local_value))
-            }
+            ValueContainer::Shared(shared_container) => BorrowedValueContainer::Shared(shared_container.clone()),
+            ValueContainer::Local(local_value) => BorrowedValueContainer::Local(BorrowedValue::from(local_value)),
         }
     }
 }
@@ -164,29 +145,19 @@ impl<'a> From<&'a ValueContainer> for BorrowedValueContainer<'a> {
 impl<'a> From<&'a mut ValueContainer> for BorrowedValueContainer<'a> {
     fn from(value_container: &'a mut ValueContainer) -> Self {
         match value_container {
-            ValueContainer::Shared(shared_container) => {
-                BorrowedValueContainer::Shared(shared_container.clone())
-            }
-            ValueContainer::Local(local_value) => {
-                BorrowedValueContainer::Local(BorrowedValue::from(local_value))
-            }
+            ValueContainer::Shared(shared_container) => BorrowedValueContainer::Shared(shared_container.clone()),
+            ValueContainer::Local(local_value) => BorrowedValueContainer::Local(BorrowedValue::from(local_value)),
         }
     }
 }
 
 impl<'a> TryFrom<&'a mut ValueContainer> for BorrowedValueContainerMut<'a> {
     type Error = ();
-    fn try_from(
-        value_container: &'a mut ValueContainer,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value_container: &'a mut ValueContainer) -> Result<Self, Self::Error> {
         Ok(match value_container {
-            ValueContainer::Shared(shared_container) => {
-                BorrowedValueContainerMut::Shared(shared_container.clone())
-            }
+            ValueContainer::Shared(shared_container) => BorrowedValueContainerMut::Shared(shared_container.clone()),
             ValueContainer::Local(local_value) => {
-                BorrowedValueContainerMut::Local(BorrowedValueMut::try_from(
-                    local_value,
-                )?)
+                BorrowedValueContainerMut::Local(BorrowedValueMut::try_from(local_value)?)
             }
         })
     }
@@ -213,9 +184,7 @@ impl From<OwnedSharedContainer> for BorrowedValueContainer<'_> {
 }
 impl From<ReferencedSharedContainer> for BorrowedValueContainer<'_> {
     fn from(referenced_shared_container: ReferencedSharedContainer) -> Self {
-        BorrowedValueContainer::Shared(SharedContainer::Referenced(
-            referenced_shared_container,
-        ))
+        BorrowedValueContainer::Shared(SharedContainer::Referenced(referenced_shared_container))
     }
 }
 

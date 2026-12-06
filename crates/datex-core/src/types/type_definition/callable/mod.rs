@@ -5,24 +5,11 @@ use num_enum::TryFromPrimitive;
 use serde::{Deserialize, Serialize};
 pub mod serde_dif;
 mod to_instructions;
-use crate::{
-    prelude::*, traits::apply::ApplyArgument,
-    types::traits::type_match::TypeSatisfiesValueContainer,
-};
+use crate::prelude::*;
+use crate::traits::apply::ApplyArgument;
+use crate::types::traits::type_match::TypeSatisfiesValueContainer;
 
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-    TryFromPrimitive,
-    BinRead,
-    BinWrite,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, TryFromPrimitive, BinRead, BinWrite)]
 #[brw(repr(u8))]
 #[repr(u8)]
 #[serde(rename_all = "lowercase")]
@@ -79,26 +66,17 @@ impl Display for InvalidArgumentError {
                     arg_name, expected, provided
                 )
             }
-            InvalidArgumentError::InvalidArgumentCount {
-                expected,
-                provided,
-            } => {
-                write!(
-                    f,
-                    "Invalid argument count: expected {}, got {}",
-                    expected, provided
-                )
+            InvalidArgumentError::InvalidArgumentCount { expected, provided } => {
+                write!(f, "Invalid argument count: expected {}, got {}", expected, provided)
             }
         }
     }
 }
 
 impl CallableTypeDefinition {
-    /// Validates the provided arguments against the callable's parameter definitions.
-    pub fn validate_arguments(
-        &self,
-        args: &[ApplyArgument],
-    ) -> Result<(), InvalidArgumentError> {
+    /// Validates the provided arguments against the callable's parameter
+    /// definitions.
+    pub fn validate_arguments(&self, args: &[ApplyArgument]) -> Result<(), InvalidArgumentError> {
         let expected_count = self.parameters.len();
 
         // too many or too few arguments provided
@@ -114,35 +92,28 @@ impl CallableTypeDefinition {
             });
         }
 
-        // Check if the provided arguments match the expected types for each parameter.
-        for (i, (param_name, param_type)) in self.parameters.iter().enumerate()
-        {
+        // Check if the provided arguments match the expected types for each
+        // parameter.
+        for (i, (param_name, param_type)) in self.parameters.iter().enumerate() {
             let arg = &args[i];
             if !param_type.satisfies_value_container(&arg.value) {
                 return Err(InvalidArgumentError::InvalidType {
-                    arg_name: param_name
-                        .clone()
-                        .unwrap_or_else(|| format!("arg_{}", i)),
+                    arg_name: param_name.clone().unwrap_or_else(|| format!("arg_{}", i)),
                     expected: param_type.clone(),
-                    provided: Type::Definition(
-                        arg.value.actual_container_type(),
-                    ),
+                    provided: Type::Definition(arg.value.actual_container_type()),
                 });
             }
         }
 
-        // If there's a rest parameter, check the types of the remaining arguments.
+        // If there's a rest parameter, check the types of the remaining
+        // arguments.
         if let Some((rest_param_name, rest_param_type)) = &self.rest_parameter {
             for (i, arg) in args[self.parameters.len()..].iter().enumerate() {
                 if !rest_param_type.satisfies_value_container(&arg.value) {
                     return Err(InvalidArgumentError::InvalidType {
-                        arg_name: rest_param_name
-                            .clone()
-                            .unwrap_or_else(|| format!("rest_arg_{}", i)),
+                        arg_name: rest_param_name.clone().unwrap_or_else(|| format!("rest_arg_{}", i)),
                         expected: *rest_param_type.clone(),
-                        provided: Type::Definition(
-                            arg.value.actual_container_type(),
-                        ),
+                        provided: Type::Definition(arg.value.actual_container_type()),
                     });
                 }
             }

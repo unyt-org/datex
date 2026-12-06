@@ -1,22 +1,17 @@
-use crate::{
-    prelude::*,
-    shared_values::{
-        base_shared_value_container::observers::TransceiverId,
-        errors::IndexOutOfBoundsError,
-    },
-    value_updates::{
-        update_data::UpdateOperation,
-        update_handler::InternalMutabilityUpdateHandler,
-    },
-    values::{core_values::list::List, value_container::ValueContainer},
-};
+use crate::prelude::*;
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::shared_values::errors::IndexOutOfBoundsError;
+use crate::value_updates::update_data::UpdateOperation;
+use crate::value_updates::update_handler::InternalMutabilityUpdateHandler;
+use crate::values::core_values::list::List;
+use crate::values::value_container::ValueContainer;
 use core::ops::Range;
 
 impl List {
     /// Sets the value at the specified index.
-    /// If the index is equal to the current length of the list, the value is pushed to the end.
-    /// If the index is greater than the current length, None is returned.
-    /// Returns the previous value at the index if it was replaced.
+    /// If the index is equal to the current length of the list, the value is
+    /// pushed to the end. If the index is greater than the current length, None
+    /// is returned. Returns the previous value at the index if it was replaced.
     pub fn try_set_with_source(
         &mut self,
         index: u32,
@@ -33,17 +28,14 @@ impl List {
 
         // trigger update callback if needed
         self.maybe_trigger_update_callback(source_id, || {
-            UpdateOperation::set_entry(
-                ValueContainer::local(index),
-                self.items[index as usize].clone(),
-            )
+            UpdateOperation::set_entry(ValueContainer::local(index), self.items[index as usize].clone())
         });
 
         Ok(res)
     }
 
-    /// Tries to delete the value at the specified index, returning it if successful.
-    /// If the index is out of bounds, an error is returned.
+    /// Tries to delete the value at the specified index, returning it if
+    /// successful. If the index is out of bounds, an error is returned.
     pub fn try_delete_with_source(
         &mut self,
         index: u32,
@@ -59,17 +51,10 @@ impl List {
         Ok(res)
     }
 
-    pub fn push_with_source<T: Into<ValueContainer>>(
-        &mut self,
-        value: T,
-        source_id: Option<TransceiverId>,
-    ) {
+    pub fn push_with_source<T: Into<ValueContainer>>(&mut self, value: T, source_id: Option<TransceiverId>) {
         let mut value = value.into();
         if self.update_callback_data.is_some() {
-            self.set_child_update_callback_data_if_local(
-                &(self.items.len() as u32),
-                &mut value,
-            );
+            self.set_child_update_callback_data_if_local(&(self.items.len() as u32), &mut value);
         }
         self.items.push(value);
 
@@ -79,19 +64,11 @@ impl List {
         });
     }
 
-    pub fn pop_with_source(
-        &mut self,
-        source_id: Option<TransceiverId>,
-    ) -> Option<ValueContainer> {
-        let res = self
-            .items
-            .pop()
-            .map(|value| value.without_local_observers());
+    pub fn pop_with_source(&mut self, source_id: Option<TransceiverId>) -> Option<ValueContainer> {
+        let res = self.items.pop().map(|value| value.without_local_observers());
 
         self.maybe_trigger_update_callback(source_id, || {
-            UpdateOperation::delete_entry(ValueContainer::local(
-                self.items.len() as i64,
-            ))
+            UpdateOperation::delete_entry(ValueContainer::local(self.items.len() as i64))
         });
 
         res
@@ -100,9 +77,7 @@ impl List {
     pub fn clear_with_source(&mut self, source_id: Option<TransceiverId>) {
         self.items.clear();
 
-        self.maybe_trigger_update_callback(source_id, || {
-            UpdateOperation::clear()
-        });
+        self.maybe_trigger_update_callback(source_id, UpdateOperation::clear);
     }
 
     pub fn splice_with_source(
@@ -119,11 +94,7 @@ impl List {
         let res = self.items.splice(range, replace_with).collect::<Vec<_>>();
 
         self.maybe_trigger_update_callback(source_id, || {
-            UpdateOperation::list_splice(
-                start as u32,
-                res.len() as u32,
-                self.items[start..].to_vec(),
-            )
+            UpdateOperation::list_splice(start as u32, res.len() as u32, self.items[start..].to_vec())
         });
 
         res

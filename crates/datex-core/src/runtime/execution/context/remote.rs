@@ -1,18 +1,12 @@
 #[cfg(feature = "compiler")]
 use crate::compiler::scope::CompilationScope;
-use crate::{
-    global::{
-        dxb_block::incoming_section::OutgoingContextId,
-        protocol_structures::block_header::BlockId,
-    },
-    network::block_handler::BlockHandler,
-    prelude::*,
-    runtime::{
-        Runtime,
-        execution::context::{ExecutionContext, ExecutionMode},
-    },
-    values::core_values::endpoint::Endpoint,
-};
+use crate::global::dxb_block::incoming_section::OutgoingContextId;
+use crate::global::protocol_structures::block_header::BlockId;
+use crate::network::block_handler::BlockHandler;
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::runtime::execution::context::{ExecutionContext, ExecutionMode};
+use crate::values::core_values::endpoint::Endpoint;
 use core::cell::RefCell;
 
 #[derive(Debug, Clone)]
@@ -46,8 +40,9 @@ impl RemoteExecutionTarget {
     }
 
     /// Generates the next block ID for the remote execution context.
-    /// Uses the existing context ID if available, otherwise generates a new one.
-    /// Increments the block number and section index for each call, wrapping around on overflow.
+    /// Uses the existing context ID if available, otherwise generates a new
+    /// one. Increments the block number and section index for each call,
+    /// wrapping around on overflow.
     pub fn get_next_block_id(&self, block_handler: &BlockHandler) -> BlockId {
         let context_id = {
             let mut context_ref = self.context_id.borrow_mut();
@@ -74,11 +69,7 @@ impl RemoteExecutionTarget {
 
 impl RemoteExecutionContext {
     /// Creates a new remote execution context with the given endpoint.
-    pub fn new(
-        endpoints: Vec<Endpoint>,
-        execution_mode: ExecutionMode,
-        runtime: Runtime,
-    ) -> Self {
+    pub fn new(endpoints: Vec<Endpoint>, execution_mode: ExecutionMode, runtime: Runtime) -> Self {
         RemoteExecutionContext {
             #[cfg(feature = "compiler")]
             compile_scope: CompilationScope::new(execution_mode),
@@ -88,7 +79,8 @@ impl RemoteExecutionContext {
         }
     }
 
-    /// Adds an endpoint to the remote execution context if it doesn't already exist.
+    /// Adds an endpoint to the remote execution context if it doesn't already
+    /// exist.
     pub fn add_endpoint(&mut self, endpoint: Endpoint) {
         if self.endpoints().contains(&endpoint) {
             return;
@@ -117,17 +109,10 @@ impl RemoteExecutionContext {
 
 impl ExecutionContext {
     pub fn remote(endpoints: Vec<Endpoint>, runtime: Runtime) -> Self {
-        ExecutionContext::Remote(RemoteExecutionContext::new(
-            endpoints,
-            ExecutionMode::Static,
-            runtime,
-        ))
+        ExecutionContext::Remote(RemoteExecutionContext::new(endpoints, ExecutionMode::Static, runtime))
     }
 
-    pub fn remote_unbounded(
-        endpoints: Vec<Endpoint>,
-        runtime: Runtime,
-    ) -> Self {
+    pub fn remote_unbounded(endpoints: Vec<Endpoint>, runtime: Runtime) -> Self {
         ExecutionContext::Remote(RemoteExecutionContext::new(
             endpoints,
             ExecutionMode::unbounded(),

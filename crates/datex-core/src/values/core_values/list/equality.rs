@@ -1,6 +1,5 @@
-use crate::{
-    traits::structural_eq::StructuralEq, values::core_values::list::List,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::values::core_values::list::List;
 use core::hash::{Hash, Hasher};
 
 impl PartialEq for List {

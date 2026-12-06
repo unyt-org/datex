@@ -3,10 +3,9 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Attribute, Expr, Lit, Meta};
 
-/// Generates a TokenStream that creates a PointerAddress for the given structure data.
-pub fn get_pointer_address_for_struct(
-    structure_data: &StructureData,
-) -> TokenStream {
+/// Generates a TokenStream that creates a PointerAddress for the given
+/// structure data.
+pub fn get_pointer_address_for_struct(structure_data: &StructureData) -> TokenStream {
     // builtin address
     if let Some(builtin_address) = &structure_data.attributes.builtin_address {
         quote! {
@@ -14,11 +13,7 @@ pub fn get_pointer_address_for_struct(
         }
     } else {
         // FIXME: calculate pointer address statically in macro at compile time
-        let unique_name = format!(
-            "{}::{}",
-            structure_data.namespace.join("::"),
-            structure_data.ident
-        );
+        let unique_name = format!("{}::{}", structure_data.namespace.join("::"), structure_data.ident);
         quote! {
             unsafe {
                 PointerAddress::SelfOwned(SelfOwnedPointerAddress::new_static_from_name(
@@ -29,11 +24,9 @@ pub fn get_pointer_address_for_struct(
     }
 }
 
-/// Generates a TokenStream that creates a SelfOwnedPointerAddress for the given function.
-pub fn get_pointer_address_for_fn(
-    namespace: &str,
-    fn_name: &str,
-) -> TokenStream {
+/// Generates a TokenStream that creates a SelfOwnedPointerAddress for the given
+/// function.
+pub fn get_pointer_address_for_fn(namespace: &str, fn_name: &str) -> TokenStream {
     let unique_name = format!("{}::{}", namespace, fn_name);
     quote! {
         unsafe {
@@ -63,9 +56,5 @@ pub fn parse_doc_comments(attrs: &[Attribute]) -> Option<String> {
             Some(lit_str.value().trim_start().to_string())
         })
         .collect::<Vec<_>>();
-    if docs.is_empty() {
-        None
-    } else {
-        Some(docs.join("\n"))
-    }
+    if docs.is_empty() { None } else { Some(docs.join("\n")) }
 }

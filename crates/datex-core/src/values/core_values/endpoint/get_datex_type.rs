@@ -1,9 +1,8 @@
-use crate::{
-    libs::core::type_id::CoreLibBaseTypeId,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    traits::get_datex_type::GetDatexType, types::r#type::Type,
-    values::core_values::endpoint::Endpoint,
-};
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::types::r#type::Type;
+use crate::values::core_values::endpoint::Endpoint;
 
 impl GetDatexType for Endpoint {
     fn datex_type(_context: &mut SharedReferencesCache) -> Type {

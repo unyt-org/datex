@@ -1,27 +1,18 @@
-use datex_core::{
-    compiler::{CompileOptions, compile_script},
-    core_compiler::core_compilation_context::DXBWithSharedValues,
-    decompiler::{
-        DecompileOptions, FormattingMode, FormattingOptions,
-        dxb_to_source_code::dxb_to_source_code,
-    },
-    runtime::{
-        Runtime,
-        execution::{
-            ExecutionInput, ExecutionOptions, execute_dxb_sync,
-            execution_input::ExecutionCallerMetadata,
-        },
-    },
-    traits::structural_eq::assert_structural_eq,
-    values::{
-        core_value::CoreValue,
-        core_values::{
-            decimal::Decimal, integer::Integer, list::List, map::Map,
-        },
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use datex_core::compiler::{CompileOptions, compile_script};
+use datex_core::core_compiler::core_compilation_context::DXBWithSharedValues;
+use datex_core::decompiler::dxb_to_source_code::dxb_to_source_code;
+use datex_core::decompiler::{DecompileOptions, FormattingMode, FormattingOptions};
+use datex_core::runtime::Runtime;
+use datex_core::runtime::execution::execution_input::ExecutionCallerMetadata;
+use datex_core::runtime::execution::{ExecutionInput, ExecutionOptions, execute_dxb_sync};
+use datex_core::traits::structural_eq::assert_structural_eq;
+use datex_core::values::core_value::CoreValue;
+use datex_core::values::core_values::decimal::Decimal;
+use datex_core::values::core_values::integer::Integer;
+use datex_core::values::core_values::list::List;
+use datex_core::values::core_values::map::Map;
+use datex_core::values::value::Value;
+use datex_core::values::value_container::ValueContainer;
 use indexmap::IndexMap;
 use itertools::Itertools;
 use json_syntax::Parse;
@@ -30,15 +21,11 @@ use std::path::PathBuf;
 fn json_value_to_datex_value(json: &json_syntax::Value) -> Value {
     match json {
         json_syntax::Value::Null => Value::null(),
-        json_syntax::Value::String(s) => {
-            Value::from(CoreValue::Text(s.to_string().into()))
-        }
+        json_syntax::Value::String(s) => Value::from(CoreValue::Text(s.to_string().into())),
         json_syntax::Value::Number(n) => {
             let num_str = n.as_str();
             // num string only contains +, - and digits
-            let is_integer = num_str
-                .chars()
-                .all(|c| c.is_ascii_digit() || c == '+' || c == '-');
+            let is_integer = num_str.chars().all(|c| c.is_ascii_digit() || c == '+' || c == '-');
             if is_integer {
                 // Parse as integer
                 // Value::from(Integer::from_string(num_str).unwrap())
@@ -63,9 +50,7 @@ fn json_value_to_datex_value(json: &json_syntax::Value) -> Value {
             for entry in obj {
                 map.insert(
                     entry.key.to_string(),
-                    ValueContainer::from(json_value_to_datex_value(
-                        &entry.value.clone(),
-                    )),
+                    ValueContainer::from(json_value_to_datex_value(&entry.value.clone())),
                 );
             }
             Value::from(Map::from(map))
@@ -76,9 +61,7 @@ fn json_value_to_datex_value(json: &json_syntax::Value) -> Value {
 fn compare_datex_result_with_json(json_string: &str) {
     let runtime = Runtime::stub();
     let json_value = json_syntax::Value::parse_str(json_string).unwrap().0;
-    let (dxb, _) =
-        compile_script(json_string, CompileOptions::default(), runtime.clone())
-            .unwrap();
+    let (dxb, _) = compile_script(json_string, CompileOptions::default(), &runtime).unwrap();
     let exec_input = ExecutionInput::new(
         DXBWithSharedValues::new(dxb, vec![]),
         ExecutionCallerMetadata::local_default(),
@@ -100,9 +83,7 @@ fn compare_datex_result_with_json(json_string: &str) {
 
 fn get_datex_decompiled_from_json(json_string: &str) -> String {
     let runtime = Runtime::stub();
-    let (dxb, _) =
-        compile_script(json_string, CompileOptions::default(), runtime)
-            .unwrap();
+    let (dxb, _) = compile_script(json_string, CompileOptions::default(), &runtime).unwrap();
     let decompiled = dxb_to_source_code(
         &dxb,
         DecompileOptions {
@@ -126,11 +107,7 @@ fn get_datex_decompiled_from_json(json_string: &str) -> String {
     decompiled
 }
 
-fn compare_datex_result_with_expected(
-    json_string: &str,
-    expected: &str,
-    path: PathBuf,
-) {
+fn compare_datex_result_with_expected(json_string: &str, expected: &str, path: PathBuf) {
     let datex_decompiled = get_datex_decompiled_from_json(json_string);
     assert_eq!(
         normalize_newlines(&datex_decompiled),
@@ -149,14 +126,10 @@ gen fn iterate_test_cases() -> (PathBuf, PathBuf) {
         .map(|e| e.unwrap())
         .sorted_by_key(|e| e.path())
     {
-        if entry.file_type().unwrap().is_file()
-            && entry.path().extension().unwrap() == "json"
-        {
+        if entry.file_type().unwrap().is_file() && entry.path().extension().unwrap() == "json" {
             let input_path = entry.path();
             // output path is ./expected_results/<filename>.json
-            let output_path =
-                std::path::PathBuf::from("tests/json/expected_results")
-                    .join(entry.file_name());
+            let output_path = std::path::PathBuf::from("tests/json/expected_results").join(entry.file_name());
             yield (input_path, output_path);
         }
     }
@@ -177,12 +150,8 @@ fn basic_json() {
     compare_datex_result_with_json("1234567890");
     compare_datex_result_with_json("[]");
     compare_datex_result_with_json("{}");
-    compare_datex_result_with_json(
-        r#"{"key": "value", "number": 123, "boolean": true, "null_value": null}"#,
-    );
-    compare_datex_result_with_json(
-        r#"{"array": [1, 2, 3], "object": {"key": "value"}}"#,
-    );
+    compare_datex_result_with_json(r#"{"key": "value", "number": 123, "boolean": true, "null_value": null}"#);
+    compare_datex_result_with_json(r#"{"array": [1, 2, 3], "object": {"key": "value"}}"#);
 }
 
 #[test]
@@ -204,11 +173,7 @@ fn compare_with_expected() {
         println!("Testing JSON file: {}", input_path.display());
         let file_content = std::fs::read_to_string(input_path.clone()).unwrap();
         let expected_content = std::fs::read_to_string(output_path).unwrap();
-        compare_datex_result_with_expected(
-            &file_content,
-            &expected_content,
-            input_path,
-        );
+        compare_datex_result_with_expected(&file_content, &expected_content, input_path);
     }
 }
 

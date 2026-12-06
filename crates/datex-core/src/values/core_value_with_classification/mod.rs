@@ -1,21 +1,17 @@
-use crate::{
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::errors::AccessError,
-    types::{
-        r#type::Type,
-        type_definition::{
-            TypeDefinition, impl_type::ImplMarkers,
-            intersection::IntersectionTypeDefinition,
-            tagged_type::TaggedTypeDefinition,
-        },
-    },
-    values::{
-        core_value::CoreValue, value::Value, value_container::ValueContainer,
-    },
-};
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::errors::AccessError;
+use crate::types::r#type::Type;
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition::impl_type::ImplMarkers;
+use crate::types::type_definition::intersection::IntersectionTypeDefinition;
+use crate::types::type_definition::tagged_type::TaggedTypeDefinition;
+use crate::values::core_value::CoreValue;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 
 mod iter_parts;
-use core::{cell::RefCell, fmt::Display};
+use core::cell::RefCell;
+use core::fmt::Display;
 mod apply;
 mod classification;
 mod convert_parts;
@@ -24,13 +20,9 @@ pub mod serde_dif;
 mod to_instructions;
 mod update_handler;
 mod value_access;
-use crate::{
-    prelude::*,
-    values::{
-        core_values::text::SetCharAtError,
-        value::value_classification::{ValueClassification, ValueTag},
-    },
-};
+use crate::prelude::*;
+use crate::values::core_values::text::SetCharAtError;
+use crate::values::value::value_classification::{ValueClassification, ValueTag};
 
 pub mod borrowed_core_value_with_classification;
 mod hash;
@@ -41,7 +33,8 @@ mod try_clone;
 pub struct CoreValueWithClassification {
     /// The inner representation of the value, which is a [CoreValue].
     pub inner: CoreValue,
-    /// additional extensions for the value, including its entity type, impls, and tag
+    /// additional extensions for the value, including its entity type, impls,
+    /// and tag
     pub classification: ValueClassification,
 }
 
@@ -67,14 +60,8 @@ impl CoreValueWithClassification {
             classification: ValueClassification::default(),
         }
     }
-    pub fn new_with_classification(
-        inner: CoreValue,
-        classification: ValueClassification,
-    ) -> Self {
-        CoreValueWithClassification {
-            inner,
-            classification,
-        }
+    pub fn new_with_classification(inner: CoreValue, classification: ValueClassification) -> Self {
+        CoreValueWithClassification { inner, classification }
     }
 
     pub fn is_uninitialized(&self) -> bool {
@@ -93,20 +80,14 @@ impl CoreValueWithClassification {
             types.push(Type::Entity(entity_type.clone()));
         }
 
-        if let Some(ValueTag {
-            name: tag,
-            is_empty,
-        }) = &self.classification.tag
-        {
+        if let Some(ValueTag { name: tag, is_empty }) = &self.classification.tag {
             types.push(
                 TypeDefinition::TaggedType(TaggedTypeDefinition {
                     tag: tag.clone(),
                     ty: if *is_empty {
                         None
                     } else {
-                        Some(Box::new(Type::core(
-                            self.inner.core_lib_type_id(),
-                        )))
+                        Some(Box::new(Type::core(self.inner.core_lib_type_id())))
                     },
                 })
                 .into(),
@@ -114,12 +95,7 @@ impl CoreValueWithClassification {
         }
 
         if !self.classification.impls.is_empty() {
-            types.push(
-                TypeDefinition::ImplMarkers(ImplMarkers::new(
-                    self.classification.impls.clone(),
-                ))
-                .into(),
-            );
+            types.push(TypeDefinition::ImplMarkers(ImplMarkers::new(self.classification.impls.clone())).into());
         }
 
         if types.is_empty() {
@@ -131,7 +107,8 @@ impl CoreValueWithClassification {
         }
     }
 
-    /// Takes (removes) a property from the value if applicable (e.g. for map and structs)
+    /// Takes (removes) a property from the value if applicable (e.g. for map
+    /// and structs)
     pub fn try_take_property<'a>(
         &mut self,
         key: &ValueContainer,
@@ -160,17 +137,12 @@ impl CoreValueWithClassification {
             }
             _ => {
                 // If the value is not an map, we cannot get a property
-                Err(AccessError::InvalidOperation(
-                    "Cannot get property".to_string(),
-                ))
+                Err(AccessError::InvalidOperation("Cannot get property".to_string()))
             }
         }
     }
 
-    pub fn try_delete_property<'a>(
-        &mut self,
-        key: &ValueContainer,
-    ) -> Result<(), AccessError> {
+    pub fn try_delete_property<'a>(&mut self, key: &ValueContainer) -> Result<(), AccessError> {
         match self.inner {
             CoreValue::Map(ref mut map) => {
                 // If the value is a map, delete the property
@@ -190,9 +162,7 @@ impl CoreValueWithClassification {
             )),
             _ => {
                 // If the value is not a map, we cannot delete a property
-                Err(AccessError::InvalidOperation(
-                    "Cannot delete property".to_string(),
-                ))
+                Err(AccessError::InvalidOperation("Cannot delete property".to_string()))
             }
         }
     }
@@ -211,8 +181,7 @@ impl CoreValueWithClassification {
             }
             CoreValue::List(ref mut list) => {
                 if let Some(index) = key.try_as::<u32>() {
-                    list.try_set(*index, val)
-                        .map_err(AccessError::IndexOutOfBounds)?;
+                    list.try_set(*index, val).map_err(AccessError::IndexOutOfBounds)?;
                 } else {
                     return Err(AccessError::InvalidIndexKey);
                 }
@@ -223,21 +192,13 @@ impl CoreValueWithClassification {
                         && let CoreValue::Text(new_char) = &v.inner
                         && new_char.len() == 1
                     {
-                        let char =
-                            new_char.as_str().chars().next().unwrap_or('\0');
-                        text.set_char_at(*index, char).map_err(
-                            |err| match err {
-                                SetCharAtError::IndexOutOfBoundsError(err) => {
-                                    AccessError::IndexOutOfBounds(err)
-                                }
-                                SetCharAtError::NotMutableError => {
-                                    AccessError::InvalidOperation(
-                                        "Cannot set char in non-mutable text"
-                                            .to_string(),
-                                    )
-                                }
-                            },
-                        )?;
+                        let char = new_char.as_str().chars().next().unwrap_or('\0');
+                        text.set_char_at(*index, char).map_err(|err| match err {
+                            SetCharAtError::IndexOutOfBoundsError(err) => AccessError::IndexOutOfBounds(err),
+                            SetCharAtError::NotMutableError => {
+                                AccessError::InvalidOperation("Cannot set char in non-mutable text".to_string())
+                            }
+                        })?;
                     } else {
                         return Err(AccessError::InvalidOperation(
                             "Can only set char character in text".to_string(),

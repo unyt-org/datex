@@ -1,11 +1,8 @@
-use crate::{
-    ast::{
-        expressions::{CreateShared, NormalExpressionData},
-        spanned::Spanned,
-    },
-    shared_values::{OwnedSharedContainer, traits::SharedContainerCommon},
-    traits::to_datex_expression_data::ToDatexExpressionData,
-};
+use crate::ast::expressions::{CreateShared, NormalExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::shared_values::OwnedSharedContainer;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
 
 impl ToDatexExpressionData for OwnedSharedContainer {
     fn to_datex_expression_data(&self) -> NormalExpressionData {
@@ -14,9 +11,7 @@ impl ToDatexExpressionData for OwnedSharedContainer {
         } else {
             NormalExpressionData::CreateShared(CreateShared {
                 mutability: self.container_mutability(),
-                expression: (*self.value_container())
-                    .to_datex_expression_data()
-                    .with_default_span(),
+                expression: (*self.value_container()).to_datex_expression_data().with_default_span(),
             })
         }
     }

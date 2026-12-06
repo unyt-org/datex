@@ -2,23 +2,20 @@ use core::cell::RefCell;
 
 use crate::values::value_container::ValueContainer;
 
-use crate::{
-    core_compiler::core_compilation_context::DXBWithSharedValues,
-    libs::core::core_lib_id::CoreLibId,
-    prelude::*,
-    shared_values::{
-        ReferenceMutability, RemotePointerAddress, SelfOwnedPointerAddress,
-    },
-    traits::apply::ApplyArgument,
-    values::core_values::endpoint::Endpoint,
-};
+use crate::core_compiler::core_compilation_context::DXBWithSharedValues;
+use crate::libs::core::core_lib_id::CoreLibId;
+use crate::prelude::*;
+use crate::shared_values::{ReferenceMutability, RemotePointerAddress, SelfOwnedPointerAddress};
+use crate::traits::apply::ApplyArgument;
+use crate::values::core_values::endpoint::Endpoint;
 
 #[derive(Debug)]
 pub enum ExecutionInterrupt {
     // used for intermediate results in unbounded scopes
     SetActiveValue(Option<ValueContainer>),
     TakeActiveValue,
-    /// yields an external interrupt to be handled by the execution loop caller (for I/O operations, pointer resolution, remote execution, etc.)
+    /// yields an external interrupt to be handled by the execution loop caller
+    /// (for I/O operations, pointer resolution, remote execution, etc.)
     External(ExternalExecutionInterrupt),
 }
 
@@ -51,7 +48,8 @@ pub enum InterruptResult {
     ResolvedValue(Option<ValueContainer>),
     /// Used to return multiple resolved values
     ResolvedValues(Vec<ValueContainer>),
-    /// Used in function calls: returns all borrowed arguments back, as well as an optional result value
+    /// Used in function calls: returns all borrowed arguments back, as well as
+    /// an optional result value
     ResolvedValueAndBorrowedArgs((Option<ValueContainer>, Vec<ValueContainer>)),
 }
 

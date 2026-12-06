@@ -4,12 +4,14 @@ pub mod typed_decimal;
 use crate::prelude::*;
 mod to_instructions;
 
-use crate::values::core_values::{
-    decimal::typed_decimal::TypedDecimal, error::NumberParseError,
-};
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::error::NumberParseError;
 use bigdecimal::BigDecimal;
 
-use core::{cmp::Ordering, fmt::Display, hash::Hash, str::FromStr};
+use core::cmp::Ordering;
+use core::fmt::Display;
+use core::hash::Hash;
+use core::str::FromStr;
 pub mod equality;
 use num::{BigInt, BigRational};
 use num_enum::TryFromPrimitive;
@@ -110,9 +112,7 @@ impl Decimal {
 
     pub fn is_integer(&self) -> bool {
         match self {
-            Decimal::Finite(big_value) => {
-                big_value.is_integer() && big_value.to_f64().is_finite()
-            }
+            Decimal::Finite(big_value) => big_value.is_integer() && big_value.to_f64().is_finite(),
             Decimal::Zero => true,
             Decimal::NegZero => true,
             Decimal::Infinity => false,
@@ -135,10 +135,7 @@ impl Decimal {
 
     /// Returns true if the value is finite (not NaN or Infinity).
     pub fn is_finite(&self) -> bool {
-        core::matches!(
-            self,
-            Decimal::Finite(_) | Decimal::Zero | Decimal::NegZero
-        )
+        core::matches!(self, Decimal::Finite(_) | Decimal::Zero | Decimal::NegZero)
     }
 
     /// Returns true if the value is infinite (positive or negative).
@@ -157,7 +154,8 @@ impl Decimal {
     }
 
     /// Returns true if the value has a positive sign.
-    /// Positive values are greater than or equal to zero. So -0.0 is not positive.
+    /// Positive values are greater than or equal to zero. So -0.0 is not
+    /// positive.
     pub fn is_sign_positive(&self) -> bool {
         match self {
             Decimal::Finite(value) => value.is_positive(),
@@ -197,7 +195,8 @@ impl Decimal {
 
     /// Creates a Decimal from a string representation.
     /// Supports regular decimal notation, scientific notation, and fractions.
-    /// Special values like "infinity", "-infinity", and "nan" are also supported.
+    /// Special values like "infinity", "-infinity", and "nan" are also
+    /// supported.
     pub fn try_from_string(s: &str) -> Result<Self, NumberParseError> {
         match s {
             DECIMAL_INFINITY => Ok(Decimal::Infinity),
@@ -209,10 +208,8 @@ impl Decimal {
                     // If the string contains a fraction, parse it as a fraction
                     let parts: Vec<&str> = s.split('/').collect();
                     if parts.len() == 2 {
-                        let numer = BigInt::from_str(parts[0])
-                            .map_err(|_| NumberParseError::InvalidFormat)?;
-                        let denom = BigInt::from_str(parts[1])
-                            .map_err(|_| NumberParseError::InvalidFormat)?;
+                        let numer = BigInt::from_str(parts[0]).map_err(|_| NumberParseError::InvalidFormat)?;
+                        let denom = BigInt::from_str(parts[1]).map_err(|_| NumberParseError::InvalidFormat)?;
                         if denom.is_zero() {
                             return Err(NumberParseError::InvalidFormat);
                         }
@@ -232,9 +229,7 @@ impl Decimal {
                                     Ok(Decimal::Zero)
                                 }
                             } else {
-                                Ok(Decimal::Finite(
-                                    Rational::from_big_rational(big_rational),
-                                ))
+                                Ok(Decimal::Finite(Rational::from_big_rational(big_rational)))
                             }
                         }
                         None => Err(NumberParseError::InvalidFormat),
@@ -338,12 +333,8 @@ impl From<TypedDecimal> for Decimal {
 impl From<&TypedDecimal> for Decimal {
     fn from(value: &TypedDecimal) -> Self {
         match value {
-            TypedDecimal::F32(ordered_float) => {
-                Decimal::from(ordered_float.into_inner())
-            }
-            TypedDecimal::F64(ordered_float) => {
-                Decimal::from(ordered_float.into_inner())
-            }
+            TypedDecimal::F32(ordered_float) => Decimal::from(ordered_float.into_inner()),
+            TypedDecimal::F64(ordered_float) => Decimal::from(ordered_float.into_inner()),
             TypedDecimal::Decimal(big_decimal) => big_decimal.clone(),
         }
     }
@@ -364,20 +355,17 @@ impl From<f64> for Decimal {
         } else if value.is_zero() {
             Decimal::Zero
         } else {
-            Decimal::Finite(Rational::from_big_rational(
-                BigRational::from_f64(value).unwrap(),
-            ))
+            Decimal::Finite(Rational::from_big_rational(BigRational::from_f64(value).unwrap()))
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        traits::{structural_eq::StructuralEq, value_eq::ValueEq},
-        values::core_values::decimal::Decimal,
-    };
+    use crate::prelude::*;
+    use crate::traits::structural_eq::StructuralEq;
+    use crate::traits::value_eq::ValueEq;
+    use crate::values::core_values::decimal::Decimal;
 
     use core::assert_matches;
 
@@ -628,12 +616,8 @@ mod tests {
 
         let d = Decimal::try_from_string("infinity").unwrap();
         let e = Decimal::try_from_string("-infinity").unwrap();
-        assert!(
-            d.structural_eq(&Decimal::try_from_string("infinity").unwrap())
-        );
-        assert!(
-            e.structural_eq(&Decimal::try_from_string("-infinity").unwrap())
-        );
+        assert!(d.structural_eq(&Decimal::try_from_string("infinity").unwrap()));
+        assert!(e.structural_eq(&Decimal::try_from_string("-infinity").unwrap()));
     }
 
     #[test]
@@ -704,21 +688,12 @@ mod tests {
 
     #[test]
     fn large_decimal_addition() {
-        let a = Decimal::try_from_string(
-            "100000000000000000000.00000000000000000001",
-        )
-        .unwrap();
-        let b = Decimal::try_from_string(
-            "100000000000000000000.00000000000000000001",
-        )
-        .unwrap();
+        let a = Decimal::try_from_string("100000000000000000000.00000000000000000001").unwrap();
+        let b = Decimal::try_from_string("100000000000000000000.00000000000000000001").unwrap();
         let result = a + b;
         assert_eq!(
             result,
-            Decimal::try_from_string(
-                "200000000000000000000.00000000000000000002"
-            )
-            .unwrap()
+            Decimal::try_from_string("200000000000000000000.00000000000000000002").unwrap()
         );
     }
 

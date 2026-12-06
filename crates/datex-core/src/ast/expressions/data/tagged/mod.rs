@@ -1,7 +1,8 @@
 //! This module defines the representation for tagged expressions in the AST.
 use core::fmt::Display;
 
-use crate::{ast::expressions::NormalExpression, prelude::*};
+use crate::ast::expressions::NormalExpression;
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

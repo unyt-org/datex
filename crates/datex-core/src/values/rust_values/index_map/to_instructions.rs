@@ -1,12 +1,8 @@
-use crate::{
-    core_compiler::{
-        to_instructions::{ToInstructions, yield_all, yield_all_collected},
-        value_visitor::ValueVisitor,
-    },
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all, yield_all_collected};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 
 impl<K, V, S> ToInstructions for indexmap::IndexMap<K, V, S>
 where

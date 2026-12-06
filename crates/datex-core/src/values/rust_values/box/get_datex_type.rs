@@ -1,7 +1,7 @@
-use crate::{
-    prelude::*, runtime::cache::shared_references_cache::SharedReferencesCache,
-    traits::get_datex_type::GetDatexType, types::r#type::Type,
-};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::types::r#type::Type;
 
 impl<T> GetDatexType for Box<T>
 where

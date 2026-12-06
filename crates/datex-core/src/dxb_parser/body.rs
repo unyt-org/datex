@@ -2,18 +2,19 @@ use crate::dxb_parser::next_instructions_stack::{
     NextInstructionType, NextInstructionsStack, NotInUnboundedRegularScopeError,
 };
 
-use crate::{
-    instruction::{
-        Instruction, NestedInstructionResolutionStrategy,
-        regular_instruction::RegularInstruction,
-        type_instruction::TypeInstruction,
-    },
-    libs::core::core_lib_id::CoreLibIdIndex,
-    prelude::*,
-};
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::instruction::type_instruction::TypeInstruction;
+use crate::instruction::{Instruction, NestedInstructionResolutionStrategy};
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::prelude::*;
 use alloc::string::FromUtf8Error;
-use binrw::{BinRead, io::Cursor};
-use core::{cell::RefCell, fmt, fmt::Display, ops::Deref, result::Result};
+use binrw::BinRead;
+use binrw::io::Cursor;
+use core::cell::RefCell;
+use core::fmt;
+use core::fmt::Display;
+use core::ops::Deref;
+use core::result::Result;
 
 // This is needed to place correct Offsets for Jumps in Conditions
 pub type SeekRequest = Rc<RefCell<Option<i32>>>;
@@ -24,7 +25,8 @@ pub enum DXBParserError {
     InvalidBinaryCode(u8),
     FailedToReadInstructionCode,
     InvalidInstructionCode(u8),
-    /// Returned when the end of the DXB body is reached, but further instructions are expected.
+    /// Returned when the end of the DXB body is reached, but further
+    /// instructions are expected.
     ExpectingMoreInstructions(NextInstructionsStack),
     UnexpectedBytesAfterEndOfInstructions,
     FmtError(fmt::Error),
@@ -39,52 +41,21 @@ pub enum DXBParserError {
 impl PartialEq for DXBParserError {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (
-                DXBParserError::InvalidProgram,
-                DXBParserError::InvalidProgram,
-            ) => true,
-            (
-                DXBParserError::InvalidCoreLibId(a),
-                DXBParserError::InvalidCoreLibId(b),
-            ) => a == b,
-            (
-                DXBParserError::InvalidEndpoint(a),
-                DXBParserError::InvalidEndpoint(b),
-            ) => a == b,
-            (
-                DXBParserError::InvalidBinaryCode(a),
-                DXBParserError::InvalidBinaryCode(b),
-            ) => a == b,
-            (
-                DXBParserError::FailedToReadInstructionCode,
-                DXBParserError::FailedToReadInstructionCode,
-            ) => true,
-            (
-                DXBParserError::InvalidInstructionCode(a),
-                DXBParserError::InvalidInstructionCode(b),
-            ) => a == b,
-            (
-                DXBParserError::ExpectingMoreInstructions(a),
-                DXBParserError::ExpectingMoreInstructions(b),
-            ) => a == b,
+            (DXBParserError::InvalidProgram, DXBParserError::InvalidProgram) => true,
+            (DXBParserError::InvalidCoreLibId(a), DXBParserError::InvalidCoreLibId(b)) => a == b,
+            (DXBParserError::InvalidEndpoint(a), DXBParserError::InvalidEndpoint(b)) => a == b,
+            (DXBParserError::InvalidBinaryCode(a), DXBParserError::InvalidBinaryCode(b)) => a == b,
+            (DXBParserError::FailedToReadInstructionCode, DXBParserError::FailedToReadInstructionCode) => true,
+            (DXBParserError::InvalidInstructionCode(a), DXBParserError::InvalidInstructionCode(b)) => a == b,
+            (DXBParserError::ExpectingMoreInstructions(a), DXBParserError::ExpectingMoreInstructions(b)) => a == b,
             (
                 DXBParserError::UnexpectedBytesAfterEndOfInstructions,
                 DXBParserError::UnexpectedBytesAfterEndOfInstructions,
             ) => true,
-            (DXBParserError::FmtError(a), DXBParserError::FmtError(b)) => {
-                a.to_string() == b.to_string()
-            }
-            (DXBParserError::BinRwError(a), DXBParserError::BinRwError(b)) => {
-                a.to_string() == b.to_string()
-            }
-            (
-                DXBParserError::FromUtf8Error(a),
-                DXBParserError::FromUtf8Error(b),
-            ) => a.to_string() == b.to_string(),
-            (
-                DXBParserError::NotInUnboundedRegularScopeError,
-                DXBParserError::NotInUnboundedRegularScopeError,
-            ) => true,
+            (DXBParserError::FmtError(a), DXBParserError::FmtError(b)) => a.to_string() == b.to_string(),
+            (DXBParserError::BinRwError(a), DXBParserError::BinRwError(b)) => a.to_string() == b.to_string(),
+            (DXBParserError::FromUtf8Error(a), DXBParserError::FromUtf8Error(b)) => a.to_string() == b.to_string(),
+            (DXBParserError::NotInUnboundedRegularScopeError, DXBParserError::NotInUnboundedRegularScopeError) => true,
             _ => false,
         }
     }
@@ -129,11 +100,7 @@ impl Display for DXBParserError {
                 core::write!(f, "Failed to read instruction code")
             }
             DXBParserError::InvalidInstructionCode(code) => {
-                core::write!(
-                    f,
-                    "Encountered an invalid instruction code: {:2X}",
-                    code
-                )
+                core::write!(f, "Encountered an invalid instruction code: {:2X}", code)
             }
             DXBParserError::FmtError(err) => {
                 core::write!(f, "Formatting error: {err}")
@@ -163,8 +130,9 @@ impl Display for DXBParserError {
     }
 }
 
-/// If the "disassembler" feature is enabled, this struct includes a `span` field
-/// that represents the range of bytes in the DXB body that correspond to this instruction.
+/// If the "disassembler" feature is enabled, this struct includes a `span`
+/// field that represents the range of bytes in the DXB body that correspond to
+/// this instruction.
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "disassembler", derive(serde::Serialize))]
 pub struct InstructionWithSpan {
@@ -175,7 +143,8 @@ pub struct InstructionWithSpan {
 
 impl PartialEq for InstructionWithSpan {
     fn eq(&self, other: &Self) -> bool {
-        // always ignore the span when comparing for equality, as it is only relevant for debugging
+        // always ignore the span when comparing for equality, as it is only
+        // relevant for debugging
         self.instruction == other.instruction
     }
 }
@@ -208,17 +177,12 @@ pub fn iterate_instructions(
     dxb_body_ref: Rc<RefCell<Vec<u8>>>,
     nested_instruction_resolution_strategy: NestedInstructionResolutionStrategy,
 ) -> impl Iterator<Item = Result<InstructionWithSpan, DXBParserError>> {
-    iterate_instructions_with_seek(
-        dxb_body_ref,
-        nested_instruction_resolution_strategy,
-        None,
-    )
+    iterate_instructions_with_seek(dxb_body_ref, nested_instruction_resolution_strategy, None)
 }
 
 pub gen fn iterate_instructions_with_seek(
     dxb_body_ref: Rc<RefCell<Vec<u8>>>,
-    #[allow(unused_variables)]
-    nested_instruction_resolution_strategy: NestedInstructionResolutionStrategy,
+    #[allow(unused_variables)] nested_instruction_resolution_strategy: NestedInstructionResolutionStrategy,
     seek_request: Option<Rc<RefCell<Option<i32>>>>,
 ) -> Result<InstructionWithSpan, DXBParserError> {
     let mut next_instructions_stack = NextInstructionsStack::default();
@@ -262,49 +226,35 @@ pub gen fn iterate_instructions_with_seek(
             match next_instruction_type {
                 NextInstructionType::End => {
                     if len > reader.position() as usize {
-                        yield Err(
-                            DXBParserError::
-                                UnexpectedBytesAfterEndOfInstructions,
-                        );
+                        yield Err(DXBParserError::UnexpectedBytesAfterEndOfInstructions);
                     }
 
                     return;
                 }
 
                 NextInstructionType::Regular => {
-                    let instruction = RegularInstruction::read(&mut reader)
-                        .map_err(DXBParserError::BinRwError)?;
+                    let instruction = RegularInstruction::read(&mut reader).map_err(DXBParserError::BinRwError)?;
 
                     let instruction = cfg_select! {
-                        feature = "disassembler" => instruction
-                            .convert_to_nested(
-                                nested_instruction_resolution_strategy,
-                            )?,
+                        feature = "disassembler" => {
+                            instruction.convert_to_nested(nested_instruction_resolution_strategy)?
+                        }
                         _ => instruction,
                     };
 
                     next_instructions_stack
-                        .handle_next_expected_instructions(
-                            instruction.get_next_expected_instructions(),
-                        )
-                        .map_err(|_| {
-                            DXBParserError::NotInUnboundedRegularScopeError
-                        })?;
+                        .handle_next_expected_instructions(instruction.get_next_expected_instructions())
+                        .map_err(|_| DXBParserError::NotInUnboundedRegularScopeError)?;
 
                     instruction.into()
                 }
 
                 NextInstructionType::Type => {
-                    let instruction = TypeInstruction::read(&mut reader)
-                        .map_err(DXBParserError::BinRwError)?;
+                    let instruction = TypeInstruction::read(&mut reader).map_err(DXBParserError::BinRwError)?;
 
                     next_instructions_stack
-                        .handle_next_expected_instructions(
-                            instruction.get_next_expected_instructions(),
-                        )
-                        .map_err(|_| {
-                            DXBParserError::NotInUnboundedRegularScopeError
-                        })?;
+                        .handle_next_expected_instructions(instruction.get_next_expected_instructions())
+                        .map_err(|_| DXBParserError::NotInUnboundedRegularScopeError)?;
 
                     instruction.into()
                 }
@@ -330,9 +280,7 @@ mod tests {
     use crate::instruction::instruction_codes::InstructionCode;
     use core::assert_matches;
 
-    fn iterate_dxb(
-        data: Vec<u8>,
-    ) -> impl Iterator<Item = Result<Instruction, DXBParserError>> {
+    fn iterate_dxb(data: Vec<u8>) -> impl Iterator<Item = Result<Instruction, DXBParserError>> {
         iterate_instructions(
             Rc::new(RefCell::new(data)),
             NestedInstructionResolutionStrategy::default(),
@@ -342,7 +290,7 @@ mod tests {
 
     #[test]
     fn invalid_instruction_code() {
-        let data = vec![0xFF]; // Invalid instruction code
+        let data = vec![0xff]; // Invalid instruction code
         let mut iterator = iterate_dxb(data);
         let result = iterator.next().unwrap();
         assert_matches!(result, Err(DXBParserError::BinRwError(_)));
@@ -353,10 +301,7 @@ mod tests {
         let data = vec![]; // Empty data
         let mut iterator = iterate_dxb(data);
         let result = iterator.next().unwrap();
-        assert_matches!(
-            result,
-            Err(DXBParserError::ExpectingMoreInstructions(_))
-        );
+        assert_matches!(result, Err(DXBParserError::ExpectingMoreInstructions(_)));
     }
 
     #[test]
@@ -378,20 +323,13 @@ mod tests {
     fn valid_short_text_instruction() {
         let text = "Hello";
         let text_bytes = text.as_bytes();
-        let mut data =
-            vec![InstructionCode::SHORT_TEXT as u8, text_bytes.len() as u8];
+        let mut data = vec![InstructionCode::SHORT_TEXT as u8, text_bytes.len() as u8];
         data.extend_from_slice(text_bytes);
         let mut iterator = iterate_dxb(data);
-        let result = iterator
-            .next()
-            .unwrap()
-            .expect("Expected a valid instruction");
+        let result = iterator.next().unwrap().expect("Expected a valid instruction");
         match result {
             Instruction::Regular(instr) => {
-                assert_eq!(
-                    instr,
-                    RegularInstruction::short_text("Hello".to_string())
-                );
+                assert_eq!(instr, RegularInstruction::short_text("Hello".to_string()));
             }
             _ => panic!("Expected SHORT_TEXT instruction"),
         }
@@ -442,10 +380,7 @@ mod tests {
     fn expect_more_instructions_after_partial() {
         let data = vec![InstructionCode::LIST as u8, 0x02, 0x00, 0x00, 0x00]; // LIST with 2 elements but no elements provided
         let data_ref = Rc::new(RefCell::new(data));
-        let mut iterator = iterate_instructions(
-            data_ref.clone(),
-            NestedInstructionResolutionStrategy::default(),
-        );
+        let mut iterator = iterate_instructions(data_ref.clone(), NestedInstructionResolutionStrategy::default());
         // first instruction should be LIST
         let result = iterator.next().unwrap();
         assert_eq!(
@@ -454,10 +389,7 @@ mod tests {
         );
         // next instruction should error expecting more instructions
         let result = iterator.next().unwrap();
-        assert!(matches!(
-            result,
-            Err(DXBParserError::ExpectingMoreInstructions(_))
-        ));
+        assert!(matches!(result, Err(DXBParserError::ExpectingMoreInstructions(_))));
 
         // now provide more data for the two elements
         let new_data = vec![
@@ -489,10 +421,7 @@ mod tests {
     fn unbounded_expect_more_instructions() {
         let data = vec![InstructionCode::UNBOUNDED_STATEMENTS as u8]; // Start unbounded statements
         let data_ref = Rc::new(RefCell::new(data));
-        let mut iterator = iterate_instructions(
-            data_ref.clone(),
-            NestedInstructionResolutionStrategy::default(),
-        );
+        let mut iterator = iterate_instructions(data_ref.clone(), NestedInstructionResolutionStrategy::default());
         // first instruction should be UNBOUNDED_STATEMENTS
         let result = iterator.next().unwrap();
         assert_eq!(
@@ -501,10 +430,7 @@ mod tests {
         );
         // next instruction should error expecting more instructions
         let result = iterator.next().unwrap();
-        assert!(matches!(
-            result,
-            Err(DXBParserError::ExpectingMoreInstructions(_))
-        ));
+        assert!(matches!(result, Err(DXBParserError::ExpectingMoreInstructions(_))));
 
         // now provide more data for the statements
         let new_data = vec![
@@ -526,9 +452,7 @@ mod tests {
         let result = iterator.next().unwrap();
         assert_eq!(
             Instruction::from(result.unwrap()),
-            Instruction::Regular(RegularInstruction::unbounded_statements_end(
-                false
-            ))
+            Instruction::Regular(RegularInstruction::unbounded_statements_end(false))
         );
         // ensure no more instructions
         assert!(iterator.next().is_none());

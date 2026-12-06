@@ -1,7 +1,8 @@
 use crate::prelude::*;
 use core::ops::Range;
 
-use crate::{types::error::TypeError, utils::maybe_action::ErrorCollector};
+use crate::types::error::TypeError;
+use crate::utils::maybe_action::ErrorCollector;
 
 #[derive(Debug)]
 pub struct SpannedTypeError {
@@ -16,19 +17,13 @@ impl PartialEq for SpannedTypeError {
 }
 
 impl SpannedTypeError {
-    pub fn new(
-        error: TypeError,
-        span: Option<Range<usize>>,
-    ) -> SpannedTypeError {
+    pub fn new(error: TypeError, span: Option<Range<usize>>) -> SpannedTypeError {
         SpannedTypeError {
             error: Box::new(error),
             span,
         }
     }
-    pub fn new_with_span(
-        error: TypeError,
-        span: Range<usize>,
-    ) -> SpannedTypeError {
+    pub fn new_with_span(error: TypeError, span: Range<usize>) -> SpannedTypeError {
         SpannedTypeError {
             error: Box::new(error),
             span: Some(span),

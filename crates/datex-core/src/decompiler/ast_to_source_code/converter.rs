@@ -1,32 +1,23 @@
-use crate::{
-    ast::expressions::{
-        Apply, BinaryOperation, CallableDeclaration, CallableTypeExpression,
-        ComparisonOperation, Conditional, List, Map, NormalExpression,
-        NormalExpressionData, PropertyAccess, PropertyAssignment,
-        RangeDeclaration, RemoteExecution, StackAssignment,
-        TypeDeclarationExpression, TypeExpression, TypeExpressionData,
-        TypeVariantAccess, UnboxAssignment, VariableAccess, VariableAssignment,
-        VariableDeclaration, VariantAccess, expression::Expression,
-    },
-    values::core_values::text::Text,
+use crate::ast::expressions::expression::Expression;
+use crate::ast::expressions::{
+    Apply, BinaryOperation, CallableDeclaration, CallableTypeExpression, ComparisonOperation, Conditional, List, Map,
+    NormalExpression, NormalExpressionData, PropertyAccess, PropertyAssignment, RangeDeclaration, RemoteExecution,
+    StackAssignment, TypeDeclarationExpression, TypeExpression, TypeExpressionData, TypeVariantAccess, UnboxAssignment,
+    VariableAccess, VariableAssignment, VariableDeclaration, VariantAccess,
 };
+use crate::values::core_values::text::Text;
 
-use crate::{
-    ast::expressions::{
-        CallableSignature, EntityDeclarationExpression,
-        IdentifierWithPointerAddress, InterfaceMethodCall, RootPropertyAccess,
-        StackListAssignment, UnboxSlotAssignment, ValueAccessType,
-    },
-    decompiler::{FormattingMode, FormattingOptions, IndentType},
-    prelude::*,
-    shared_values::ReferenceMutability,
-    types::type_definition_with_metadata::LocalReferenceMutability,
+use crate::ast::expressions::{
+    CallableSignature, EntityDeclarationExpression, IdentifierWithPointerAddress, InterfaceMethodCall,
+    RootPropertyAccess, StackListAssignment, UnboxSlotAssignment, ValueAccessType,
 };
+use crate::decompiler::{FormattingMode, FormattingOptions, IndentType};
+use crate::prelude::*;
+use crate::shared_values::ReferenceMutability;
+use crate::types::type_definition_with_metadata::LocalReferenceMutability;
 use alloc::format;
-use core::{
-    fmt::{self},
-    ops::Deref,
-};
+use core::fmt::{self};
+use core::ops::Deref;
 
 #[derive(Clone, Default)]
 pub enum BraceStyle {
@@ -57,7 +48,8 @@ impl BraceStyle {
     }
 }
 
-/// Check if the given string is a valid alphanumeric identifier (a-z, A-Z, 0-9, _ , -), starting with a-z, A-Z, or _
+/// Check if the given string is a valid alphanumeric identifier (a-z, A-Z, 0-9,
+/// _ , -), starting with a-z, A-Z, or _
 fn is_alphanumeric_identifier(s: &str) -> bool {
     let mut chars = s.chars();
     // First character must be a-z, A-Z, or _
@@ -95,9 +87,7 @@ impl AstToSourceCodeConverter {
     fn indent(&self) -> String {
         match &self.options.mode {
             FormattingMode::Pretty {
-                indent_type,
-                indent,
-                ..
+                indent_type, indent, ..
             } => {
                 let char = match indent_type {
                     IndentType::Spaces => &' ',
@@ -127,9 +117,7 @@ impl AstToSourceCodeConverter {
     pub fn fmt(&self, args: fmt::Arguments) -> String {
         let mut intermediate = String::new();
         fmt::write(&mut intermediate, args).expect("formatting failed");
-        intermediate
-            .replace("%n", self.newline())
-            .replace("%s", self.space())
+        intermediate.replace("%n", self.newline()).replace("%s", self.space())
     }
 
     /// Pad the given string with spaces if not in compact mode
@@ -159,16 +147,17 @@ impl AstToSourceCodeConverter {
 
     /// Convert a key (string) to source code, adding quotes if necessary
     fn key_to_string(&self, key: &Text) -> String {
-        // if text does not just contain a-z, A-Z, 0-9, _, and starts with a-z, A-Z,  _, add quotes
-        if !self.options.json_compat && is_alphanumeric_identifier(key.as_str())
-        {
+        // if text does not just contain a-z, A-Z, 0-9, _, and starts with a-z,
+        // A-Z,  _, add quotes
+        if !self.options.json_compat && is_alphanumeric_identifier(key.as_str()) {
             key.as_string()
         } else {
             self.text_to_source_code(key)
         }
     }
 
-    /// Convert a key (NormalExpression) to source code, adding parentheses if necessary
+    /// Convert a key (NormalExpression) to source code, adding parentheses if
+    /// necessary
     fn key_expression_to_source_code(&self, key: &NormalExpression) -> String {
         match key.data() {
             NormalExpressionData::Text(t) => self.key_to_string(t),
@@ -183,10 +172,7 @@ impl AstToSourceCodeConverter {
             _ => format!("({})", self.format_child(key)),
         }
     }
-    fn key_type_expression_to_source_code(
-        &self,
-        key: &TypeExpression,
-    ) -> String {
+    fn key_type_expression_to_source_code(&self, key: &TypeExpression) -> String {
         match key.data() {
             TypeExpressionData::Text(t) => self.key_to_string(t),
             TypeExpressionData::Integer(i) => i.to_string(),
@@ -202,16 +188,9 @@ impl AstToSourceCodeConverter {
     }
 
     /// Convert a TypeExpression to source code
-    fn type_expression_to_source_code(
-        &self,
-        type_expr: &TypeExpression,
-    ) -> String {
+    fn type_expression_to_source_code(&self, type_expr: &TypeExpression) -> String {
         match type_expr.data() {
-            TypeExpressionData::VariantAccess(TypeVariantAccess {
-                name,
-                variant,
-                ..
-            }) => {
+            TypeExpressionData::VariantAccess(TypeVariantAccess { name, variant, .. }) => {
                 format!("{}/{}", name, variant)
             }
             TypeExpressionData::Integer(ti) => ti.to_string(),
@@ -226,28 +205,21 @@ impl AstToSourceCodeConverter {
                 format!("&mut {}", self.type_expression_to_source_code(inner,))
             }
             TypeExpressionData::Shared(inner) => {
-                format!(
-                    "shared {}",
-                    self.type_expression_to_source_code(inner,)
-                )
+                format!("shared {}", self.type_expression_to_source_code(inner,))
             }
             TypeExpressionData::Mut(inner) => {
                 format!("mut {}", self.type_expression_to_source_code(inner,))
             }
             TypeExpressionData::Identifier(literal) => literal.to_string(),
-            TypeExpressionData::IdentifierWithPointerAddress(
-                IdentifierWithPointerAddress {
-                    name,
-                    pointer_address: _,
-                },
-            ) => {
+            TypeExpressionData::IdentifierWithPointerAddress(IdentifierWithPointerAddress {
+                name,
+                pointer_address: _,
+            }) => {
                 // TODO: also print pointer address in debug mode
                 // format!("{}{}", name, pointer_address)
                 name.clone()
             }
-            TypeExpressionData::VariableAccess(VariableAccess {
-                name, ..
-            }) => name.to_string(),
+            TypeExpressionData::VariableAccess(VariableAccess { name, .. }) => name.to_string(),
             TypeExpressionData::GetReference(pointer_address) => {
                 format!("{}", pointer_address) // FIXME #471
             }
@@ -313,12 +285,7 @@ impl AstToSourceCodeConverter {
                 let mut params_code: Vec<String> = parameter_types
                     .iter()
                     .map(|(param_name, param_type)| match param_name {
-                        Some(name) => ast_fmt!(
-                            &self,
-                            "{}:%s{}",
-                            name,
-                            self.type_expression_to_source_code(param_type)
-                        ),
+                        Some(name) => ast_fmt!(&self, "{}:%s{}", name, self.type_expression_to_source_code(param_type)),
                         None => self.type_expression_to_source_code(param_type),
                     })
                     .collect();
@@ -332,28 +299,17 @@ impl AstToSourceCodeConverter {
                             name,
                             self.type_expression_to_source_code(param_type)
                         ),
-                        None => ast_fmt!(
-                            &self,
-                            "...{}",
-                            self.type_expression_to_source_code(param_type)
-                        ),
+                        None => ast_fmt!(&self, "...{}", self.type_expression_to_source_code(param_type)),
                     });
                 }
 
                 let return_type_code = match return_type {
-                    Some(return_type) => format!(
-                        "{}{}",
-                        " -> ",
-                        self.type_expression_to_source_code(return_type)
-                    ),
+                    Some(return_type) => format!("{}{}", " -> ", self.type_expression_to_source_code(return_type)),
                     None => format!("{}()", " -> ").to_string(),
                 };
 
                 let yeet_type_code = match yeet_type {
-                    Some(yeet_type) => format!(
-                        " yeets {}",
-                        self.type_expression_to_source_code(yeet_type)
-                    ),
+                    Some(yeet_type) => format!(" yeets {}", self.type_expression_to_source_code(yeet_type)),
                     None => "".to_string(),
                 };
 
@@ -405,7 +361,8 @@ impl AstToSourceCodeConverter {
         self.wrap_elements(elements, BraceStyle::None, Some("&"), false)
     }
 
-    /// Wrap elements with commas and appropriate braces, handling pretty/compact modes
+    /// Wrap elements with commas and appropriate braces, handling
+    /// pretty/compact modes
     fn wrap_elements(
         &self,
         elements: Vec<String>,
@@ -435,8 +392,7 @@ impl AstToSourceCodeConverter {
                 )
             }
             FormattingMode::Pretty {
-                always_use_newlines,
-                ..
+                always_use_newlines, ..
             } => {
                 let sep = format!("{}{}", separator, self.space());
                 let joined_inline = elements.join(&sep);
@@ -444,26 +400,16 @@ impl AstToSourceCodeConverter {
                 // Empty collections ({}, [], ()) always stay inline
                 let is_empty = joined_inline.is_empty();
 
-                let fits_inline = brace_style.open().len()
-                    + joined_inline.len()
-                    + brace_style.close().len()
-                    <= Self::MAX_INLINE;
+                let fits_inline =
+                    brace_style.open().len() + joined_inline.len() + brace_style.close().len() <= Self::MAX_INLINE;
 
                 let has_newline = joined_inline.contains('\n');
 
-                let want_multiline = !is_empty
-                    && (always_use_newlines
-                        || force_newlines
-                        || has_newline
-                        || !fits_inline);
+                let want_multiline =
+                    !is_empty && (always_use_newlines || force_newlines || has_newline || !fits_inline);
 
                 if !want_multiline {
-                    return format!(
-                        "{}{}{}",
-                        brace_style.open(),
-                        joined_inline,
-                        brace_style.close()
-                    );
+                    return format!("{}{}{}", brace_style.open(), joined_inline, brace_style.close());
                 }
 
                 // Multiline: build relative representation
@@ -475,8 +421,9 @@ impl AstToSourceCodeConverter {
 
                 let elems_len = elements.len();
                 for (i, elem) in elements.into_iter().enumerate() {
-                    // indent every line of the element by ONE unit inside this returned string
-                    // so inner multi-line elements keep their local structure.
+                    // indent every line of the element by ONE unit inside this
+                    // returned string so inner multi-line elements keep their
+                    // local structure.
                     let indented = elem.replace("\n", &format!("\n{}", unit));
                     out.push_str(unit.as_str());
                     out.push_str(&indented);
@@ -487,7 +434,8 @@ impl AstToSourceCodeConverter {
                     out.push_str(self.newline());
                 }
 
-                // closing brace at column 0 of this returned string (no base indent)
+                // closing brace at column 0 of this returned string (no base
+                // indent)
                 out.push_str(brace_style.close());
                 out
             }
@@ -500,7 +448,8 @@ impl AstToSourceCodeConverter {
             .entries
             .iter()
             .map(|(k, v)| {
-                // key -> source, colon, optional space (handled via self.space()), then formatted value
+                // key -> source, colon, optional space (handled via
+                // self.space()), then formatted value
                 format!(
                     "{}:{}{}",
                     self.key_expression_to_source_code(k),
@@ -514,8 +463,7 @@ impl AstToSourceCodeConverter {
 
     /// Convert a list/array to source code.
     fn list_to_source_code(&self, list: &List) -> String {
-        let elements: Vec<String> =
-            list.items.iter().map(|v| self.format_child(v)).collect();
+        let elements: Vec<String> = list.items.iter().map(|v| self.format_child(v)).collect();
         self.wrap_list_elements(elements)
     }
 
@@ -524,12 +472,14 @@ impl AstToSourceCodeConverter {
         self.format_inner(ast, true)
     }
 
-    /// Format a NormalExpression tree into source code, treating it as a child node (not the root).
+    /// Format a NormalExpression tree into source code, treating it as a child
+    /// node (not the root).
     fn format_child(&self, ast: &NormalExpression) -> String {
         self.format_inner(ast, false)
     }
 
-    /// Format a NormalExpression tree into source code, with an option to indicate if it's the root node.
+    /// Format a NormalExpression tree into source code, with an option to
+    /// indicate if it's the root node.
     fn format_inner(&self, ast: &NormalExpression, is_root: bool) -> String {
         match ast.data() {
             NormalExpressionData::PropertyAssignment(PropertyAssignment {
@@ -551,11 +501,7 @@ impl AstToSourceCodeConverter {
                     self.format_child(assigned_expression)
                 )
             }
-            NormalExpressionData::VariantAccess(VariantAccess {
-                name,
-                variant,
-                ..
-            }) => {
+            NormalExpressionData::VariantAccess(VariantAccess { name, variant, .. }) => {
                 format!("{}/{}", name, variant)
             }
             NormalExpressionData::Noop => "".to_string(),
@@ -591,22 +537,14 @@ impl AstToSourceCodeConverter {
             NormalExpressionData::Map(map) => self.map_to_source_code(map),
             NormalExpressionData::List(list) => self.list_to_source_code(list),
             NormalExpressionData::OmitRecursive => "(...)".to_string(),
-            NormalExpressionData::DeriveRef(create_ref) => {
-                match &create_ref.mutability {
-                    LocalReferenceMutability::Mutable => {
-                        format!(
-                            "&mut {}",
-                            self.format_child(&create_ref.expression)
-                        )
-                    }
-                    LocalReferenceMutability::Immutable => {
-                        format!(
-                            "&{}",
-                            self.format_child(&create_ref.expression)
-                        )
-                    }
+            NormalExpressionData::DeriveRef(create_ref) => match &create_ref.mutability {
+                LocalReferenceMutability::Mutable => {
+                    format!("&mut {}", self.format_child(&create_ref.expression))
                 }
-            }
+                LocalReferenceMutability::Immutable => {
+                    format!("&{}", self.format_child(&create_ref.expression))
+                }
+            },
             NormalExpressionData::EntityValue(entity_value) => {
                 format!(
                     "{} {}",
@@ -614,32 +552,20 @@ impl AstToSourceCodeConverter {
                     self.format_child(&entity_value.value)
                 )
             }
-            NormalExpressionData::DeriveSharedRef(create_shared_ref) => {
-                match &create_shared_ref.mutability {
-                    ReferenceMutability::Mutable => {
-                        format!(
-                            "'mut {}",
-                            self.format_child(&create_shared_ref.expression)
-                        )
-                    }
-                    ReferenceMutability::Immutable => {
-                        format!(
-                            "'{}",
-                            self.format_child(&create_shared_ref.expression)
-                        )
-                    }
+            NormalExpressionData::DeriveSharedRef(create_shared_ref) => match &create_shared_ref.mutability {
+                ReferenceMutability::Mutable => {
+                    format!("'mut {}", self.format_child(&create_shared_ref.expression))
                 }
-            }
+                ReferenceMutability::Immutable => {
+                    format!("'{}", self.format_child(&create_shared_ref.expression))
+                }
+            },
             NormalExpressionData::CreateShared(create_shared) => {
                 let mut mut_string = create_shared.mutability.to_string();
                 if !mut_string.is_empty() {
                     mut_string.push(' ');
                 }
-                format!(
-                    "shared {}{}",
-                    mut_string,
-                    self.format_child(&create_shared.expression)
-                )
+                format!("shared {}{}", mut_string, self.format_child(&create_shared.expression))
             }
             NormalExpressionData::CreateMut(create_shared) => {
                 format!("mut {}", self.format_child(&create_shared.expression))
@@ -648,10 +574,7 @@ impl AstToSourceCodeConverter {
                 format!("{}", move_shared_value)
             }
             NormalExpressionData::BinaryOperation(BinaryOperation {
-                operator,
-                left,
-                right,
-                ..
+                operator, left, right, ..
             }) => {
                 let left_code = self.key_expression_to_source_code(left);
                 let right_code = self.key_expression_to_source_code(right);
@@ -664,19 +587,13 @@ impl AstToSourceCodeConverter {
                     args_source.push(self.format_child(arg));
                 }
 
-                format!(
-                    "{}({})",
-                    self.format_child(base),
-                    args_source.join(",")
-                )
+                format!("{}({})", self.format_child(base), args_source.join(","))
             }
-            NormalExpressionData::InterfaceMethodCall(
-                InterfaceMethodCall {
-                    target: base,
-                    method_name,
-                    arguments,
-                },
-            ) => {
+            NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall {
+                target: base,
+                method_name,
+                arguments,
+            }) => {
                 let mut args_source = vec![];
 
                 for arg in arguments {
@@ -691,21 +608,14 @@ impl AstToSourceCodeConverter {
                 )
             }
             NormalExpressionData::TypeExpression(type_expr) => {
-                format!(
-                    "type<{}>",
-                    self.type_expression_to_source_code(type_expr)
-                )
+                format!("type<{}>", self.type_expression_to_source_code(type_expr))
             }
             NormalExpressionData::Compile(compile_expr) => {
-                ast_fmt!(
-                    &self,
-                    "compile (%n{}%n)",
-                    self.format_child(&compile_expr.expression)
-                )
+                ast_fmt!(&self, "compile (%n{}%n)", self.format_child(&compile_expr.expression))
             }
-            NormalExpressionData::Recover => unreachable!(
-                "NormalExpressionData::Recover should not appear in a valid AST"
-            ),
+            NormalExpressionData::Recover => {
+                unreachable!("NormalExpressionData::Recover should not appear in a valid AST")
+            }
             NormalExpressionData::Statements(statements) => {
                 let terminated = statements.is_terminated;
                 let statements_code: Vec<String> = statements
@@ -714,8 +624,7 @@ impl AstToSourceCodeConverter {
                     .enumerate()
                     .map(|(i, stmt)| {
                         let code = self.format_child(stmt);
-                        let is_last_statement =
-                            i + 1 == statements.statements.len();
+                        let is_last_statement = i + 1 == statements.statements.len();
                         if !is_last_statement || terminated {
                             ast_fmt!(&self, "{};", code)
                         } else {
@@ -758,24 +667,20 @@ impl AstToSourceCodeConverter {
                 }
                 code
             }
-            NormalExpressionData::VariableDeclaration(
-                VariableDeclaration {
-                    id: _,
-                    kind,
-                    name,
-                    init_expression,
-                    type_annotation,
-                },
-            ) => {
+            NormalExpressionData::VariableDeclaration(VariableDeclaration {
+                id: _,
+                kind,
+                name,
+                init_expression,
+                type_annotation,
+            }) => {
                 let mut code = String::new();
                 code.push_str(&kind.to_string());
                 code.push(' ');
                 code.push_str(name);
                 if let Some(type_annotation) = type_annotation {
                     code.push_str(&ast_fmt!(&self, ":%s"));
-                    code.push_str(
-                        &self.type_expression_to_source_code(type_annotation),
-                    );
+                    code.push_str(&self.type_expression_to_source_code(type_annotation));
                 }
                 code.push_str(&self.pad("="));
                 code.push_str(&self.format_child(init_expression));
@@ -795,17 +700,12 @@ impl AstToSourceCodeConverter {
                 code.push_str(&self.format_child(expression));
                 code
             }
-            NormalExpressionData::VariableAccess(VariableAccess {
+            NormalExpressionData::VariableAccess(VariableAccess { name, .. }) => name.to_string(),
+            NormalExpressionData::TypeDeclaration(TypeDeclarationExpression {
                 name,
+                definition: value,
                 ..
-            }) => name.to_string(),
-            NormalExpressionData::TypeDeclaration(
-                TypeDeclarationExpression {
-                    name,
-                    definition: value,
-                    ..
-                },
-            ) => {
+            }) => {
                 ast_fmt!(
                     &self,
                     "type {}%s=%s{}",
@@ -813,13 +713,11 @@ impl AstToSourceCodeConverter {
                     self.type_expression_to_source_code(value)
                 )
             }
-            NormalExpressionData::EntityDeclaration(
-                EntityDeclarationExpression {
-                    name,
-                    definition: value,
-                    ..
-                },
-            ) => {
+            NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                name,
+                definition: value,
+                ..
+            }) => {
                 ast_fmt!(
                     &self,
                     "entity {}%s=%s{}",
@@ -865,30 +763,20 @@ impl AstToSourceCodeConverter {
                 }
 
                 let return_type_code = match return_type {
-                    Some(return_type) => format!(
-                        " -> {}",
-                        self.type_expression_to_source_code(return_type)
-                    ),
+                    Some(return_type) => format!(" -> {}", self.type_expression_to_source_code(return_type)),
                     None => "".to_string(),
                 };
 
                 let yeet_type_code = match yeet_type {
-                    Some(yeet_type) => format!(
-                        " yeets {}",
-                        self.type_expression_to_source_code(yeet_type)
-                    ),
+                    Some(yeet_type) => format!(" yeets {}", self.type_expression_to_source_code(yeet_type)),
                     None => "".to_string(),
                 };
 
                 // indented function body
                 let body_code = match body.data.deref() {
-                    NormalExpressionData::NativeImplementationIndicator => {
-                        "".to_string()
-                    }
+                    NormalExpressionData::NativeImplementationIndicator => "".to_string(),
                     _ => {
-                        let inner = self
-                            .format_child(body)
-                            .replace("\n", &format!("\n{}", self.indent()));
+                        let inner = self.format_child(body).replace("\n", &format!("\n{}", self.indent()));
                         format!("%s(%n{}{}%n)", self.indent(), inner)
                     }
                 };
@@ -915,25 +803,12 @@ impl AstToSourceCodeConverter {
                 index: slot,
                 expression,
             }) => {
-                ast_fmt!(
-                    &self,
-                    "{}%s=%s{}",
-                    slot,
-                    self.format_child(expression)
-                )
+                ast_fmt!(&self, "{}%s=%s{}", slot, self.format_child(expression))
             }
-            NormalExpressionData::StackListAssignment(
-                StackListAssignment { expression },
-            ) => {
+            NormalExpressionData::StackListAssignment(StackListAssignment { expression }) => {
                 ast_fmt!(&self, "{{...}}%s=%s{}", self.format_child(expression))
             }
-            NormalExpressionData::ComparisonOperation(
-                ComparisonOperation {
-                    operator,
-                    left,
-                    right,
-                },
-            ) => {
+            NormalExpressionData::ComparisonOperation(ComparisonOperation { operator, left, right }) => {
                 ast_fmt!(
                     &self,
                     "{}%s{operator}%s{}",
@@ -957,13 +832,11 @@ impl AstToSourceCodeConverter {
                     self.format_child(assigned_expression)
                 )
             }
-            NormalExpressionData::UnboxSlotAssignment(
-                UnboxSlotAssignment {
-                    operator,
-                    stack_index: slot,
-                    assigned_expression,
-                },
-            ) => {
+            NormalExpressionData::UnboxSlotAssignment(UnboxSlotAssignment {
+                operator,
+                stack_index: slot,
+                assigned_expression,
+            }) => {
                 let unbox_prefix = "*";
                 ast_fmt!(
                     &self,
@@ -984,40 +857,24 @@ impl AstToSourceCodeConverter {
                     self.format_child(&unary_operation.expression)
                 )
             }
-            NormalExpressionData::Placeholder(placeholder_type) => {
-                match placeholder_type {
-                    ValueAccessType::SharedRef => "'?".to_string(),
-                    ValueAccessType::SharedRefMut => "'mut ?".to_string(),
-                    ValueAccessType::MoveOrCopy => "?".to_string(),
-                    ValueAccessType::Clone => "clone ?".to_string(),
-                    ValueAccessType::Borrow => "?".to_string(),
-                }
+            NormalExpressionData::Placeholder(placeholder_type) => match placeholder_type {
+                ValueAccessType::SharedRef => "'?".to_string(),
+                ValueAccessType::SharedRefMut => "'mut ?".to_string(),
+                ValueAccessType::MoveOrCopy => "?".to_string(),
+                ValueAccessType::Clone => "clone ?".to_string(),
+                ValueAccessType::Borrow => "?".to_string(),
+            },
+            NormalExpressionData::RemoteExecution(RemoteExecution { left, right, .. }) => {
+                ast_fmt!(&self, "{}%s::%s{}", self.format_child(left), self.format_child(right))
             }
-            NormalExpressionData::RemoteExecution(RemoteExecution {
-                left,
-                right,
-                ..
-            }) => {
-                ast_fmt!(
-                    &self,
-                    "{}%s::%s{}",
-                    self.format_child(left),
-                    self.format_child(right)
-                )
-            }
-            NormalExpressionData::PropertyAccess(PropertyAccess {
-                base,
-                property,
-            }) => {
+            NormalExpressionData::PropertyAccess(PropertyAccess { base, property }) => {
                 format!(
                     "{}.{}",
                     self.format_child(base),
                     self.key_expression_to_source_code(property)
                 )
             }
-            NormalExpressionData::NativeImplementationIndicator => {
-                "[[ native code ]]".to_string()
-            }
+            NormalExpressionData::NativeImplementationIndicator => "[[ native code ]]".to_string(),
             NormalExpressionData::GenericInstantiation(_) => {
                 todo!("#654 Undescribed by author.")
             }
@@ -1026,27 +883,15 @@ impl AstToSourceCodeConverter {
                     NormalExpressionData::Map(_)
                     | NormalExpressionData::List(_)
                     | NormalExpressionData::Statements(_) => {
-                        ast_fmt!(
-                            &self,
-                            "#{}%s{}",
-                            tag.tag,
-                            self.format_child(tag_expression)
-                        )
+                        ast_fmt!(&self, "#{}%s{}", tag.tag, self.format_child(tag_expression))
                     }
                     _ => {
-                        ast_fmt!(
-                            &self,
-                            "#{}%s({})",
-                            tag.tag,
-                            self.format_child(tag_expression)
-                        )
+                        ast_fmt!(&self, "#{}%s({})", tag.tag, self.format_child(tag_expression))
                     }
                 },
                 None => format!("#{}", tag.tag),
             },
-            NormalExpressionData::RootPropertyAccess(RootPropertyAccess {
-                property_name,
-            }) => {
+            NormalExpressionData::RootPropertyAccess(RootPropertyAccess { property_name }) => {
                 format!("$.{}", property_name)
             }
             NormalExpressionData::ResolveCoreLibId(core_lib_id) => {
@@ -1063,21 +908,15 @@ mod tests {
     use indoc::indoc;
 
     use super::AstToSourceCodeConverter;
-    use crate::{
-        ast::{
-            expressions::{
-                Apply, List, Map, NormalExpression, NormalExpressionData,
-                PropertyAccess, RangeDeclaration, TypeExpressionData, Unbox,
-                UnboxAssignment, ValueAccessType, VariableAccess,
-                VariableDeclaration, VariableKind,
-            },
-            spanned::Spanned,
-        },
-        decompiler::options::FormattingOptions,
-        global::operators::ModificationOperator,
-        parser::Parser,
-        values::core_values::decimal::Decimal,
+    use crate::ast::expressions::{
+        Apply, List, Map, NormalExpression, NormalExpressionData, PropertyAccess, RangeDeclaration, TypeExpressionData,
+        Unbox, UnboxAssignment, ValueAccessType, VariableAccess, VariableDeclaration, VariableKind,
     };
+    use crate::ast::spanned::Spanned;
+    use crate::decompiler::options::FormattingOptions;
+    use crate::global::operators::ModificationOperator;
+    use crate::parser::Parser;
+    use crate::values::core_values::decimal::Decimal;
 
     fn compact() -> AstToSourceCodeConverter {
         AstToSourceCodeConverter::new(FormattingOptions::compact())
@@ -1102,9 +941,7 @@ mod tests {
         assert_eq!(pretty().format(&src), "[1, 2, 3]");
         assert_eq!(json_compat().format(&src), "[1,2,3]");
 
-        let src = to_expression(
-            "[1, [2, 3, 100, 200, 300, 400, 100, 200, 300, 100000000000000000000000000000000], 4]",
-        );
+        let src = to_expression("[1, [2, 3, 100, 200, 300, 400, 100, 200, 300, 100000000000000000000000000000000], 4]");
         assert_eq!(
             compact().format(&src),
             "[1,[2,3,100,200,300,400,100,200,300,100000000000000000000000000000000],4]"
@@ -1130,9 +967,7 @@ mod tests {
 			 ]"}
         );
 
-        let src = to_expression(
-            "[1, {a: 42, b: 100000000000, c: [1,2,3,1000000000000000000000000000]}, 3]",
-        );
+        let src = to_expression("[1, {a: 42, b: 100000000000, c: [1,2,3,1000000000000000000000000000]}, 3]");
         assert_eq!(
             compact().format(&src),
             "[1,{a:42,b:100000000000,c:[1,2,3,1000000000000000000000000000]},3]"
@@ -1158,53 +993,34 @@ mod tests {
         assert_eq!(compact().format(&int_ast.with_default_span()), "42");
 
         let typed_int_ast = NormalExpressionData::TypedInteger(42i8.into());
-        assert_eq!(
-            compact().format(&typed_int_ast.with_default_span()),
-            "42_i8"
-        );
+        assert_eq!(compact().format(&typed_int_ast.with_default_span()), "42_i8");
 
-        let decimal_ast = NormalExpressionData::Decimal(
-            Decimal::try_from_string("1.23").unwrap(),
-        );
+        let decimal_ast = NormalExpressionData::Decimal(Decimal::try_from_string("1.23").unwrap());
         assert_eq!(compact().format(&decimal_ast.with_default_span()), "1.23");
 
         let decimal_ast = NormalExpressionData::Decimal(Decimal::Infinity);
-        assert_eq!(
-            compact().format(&decimal_ast.with_default_span()),
-            "infinity"
-        );
+        assert_eq!(compact().format(&decimal_ast.with_default_span()), "infinity");
 
         let decimal_ast = NormalExpressionData::Decimal(Decimal::NegInfinity);
-        assert_eq!(
-            compact().format(&decimal_ast.with_default_span()),
-            "-infinity"
-        );
+        assert_eq!(compact().format(&decimal_ast.with_default_span()), "-infinity");
 
         let decimal_ast = NormalExpressionData::Decimal(Decimal::Nan);
         assert_eq!(compact().format(&decimal_ast.with_default_span()), "nan");
 
-        let typed_decimal_ast =
-            NormalExpressionData::TypedDecimal(2.71f32.into());
-        assert_eq!(
-            pretty().format(&typed_decimal_ast.with_default_span()),
-            "2.71_f32"
-        );
+        let typed_decimal_ast = NormalExpressionData::TypedDecimal(2.71f32.into());
+        assert_eq!(pretty().format(&typed_decimal_ast.with_default_span()), "2.71_f32");
 
         let bool_ast = NormalExpressionData::Boolean(true.into());
         assert_eq!(compact().format(&bool_ast.with_default_span()), "true");
 
         let text_ast = NormalExpressionData::Text("Hello".into());
-        assert_eq!(
-            compact().format(&text_ast.with_default_span()),
-            "\"Hello\""
-        );
+        assert_eq!(compact().format(&text_ast.with_default_span()), "\"Hello\"");
 
         let null_ast = NormalExpressionData::Null;
         assert_eq!(compact().format(&null_ast.with_default_span()), "null");
 
         let range_ast = NormalExpressionData::Range(RangeDeclaration {
-            start: (NormalExpressionData::Integer(11.into())
-                .with_default_span()),
+            start: (NormalExpressionData::Integer(11.into()).with_default_span()),
             end: (NormalExpressionData::Integer(13.into()).with_default_span()),
         });
 
@@ -1222,18 +1038,11 @@ mod tests {
 
         // long list should be multi-line
         let long_list_ast = NormalExpressionData::List(List::new(vec![
-            NormalExpressionData::Text("This is a long string".into())
-                .with_default_span(),
-            NormalExpressionData::Text("Another long string".into())
-                .with_default_span(),
-            NormalExpressionData::Text("Yet another long string".into())
-                .with_default_span(),
-            NormalExpressionData::Text(
-                "More long strings to increase length".into(),
-            )
-            .with_default_span(),
-            NormalExpressionData::Text("Final long string in the list".into())
-                .with_default_span(),
+            NormalExpressionData::Text("This is a long string".into()).with_default_span(),
+            NormalExpressionData::Text("Another long string".into()).with_default_span(),
+            NormalExpressionData::Text("Yet another long string".into()).with_default_span(),
+            NormalExpressionData::Text("More long strings to increase length".into()).with_default_span(),
+            NormalExpressionData::Text("Final long string in the list".into()).with_default_span(),
         ]));
 
         assert_eq!(
@@ -1265,8 +1074,7 @@ mod tests {
                 NormalExpressionData::Boolean(true.into()).with_default_span(),
             ),
             (
-                NormalExpressionData::Text("x".repeat(30).into())
-                    .with_default_span(),
+                NormalExpressionData::Text("x".repeat(30).into()).with_default_span(),
                 NormalExpressionData::Integer(42.into()).with_default_span(),
             ),
         ]))
@@ -1290,13 +1098,11 @@ mod tests {
     #[test]
     fn unbox() {
         let unbox_ast = NormalExpressionData::Unbox(Unbox {
-            expression: (NormalExpressionData::VariableAccess(
-                VariableAccess {
-                    id: 0,
-                    name: "ptr".to_string(),
-                    access_type: ValueAccessType::MoveOrCopy,
-                },
-            )
+            expression: (NormalExpressionData::VariableAccess(VariableAccess {
+                id: 0,
+                name: "ptr".to_string(),
+                access_type: ValueAccessType::MoveOrCopy,
+            })
             .with_default_span()),
         });
         assert_eq!(compact().format(&unbox_ast.with_default_span()), "*ptr");
@@ -1304,120 +1110,93 @@ mod tests {
 
     #[test]
     fn unbox_assignment() {
-        let unbox_assign_ast =
-            NormalExpressionData::UnboxAssignment(UnboxAssignment {
-                operator: Some(ModificationOperator::AddAssign),
-                unbox_expression: (NormalExpressionData::VariableAccess(
-                    VariableAccess {
-                        id: 0,
-                        name: "ptr".to_string(),
-                        access_type: ValueAccessType::MoveOrCopy,
-                    },
-                )
-                .with_default_span()),
-                assigned_expression: (NormalExpressionData::Integer(42.into())
-                    .with_default_span()),
-            });
-        assert_eq!(
-            compact().format(&unbox_assign_ast.with_default_span()),
-            "ptr+=42"
-        );
+        let unbox_assign_ast = NormalExpressionData::UnboxAssignment(UnboxAssignment {
+            operator: Some(ModificationOperator::AddAssign),
+            unbox_expression: (NormalExpressionData::VariableAccess(VariableAccess {
+                id: 0,
+                name: "ptr".to_string(),
+                access_type: ValueAccessType::MoveOrCopy,
+            })
+            .with_default_span()),
+            assigned_expression: (NormalExpressionData::Integer(42.into()).with_default_span()),
+        });
+        assert_eq!(compact().format(&unbox_assign_ast.with_default_span()), "ptr+=42");
     }
 
     #[test]
     fn variable_declaration() {
-        let var_decl_ast =
-            NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                id: Some(0),
-                kind: VariableKind::Const,
-                name: "x".to_string(),
-                init_expression: (NormalExpressionData::TypedInteger(
-                    10u8.into(),
-                )
-                .with_default_span()),
-                type_annotation: Some(
-                    TypeExpressionData::RefMut(Box::new(
-                        TypeExpressionData::Identifier("integer/u8".to_owned())
-                            .with_default_span(),
-                    ))
-                    .with_default_span(),
-                ),
-            })
-            .with_default_span();
-        assert_eq!(
-            compact().format(&var_decl_ast),
-            "const x:&mut integer/u8=10_u8"
-        );
-        assert_eq!(
-            pretty().format(&var_decl_ast),
-            "const x: &mut integer/u8 = 10_u8"
-        );
+        let var_decl_ast = NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            id: Some(0),
+            kind: VariableKind::Const,
+            name: "x".to_string(),
+            init_expression: (NormalExpressionData::TypedInteger(10u8.into()).with_default_span()),
+            type_annotation: Some(
+                TypeExpressionData::RefMut(Box::new(
+                    TypeExpressionData::Identifier("integer/u8".to_owned()).with_default_span(),
+                ))
+                .with_default_span(),
+            ),
+        })
+        .with_default_span();
+        assert_eq!(compact().format(&var_decl_ast), "const x:&mut integer/u8=10_u8");
+        assert_eq!(pretty().format(&var_decl_ast), "const x: &mut integer/u8 = 10_u8");
     }
 
     #[test]
     fn typed_variants() {
-        let typed_int_ast =
-            NormalExpressionData::TypedInteger(42i8.into()).with_default_span();
+        let typed_int_ast = NormalExpressionData::TypedInteger(42i8.into()).with_default_span();
         assert_eq!(pretty().format(&typed_int_ast), "42_i8");
         assert_eq!(json_compat().format(&typed_int_ast), "42");
 
-        let typed_decimal_ast =
-            NormalExpressionData::TypedDecimal(2.71f32.into())
-                .with_default_span();
+        let typed_decimal_ast = NormalExpressionData::TypedDecimal(2.71f32.into()).with_default_span();
         assert_eq!(pretty().format(&typed_decimal_ast), "2.71_f32");
         assert_eq!(json_compat().format(&typed_decimal_ast), "2.71");
     }
 
     #[test]
     fn property_access_text_key() {
-        let prop_access_ast =
-            NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: (NormalExpressionData::VariableAccess(VariableAccess {
-                    id: 0,
-                    name: "obj".to_string(),
-                    access_type: ValueAccessType::MoveOrCopy,
-                })
-                .with_default_span()),
-                property: (NormalExpressionData::Text("myProp".into())
-                    .with_default_span()),
+        let prop_access_ast = NormalExpressionData::PropertyAccess(PropertyAccess {
+            base: (NormalExpressionData::VariableAccess(VariableAccess {
+                id: 0,
+                name: "obj".to_string(),
+                access_type: ValueAccessType::MoveOrCopy,
             })
-            .with_default_span();
+            .with_default_span()),
+            property: (NormalExpressionData::Text("myProp".into()).with_default_span()),
+        })
+        .with_default_span();
         assert_eq!(compact().format(&prop_access_ast), "obj.myProp");
         assert_eq!(pretty().format(&prop_access_ast), "obj.myProp");
     }
 
     #[test]
     fn property_access_boolean_key() {
-        let prop_access_ast =
-            NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: (NormalExpressionData::VariableAccess(VariableAccess {
-                    id: 0,
-                    name: "obj".to_string(),
-                    access_type: ValueAccessType::MoveOrCopy,
-                })
-                .with_default_span()),
-                property: (NormalExpressionData::Boolean(true.into())
-                    .with_default_span()),
+        let prop_access_ast = NormalExpressionData::PropertyAccess(PropertyAccess {
+            base: (NormalExpressionData::VariableAccess(VariableAccess {
+                id: 0,
+                name: "obj".to_string(),
+                access_type: ValueAccessType::MoveOrCopy,
             })
-            .with_default_span();
+            .with_default_span()),
+            property: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+        })
+        .with_default_span();
         assert_eq!(compact().format(&prop_access_ast), "obj.(true)");
         assert_eq!(pretty().format(&prop_access_ast), "obj.(true)");
     }
 
     #[test]
     fn property_access_integer_key() {
-        let prop_access_ast =
-            NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: (NormalExpressionData::VariableAccess(VariableAccess {
-                    id: 0,
-                    name: "obj".to_string(),
-                    access_type: ValueAccessType::MoveOrCopy,
-                })
-                .with_default_span()),
-                property: (NormalExpressionData::Integer(42.into())
-                    .with_default_span()),
+        let prop_access_ast = NormalExpressionData::PropertyAccess(PropertyAccess {
+            base: (NormalExpressionData::VariableAccess(VariableAccess {
+                id: 0,
+                name: "obj".to_string(),
+                access_type: ValueAccessType::MoveOrCopy,
             })
-            .with_default_span();
+            .with_default_span()),
+            property: (NormalExpressionData::Integer(42.into()).with_default_span()),
+        })
+        .with_default_span();
         assert_eq!(compact().format(&prop_access_ast), "obj.42");
         assert_eq!(pretty().format(&prop_access_ast), "obj.42");
     }
@@ -1431,9 +1210,7 @@ mod tests {
                 access_type: ValueAccessType::MoveOrCopy,
             })
             .with_default_span()),
-            arguments: vec![
-                NormalExpressionData::Integer(10.into()).with_default_span(),
-            ],
+            arguments: vec![NormalExpressionData::Integer(10.into()).with_default_span()],
         })
         .with_default_span();
         assert_eq!(compact().format(&apply_ast), "func(10)");

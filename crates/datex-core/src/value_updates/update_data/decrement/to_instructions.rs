@@ -1,13 +1,10 @@
-use crate::{
-    core_compiler::{
-        to_instructions::{ToInstructions, yield_all},
-        value_visitor::ValueVisitor,
-    },
-    global::stack_index::StackIndex,
-    instruction::{Instruction, regular_instruction::RegularInstruction},
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    value_updates::update_data::DecrementUpdateData,
-};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::global::stack_index::StackIndex;
+use crate::instruction::Instruction;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::value_updates::update_data::DecrementUpdateData;
 
 use crate::prelude::*;
 impl ToInstructions for DecrementUpdateData {

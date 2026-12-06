@@ -1,16 +1,9 @@
-use crate::datex_structs_derive::dif::{
-    deserialize_from_dif_default_ctx, serialize_to_json_value_default_ctx,
-};
-use datex_core::{
-    libs::core::{
-        core_lib_id::CoreLibIdIndex,
-        type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId},
-    },
-    prelude::*,
-    values::core_values::{
-        endpoint::Endpoint, integer::typed_integer::IntegerTypeVariant,
-    },
-};
+use crate::datex_structs_derive::dif::{deserialize_from_dif_default_ctx, serialize_to_json_value_default_ctx};
+use datex_core::libs::core::core_lib_id::CoreLibIdIndex;
+use datex_core::libs::core::type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId};
+use datex_core::prelude::*;
+use datex_core::values::core_values::endpoint::Endpoint;
+use datex_core::values::core_values::integer::typed_integer::IntegerTypeVariant;
 use datex_macros_internal::Datex;
 
 #[derive(Datex, Debug, Clone, PartialEq)]
@@ -57,8 +50,7 @@ fn enum_struct_from_dif() {
             }
         ]
     });
-    let deserialized: ExampleEnum =
-        deserialize_from_dif_default_ctx(&json_value);
+    let deserialized: ExampleEnum = deserialize_from_dif_default_ctx(&json_value);
 
     assert_eq!(
         deserialized,
@@ -90,8 +82,7 @@ fn enum_struct_roundtrip() {
     println!("json_value: {json_value:#}");
     assert_eq!(serialized, json_value);
 
-    let deserialized: ExampleEnum =
-        deserialize_from_dif_default_ctx(&json_value);
+    let deserialized: ExampleEnum = deserialize_from_dif_default_ctx(&json_value);
 
     assert_eq!(deserialized, variant);
 }
@@ -108,8 +99,7 @@ fn enum_tuple_single_roundtrip() {
     println!("json_value: {json_value:#}");
     assert_eq!(serialized, json_value);
 
-    let deserialized: ExampleEnum =
-        deserialize_from_dif_default_ctx(&json_value);
+    let deserialized: ExampleEnum = deserialize_from_dif_default_ctx(&json_value);
 
     assert_eq!(deserialized, variant);
 }
@@ -132,8 +122,7 @@ fn enum_tuple_multiple_roundtrip() {
     println!("json_value: {json_value:#}");
     assert_eq!(serialized, json_value);
 
-    let deserialized: ExampleEnum =
-        deserialize_from_dif_default_ctx(&json_value);
+    let deserialized: ExampleEnum = deserialize_from_dif_default_ctx(&json_value);
 
     assert_eq!(deserialized, variant);
 }
@@ -150,8 +139,7 @@ fn enum_unit_roundtrip() {
     println!("json_value: {json_value:#}");
     assert_eq!(serialized, json_value);
 
-    let deserialized: ExampleEnum =
-        deserialize_from_dif_default_ctx(&json_value);
+    let deserialized: ExampleEnum = deserialize_from_dif_default_ctx(&json_value);
 
     assert_eq!(deserialized, variant);
 }

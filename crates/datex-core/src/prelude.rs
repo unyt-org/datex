@@ -1,14 +1,12 @@
-//! The `prelude` module contains re-exports of commonly used types, traits, and functions from the alloc crate and other modules.
+//! The `prelude` module contains re-exports of commonly used types, traits, and
+//! functions from the alloc crate and other modules.
 pub use crate::collections::*;
 
-pub use alloc::{
-    borrow::{Cow, ToOwned},
-    boxed::Box,
-    collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque},
-    format,
-    rc::Rc,
-    string::{String, ToString},
-    sync::Arc,
-    vec,
-    vec::Vec,
-};
+pub use alloc::borrow::{Cow, ToOwned};
+pub use alloc::boxed::Box;
+pub use alloc::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
+pub use alloc::rc::Rc;
+pub use alloc::string::{String, ToString};
+pub use alloc::sync::Arc;
+pub use alloc::vec::Vec;
+pub use alloc::{format, vec};

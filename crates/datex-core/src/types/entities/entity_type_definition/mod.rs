@@ -3,10 +3,9 @@ mod to_datex_expression_data;
 mod value_access;
 
 use super::entity_impls::{EntityImpl, EntityImplMethod};
-use crate::{
-    prelude::*, types::type_definition::TypeDefinition,
-    values::core_values::callable::Callable,
-};
+use crate::prelude::*;
+use crate::types::type_definition::TypeDefinition;
+use crate::values::core_values::callable::Callable;
 pub mod dyn_deserialize;
 pub mod serde_dif;
 mod to_instructions;
@@ -33,10 +32,7 @@ impl Display for EntityTypeDefinition {
 }
 
 impl EntityTypeDefinition {
-    pub fn new(
-        definition: TypeDefinition,
-        name: String,
-    ) -> EntityTypeDefinition {
+    pub fn new(definition: TypeDefinition, name: String) -> EntityTypeDefinition {
         EntityTypeDefinition {
             definition,
             name,
@@ -46,11 +42,7 @@ impl EntityTypeDefinition {
         }
     }
 
-    pub fn new_with_impls(
-        definition: TypeDefinition,
-        name: String,
-        impls: Vec<EntityImpl>,
-    ) -> EntityTypeDefinition {
+    pub fn new_with_impls(definition: TypeDefinition, name: String, impls: Vec<EntityImpl>) -> EntityTypeDefinition {
         EntityTypeDefinition {
             definition,
             name,
@@ -90,18 +82,17 @@ impl EntityTypeDefinition {
         &self.allowed_variants
     }
 
-    /// Returns a reference to the method for the given method name, if it exists in this implementation.
-    pub fn try_get_method(
-        &self,
-        method_name: &str,
-    ) -> Option<&EntityImplMethod> {
+    /// Returns a reference to the method for the given method name, if it
+    /// exists in this implementation.
+    pub fn try_get_method(&self, method_name: &str) -> Option<&EntityImplMethod> {
         self.impls
             .iter()
             .filter_map(|impl_ty| impl_ty.try_get_method(method_name))
             .next()
     }
 
-    /// Returns a reference to the (static) method for the given property name, if it exists in this implementation.
+    /// Returns a reference to the (static) method for the given property name,
+    /// if it exists in this implementation.
     pub fn try_get_property(&self, property_name: &str) -> Option<&Callable> {
         self.impls
             .iter()

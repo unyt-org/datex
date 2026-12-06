@@ -1,4 +1,5 @@
-//! This module defines the representation for remote execution expressions in the AST.
+//! This module defines the representation for remote execution expressions in
+//! the AST.
 use crate::ast::expressions::NormalExpression;
 
 #[cfg(feature = "compiler")]
@@ -11,6 +12,7 @@ pub struct RemoteExecution {
     pub left: NormalExpression,
     /// The right-hand side expression of the remote execution.
     pub right: NormalExpression,
-    /// Internal metadata set by the precompiler, indicates how many variables from the parent scope are accessed inside the remote execution.
+    /// Internal metadata set by the precompiler, indicates how many variables
+    /// from the parent scope are accessed inside the remote execution.
     pub injected_variable_count: Option<u32>,
 }

@@ -1,16 +1,9 @@
-use crate::{
-    ast::{
-        expressions::{
-            CompileExpression, NormalExpression, NormalExpressionData,
-        },
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, lexer::Token},
-};
+use crate::ast::expressions::{CompileExpression, NormalExpression, NormalExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 impl Parser {
-    pub(crate) fn parse_compile_expression(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_compile_expression(&mut self) -> Result<NormalExpression, SpannedParserError> {
         let start = self.expect(Token::Compile)?.span.start;
 
         let compile_expression = self.parse_expression(0)?;
@@ -25,19 +18,14 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                BinaryOperation, CompileExpression, NormalExpressionData,
-                Statements, expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        global::operators::{BinaryOperator, binary::ArithmeticOperator},
-        parser::tests::parse,
-        prelude::*,
-        values::core_values::integer::Integer,
-    };
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{BinaryOperation, CompileExpression, NormalExpressionData, Statements};
+    use crate::ast::spanned::Spanned;
+    use crate::global::operators::BinaryOperator;
+    use crate::global::operators::binary::ArithmeticOperator;
+    use crate::parser::tests::parse;
+    use crate::prelude::*;
+    use crate::values::core_values::integer::Integer;
 
     #[test]
     fn parse_empty_compile() {
@@ -61,20 +49,12 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::Compile(CompileExpression {
-                expression: (NormalExpressionData::BinaryOperation(
-                    BinaryOperation {
-                        left: (NormalExpressionData::Integer(Integer::from(1))
-                            .with_default_span()),
-                        operator: BinaryOperator::Arithmetic(
-                            ArithmeticOperator::Add
-                        ),
-                        right: (NormalExpressionData::Integer(Integer::from(
-                            2
-                        ))
-                        .with_default_span()),
-                        ty: None,
-                    }
-                )
+                expression: (NormalExpressionData::BinaryOperation(BinaryOperation {
+                    left: (NormalExpressionData::Integer(Integer::from(1)).with_default_span()),
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                    right: (NormalExpressionData::Integer(Integer::from(2)).with_default_span()),
+                    ty: None,
+                })
                 .with_default_span())
             })
         );
@@ -86,8 +66,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::Compile(CompileExpression {
-                expression: (NormalExpressionData::Integer(Integer::from(42))
-                    .with_default_span())
+                expression: (NormalExpressionData::Integer(Integer::from(42)).with_default_span())
             })
         );
     }

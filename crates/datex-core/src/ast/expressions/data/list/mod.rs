@@ -1,5 +1,6 @@
 //! This module defines the representation for list expressions in the AST.
-use crate::{ast::expressions::NormalExpression, prelude::*};
+use crate::ast::expressions::NormalExpression;
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

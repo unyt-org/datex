@@ -1,19 +1,15 @@
-use crate::{
-    ast::expressions::NormalExpression,
-    compiler::precompiler::precompiled_ast::RichAst,
-    core_compiler::value_compiler::InjectedValueValidationError,
-    parser::errors::{ParserError, SpannedParserError},
-    type_inference::error::{DetailedTypeErrors, SpannedTypeError},
-};
+use crate::ast::expressions::NormalExpression;
+use crate::compiler::precompiler::precompiled_ast::RichAst;
+use crate::core_compiler::value_compiler::InjectedValueValidationError;
+use crate::parser::errors::{ParserError, SpannedParserError};
+use crate::type_inference::error::{DetailedTypeErrors, SpannedTypeError};
 
-use crate::{
-    prelude::*, types::error::TypeError, utils::maybe_action::ErrorCollector,
-};
+use crate::prelude::*;
+use crate::types::error::TypeError;
+use crate::utils::maybe_action::ErrorCollector;
 use alloc::format;
-use core::{
-    fmt::{Display, Formatter},
-    ops::Range,
-};
+use core::fmt::{Display, Formatter};
+use core::ops::Range;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompilerError {
@@ -60,15 +56,9 @@ impl CompilerError {
 impl From<InjectedValueValidationError> for CompilerError {
     fn from(error: InjectedValueValidationError) -> CompilerError {
         match error {
-            InjectedValueValidationError::ExpectedOwnedSharedValue => {
-                CompilerError::ExpectedOwnedSharedValue
-            }
-            InjectedValueValidationError::ExpectedSharedValue => {
-                CompilerError::ExpectedReferencedSharedValue
-            }
-            InjectedValueValidationError::ExpectedLocalValue => {
-                CompilerError::ExpectedLocalValue
-            }
+            InjectedValueValidationError::ExpectedOwnedSharedValue => CompilerError::ExpectedOwnedSharedValue,
+            InjectedValueValidationError::ExpectedSharedValue => CompilerError::ExpectedReferencedSharedValue,
+            InjectedValueValidationError::ExpectedLocalValue => CompilerError::ExpectedLocalValue,
         }
     }
 }
@@ -81,10 +71,7 @@ pub struct SpannedCompilerError {
 }
 
 impl SpannedCompilerError {
-    pub fn new_with_span(
-        error: CompilerError,
-        span: Range<usize>,
-    ) -> SpannedCompilerError {
+    pub fn new_with_span(error: CompilerError, span: Range<usize>) -> SpannedCompilerError {
         SpannedCompilerError {
             error,
             span: Some(span),
@@ -158,11 +145,7 @@ impl Display for DetailedCompilerErrors {
 }
 
 impl DetailedCompilerErrors {
-    pub fn record_error_with_span(
-        &mut self,
-        error: CompilerError,
-        span: Range<usize>,
-    ) {
+    pub fn record_error_with_span(&mut self, error: CompilerError, span: Range<usize>) {
         self.record_error(SpannedCompilerError {
             error,
             span: Some(span),
@@ -173,11 +156,7 @@ impl DetailedCompilerErrors {
 impl From<DetailedTypeErrors> for DetailedCompilerErrors {
     fn from(value: DetailedTypeErrors) -> Self {
         DetailedCompilerErrors {
-            errors: value
-                .errors
-                .into_iter()
-                .map(SpannedCompilerError::from)
-                .collect(),
+            errors: value.errors.into_iter().map(SpannedCompilerError::from).collect(),
         }
     }
 }
@@ -218,9 +197,7 @@ pub struct DetailedCompilerErrorsWithMaybeRichAst {
     pub ast: Option<RichAst>,
 }
 
-impl From<DetailedCompilerErrorsWithRichAst>
-    for DetailedCompilerErrorsWithMaybeRichAst
-{
+impl From<DetailedCompilerErrorsWithRichAst> for DetailedCompilerErrorsWithMaybeRichAst {
     fn from(value: DetailedCompilerErrorsWithRichAst) -> Self {
         DetailedCompilerErrorsWithMaybeRichAst {
             errors: value.errors,
@@ -239,29 +216,21 @@ pub enum SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst {
     Simple(SpannedCompilerError),
 }
 
-impl From<SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst>
-    for SimpleOrDetailedCompilerError
-{
-    fn from(
-        value: SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst,
-    ) -> Self {
+impl From<SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst> for SimpleOrDetailedCompilerError {
+    fn from(value: SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst) -> Self {
         match value {
-            SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Simple(
-                error,
-            ) => SimpleOrDetailedCompilerError::Simple(error),
-            SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Detailed(
-                error_with_ast,
-            ) => SimpleOrDetailedCompilerError::Detailed(error_with_ast.errors),
+            SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Simple(error) => {
+                SimpleOrDetailedCompilerError::Simple(error)
+            }
+            SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Detailed(error_with_ast) => {
+                SimpleOrDetailedCompilerError::Detailed(error_with_ast.errors)
+            }
         }
     }
 }
 
-impl From<SpannedCompilerError>
-    for SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst
-{
-    fn from(
-        value: SpannedCompilerError,
-    ) -> SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst {
+impl From<SpannedCompilerError> for SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst {
+    fn from(value: SpannedCompilerError) -> SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst {
         SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Simple(value)
     }
 }
@@ -277,9 +246,7 @@ impl From<Vec<SpannedParserError>> for DetailedCompilerErrors {
 impl From<TypeError> for SimpleOrDetailedCompilerError {
     fn from(value: TypeError) -> Self {
         // TODO #479: also store and map span from type error
-        SimpleOrDetailedCompilerError::Simple(SpannedCompilerError::from(
-            CompilerError::from(value),
-        ))
+        SimpleOrDetailedCompilerError::Simple(SpannedCompilerError::from(CompilerError::from(value)))
     }
 }
 
@@ -305,10 +272,7 @@ impl Display for CompilerError {
                 core::write!(f, "Unexpected term: {rule:?}")
             }
             CompilerError::SubvariantNotFound(name, variant) => {
-                core::write!(
-                    f,
-                    "Subvariant {variant} does not exist for {name}"
-                )
+                core::write!(f, "Subvariant {variant} does not exist for {name}")
             }
             CompilerError::SerializationError(error) => {
                 core::write!(f, "Serialization error: {error}")
@@ -335,10 +299,7 @@ impl Display for CompilerError {
                 core::write!(f, "Cannot assign new value to const {name}")
             }
             CompilerError::AssignmentToExternalVariable(name) => {
-                core::write!(
-                    f,
-                    "Cannot assign new value to external variable {name}"
-                )
+                core::write!(f, "Cannot assign new value to external variable {name}")
             }
             CompilerError::OnceScopeUsedMultipleTimes => {
                 core::write!(
@@ -359,55 +320,31 @@ impl Display for CompilerError {
                 core::write!(f, "{:?}", err)
             }
             CompilerError::TooManyApplyArguments => {
-                core::write!(
-                    f,
-                    "Apply has too many arguments (max 255 allowed)"
-                )
+                core::write!(f, "Apply has too many arguments (max 255 allowed)")
             }
             CompilerError::SharedRefToNonSharedValue => {
-                core::write!(
-                    f,
-                    "Cannot create shared reference to non-shared value"
-                )
+                core::write!(f, "Cannot create shared reference to non-shared value")
             }
             CompilerError::ExpectedOwnedSharedValue => {
-                core::write!(
-                    f,
-                    "Expected owned shared value, but found non-owned value"
-                )
+                core::write!(f, "Expected owned shared value, but found non-owned value")
             }
             CompilerError::ExpectedReferencedSharedValue => {
-                core::write!(
-                    f,
-                    "Expected referenced shared value, but found non-referenced value"
-                )
+                core::write!(f, "Expected referenced shared value, but found non-referenced value")
             }
             CompilerError::ExpectedLocalValue => {
                 core::write!(f, "Expected local value, but found shared value")
             }
             CompilerError::SharedMutRefToImmutableValue => {
-                core::write!(
-                    f,
-                    "Cannot create shared mutable reference to immutable value"
-                )
+                core::write!(f, "Cannot create shared mutable reference to immutable value")
             }
             CompilerError::InvalidConversionFromRefToOwnedValue => {
-                core::write!(
-                    f,
-                    "Cannot convert reference to owned value without cloning or moving"
-                )
+                core::write!(f, "Cannot convert reference to owned value without cloning or moving")
             }
             CompilerError::UnknownInterfaceMethod(name) => {
-                core::write!(
-                    f,
-                    "Tried to call unknown interface method: {name}"
-                )
+                core::write!(f, "Tried to call unknown interface method: {name}")
             }
             CompilerError::InvalidInterfaceMethodCall(name) => {
-                core::write!(
-                    f,
-                    "Interface method \"{name}\" was called with wrong arguments"
-                )
+                core::write!(f, "Interface method \"{name}\" was called with wrong arguments")
             }
             CompilerError::InvalidJump => {
                 core::write!(f, "Invalid jump detected during compilation")

@@ -1,4 +1,5 @@
-use crate::{instruction::NextExpectedInstructions, prelude::*};
+use crate::instruction::NextExpectedInstructions;
+use crate::prelude::*;
 use core::fmt::Display;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,10 +80,7 @@ impl NextInstructionsStack {
             NextExpectedInstructions::Type(type_count) => {
                 self.push_next_type(type_count);
             }
-            NextExpectedInstructions::RegularAndType(
-                regular_count,
-                type_count,
-            ) => {
+            NextExpectedInstructions::RegularAndType(regular_count, type_count) => {
                 self.push_next_regular(regular_count);
                 self.push_next_type(type_count);
             }
@@ -137,7 +135,8 @@ impl NextInstructionsStack {
         }
     }
 
-    /// Returns the type of the next instruction to be processed, or None if there are no more instructions.
+    /// Returns the type of the next instruction to be processed, or None if
+    /// there are no more instructions.
     pub fn pop(&mut self) -> NextInstructionType {
         let stack = &mut self.0;
         if let Some(top) = stack.last_mut() {
@@ -150,9 +149,7 @@ impl NextInstructionsStack {
                     }
                     NextInstructionType::Regular
                 }
-                NextScopeInstruction::RegularUnbounded => {
-                    NextInstructionType::Regular
-                }
+                NextScopeInstruction::RegularUnbounded => NextInstructionType::Regular,
                 NextScopeInstruction::Type(count) => {
                     if *count > 1 {
                         *count -= 1;
@@ -168,10 +165,9 @@ impl NextInstructionsStack {
     }
 
     /// Ends the current unbounded regular instruction scope.
-    /// Returns Ok if successful, Err if the top of the stack is not an unbounded regular instruction scope.
-    pub fn pop_unbounded_regular(
-        &mut self,
-    ) -> Result<(), NotInUnboundedRegularScopeError> {
+    /// Returns Ok if successful, Err if the top of the stack is not an
+    /// unbounded regular instruction scope.
+    pub fn pop_unbounded_regular(&mut self) -> Result<(), NotInUnboundedRegularScopeError> {
         let stack = &mut self.0;
         match stack.last() {
             Some(NextScopeInstruction::RegularUnbounded) => {

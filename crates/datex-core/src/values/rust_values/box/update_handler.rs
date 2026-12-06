@@ -1,17 +1,12 @@
 use core::cell::RefCell;
 
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    value_updates::{
-        errors::UpdateError,
-        update_data::*,
-        update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl},
-    },
-    values::{
-        core_values::native::DatexNative, value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::value_updates::errors::UpdateError;
+use crate::value_updates::update_data::*;
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
+use crate::values::core_values::native::DatexNative;
+use crate::values::value_container::ValueContainer;
 
 impl<T: DatexNative> UpdateCallbackDataAccess for Box<T> {}
 impl<T: DatexNative> UpdateHandlerImpl for Box<T> {
@@ -22,10 +17,7 @@ impl<T: DatexNative> UpdateHandlerImpl for Box<T> {
     ) -> Result<(), UpdateError> {
         (**self).try_append_entry(data, cache)
     }
-    fn try_clear(
-        &mut self,
-        cache: &RefCell<SharedReferencesCache>,
-    ) -> Result<ValueContainer, UpdateError> {
+    fn try_clear(&mut self, cache: &RefCell<SharedReferencesCache>) -> Result<ValueContainer, UpdateError> {
         (**self).try_clear(cache)
     }
     fn try_decrement(

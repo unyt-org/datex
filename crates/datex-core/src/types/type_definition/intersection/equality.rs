@@ -1,7 +1,5 @@
-use crate::{
-    traits::structural_eq::StructuralEq,
-    types::type_definition::intersection::IntersectionTypeDefinition,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::types::type_definition::intersection::IntersectionTypeDefinition;
 
 impl StructuralEq for IntersectionTypeDefinition {
     fn structural_eq(&self, other: &Self) -> bool {
@@ -9,10 +7,7 @@ impl StructuralEq for IntersectionTypeDefinition {
             return false;
         }
         for item in self.iter() {
-            if !other
-                .iter()
-                .any(|other_item| item.structural_eq(other_item))
-            {
+            if !other.iter().any(|other_item| item.structural_eq(other_item)) {
                 return false;
             }
         }

@@ -1,37 +1,39 @@
-use crate::{
-    shared_values::{
-        ReferenceMutability, ReferencedSharedContainer, SharedContainerInner,
-        SharedContainerMutability, SharedContainerOwnership,
-        base_shared_value_container::BaseSharedValueContainer,
-        traits::SharedContainerCommon,
-    },
-    types::type_definition::TypeDefinition,
-    values::value_container::ValueContainer,
+use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::{
+    ReferenceMutability, ReferencedSharedContainer, SharedContainerInner, SharedContainerMutability,
+    SharedContainerOwnership,
 };
+use crate::types::type_definition::TypeDefinition;
+use crate::values::value_container::ValueContainer;
 use core::cell::{Ref, RefMut};
 
 use crate::shared_values::base_shared_value_container::observers::ObserverData;
 
 impl SharedContainerCommon for ReferencedSharedContainer {
-    /// Get the [SharedContainerMutability] of the inner [SelfOwnedSharedContainer].
+    /// Get the [SharedContainerMutability] of the inner
+    /// [SelfOwnedSharedContainer].
     fn container_mutability(&self) -> SharedContainerMutability {
         self.container_mutability
     }
-    /// Gets a [Ref] to the currently assigned [ValueContainer] of the shared container (not resolved recursively)
+    /// Gets a [Ref] to the currently assigned [ValueContainer] of the shared
+    /// container (not resolved recursively)
     fn value_container(&self) -> Ref<'_, ValueContainer> {
         Ref::map(self.base_shared_container(), |base_shared_container| {
             base_shared_container.value_container()
         })
     }
 
-    /// Gets a [RefMut] to the currently assigned [ValueContainer] of the shared container (not resolved recursively)
+    /// Gets a [RefMut] to the currently assigned [ValueContainer] of the shared
+    /// container (not resolved recursively)
     fn value_container_mut(&self) -> RefMut<'_, ValueContainer> {
         RefMut::map(self.base_shared_container_mut(), |base_shared_container| {
             base_shared_container.value_container_mut()
         })
     }
 
-    /// Gets a [Ref] to the currently assigned allowed [TypeDefinition] of the shared container (not resolved recursively)
+    /// Gets a [Ref] to the currently assigned allowed [TypeDefinition] of the
+    /// shared container (not resolved recursively)
     fn allowed_type(&self) -> Ref<'_, TypeDefinition> {
         Ref::map(self.base_shared_container(), |base_shared_container| {
             base_shared_container.allowed_type()
@@ -44,8 +46,7 @@ impl SharedContainerCommon for ReferencedSharedContainer {
 
     /// Checks if the reference can be mutated by the local endpoint
     fn can_mutate(&self) -> bool {
-        self.reference_mutability == ReferenceMutability::Mutable
-            || self.is_uninitialized
+        self.reference_mutability == ReferenceMutability::Mutable || self.is_uninitialized
     }
 
     // TODO: convert to try_inner borrows
@@ -57,15 +58,15 @@ impl SharedContainerCommon for ReferencedSharedContainer {
         self.inner.borrow_mut()
     }
 
-    /// Gets a [Ref] to the currently assigned [BaseSharedValueContainer] of the shared container (not resolved recursively)
+    /// Gets a [Ref] to the currently assigned [BaseSharedValueContainer] of the
+    /// shared container (not resolved recursively)
     fn base_shared_container(&self) -> Ref<'_, BaseSharedValueContainer> {
         Ref::map(self.inner(), |inner| inner.base_shared_container())
     }
 
-    /// Gets a [RefMut] to the currently assigned [BaseSharedValueContainer] of the shared container (not resolved recursively)
-    fn base_shared_container_mut(
-        &self,
-    ) -> RefMut<'_, BaseSharedValueContainer> {
+    /// Gets a [RefMut] to the currently assigned [BaseSharedValueContainer] of
+    /// the shared container (not resolved recursively)
+    fn base_shared_container_mut(&self) -> RefMut<'_, BaseSharedValueContainer> {
         RefMut::map(self.inner_mut(), |inner| inner.base_shared_container_mut())
     }
 

@@ -1,13 +1,11 @@
-//! This mod tests the behavior of the `ToDatexExpressionData` derive macro, which is used to convert Rust structs into Datex expression data.
+//! This mod tests the behavior of the `ToDatexExpressionData` derive macro,
+//! which is used to convert Rust structs into Datex expression data.
 
-use datex_core::{
-    ast::{
-        expressions::{Map, NormalExpressionData},
-        spanned::Spanned,
-    },
-    traits::to_datex_expression_data::ToDatexExpressionData,
-    values::{core_values::integer::typed_integer::TypedInteger, value::Value},
-};
+use datex_core::ast::expressions::{Map, NormalExpressionData};
+use datex_core::ast::spanned::Spanned;
+use datex_core::traits::to_datex_expression_data::ToDatexExpressionData;
+use datex_core::values::core_values::integer::typed_integer::TypedInteger;
+use datex_core::values::value::Value;
 use datex_macros_internal::Datex;
 
 #[derive(Datex, Debug, Clone, PartialEq)]
@@ -45,13 +43,11 @@ fn test_to_datex_expression_data() {
         NormalExpressionData::Map(Map::new(vec![
             (
                 NormalExpressionData::Text("field1".into()).with_default_span(),
-                NormalExpressionData::TypedInteger(TypedInteger::I32(42))
-                    .with_default_span()
+                NormalExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
             ),
             (
                 NormalExpressionData::Text("field2".into()).with_default_span(),
-                NormalExpressionData::Text("Hello, Datex!".into())
-                    .with_default_span()
+                NormalExpressionData::Text("Hello, Datex!".into()).with_default_span()
             ),
         ]))
     );
@@ -71,13 +67,11 @@ fn test_to_datex_expression_data_with_value() {
         NormalExpressionData::Map(Map::new(vec![
             (
                 NormalExpressionData::Text("field1".into()).with_default_span(),
-                NormalExpressionData::TypedInteger(TypedInteger::I32(42))
-                    .with_default_span()
+                NormalExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
             ),
             (
                 NormalExpressionData::Text("field2".into()).with_default_span(),
-                NormalExpressionData::Text("Hello, Datex!".into())
-                    .with_default_span()
+                NormalExpressionData::Text("Hello, Datex!".into()).with_default_span()
             ),
         ]))
     );
@@ -102,26 +96,19 @@ fn test_to_datex_expression_data_nested() {
                 NormalExpressionData::Text("nested".into()).with_default_span(),
                 NormalExpressionData::Map(Map::new(vec![
                     (
-                        NormalExpressionData::Text("field1".into())
-                            .with_default_span(),
-                        NormalExpressionData::TypedInteger(TypedInteger::I32(
-                            42
-                        ))
-                        .with_default_span()
+                        NormalExpressionData::Text("field1".into()).with_default_span(),
+                        NormalExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
                     ),
                     (
-                        NormalExpressionData::Text("field2".into())
-                            .with_default_span(),
-                        NormalExpressionData::Text("Hello, Datex!".into())
-                            .with_default_span()
+                        NormalExpressionData::Text("field2".into()).with_default_span(),
+                        NormalExpressionData::Text("Hello, Datex!".into()).with_default_span()
                     ),
                 ]))
                 .with_default_span()
             ),
             (
                 NormalExpressionData::Text("field3".into()).with_default_span(),
-                NormalExpressionData::Text("Nested Test".into())
-                    .with_default_span()
+                NormalExpressionData::Text("Nested Test".into()).with_default_span()
             ),
         ]))
     );

@@ -1,38 +1,35 @@
-//! This module contains the core library for DATEX, which provides the fundamental types and values that are essential for the operation of the DATEX language. The core library is loaded into memory at startup and is accessible globally throughout the system.
-use crate::{
-    libs::core::{
-        core_lib_id::CoreLibId,
-        type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId},
-        value_id::CoreLibValueId,
-    },
-    prelude::*,
-    random::RandomState,
-    types::type_definition::callable::CallableTypeDefinition,
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        core_values::{
-            callable::{CallableBody, error::CallableError},
-            map::Map,
-        },
-        value::{Value, value_classification::ValueClassification},
-        value_container::ValueContainer,
-    },
-};
+//! This module contains the core library for DATEX, which provides the
+//! fundamental types and values that are essential for the operation of the
+//! DATEX language. The core library is loaded into memory at startup and is
+//! accessible globally throughout the system.
+use crate::libs::core::core_lib_id::CoreLibId;
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId};
+use crate::libs::core::value_id::CoreLibValueId;
+use crate::prelude::*;
+use crate::random::RandomState;
+use crate::types::type_definition::callable::CallableTypeDefinition;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_values::callable::CallableBody;
+use crate::values::core_values::callable::error::CallableError;
+use crate::values::core_values::map::Map;
+use crate::values::value::Value;
+use crate::values::value::value_classification::ValueClassification;
+use crate::values::value_container::ValueContainer;
 
 pub mod core_lib_id;
 pub mod type_id;
 mod type_match;
 pub mod value_id;
 
-use crate::{
-    libs::core::type_id::TOTAL_CORE_LIB_TYPE_COUNT,
-    runtime::Runtime,
-    traits::apply::{ApplyArgument, get_borrowed_apply_argument_values},
-    types::{r#type::Type, type_definition::callable::CallableKind},
-    utils::logger::log_info_with_tag,
-    values::core_values::{callable::CoreStub, endpoint::Endpoint},
-};
+use crate::libs::core::type_id::TOTAL_CORE_LIB_TYPE_COUNT;
+use crate::runtime::Runtime;
+use crate::traits::apply::{ApplyArgument, get_borrowed_apply_argument_values};
+use crate::types::r#type::Type;
+use crate::types::type_definition::callable::CallableKind;
+use crate::utils::logger::log_info_with_tag;
+use crate::values::core_values::callable::CoreStub;
+use crate::values::core_values::endpoint::Endpoint;
 use indexmap::IndexMap;
 use strum::IntoEnumIterator;
 
@@ -54,10 +51,7 @@ impl Default for CoreLibraryValues {
                     kind: CallableKind::Function,
                     requires_async: false,
                     parameters: vec![],
-                    rest_parameter: Some((
-                        Some("values".to_string()),
-                        Box::new(Type::core(CoreLibBaseTypeId::Any)),
-                    )),
+                    rest_parameter: Some((Some("values".to_string()), Box::new(Type::core(CoreLibBaseTypeId::Any)))),
                     return_type: None,
                     yeet_type: None,
                 },
@@ -70,10 +64,7 @@ impl Default for CoreLibraryValues {
                     kind: CallableKind::Function,
                     requires_async: false,
                     parameters: vec![],
-                    rest_parameter: Some((
-                        Some("values".to_string()),
-                        Box::new(Type::core(CoreLibBaseTypeId::Any)),
-                    )),
+                    rest_parameter: Some((Some("values".to_string()), Box::new(Type::core(CoreLibBaseTypeId::Any)))),
                     return_type: None,
                     yeet_type: None,
                 },
@@ -86,13 +77,8 @@ impl Default for CoreLibraryValues {
                     kind: CallableKind::Procedure,
                     requires_async: true,
                     parameters: vec![],
-                    rest_parameter: Some((
-                        Some("values".to_string()),
-                        Box::new(Type::core(CoreLibBaseTypeId::Any)),
-                    )),
-                    return_type: Some(Box::new(Type::core(
-                        CoreLibBaseTypeId::Text,
-                    ))),
+                    rest_parameter: Some((Some("values".to_string()), Box::new(Type::core(CoreLibBaseTypeId::Any)))),
+                    return_type: Some(Box::new(Type::core(CoreLibBaseTypeId::Text))),
                     yeet_type: None,
                 },
                 CallableBody::native_async(Self::read_line_impl),
@@ -119,37 +105,31 @@ impl CoreLibraryValues {
         }
     }
 
-    pub fn panic_impl(
-        _args: &[ValueContainer],
-    ) -> Result<Option<ValueContainer>, CallableError> {
-        unreachable!(
-            "Panic called from core library. This should be handled by the runtime."
-        );
+    pub fn panic_impl(_args: &[ValueContainer]) -> Result<Option<ValueContainer>, CallableError> {
+        unreachable!("Panic called from core library. This should be handled by the runtime.");
     }
 
     fn write_line_impl(
         mut args: Vec<ApplyArgument>,
         _runtime: &Runtime,
-    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>
-    {
+    ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError> {
         // TODO #680: add I/O abstraction layer / interface
 
         let mut output = String::new();
 
         // if first argument is a string value, print it directly
-        if let Some(ValueContainer::Local(Value::Core(
-            CoreValueWithClassification {
-                inner: CoreValue::Text(text),
-                ..
-            },
-        ))) = args.first().map(|v| &v.value)
+        if let Some(ValueContainer::Local(Value::Core(CoreValueWithClassification {
+            inner: CoreValue::Text(text),
+            ..
+        }))) = args.first().map(|v| &v.value)
         {
             output.push_str(text.as_str());
             // if there are still values after the string, add a space
             if args.len() > 1 {
                 output.push(' ');
             };
-            // remove the first argument from the list of arguments to be printed
+            // remove the first argument from the list of arguments to be
+            // printed
             args.remove(0);
         }
 
@@ -165,11 +145,7 @@ impl CoreLibraryValues {
             .collect::<Vec<_>>()
             .join(" ");
         #[cfg(not(feature = "decompiler"))]
-        let args_string = args
-            .iter()
-            .map(|v| v.value.to_string())
-            .collect::<Vec<_>>()
-            .join(" ");
+        let args_string = args.iter().map(|v| v.value.to_string()).collect::<Vec<_>>().join(" ");
         output.push_str(&args_string);
 
         log_info_with_tag!("PRINT", "{}", output);
@@ -181,34 +157,24 @@ impl CoreLibraryValues {
     fn read_line_impl(
         mut args: Vec<ApplyArgument>,
         _runtime: &Runtime,
-    ) -> Pin<
-        Box<
-            dyn Future<
-                Output = Result<
-                    (Option<ValueContainer>, Vec<ValueContainer>),
-                    CallableError,
-                >,
-            >,
-        >,
-    > {
+    ) -> Pin<Box<dyn Future<Output = Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>>>> {
         // placeholder mirroring print
         Box::pin(async move {
             let mut output = String::new();
 
             // if first argument is a string value, print it directly
-            if let Some(ValueContainer::Local(Value::Core(
-                CoreValueWithClassification {
-                    inner: CoreValue::Text(text),
-                    ..
-                },
-            ))) = args.first().map(|v| &v.value)
+            if let Some(ValueContainer::Local(Value::Core(CoreValueWithClassification {
+                inner: CoreValue::Text(text),
+                ..
+            }))) = args.first().map(|v| &v.value)
             {
                 output.push_str(text.as_str());
                 // if there are still values after the string, add a space
                 if args.len() > 1 {
                     output.push(' ');
                 };
-                // remove the first argument from the list of arguments to be printed
+                // remove the first argument from the list of arguments to be
+                // printed
                 args.remove(0);
             }
 
@@ -224,24 +190,14 @@ impl CoreLibraryValues {
                 .collect::<Vec<_>>()
                 .join(" ");
             #[cfg(not(feature = "decompiler"))]
-            let args_string = args
-                .iter()
-                .map(|v| v.value.to_string())
-                .collect::<Vec<_>>()
-                .join(" ");
+            let args_string = args.iter().map(|v| v.value.to_string()).collect::<Vec<_>>().join(" ");
             output.push_str(&args_string);
 
             Ok((
-                Some(ValueContainer::Local(Value::Core(
-                    CoreValueWithClassification {
-                        inner: CoreValue::Text(
-                            crate::values::core_values::text::Text::from(
-                                output,
-                            ),
-                        ),
-                        classification: ValueClassification::new_unclassified(),
-                    },
-                ))),
+                Some(ValueContainer::Local(Value::Core(CoreValueWithClassification {
+                    inner: CoreValue::Text(crate::values::core_values::text::Text::from(output)),
+                    classification: ValueClassification::new_unclassified(),
+                }))),
                 vec![],
             ))
         })
@@ -253,10 +209,7 @@ pub struct CoreLibraryTypes(IndexMap<CoreLibTypeId, Value, RandomState>);
 
 impl Default for CoreLibraryTypes {
     fn default() -> Self {
-        let mut map = IndexMap::with_capacity_and_hasher(
-            TOTAL_CORE_LIB_TYPE_COUNT as usize,
-            RandomState::default(),
-        );
+        let mut map = IndexMap::with_capacity_and_hasher(TOTAL_CORE_LIB_TYPE_COUNT as usize, RandomState::default());
         map.extend(Self::core_lib_types());
         Self(map)
     }
@@ -307,11 +260,7 @@ impl Default for CoreLibrary {
         let entries = values
             .iterate()
             .map(|(id, value)| (CoreLibId::Value(id), value.clone()))
-            .chain(
-                types
-                    .iterate()
-                    .map(|(id, value)| (CoreLibId::Type(id), value.clone())),
-            )
+            .chain(types.iterate().map(|(id, value)| (CoreLibId::Type(id), value.clone())))
             .map(|(id, value)| (id.to_string(), ValueContainer::from(value)));
 
         CoreLibrary {
@@ -323,7 +272,8 @@ impl Default for CoreLibrary {
 }
 
 impl CoreLibrary {
-    /// Resolves a pointer address to a core library value if it exists, otherwise returns an error.
+    /// Resolves a pointer address to a core library value if it exists,
+    /// otherwise returns an error.
     pub fn value_or_type_by_id(&self, id: CoreLibId) -> &Value {
         match id {
             CoreLibId::Value(id) => self.values.get_by_id(&id),
@@ -332,7 +282,8 @@ impl CoreLibrary {
         }
     }
 
-    /// Gets the core library map, which contains all core library values and types indexed by their id as strings.
+    /// Gets the core library map, which contains all core library values and
+    /// types indexed by their id as strings.
     pub fn map(&self) -> &Map {
         self.map.try_as().unwrap()
     }

@@ -1,26 +1,15 @@
-use crate::{
-    dif::{
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-    },
-    libs::core::type_id::CoreLibBaseTypeId,
-    values::{core_value::CoreValue, core_values::decimal::Decimal},
-};
-use serde::{Serializer, de::Error};
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::decimal::Decimal;
+use serde::Serializer;
+use serde::de::Error;
 
 impl SerializeWithSerdeContext for Decimal {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        ctx.serialize_core_value(
-            self,
-            CoreLibBaseTypeId::Decimal.into(),
-            serializer,
-            false,
-        )
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
+        ctx.serialize_core_value(self, CoreLibBaseTypeId::Decimal.into(), serializer, false)
     }
 }
 

@@ -1,18 +1,13 @@
 use core::fmt;
 mod to_instructions;
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext, dif_vec::DIFVec,
-        serde_context::SerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    prelude::*,
-    values::value_container::ValueContainer,
-};
-use serde::{
-    de::{self, Visitor},
-    ser::SerializeSeq,
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::dif_vec::DIFVec;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::prelude::*;
+use crate::values::value_container::ValueContainer;
+use serde::de::{self, Visitor};
+use serde::ser::SerializeSeq;
 
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub struct ListSpliceUpdateData {
@@ -21,11 +16,7 @@ pub struct ListSpliceUpdateData {
     pub items: Vec<ValueContainer>,
 }
 impl ListSpliceUpdateData {
-    pub fn new(
-        start: u32,
-        delete_count: u32,
-        items: Vec<ValueContainer>,
-    ) -> Self {
+    pub fn new(start: u32, delete_count: u32, items: Vec<ValueContainer>) -> Self {
         ListSpliceUpdateData {
             start,
             delete_count,
@@ -43,17 +34,12 @@ impl<'ctx> SerdeContext<'ctx> {
         seq.serialize_element(&value.start)?;
         seq.serialize_element(&value.delete_count)?;
 
-        seq.serialize_element(&ValueWithSerdeContext::new(
-            &DIFVec(&value.items),
-            self,
-        ))?;
+        seq.serialize_element(&ValueWithSerdeContext::new(&DIFVec(&value.items), self))?;
 
         Ok(())
     }
 }
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, ListSpliceUpdateData>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, ListSpliceUpdateData> {
     type Value = ListSpliceUpdateData;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -62,16 +48,9 @@ impl<'de, 'a, 'ctx> Visitor<'de>
             "a list splice update data sequence with 3 elements (start, delete_count, items)"
         )
     }
-    fn visit_seq<A: serde::de::SeqAccess<'de>>(
-        self,
-        mut seq: A,
-    ) -> Result<Self::Value, A::Error> {
-        let start = seq
-            .next_element()?
-            .ok_or_else(|| de::Error::invalid_length(0, &self))?;
-        let delete_count = seq
-            .next_element()?
-            .ok_or_else(|| de::Error::invalid_length(1, &self))?;
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let start = seq.next_element()?.ok_or_else(|| de::Error::invalid_length(0, &self))?;
+        let delete_count = seq.next_element()?.ok_or_else(|| de::Error::invalid_length(1, &self))?;
         let items = seq
             .next_element_seed(self.cast::<Vec<ValueContainer>>())?
             .ok_or_else(|| de::Error::invalid_length(2, &self))?;

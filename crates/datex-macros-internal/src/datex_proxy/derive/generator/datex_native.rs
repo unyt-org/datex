@@ -6,12 +6,9 @@ use crate::datex_proxy::data::{StructureData, TypeKind};
 /// Generates the [DatexNative] implementation for the given structure data.
 /// Returns a TokenStream of the implementations.
 pub fn generate_datex_native(structure_data: &StructureData) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+    let StructureData { ident, generics, .. } = structure_data;
 
-    let native_only_structural_impl =
-        generate_datex_native_only_structural(structure_data);
+    let native_only_structural_impl = generate_datex_native_only_structural(structure_data);
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     quote! {
@@ -36,24 +33,16 @@ pub fn generate_datex_native(structure_data: &StructureData) -> TokenStream {
     }
 }
 
-pub fn generate_datex_native_only_structural(
-    structure_data: &StructureData,
-) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+pub fn generate_datex_native_only_structural(structure_data: &StructureData) -> TokenStream {
+    let StructureData { ident, generics, .. } = structure_data;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     // TODO: validate that all children also implement DatexNativeOnlyStructural
     match structure_data.attributes.type_kind {
-        TypeKind::Structural {
-            only_structural: false,
-        } => quote! {
+        TypeKind::Structural { only_structural: false } => quote! {
             impl #impl_generics DatexNativeStructural for #ident #ty_generics #where_clause {}
         },
-        TypeKind::Structural {
-            only_structural: true,
-        } => quote! {
+        TypeKind::Structural { only_structural: true } => quote! {
             impl #impl_generics DatexNativeStructural for #ident #ty_generics #where_clause {}
             impl #impl_generics DatexNativeOnlyStructural for #ident #ty_generics #where_clause {}
         },

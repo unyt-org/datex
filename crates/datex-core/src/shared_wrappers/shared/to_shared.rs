@@ -1,12 +1,10 @@
-use crate::{
-    runtime::{
-        Runtime, cache::shared_references_cache::SharedReferencesCache,
-        pointer_address_provider::SelfOwnedPointerAddressProvider,
-    },
-    shared_values::{OwnedSharedContainer, SharedContainerMutability},
-    shared_wrappers::shared::{shared_owned::Shared, shared_ref::SharedRef},
-    values::core_values::native::DatexNative,
-};
+use crate::runtime::Runtime;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+use crate::shared_values::{OwnedSharedContainer, SharedContainerMutability};
+use crate::shared_wrappers::shared::shared_owned::Shared;
+use crate::shared_wrappers::shared::shared_ref::SharedRef;
+use crate::values::core_values::native::DatexNative;
 
 pub trait ToShared: DatexNative + Sized {
     fn shared_with_cache_and_address_provider(
@@ -48,12 +46,10 @@ pub trait ToShared: DatexNative + Sized {
     fn shared_ref(self, runtime: &Runtime) -> SharedRef<Self> {
         let mut cache = runtime.shared_references_cache_refcell().borrow_mut();
         let mut provider = runtime.pointer_address_provider_mut();
-        self.shared_ref_with_cache_and_address_provider(
-            &mut cache,
-            &mut provider,
-        )
+        self.shared_ref_with_cache_and_address_provider(&mut cache, &mut provider)
     }
 }
 
-/// Auto implementation of ToShared for all types that implement DatexNative and are Sized.
+/// Auto implementation of ToShared for all types that implement DatexNative and
+/// are Sized.
 impl<T> ToShared for T where T: DatexNative + Sized {}

@@ -21,9 +21,11 @@ impl Display for B58DecodeError {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BackendError {
-    /// The backend/platform cannot do this operation (algo not available, feature off).
+    /// The backend/platform cannot do this operation (algo not available,
+    /// feature off).
     Unsupported(&'static str),
-    /// The backend could do it, but is not currently usable (not initialized, no entropy, etc).
+    /// The backend could do it, but is not currently usable (not initialized,
+    /// no entropy, etc).
     Unavailable(&'static str),
 }
 

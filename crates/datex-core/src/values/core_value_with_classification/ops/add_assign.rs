@@ -1,9 +1,7 @@
 use core::ops::AddAssign;
 
-use crate::values::{
-    core_value_with_classification::CoreValueWithClassification,
-    core_values::native::NativeCoreValue,
-};
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_values::native::NativeCoreValue;
 
 // TODO #119: crate a TryAddAssign trait etc.
 impl<T> AddAssign<T> for CoreValueWithClassification

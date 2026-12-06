@@ -1,17 +1,9 @@
 use super::websocket_client::WebSocketClientInterfaceSetupData;
-use crate::{
-    network::{
-        com_hub::errors::ComInterfaceCreateError,
-        com_interfaces::{
-            com_interface::properties::ComInterfaceProperties,
-            default_setup_data::http_common::{
-                AcceptAddress, get_clients_setup_data,
-            },
-        },
-    },
-    prelude::*,
-    runtime::RuntimeConfigInterface,
-};
+use crate::network::com_hub::errors::ComInterfaceCreateError;
+use crate::network::com_interfaces::com_interface::properties::ComInterfaceProperties;
+use crate::network::com_interfaces::default_setup_data::http_common::{AcceptAddress, get_clients_setup_data};
+use crate::prelude::*;
+use crate::runtime::RuntimeConfigInterface;
 use datex_macros_internal::Datex;
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +14,8 @@ pub struct WebSocketServerInterfaceSetupData {
     pub bind_address: String,
     /// A list of addresses the server should accept connections from,
     /// along with their optional TLS mode.
-    /// E.g., [("example.com", Some(TLSMode::WithCertificate { ... })), ("example.org:1234", None)]
+    /// E.g., [("example.com", Some(TLSMode::WithCertificate { ... })),
+    /// ("example.org:1234", None)]
     pub accept_addresses: Option<Vec<AcceptAddress>>,
 }
 
@@ -38,11 +31,11 @@ impl WebSocketServerInterfaceSetupData {
         }
     }
 
-    /// Generates the setup data for WebSocket client interfaces based on the server's accept addresses.
+    /// Generates the setup data for WebSocket client interfaces based on the
+    /// server's accept addresses.
     pub fn get_clients_setup_data(
         accept_addresses: Option<Vec<AcceptAddress>>,
-    ) -> Result<Option<Vec<RuntimeConfigInterface>>, ComInterfaceCreateError>
-    {
+    ) -> Result<Option<Vec<RuntimeConfigInterface>>, ComInterfaceCreateError> {
         get_clients_setup_data(
             accept_addresses,
             ("ws".to_string(), "wss".to_string()),

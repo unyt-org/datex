@@ -1,21 +1,13 @@
-use crate::{
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    value_updates::update_data::IncrementUpdateData,
-    values::core_values::integer::typed_integer::TypedInteger,
-};
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::value_updates::update_data::IncrementUpdateData;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
 
-use crate::value_updates::{
-    errors::UpdateError,
-    update_data::DecrementUpdateData,
-    update_handler::{
-        UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl,
-    },
-};
-use core::{
-    cell::RefCell,
-    ops::{AddAssign, SubAssign},
-    result::Result,
-};
+use crate::value_updates::errors::UpdateError;
+use crate::value_updates::update_data::DecrementUpdateData;
+use crate::value_updates::update_handler::{UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl};
+use core::cell::RefCell;
+use core::ops::{AddAssign, SubAssign};
+use core::result::Result;
 
 impl UpdateCallbackDataAccess for TypedInteger {
     fn get_update_callback_data(&self) -> Option<&UpdateCallbackData> {
@@ -29,10 +21,7 @@ impl UpdateHandlerImpl for TypedInteger {
         data: IncrementUpdateData,
         _cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
-        let value = data
-            .value
-            .try_as::<TypedInteger>()
-            .ok_or(UpdateError::InvalidUpdate)?;
+        let value = data.value.try_as::<TypedInteger>().ok_or(UpdateError::InvalidUpdate)?;
 
         self.add_assign(value.clone());
 
@@ -43,10 +32,7 @@ impl UpdateHandlerImpl for TypedInteger {
         data: DecrementUpdateData,
         _cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
-        let value = data
-            .value
-            .try_as::<TypedInteger>()
-            .ok_or(UpdateError::InvalidUpdate)?;
+        let value = data.value.try_as::<TypedInteger>().ok_or(UpdateError::InvalidUpdate)?;
         self.sub_assign(value.clone());
         Ok(())
     }

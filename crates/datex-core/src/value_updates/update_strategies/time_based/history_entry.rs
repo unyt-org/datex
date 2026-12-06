@@ -1,6 +1,5 @@
-use crate::value_updates::{
-    update_data::Update, update_strategies::time_based::UpdateId,
-};
+use crate::value_updates::update_data::Update;
+use crate::value_updates::update_strategies::time_based::UpdateId;
 
 #[derive(Clone, Debug)]
 pub struct UpdateHistoryEntry {

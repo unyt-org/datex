@@ -1,21 +1,20 @@
-//! This module contains the implementation of the [LiteralTypeDefinition], which represents a type definition for a literal value, such as an integer, decimal, text, boolean, or endpoint.
+//! This module contains the implementation of the [LiteralTypeDefinition],
+//! which represents a type definition for a literal value, such as an integer,
+//! decimal, text, boolean, or endpoint.
 use binrw::{BinRead, BinWrite};
 
-use crate::{
-    libs::core::type_id::{
-        CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId,
-    },
-    prelude::*,
-    types::type_definition::TypeDefinition,
-    values::core_values::{
-        boolean::Boolean,
-        decimal::{Decimal, typed_decimal::TypedDecimal},
-        endpoint::Endpoint,
-        integer::{Integer, typed_integer::TypedInteger},
-        text::Text,
-    },
-};
-use core::{fmt::Display, hash::Hash};
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId};
+use crate::prelude::*;
+use crate::types::type_definition::TypeDefinition;
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::core_values::text::Text;
+use core::fmt::Display;
+use core::hash::Hash;
 pub mod equality;
 pub mod serde_dif;
 pub mod type_match;
@@ -106,31 +105,17 @@ impl LiteralTypeDefinition {
     /// Get the core lib type pointer id for this structural type definition
     pub fn core_lib_type_id(&self) -> CoreLibTypeId {
         match self {
-            LiteralTypeDefinition::Integer(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Integer)
-            }
+            LiteralTypeDefinition::Integer(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Integer),
             LiteralTypeDefinition::TypedInteger(typed) => {
-                CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(
-                    typed.variant(),
-                ))
+                CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(typed.variant()))
             }
-            LiteralTypeDefinition::Decimal(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Decimal)
-            }
+            LiteralTypeDefinition::Decimal(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Decimal),
             LiteralTypeDefinition::TypedDecimal(typed) => {
-                CoreLibTypeId::Variant(CoreLibVariantTypeId::Decimal(
-                    typed.variant(),
-                ))
+                CoreLibTypeId::Variant(CoreLibVariantTypeId::Decimal(typed.variant()))
             }
-            LiteralTypeDefinition::Text(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Text)
-            }
-            LiteralTypeDefinition::Boolean(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Boolean)
-            }
-            LiteralTypeDefinition::Endpoint(_) => {
-                CoreLibTypeId::Base(CoreLibBaseTypeId::Endpoint)
-            }
+            LiteralTypeDefinition::Text(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Text),
+            LiteralTypeDefinition::Boolean(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Boolean),
+            LiteralTypeDefinition::Endpoint(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Endpoint),
         }
     }
 }
@@ -171,19 +156,15 @@ impl From<LiteralTypeDefinition> for TypeDefinition {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        types::{
-            literal_type_definition::LiteralTypeDefinition,
-            traits::type_match::TypeSatisfiesValueContainer, r#type::Type,
-            type_definition::TypeDefinition,
-        },
-        values::{
-            core_value::CoreValue,
-            core_values::{integer::Integer, text::Text},
-            value_container::ValueContainer,
-        },
-    };
+    use crate::prelude::*;
+    use crate::types::literal_type_definition::LiteralTypeDefinition;
+    use crate::types::traits::type_match::TypeSatisfiesValueContainer;
+    use crate::types::r#type::Type;
+    use crate::types::type_definition::TypeDefinition;
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::text::Text;
+    use crate::values::value_container::ValueContainer;
 
     #[test]
     fn structural_type_display() {
@@ -201,14 +182,8 @@ mod tests {
 
         let struct_type = TypeDefinition::Map(
             vec![
-                (
-                    LiteralTypeDefinition::Text("id".into()).into(),
-                    int_type.into(),
-                ),
-                (
-                    LiteralTypeDefinition::Text("name".into()).into(),
-                    text_type.into(),
-                ),
+                (LiteralTypeDefinition::Text("id".into()).into(), int_type.into()),
+                (LiteralTypeDefinition::Text("name".into()).into(), text_type.into()),
             ]
             .into_iter()
             .collect(),
@@ -219,13 +194,11 @@ mod tests {
     #[test]
     fn value_matching() {
         let int_type = LiteralTypeDefinition::Integer(Integer::from(42));
-        let int_value =
-            ValueContainer::from(CoreValue::Integer(Integer::from(42)));
+        let int_value = ValueContainer::from(CoreValue::Integer(Integer::from(42)));
         assert!(int_type.satisfies_value_container(&int_value));
 
         let text_type = LiteralTypeDefinition::Text("Hello".into());
-        let text_value =
-            ValueContainer::from(CoreValue::Text(Text::from("Hello")));
+        let text_value = ValueContainer::from(CoreValue::Text(Text::from("Hello")));
         assert!(text_type.satisfies_value_container(&text_value));
     }
 }

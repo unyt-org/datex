@@ -1,12 +1,11 @@
-use crate::{
-    network::com_hub::test_utils::couple_com_hubs,
-    runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner},
-    values::core_values::endpoint::Endpoint,
-};
+use crate::network::com_hub::test_utils::couple_com_hubs;
+use crate::runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner};
+use crate::values::core_values::endpoint::Endpoint;
 use alloc::rc::Rc;
 use core::cell::Cell;
 
-/// Helper function to set up two connected runtimes with the provided endpoints and run the provided application logic
+/// Helper function to set up two connected runtimes with the provided endpoints
+/// and run the provided application logic
 pub async fn use_mock_setup_with_two_connected_runtimes<AppReturn, AppFuture>(
     endpoint_a: Endpoint,
     endpoint_b: Endpoint,
@@ -33,8 +32,7 @@ pub async fn use_mock_setup_with_two_connected_runtimes<AppReturn, AppFuture>(
             runner_b
                 .run(async move |runtime_b| {
                     // couple the com hubs of the two runtimes
-                    couple_com_hubs(runtime_a.com_hub(), runtime_b.com_hub())
-                        .await;
+                    couple_com_hubs(runtime_a.com_hub(), runtime_b.com_hub()).await;
                     // run the provided application logic
                     app_logic(runtime_a, runtime_b).await;
                     // mark the end of the app logic
@@ -45,8 +43,5 @@ pub async fn use_mock_setup_with_two_connected_runtimes<AppReturn, AppFuture>(
         .await;
 
     // make sure the app logic was actually executed and finished
-    assert!(
-        end_reached.get(),
-        "The provided app logic did not finish executing"
-    );
+    assert!(end_reached.get(), "The provided app logic did not finish executing");
 }

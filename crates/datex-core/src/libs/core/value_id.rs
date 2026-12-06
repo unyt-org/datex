@@ -1,25 +1,10 @@
-use crate::{
-    libs::core::core_lib_id::{
-        CoreLibIdIndex, CoreLibIdTrait, VALUE_SPACE_BASE,
-    },
-    prelude::*,
-};
+use crate::libs::core::core_lib_id::{CoreLibIdIndex, CoreLibIdTrait, VALUE_SPACE_BASE};
+use crate::prelude::*;
 use num_enum::TryFromPrimitive;
 use strum::EnumIter;
 use strum_macros::{Display, EnumString};
 
-#[derive(
-    Debug,
-    Copy,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    EnumIter,
-    EnumString,
-    Display,
-    TryFromPrimitive,
-)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, EnumIter, EnumString, Display, TryFromPrimitive)]
 #[strum(serialize_all = "snake_case")]
 #[repr(u16)]
 pub enum CoreLibValueId {

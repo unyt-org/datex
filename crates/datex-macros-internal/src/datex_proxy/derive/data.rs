@@ -26,10 +26,12 @@ impl TypeKind {
 
 #[derive(Debug, PartialEq, Default, Copy, Clone)]
 pub enum FieldMapping {
-    /// The field contains a value that implements [DatexNative] and other traits and can be mapped directly to and from DATEX
+    /// The field contains a value that implements [DatexNative] and other
+    /// traits and can be mapped directly to and from DATEX
     #[default]
     Datex,
-    /// The field derives serde Serialize and/or Deserialize and can be mapped to and from DATEX using Serde
+    /// The field derives serde Serialize and/or Deserialize and can be mapped
+    /// to and from DATEX using Serde
     Serde,
 }
 
@@ -45,25 +47,30 @@ impl FieldMapping {
 /// Top-level attributes for the Datex derive macro
 #[derive(Debug, PartialEq)]
 pub struct StructureAttributes {
-    /// Internally used attribute to indicate that the macro should use the `datex_core` namespace
-    /// instead of inferring it. This is required for doctests to work.
+    /// Internally used attribute to indicate that the macro should use the
+    /// `datex_core` namespace instead of inferring it. This is required for
+    /// doctests to work.
     pub force_datex_core_namespace: bool,
 
-    /// Optional override for the exported name of the type. Defaults to the Rust struct or enum name.
+    /// Optional override for the exported name of the type. Defaults to the
+    /// Rust struct or enum name.
     pub datex_name: Option<String>,
 
-    /// If the decorated struct or enum should not be deserializable from a Datex value.
+    /// If the decorated struct or enum should not be deserializable from a
+    /// Datex value.
     pub no_deserialize: bool,
 
-    /// When set to true, the struct/enum will map to a DATEX structural type instead of a nominal entity type.
+    /// When set to true, the struct/enum will map to a DATEX structural type
+    /// instead of a nominal entity type.
     pub type_kind: TypeKind,
 
-    /// If the decorated struct or enum should be exported to the Datex registry.
-    /// `#[datex(export)]`
+    /// If the decorated struct or enum should be exported to the Datex
+    /// registry. `#[datex(export)]`
     pub export: bool,
     pub docs: Option<String>,
 
-    /// An optional builtin address that should only be used for DATEX core pointers.
+    /// An optional builtin address that should only be used for DATEX core
+    /// pointers.
     pub builtin_address: Option<u32>,
 }
 
@@ -72,13 +79,15 @@ pub trait CommonFieldAttributes {
 }
 
 pub trait FieldIdent {
-    /// Returns a normalized identifier for the field that can be used as a variable name.
-    /// For named fields, it returns the field name as an identifier.
-    /// For unnamed fields, it returns identifiers like `_0`, `_1`, etc.
+    /// Returns a normalized identifier for the field that can be used as a
+    /// variable name. For named fields, it returns the field name as an
+    /// identifier. For unnamed fields, it returns identifiers like `_0`, `_1`,
+    /// etc.
     fn normalized_ident(&self) -> Ident;
     /// Returns the original name of the field as defined in the Rust struct.
     fn original_name(&self) -> String;
-    /// The actual field accessor of the rust struct, e.g. `field_name` for named fields, or `0`, `1`, etc. for unnamed fields.
+    /// The actual field accessor of the rust struct, e.g. `field_name` for
+    /// named fields, or `0`, `1`, etc. for unnamed fields.
     fn accessor(&self) -> TokenStream;
 }
 
@@ -168,25 +177,21 @@ impl AsConcreteField for IndexedField {
     }
 }
 
-pub trait AnyField:
-    AsConcreteField + FieldIdent + FieldType + CommonFieldAttributes
-{
-}
+pub trait AnyField: AsConcreteField + FieldIdent + FieldType + CommonFieldAttributes {}
 
-impl<T> AnyField for T where
-    T: AsConcreteField + FieldIdent + FieldType + CommonFieldAttributes
-{
-}
+impl<T> AnyField for T where T: AsConcreteField + FieldIdent + FieldType + CommonFieldAttributes {}
 
 #[derive(Debug, PartialEq)]
-/// Represents a field in a struct or enum variant, along with its type and attributes.
+/// Represents a field in a struct or enum variant, along with its type and
+/// attributes.
 pub struct Field {
     pub ty: Type,
     pub attributes: FieldAttributes,
 }
 
 #[derive(Debug, PartialEq)]
-/// Represents a field in a struct or enum variant, along with its type and attributes.
+/// Represents a field in a struct or enum variant, along with its type and
+/// attributes.
 pub struct IndexedField {
     pub index: usize,
     pub field: Field,
@@ -207,9 +212,11 @@ pub struct FieldAttributes {
 #[derive(Debug, PartialEq)]
 /// Attributes specific to named fields in structs or enum variants.
 pub struct NamedFieldAttributes {
-    /// Skip the field for DATEX representation, but allow deserialization from DATEX by using the default value for the field.
+    /// Skip the field for DATEX representation, but allow deserialization from
+    /// DATEX by using the default value for the field.
     pub skip_with_default: bool,
-    /// An optional rename for the field used for the DATEX representation. If not provided, the rust field name will be used.
+    /// An optional rename for the field used for the DATEX representation. If
+    /// not provided, the rust field name will be used.
     pub rename: Option<String>,
 }
 
@@ -223,12 +230,10 @@ pub struct NamedField {
 
 impl NamedField {
     /// Returns the name of the field to be used in the DATEX representation.
-    /// This will return the `rename` attribute if it is set, otherwise it will return the original Rust field name.
+    /// This will return the `rename` attribute if it is set, otherwise it will
+    /// return the original Rust field name.
     pub fn datex_field_name(&self) -> &str {
-        self.attributes
-            .rename
-            .as_deref()
-            .unwrap_or(self.name.as_str())
+        self.attributes.rename.as_deref().unwrap_or(self.name.as_str())
     }
     pub fn ident_accessor(&self) -> Ident {
         Ident::new(&self.name, Span::call_site())
@@ -253,7 +258,8 @@ impl Fields {
         self.iter().map(|f| f.normalized_ident()).collect()
     }
 
-    /// Returns a list of all field accessors (field names or indices) as TokenStreams.
+    /// Returns a list of all field accessors (field names or indices) as
+    /// TokenStreams.
     pub fn field_accessors(&self) -> Vec<TokenStream> {
         self.iter().map(|f| f.accessor()).collect()
     }
@@ -276,30 +282,26 @@ impl Fields {
         }
     }
 
-    pub fn wrap_in_initializer(
-        &self,
-        inner: impl Iterator<Item = TokenStream>,
-    ) -> TokenStream {
+    pub fn wrap_in_initializer(&self, inner: impl Iterator<Item = TokenStream>) -> TokenStream {
         match self {
             Fields::Named(fields) => {
-                let field_initializers =
-                    fields.iter().zip(inner).map(|(field, initializer)| {
-                        let field_name = field.ident_accessor();
-                        quote! { #field_name: #initializer }
-                    });
+                let field_initializers = fields.iter().zip(inner).map(|(field, initializer)| {
+                    let field_name = field.ident_accessor();
+                    quote! { #field_name: #initializer }
+                });
                 quote! { { #(#field_initializers),* } }
             }
             Fields::Unnamed(fields) => {
-                let field_initializers =
-                    fields.iter().zip(inner).map(|(_field, initializer)| {
-                        quote! { #initializer }
-                    });
+                let field_initializers = fields.iter().zip(inner).map(|(_field, initializer)| {
+                    quote! { #initializer }
+                });
                 quote! { ( #(#field_initializers),* ) }
             }
             Fields::Transparent(_field) => {
-                let initializer = inner.into_iter().next().expect(
-                    "Transparent field should have exactly one initializer",
-                );
+                let initializer = inner
+                    .into_iter()
+                    .next()
+                    .expect("Transparent field should have exactly one initializer");
                 quote! { (#initializer) }
             }
             Fields::Unit => {

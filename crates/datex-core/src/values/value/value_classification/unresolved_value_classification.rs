@@ -1,16 +1,18 @@
 use super::ValueClassification;
-use crate::{
-    prelude::*, shared_values::PointerAddress,
-    values::value::value_classification::ValueTag,
-};
+use crate::prelude::*;
+use crate::shared_values::PointerAddress;
+use crate::values::value::value_classification::ValueTag;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Hash)]
-/// Similar to [ValueClassification], but contains a [PointerAddress] for the entity type instead of [EntityType].
+/// Similar to [ValueClassification], but contains a [PointerAddress] for the
+/// entity type instead of [EntityType].
 pub struct UnresolvedValueClassification {
-    /// A pointer address for a nominal (entity) type associated with the value (e.g. Example {...})
-    /// It must be guaranteed that a type with this pointer address is already registered in the runtime
+    /// A pointer address for a nominal (entity) type associated with the value
+    /// (e.g. Example {...}) It must be guaranteed that a type with this pointer
+    /// address is already registered in the runtime
     pub entity_type_address: Option<PointerAddress>,
-    /// list of impls that are associated with the value (e.g. null + $1234 + $5678)
+    /// list of impls that are associated with the value (e.g. null + $1234 +
+    /// $5678)
     pub impls: Vec<PointerAddress>,
     /// a value tag, e.g. #Tagged(42)
     pub tag: Option<ValueTag>,
@@ -21,9 +23,7 @@ impl UnresolvedValueClassification {
         UnresolvedValueClassification::default()
     }
     pub fn is_unclassified(&self) -> bool {
-        self.entity_type_address.is_none()
-            && self.impls.is_empty()
-            && self.tag.is_none()
+        self.entity_type_address.is_none() && self.impls.is_empty() && self.tag.is_none()
     }
 
     /// Returns the tag string if it exists, otherwise returns None.
@@ -37,9 +37,7 @@ impl UnresolvedValueClassification {
 
 impl From<ValueClassification> for UnresolvedValueClassification {
     fn from(classification: ValueClassification) -> Self {
-        let entity_type_address = classification
-            .entity_type
-            .map(|entity| entity.pointer_address());
+        let entity_type_address = classification.entity_type.map(|entity| entity.pointer_address());
         UnresolvedValueClassification {
             entity_type_address,
             impls: classification.impls,

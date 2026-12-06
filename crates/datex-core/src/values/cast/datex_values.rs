@@ -1,7 +1,8 @@
 // TODO: move tests
 #[cfg(test)]
 mod tests {
-    use crate::values::{core_values::endpoint::Endpoint, value::Value};
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::value::Value;
 
     #[test]
     fn to_value() {
@@ -14,10 +15,7 @@ mod tests {
     fn try_boxed_to_value() {
         let endpoint = Endpoint::new("@jonas");
         let value = Value::native(endpoint.clone());
-        assert_eq!(
-            *value.try_as::<Endpoint>().expect("Expected Endpoint"),
-            endpoint
-        );
+        assert_eq!(*value.try_as::<Endpoint>().expect("Expected Endpoint"), endpoint);
     }
 
     #[test]

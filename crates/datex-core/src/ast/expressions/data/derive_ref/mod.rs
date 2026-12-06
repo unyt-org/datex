@@ -1,7 +1,5 @@
-use crate::{
-    ast::expressions::NormalExpression,
-    types::type_definition_with_metadata::LocalReferenceMutability,
-};
+use crate::ast::expressions::NormalExpression;
+use crate::types::type_definition_with_metadata::LocalReferenceMutability;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

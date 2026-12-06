@@ -2,48 +2,33 @@ use core::ops::Range;
 
 use pretty::DocAllocator;
 
-use crate::{
-    ast::expressions::{
-        BinaryOperation, List, Map, NormalExpression, NormalExpressionData,
-        VariableAccess, VariableDeclaration, expression::Expression,
-    },
-    fmt::{
-        Assoc, Format, Formatter, Operation, ParentContext,
-        options::{StatementFormatting, VariantFormatting},
-    },
-    prelude::*,
-    shared_values::ReferenceMutability,
-    types::type_definition_with_metadata::LocalReferenceMutability,
-    values::core_values::{
-        decimal::typed_decimal::TypedDecimal,
-        integer::typed_integer::TypedInteger,
-    },
+use crate::ast::expressions::expression::Expression;
+use crate::ast::expressions::{
+    BinaryOperation, List, Map, NormalExpression, NormalExpressionData, VariableAccess, VariableDeclaration,
 };
+use crate::fmt::options::{StatementFormatting, VariantFormatting};
+use crate::fmt::{Assoc, Format, Formatter, Operation, ParentContext};
+use crate::prelude::*;
+use crate::shared_values::ReferenceMutability;
+use crate::types::type_definition_with_metadata::LocalReferenceMutability;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
 
 impl<'a> Formatter<'a> {
-    pub fn datex_expression_to_source_code(
-        &'a self,
-        expr: &'a NormalExpression,
-    ) -> Format<'a> {
+    pub fn datex_expression_to_source_code(&'a self, expr: &'a NormalExpression) -> Format<'a> {
         let a = &self.alloc;
         match expr.data() {
             NormalExpressionData::Integer(i) => a.as_string(i),
-            NormalExpressionData::TypedInteger(ti) => {
-                self.typed_integer_to_source_code(ti, &expr.span)
-            }
+            NormalExpressionData::TypedInteger(ti) => self.typed_integer_to_source_code(ti, &expr.span),
             NormalExpressionData::Decimal(d) => a.as_string(d),
-            NormalExpressionData::TypedDecimal(td) => {
-                self.typed_decimal_to_source_code(td, &expr.span)
-            }
+            NormalExpressionData::TypedDecimal(td) => self.typed_decimal_to_source_code(td, &expr.span),
             NormalExpressionData::Boolean(b) => a.as_string(b),
-            NormalExpressionData::Text(t) => {
-                self.text_to_source_code(t.as_str())
-            }
+            NormalExpressionData::Text(t) => self.text_to_source_code(t.as_str()),
             NormalExpressionData::Endpoint(e) => a.text(e.to_string()),
             NormalExpressionData::Null => a.text("null"),
-            NormalExpressionData::Identifier(_l) => unreachable!(
-                "Identifiers should have been resolved before formatting"
-            ),
+            NormalExpressionData::Identifier(_l) => {
+                unreachable!("Identifiers should have been resolved before formatting")
+            }
             NormalExpressionData::Map(map) => self.map_to_source_code(map),
             NormalExpressionData::List(list) => self.list_to_source_code(list),
             NormalExpressionData::DeriveRef(create_ref) => {
@@ -59,15 +44,12 @@ impl<'a> Formatter<'a> {
                 }) + self.format_datex_expression(&create_shared_ref.expression)
             }
             NormalExpressionData::BinaryOperation(BinaryOperation {
-                operator,
-                left,
-                right,
-                ..
+                operator, left, right, ..
             }) => {
-                let (precedence, associativity, _is_assoc) =
-                    self.binary_operator_info(operator);
+                let (precedence, associativity, _is_assoc) = self.binary_operator_info(operator);
 
-                // format children with parent context so they can decide about parens themselves
+                // format children with parent context so they can decide about
+                // parens themselves
                 let left_doc = self.format_datex_expression_with_parent(
                     left,
                     Some(ParentContext {
@@ -88,10 +70,7 @@ impl<'a> Formatter<'a> {
                 );
 
                 let a = &self.alloc;
-                (left_doc
-                    + self.operator_with_spaces(a.text(operator.to_string()))
-                    + right_doc)
-                    .group()
+                (left_doc + self.operator_with_spaces(a.text(operator.to_string())) + right_doc).group()
             }
             NormalExpressionData::Statements(statements) => {
                 let is_terminated = statements.is_terminated;
@@ -108,9 +87,7 @@ impl<'a> Formatter<'a> {
                                 operation: Operation::Statements,
                             }),
                             false,
-                        ) + (if is_terminated
-                            || i < statements.statements.len() - 1
-                        {
+                        ) + (if is_terminated || i < statements.statements.len() - 1 {
                             a.text(";")
                         } else {
                             self.alloc.nil()
@@ -128,22 +105,18 @@ impl<'a> Formatter<'a> {
                 );
                 joined.group()
             }
-            NormalExpressionData::VariableDeclaration(
-                VariableDeclaration {
-                    id: _,
-                    init_expression,
-                    kind,
-                    name,
-                    type_annotation,
-                },
-            ) => {
-                let type_annotation_doc =
-                    if let Some(type_annotation) = type_annotation {
-                        self.type_declaration_colon()
-                            + self.format_type_expression(type_annotation)
-                    } else {
-                        a.nil()
-                    };
+            NormalExpressionData::VariableDeclaration(VariableDeclaration {
+                id: _,
+                init_expression,
+                kind,
+                name,
+                type_annotation,
+            }) => {
+                let type_annotation_doc = if let Some(type_annotation) = type_annotation {
+                    self.type_declaration_colon() + self.format_type_expression(type_annotation)
+                } else {
+                    a.nil()
+                };
                 a.text(kind.to_string())
                     + a.space()
                     + a.text(name)
@@ -154,23 +127,16 @@ impl<'a> Formatter<'a> {
             NormalExpressionData::TypeExpression(type_expr) => {
                 let a = &self.alloc;
                 let inner = self.format_type_expression(type_expr);
-                (a.text("type<") + a.line_() + inner + a.line_() + a.text(">"))
-                    .group()
+                (a.text("type<") + a.line_() + inner + a.line_() + a.text(">")).group()
             }
-            NormalExpressionData::VariableAccess(VariableAccess {
-                name,
-                ..
-            }) => a.text(name),
+            NormalExpressionData::VariableAccess(VariableAccess { name, .. }) => a.text(name),
             e => panic!("Formatter not implemented for {:?}", e),
         }
     }
 
-    /// Formats a typed integer into source code representation based on variant formatting options.
-    fn typed_integer_to_source_code(
-        &'a self,
-        ti: &'a TypedInteger,
-        span: &'a Range<usize>,
-    ) -> Format<'a> {
+    /// Formats a typed integer into source code representation based on variant
+    /// formatting options.
+    fn typed_integer_to_source_code(&'a self, ti: &'a TypedInteger, span: &'a Range<usize>) -> Format<'a> {
         let a = &self.alloc;
         match self.options.variant_formatting {
             VariantFormatting::KeepAll => a.text(self.tokens_at(span)),
@@ -179,12 +145,9 @@ impl<'a> Formatter<'a> {
         }
     }
 
-    /// Formats a typed decimal into source code representation based on variant formatting options.
-    fn typed_decimal_to_source_code(
-        &'a self,
-        td: &'a TypedDecimal,
-        span: &'a Range<usize>,
-    ) -> Format<'a> {
+    /// Formats a typed decimal into source code representation based on variant
+    /// formatting options.
+    fn typed_decimal_to_source_code(&'a self, td: &'a TypedDecimal, span: &'a Range<usize>) -> Format<'a> {
         let a = &self.alloc;
         match self.options.variant_formatting {
             VariantFormatting::KeepAll => a.text(self.tokens_at(span)),
@@ -196,10 +159,7 @@ impl<'a> Formatter<'a> {
     /// Formats a list into source code representation.
     fn list_to_source_code(&'a self, elements: &'a List) -> Format<'a> {
         self.wrap_collection(
-            elements
-                .items
-                .iter()
-                .map(|e| self.format_datex_expression(e)),
+            elements.items.iter().map(|e| self.format_datex_expression(e)),
             ("[", "]"),
             ",",
         )

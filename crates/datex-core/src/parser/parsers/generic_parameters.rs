@@ -1,7 +1,7 @@
-use crate::{
-    ast::expressions::TypeExpression,
-    parser::{Parser, SpannedParserError, errors::ParserError, lexer::Token},
-};
+use crate::ast::expressions::TypeExpression;
+use crate::parser::errors::ParserError;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 use core::ops::Range;
 
 use crate::prelude::*;
@@ -42,7 +42,8 @@ impl Parser {
     }
 
     /// Tries to parse generic parameters enclosed in `<` and `>`.
-    /// If the next tokens do not form valid generic parameters, it rolls back to the original position and returns an Err.
+    /// If the next tokens do not form valid generic parameters, it rolls back
+    /// to the original position and returns an Err.
     pub(crate) fn try_parse_generic_parameters_or_roll_back(
         &mut self,
     ) -> Result<(Vec<TypeExpression>, Range<usize>), SpannedParserError> {
@@ -58,11 +59,9 @@ impl Parser {
     }
 
     /// Tries to parse generic parameters enclosed in `<` and `>`.
-    /// If the next tokens do not form valid generic parameters, it returns an Err.
-    /// The caller should handle the rollback if needed.
-    fn try_parse_generic_parameters(
-        &mut self,
-    ) -> Result<(Vec<TypeExpression>, Range<usize>), SpannedParserError> {
+    /// If the next tokens do not form valid generic parameters, it returns an
+    /// Err. The caller should handle the rollback if needed.
+    fn try_parse_generic_parameters(&mut self) -> Result<(Vec<TypeExpression>, Range<usize>), SpannedParserError> {
         // expect <
         self.expect(Token::LeftAngle)?;
 
@@ -81,7 +80,8 @@ impl Parser {
                     break self.advance()?.span;
                 }
                 _ => {
-                    // indicate that parsing generic parameters failed and should be rolled back
+                    // indicate that parsing generic parameters failed and
+                    // should be rolled back
                     return Err(SpannedParserError {
                         error: ParserError::CouldNotMatchGenericParams,
                         span: 0..0,

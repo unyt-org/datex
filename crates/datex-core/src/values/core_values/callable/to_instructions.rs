@@ -1,18 +1,10 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    instruction::{
-        instruction_data::{
-            CallableData, CallableDataBody, CallableSignatureData,
-            ShortTextData,
-        },
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::callable::{Callable, CallableBody},
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::instruction_data::{CallableData, CallableDataBody, CallableSignatureData, ShortTextData};
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::callable::{Callable, CallableBody};
 use core::ops::Deref;
 
 impl ToInstructions for Callable {
@@ -25,10 +17,7 @@ impl ToInstructions for Callable {
             let (body, injected_values) = match &self.body {
                 CallableBody::DatexBytecode(datex_bytecode) => (
                     CallableDataBody {
-                        injected_value_count: datex_bytecode
-                            .injected_values
-                            .len()
-                            as u32,
+                        injected_value_count: datex_bytecode.injected_values.len() as u32,
                         length: datex_bytecode.body.len() as u32,
                         body: datex_bytecode.body.clone(),
                     },
@@ -57,17 +46,13 @@ impl ToInstructions for Callable {
                         .signature
                         .parameters
                         .iter()
-                        .map(|(name, _)| {
-                            ShortTextData(name.clone().unwrap_or_default())
-                        })
+                        .map(|(name, _)| ShortTextData(name.clone().unwrap_or_default()))
                         .collect(),
                     rest_parameter_name: self
                         .signature
                         .rest_parameter
                         .as_ref()
-                        .map(|(name, _)| {
-                            ShortTextData(name.clone().unwrap_or_default())
-                        }),
+                        .map(|(name, _)| ShortTextData(name.clone().unwrap_or_default())),
                 },
                 body,
             })
@@ -81,8 +66,7 @@ impl ToInstructions for Callable {
             }
             // add rest parameter type
             if let Some((_, param)) = &self.signature.rest_parameter {
-                for instruction in param.deref().to_instructions(visitor, cache)
-                {
+                for instruction in param.deref().to_instructions(visitor, cache) {
                     yield instruction;
                 }
             }
@@ -100,8 +84,7 @@ impl ToInstructions for Callable {
             }
 
             for value in injected_values {
-                let instructions: Vec<_> =
-                    value.to_instructions(visitor, cache).collect();
+                let instructions: Vec<_> = value.to_instructions(visitor, cache).collect();
 
                 for instruction in instructions {
                     yield instruction;
