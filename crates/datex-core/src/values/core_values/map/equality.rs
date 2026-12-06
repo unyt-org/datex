@@ -1,6 +1,5 @@
-use crate::{
-    traits::structural_eq::StructuralEq, values::core_values::map::Map,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::values::core_values::map::Map;
 use core::hash::{Hash, Hasher};
 
 impl PartialEq for Map {
@@ -25,12 +24,8 @@ impl StructuralEq for Map {
         if self.size() != other.size() {
             return false;
         }
-        for ((key, value), (other_key, other_value)) in
-            self.iter().zip(other.iter())
-        {
-            if !key.structural_eq(other_key)
-                || !value.structural_eq(other_value)
-            {
+        for ((key, value), (other_key, other_value)) in self.iter().zip(other.iter()) {
+            if !key.structural_eq(other_key) || !value.structural_eq(other_value) {
                 return false;
             }
         }

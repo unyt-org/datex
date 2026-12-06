@@ -1,13 +1,7 @@
-use crate::{
-    traits::{
-        iter_parts::IterParts,
-        local_child_path_resolver::LocalChildPathResolver,
-    },
-    values::core_values::{
-        integer::typed_integer::TypedInteger,
-        native::{DatexNative, DatexNativeOps, add_native_impl_option},
-    },
-};
+use crate::traits::iter_parts::IterParts;
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::core_values::native::{DatexNative, DatexNativeOps, add_native_impl_option};
 use core::any::Any;
 
 impl DatexNative for TypedInteger {
@@ -36,10 +30,7 @@ impl DatexNative for TypedInteger {
 
 use crate::prelude::*;
 impl DatexNativeOps for TypedInteger {
-    fn add_native(
-        &self,
-        rhs: &dyn DatexNative,
-    ) -> Option<Box<dyn DatexNative>> {
+    fn add_native(&self, rhs: &dyn DatexNative) -> Option<Box<dyn DatexNative>> {
         add_native_impl_option(self, rhs)
     }
 }

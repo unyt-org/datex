@@ -1,16 +1,13 @@
-use crate::{
-    ast::expressions::InterfaceMethodCall,
-    compiler::{
-        ast_node_to_instructions::AstNodeToInstructions,
-        context::CompilationContext, error::CompilerError,
-        metadata::CompileContextMetadata,
-        precompiler::precompiled_ast::AstMetadata,
-    },
-    core_compiler::to_instructions::yield_all,
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::ast::expressions::InterfaceMethodCall;
+use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::CompilerError;
+use crate::compiler::metadata::CompileContextMetadata;
+use crate::compiler::precompiler::precompiled_ast::AstMetadata;
+use crate::core_compiler::to_instructions::yield_all;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 
 impl AstNodeToInstructions for InterfaceMethodCall {
     fn ast_node_to_instructions<'a>(
@@ -19,11 +16,7 @@ impl AstNodeToInstructions for InterfaceMethodCall {
         cache: &'a mut SharedReferencesCache,
         ast_metadata: &'a mut AstMetadata,
         ctx_metadata: CompileContextMetadata,
-    ) -> Box<
-        dyn Iterator<
-                Item = Result<crate::instruction::BytecodeItem, CompilerError>,
-            > + 'a,
-    > {
+    ) -> Box<dyn Iterator<Item = Result<crate::instruction::BytecodeItem, CompilerError>> + 'a> {
         Box::new(gen move {
             compilation_context.mark_has_non_static_value();
 
@@ -32,11 +25,7 @@ impl AstNodeToInstructions for InterfaceMethodCall {
                 "append" => {
                     // must be exactly one element
                     if self.arguments.len() != 1 {
-                        return yield Err(
-                            CompilerError::InvalidInterfaceMethodCall(
-                                self.method_name.to_string(),
-                            ),
-                        );
+                        return yield Err(CompilerError::InvalidInterfaceMethodCall(self.method_name.to_string()));
                     }
 
                     yield Ok(RegularInstruction::append_entry().into());
@@ -54,11 +43,7 @@ impl AstNodeToInstructions for InterfaceMethodCall {
                 "clear" => {
                     // no arguments allowed
                     if !self.arguments.is_empty() {
-                        return yield Err(
-                            CompilerError::InvalidInterfaceMethodCall(
-                                self.method_name.to_string(),
-                            ),
-                        );
+                        return yield Err(CompilerError::InvalidInterfaceMethodCall(self.method_name.to_string()));
                     }
 
                     yield Ok(RegularInstruction::clear().into());
@@ -67,11 +52,7 @@ impl AstNodeToInstructions for InterfaceMethodCall {
                 "splice" => {
                     // must be exactly three elements
                     if self.arguments.len() != 3 {
-                        return yield Err(
-                            CompilerError::InvalidInterfaceMethodCall(
-                                self.method_name.to_string(),
-                            ),
-                        );
+                        return yield Err(CompilerError::InvalidInterfaceMethodCall(self.method_name.to_string()));
                     }
 
                     yield Ok(RegularInstruction::splice_dynamic().into());
@@ -89,11 +70,9 @@ impl AstNodeToInstructions for InterfaceMethodCall {
                 _ => {
                     // TODO: check if method actually exists
 
-                    yield Ok(RegularInstruction::call_method(
-                        self.method_name.clone(),
-                        self.arguments.len() as u8,
-                    )
-                    .into());
+                    yield Ok(
+                        RegularInstruction::call_method(self.method_name.clone(), self.arguments.len() as u8).into(),
+                    );
 
                     for argument in &self.arguments {
                         yield_all!(argument.ast_node_to_instructions(

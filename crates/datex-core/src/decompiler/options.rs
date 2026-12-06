@@ -71,8 +71,9 @@ pub enum FormattingMode {
     Pretty {
         indent: usize,
         indent_type: IndentType,
-        /// If true, always use newlines for line breaks, even if the output fits on a single line.
-        /// For empty maps and arrays ({} and []), no newlines will be used regardless of this setting.
+        /// If true, always use newlines for line breaks, even if the output
+        /// fits on a single line. For empty maps and arrays ({} and []), no
+        /// newlines will be used regardless of this setting.
         always_use_newlines: bool,
     },
 }

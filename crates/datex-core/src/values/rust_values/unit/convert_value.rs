@@ -1,11 +1,8 @@
-use crate::{
-    traits::convert_value::ConvertValue,
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        core_values::native::NativeCoreValue, value::Value,
-    },
-};
+use crate::traits::convert_value::ConvertValue;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_values::native::NativeCoreValue;
+use crate::values::value::Value;
 
 impl ConvertValue for () {
     fn to_value(self) -> Value {
@@ -15,15 +12,10 @@ impl ConvertValue for () {
         match value {
             // null value, convert to None
             Value::Core(CoreValueWithClassification {
-                inner: CoreValue::Null,
-                ..
+                inner: CoreValue::Null, ..
             }) => Ok(()),
             // native "None" value
-            Value::Native(NativeCoreValue { value })
-                if value.as_any().is::<()>() =>
-            {
-                Ok(())
-            }
+            Value::Native(NativeCoreValue { value }) if value.as_any().is::<()>() => Ok(()),
             _ => Err(value),
         }
     }
@@ -42,8 +34,7 @@ impl<'a> TryFrom<&'a Value> for () {
     fn try_from(value: &'a Value) -> Result<Self, Self::Error> {
         match value {
             Value::Core(CoreValueWithClassification {
-                inner: CoreValue::Null,
-                ..
+                inner: CoreValue::Null, ..
             }) => Ok(()),
             _ => value.try_as::<()>().ok_or(()).copied(),
         }
@@ -55,8 +46,7 @@ impl<'a> TryFrom<&'a mut Value> for () {
     fn try_from(value: &'a mut Value) -> Result<Self, Self::Error> {
         match value {
             Value::Core(CoreValueWithClassification {
-                inner: CoreValue::Null,
-                ..
+                inner: CoreValue::Null, ..
             }) => Ok(()),
             _ => value.try_as::<()>().ok_or(()).copied(),
         }
@@ -65,14 +55,11 @@ impl<'a> TryFrom<&'a mut Value> for () {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        traits::convert_value::ConvertValue,
-        values::{
-            core_value::CoreValue,
-            core_value_with_classification::CoreValueWithClassification,
-            core_values::integer::typed_integer::TypedInteger, value::Value,
-        },
-    };
+    use crate::traits::convert_value::ConvertValue;
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_value_with_classification::CoreValueWithClassification;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
+    use crate::values::value::Value;
 
     #[test]
     fn to_value_returns_null() {

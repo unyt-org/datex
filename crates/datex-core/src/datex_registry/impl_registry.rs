@@ -1,8 +1,7 @@
-use crate::{
-    datex_registry::registry_collect, prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    types::entities::entity_impls::EntityImpl,
-};
+use crate::datex_registry::registry_collect;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::types::entities::entity_impls::EntityImpl;
 use core::any::TypeId;
 
 #[derive(Debug)]
@@ -19,15 +18,9 @@ registry_collect!(
     all_datex_impl_registrations
 );
 
-pub fn get_impls(
-    name: &str,
-    namespace: &str,
-    memory: &mut SharedReferencesCache,
-) -> Vec<EntityImpl> {
+pub fn get_impls(name: &str, namespace: &str, memory: &mut SharedReferencesCache) -> Vec<EntityImpl> {
     all_datex_impl_registrations()
-        .filter(|registration| {
-            registration.namespace == namespace && registration.name == name
-        })
+        .filter(|registration| registration.namespace == namespace && registration.name == name)
         .map(|registration| (registration.create_impl)(memory))
         .collect()
 }

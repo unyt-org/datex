@@ -1,15 +1,10 @@
-use crate::{
-    prelude::*,
-    traits::convert_value::ConvertValue,
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_values::native::DatexNativeBase,
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    },
-};
+use crate::prelude::*;
+use crate::traits::convert_value::ConvertValue;
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_values::native::DatexNativeBase;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 
 impl<T: DatexNativeBase + 'static> ConvertValue for Vec<T> {
     fn to_value(self) -> Value {
@@ -17,9 +12,7 @@ impl<T: DatexNativeBase + 'static> ConvertValue for Vec<T> {
     }
     fn try_from_value(value: Value) -> Result<Self, Value> {
         match value {
-            Value::Native(native) => {
-                native.try_into_value().map_err(Value::Native)
-            }
+            Value::Native(native) => native.try_into_value().map_err(Value::Native),
             _ => Err(value),
         }
     }
@@ -39,29 +32,23 @@ impl<T: DatexNativeBase + 'static> ConvertValue for Vec<T> {
     }
 }
 
-impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValue<'a>>
-    for Goat<'a, Vec<T>>
-{
+impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValue<'a>> for Goat<'a, Vec<T>> {
     type Error = ();
     fn try_from(value: BorrowedValue<'a>) -> Result<Self, Self::Error> {
         match value {
-            BorrowedValue::Native(native) => native
-                .filter_map(|v| v.as_any().downcast_ref::<Vec<T>>())
-                .ok_or(()),
+            BorrowedValue::Native(native) => native.filter_map(|v| v.as_any().downcast_ref::<Vec<T>>()).ok_or(()),
             _ => Err(()),
         }
     }
 }
 
-impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValueMut<'a>>
-    for GoatMut<'a, Vec<T>>
-{
+impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValueMut<'a>> for GoatMut<'a, Vec<T>> {
     type Error = ();
     fn try_from(value: BorrowedValueMut<'a>) -> Result<Self, Self::Error> {
         match value {
-            BorrowedValueMut::Native(native) => native
-                .filter_map(|v| v.as_any_mut().downcast_mut::<Vec<T>>())
-                .ok_or(()),
+            BorrowedValueMut::Native(native) => {
+                native.filter_map(|v| v.as_any_mut().downcast_mut::<Vec<T>>()).ok_or(())
+            }
             _ => Err(()),
         }
     }
@@ -69,18 +56,13 @@ impl<'a, T: DatexNativeBase + 'static> TryFrom<BorrowedValueMut<'a>>
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        traits::convert_value::ConvertValue,
-        utils::{goat::Goat, goat_mut::GoatMut},
-        values::{
-            core_value::CoreValue,
-            value::{
-                Value,
-                borrowed_value::{BorrowedValue, BorrowedValueMut},
-            },
-        },
-    };
+    use crate::prelude::*;
+    use crate::traits::convert_value::ConvertValue;
+    use crate::utils::goat::Goat;
+    use crate::utils::goat_mut::GoatMut;
+    use crate::values::core_value::CoreValue;
+    use crate::values::value::Value;
+    use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 
     #[test]
     fn try_vec_from_core_value() {
@@ -134,8 +116,7 @@ mod tests {
     #[test]
     fn try_borrowed_vec_wrong_type_fails() {
         // FIXME allow vec!["aaa", "bbb"] refs
-        let core_value =
-            Value::native(vec!["hello".to_string(), "world".to_string()]);
+        let core_value = Value::native(vec!["hello".to_string(), "world".to_string()]);
         let borrowed = BorrowedValue::from(&core_value);
 
         assert!(Goat::<Vec<i32>>::try_from(borrowed).is_err());

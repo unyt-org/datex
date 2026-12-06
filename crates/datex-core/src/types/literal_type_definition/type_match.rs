@@ -1,19 +1,13 @@
-use crate::{
-    types::{
-        literal_type_definition::LiteralTypeDefinition,
-        traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset},
-    },
-    values::{
-        core_values::{
-            boolean::Boolean,
-            decimal::{Decimal, typed_decimal::TypedDecimal},
-            endpoint::Endpoint,
-            integer::{Integer, typed_integer::TypedInteger},
-            text::Text,
-        },
-        value_container::ValueContainer,
-    },
-};
+use crate::types::literal_type_definition::LiteralTypeDefinition;
+use crate::types::traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset};
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::core_values::text::Text;
+use crate::values::value_container::ValueContainer;
 
 impl TypeSuperset<LiteralTypeDefinition> for LiteralTypeDefinition {
     fn is_superset_of(&self, other: &LiteralTypeDefinition) -> bool {
@@ -24,27 +18,13 @@ impl TypeSuperset<LiteralTypeDefinition> for LiteralTypeDefinition {
 impl TypeSatisfiesValueContainer for LiteralTypeDefinition {
     fn satisfies_value_container(&self, value: &ValueContainer) -> bool {
         match self {
-            LiteralTypeDefinition::Integer(expected) => {
-                value.try_as().map(|v: &Integer| v == expected)
-            }
-            LiteralTypeDefinition::TypedInteger(expected) => {
-                value.try_as().map(|v: &TypedInteger| v == expected)
-            }
-            LiteralTypeDefinition::Decimal(expected) => {
-                value.try_as().map(|v: &Decimal| v == expected)
-            }
-            LiteralTypeDefinition::TypedDecimal(expected) => {
-                value.try_as().map(|v: &TypedDecimal| v == expected)
-            }
-            LiteralTypeDefinition::Text(expected) => {
-                value.try_as().map(|v: &Text| v == expected)
-            }
-            LiteralTypeDefinition::Boolean(expected) => {
-                value.try_as().map(|v: &Boolean| v == expected)
-            }
-            LiteralTypeDefinition::Endpoint(expected) => {
-                value.try_as().map(|v: &Endpoint| v == expected)
-            }
+            LiteralTypeDefinition::Integer(expected) => value.try_as().map(|v: &Integer| v == expected),
+            LiteralTypeDefinition::TypedInteger(expected) => value.try_as().map(|v: &TypedInteger| v == expected),
+            LiteralTypeDefinition::Decimal(expected) => value.try_as().map(|v: &Decimal| v == expected),
+            LiteralTypeDefinition::TypedDecimal(expected) => value.try_as().map(|v: &TypedDecimal| v == expected),
+            LiteralTypeDefinition::Text(expected) => value.try_as().map(|v: &Text| v == expected),
+            LiteralTypeDefinition::Boolean(expected) => value.try_as().map(|v: &Boolean| v == expected),
+            LiteralTypeDefinition::Endpoint(expected) => value.try_as().map(|v: &Endpoint| v == expected),
         }
         .unwrap_or(false)
     }
@@ -52,13 +32,9 @@ impl TypeSatisfiesValueContainer for LiteralTypeDefinition {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        types::{
-            literal_type_definition::LiteralTypeDefinition,
-            traits::type_match::TypeSatisfiesValueContainer,
-        },
-        values::core_values::integer::Integer,
-    };
+    use crate::types::literal_type_definition::LiteralTypeDefinition;
+    use crate::types::traits::type_match::TypeSatisfiesValueContainer;
+    use crate::values::core_values::integer::Integer;
 
     #[test]
     fn integer() {
@@ -69,8 +45,6 @@ mod tests {
         assert!(integer_u8.satisfies_value_container(&42u8.into()));
 
         let integer_wrong = LiteralTypeDefinition::Integer(Integer::new(43));
-        assert!(
-            !integer_wrong.satisfies_value_container(&Integer::new(42).into())
-        );
+        assert!(!integer_wrong.satisfies_value_container(&Integer::new(42).into()));
     }
 }

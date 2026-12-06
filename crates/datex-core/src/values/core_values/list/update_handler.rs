@@ -1,35 +1,24 @@
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::errors::AccessError,
-    values::{core_values::list::List, value_container::ValueContainer},
-};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::errors::AccessError;
+use crate::values::core_values::list::List;
+use crate::values::value_container::ValueContainer;
 
-use crate::value_updates::{
-    errors::UpdateError,
-    update_data::{
-        AppendEntryUpdateData, DeleteEntryUpdateData, ListSpliceUpdateData,
-        SetEntryUpdateData,
-    },
-    update_handler::{
-        InternalMutabilityUpdateHandler, UpdateCallbackData,
-        UpdateCallbackDataAccess, UpdateHandlerImpl,
-    },
+use crate::value_updates::errors::UpdateError;
+use crate::value_updates::update_data::{
+    AppendEntryUpdateData, DeleteEntryUpdateData, ListSpliceUpdateData, SetEntryUpdateData,
 };
-use core::{cell::RefCell, result::Result};
+use crate::value_updates::update_handler::{
+    InternalMutabilityUpdateHandler, UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl,
+};
+use core::cell::RefCell;
+use core::result::Result;
 
 impl InternalMutabilityUpdateHandler for List {
-    fn set_update_callback_data(
-        &mut self,
-        observe_data: Option<UpdateCallbackData>,
-    ) {
+    fn set_update_callback_data(&mut self, observe_data: Option<UpdateCallbackData>) {
         // Update the update callback data for all child values
         for (index, child) in self.iter_local_values_mut() {
-            child.set_update_callback_data(
-                observe_data
-                    .as_ref()
-                    .map(|data| data.with_child_path(index)),
-            );
+            child.set_update_callback_data(observe_data.as_ref().map(|data| data.with_child_path(index)));
         }
         // Update the update callback data for the list itself
         self.update_callback_data = observe_data;
@@ -47,9 +36,10 @@ impl UpdateHandlerImpl for List {
         data: SetEntryUpdateData,
         _cache: &RefCell<SharedReferencesCache>,
     ) -> Result<Option<ValueContainer>, UpdateError> {
-        let key = data.key.try_as::<u32>().ok_or_else(|| {
-            UpdateError::access_error(AccessError::InvalidIndexKey)
-        })?;
+        let key = data
+            .key
+            .try_as::<u32>()
+            .ok_or_else(|| UpdateError::access_error(AccessError::InvalidIndexKey))?;
         self.try_set_with_source(*key, data.value, None)
             .map(Some)
             .map_err(UpdateError::access_error)
@@ -60,9 +50,10 @@ impl UpdateHandlerImpl for List {
         data: DeleteEntryUpdateData,
         _cache: &RefCell<SharedReferencesCache>,
     ) -> Result<ValueContainer, UpdateError> {
-        let key = data.key.try_as::<u32>().ok_or_else(|| {
-            UpdateError::access_error(AccessError::InvalidIndexKey)
-        })?;
+        let key = data
+            .key
+            .try_as::<u32>()
+            .ok_or_else(|| UpdateError::access_error(AccessError::InvalidIndexKey))?;
         self.try_delete_with_source(*key, None)
             .map_err(UpdateError::access_error)
     }
@@ -76,10 +67,7 @@ impl UpdateHandlerImpl for List {
         Ok(())
     }
 
-    fn try_clear(
-        &mut self,
-        _cache: &RefCell<SharedReferencesCache>,
-    ) -> Result<ValueContainer, UpdateError> {
+    fn try_clear(&mut self, _cache: &RefCell<SharedReferencesCache>) -> Result<ValueContainer, UpdateError> {
         let previous = core::mem::take(self);
         Ok(ValueContainer::Local(previous.into()))
     }
@@ -89,10 +77,6 @@ impl UpdateHandlerImpl for List {
         data: ListSpliceUpdateData,
         _cache: &RefCell<SharedReferencesCache>,
     ) -> Result<Vec<ValueContainer>, UpdateError> {
-        Ok(self.splice_with_source(
-            data.start..(data.start + data.delete_count),
-            data.items,
-            None,
-        ))
+        Ok(self.splice_with_source(data.start..(data.start + data.delete_count), data.items, None))
     }
 }

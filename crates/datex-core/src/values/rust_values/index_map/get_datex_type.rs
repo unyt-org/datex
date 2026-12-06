@@ -1,18 +1,10 @@
-use crate::{
-    random::RandomState,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    traits::get_datex_type::GetDatexType,
-    types::{
-        r#type::Type,
-        type_definition::{
-            TypeDefinition,
-            collection::{
-                CollectionTypeDefinition,
-                type_definition::MapCollectionTypeDefinition,
-            },
-        },
-    },
-};
+use crate::random::RandomState;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::types::r#type::Type;
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition::collection::CollectionTypeDefinition;
+use crate::types::type_definition::collection::type_definition::MapCollectionTypeDefinition;
 use core::hash::Hash;
 use indexmap::IndexMap;
 
@@ -23,12 +15,10 @@ where
 {
     fn datex_type(memory: &mut SharedReferencesCache) -> Type {
         Type::Definition(
-            TypeDefinition::Collection(CollectionTypeDefinition::Map(
-                MapCollectionTypeDefinition::new(
-                    K::datex_type(memory),
-                    V::datex_type(memory),
-                ),
-            ))
+            TypeDefinition::Collection(CollectionTypeDefinition::Map(MapCollectionTypeDefinition::new(
+                K::datex_type(memory),
+                V::datex_type(memory),
+            )))
             .into(),
         )
     }

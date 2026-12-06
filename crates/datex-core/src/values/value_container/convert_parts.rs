@@ -1,12 +1,9 @@
-use crate::{
-    prelude::*,
-    traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-    values::{
-        core_values::{list::List, map::Map},
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::values::core_values::list::List;
+use crate::values::core_values::map::Map;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 
 impl HasPartsKind for ValueContainer {
     fn parts_kind(&self) -> PartsKind {
@@ -23,9 +20,7 @@ impl IntoParts for ValueContainer {
         Self: 'a,
     {
         match self {
-            ValueContainer::Local(value) => {
-                Box::new(value).try_into_map_parts()
-            }
+            ValueContainer::Local(value) => Box::new(value).try_into_map_parts(),
             ValueContainer::Shared(_shared) => Err(()),
         }
     }
@@ -35,9 +30,7 @@ impl IntoParts for ValueContainer {
         Self: 'a,
     {
         match self {
-            ValueContainer::Local(value) => {
-                Box::new(value).try_into_list_parts()
-            }
+            ValueContainer::Local(value) => Box::new(value).try_into_list_parts(),
             ValueContainer::Shared(_shared) => Err(()),
         }
     }
@@ -51,33 +44,20 @@ impl IntoParts for ValueContainer {
 }
 
 impl FromParts for ValueContainer {
-    fn try_from_map_parts_with_tag(
-        parts: Map,
-        tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_map_parts_with_tag(parts: Map, tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
-        Ok(ValueContainer::Local(Value::try_from_map_parts_with_tag(
-            parts, tag,
-        )?))
+        Ok(ValueContainer::Local(Value::try_from_map_parts_with_tag(parts, tag)?))
     }
-    fn try_from_list_parts_with_tag(
-        parts: List,
-        tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_list_parts_with_tag(parts: List, tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
-        Ok(ValueContainer::Local(Value::try_from_list_parts_with_tag(
-            parts, tag,
-        )?))
+        Ok(ValueContainer::Local(Value::try_from_list_parts_with_tag(parts, tag)?))
     }
 
-    fn try_from_single_value_with_tag(
-        value: ValueContainer,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_single_value_with_tag(value: ValueContainer, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {

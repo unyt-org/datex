@@ -1,11 +1,13 @@
-use alloc::{boxed::Box, string::String, vec::Vec};
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec::Vec;
 use bs58;
-use core::{pin::Pin, result::Result};
+use core::pin::Pin;
+use core::result::Result;
 
 use crate::error::B58DecodeError;
 
-pub type AsyncCryptoResult<'a, T, E> =
-    Pin<Box<dyn Future<Output = Result<T, E>> + 'a>>;
+pub type AsyncCryptoResult<'a, T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + 'a>>;
 
 pub trait Crypto: Send + Sync {
     /// Generate a new UUID (version 4). Returns the UUID as a string.
@@ -14,16 +16,14 @@ pub trait Crypto: Send + Sync {
     /// Generate `length` random bytes.
     fn random_bytes(length: usize) -> Vec<u8>;
 
-    type Sha256Error: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::Sha256Error;
+    type Sha256Error: core::fmt::Debug + Send + Sync + 'static = crate::error::Sha256Error;
 
     /// Compute the SHA-256 hash of the input data. Returns the 32-byte hash.
-    fn hash_sha256<'a>(
-        to_digest: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 32], Self::Sha256Error>;
+    fn hash_sha256<'a>(to_digest: &'a [u8]) -> AsyncCryptoResult<'a, [u8; 32], Self::Sha256Error>;
 
     /// Decode the given Base58 string into a 32-byte array.
-    /// Returns an error if the input is not valid Base58 or does not decode to exactly 32 bytes.
+    /// Returns an error if the input is not valid Base58 or does not decode to
+    /// exactly 32 bytes.
     fn dec_b58_32(data: &str) -> Result<[u8; 32], B58DecodeError> {
         let bytes = bs58::decode(data)
             .into_vec()
@@ -41,90 +41,80 @@ pub trait Crypto: Send + Sync {
         Ok(out)
     }
 
-    type HkdfError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::HkdfError;
+    type HkdfError: core::fmt::Debug + Send + Sync + 'static = crate::error::HkdfError;
 
-    /// Derive a 32-byte key from the input keying material and salt using HKDF-SHA256.
-    fn hkdf_sha256<'a>(
-        ikm: &'a [u8],
-        salt: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 32], Self::HkdfError>;
+    /// Derive a 32-byte key from the input keying material and salt using
+    /// HKDF-SHA256.
+    fn hkdf_sha256<'a>(ikm: &'a [u8], salt: &'a [u8]) -> AsyncCryptoResult<'a, [u8; 32], Self::HkdfError>;
 
-    type Ed25519GenError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::Ed25519GenError;
+    type Ed25519GenError: core::fmt::Debug + Send + Sync + 'static = crate::error::Ed25519GenError;
 
-    type Ed25519SignError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::Ed25519SignError;
+    type Ed25519SignError: core::fmt::Debug + Send + Sync + 'static = crate::error::Ed25519SignError;
 
-    type Ed25519VerifyError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::Ed25519VerifyError;
+    type Ed25519VerifyError: core::fmt::Debug + Send + Sync + 'static = crate::error::Ed25519VerifyError;
 
     /// Generate a new Ed25519 key pair. Returns the public and private keys.
-    fn gen_ed25519<'a>()
-    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::Ed25519GenError>;
+    fn gen_ed25519<'a>() -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::Ed25519GenError>;
 
-    /// Sign the given data using the provided Ed25519 private key. Returns the signature.
-    fn sig_ed25519<'a>(
-        pri_key: &'a [u8],
-        data: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 64], Self::Ed25519SignError>;
+    /// Sign the given data using the provided Ed25519 private key. Returns the
+    /// signature.
+    fn sig_ed25519<'a>(pri_key: &'a [u8], data: &'a [u8]) -> AsyncCryptoResult<'a, [u8; 64], Self::Ed25519SignError>;
 
-    /// Verify the given Ed25519 signature against the provided public key and data.
-    /// Returns true if the signature is valid, false if it is invalid.
+    /// Verify the given Ed25519 signature against the provided public key and
+    /// data. Returns true if the signature is valid, false if it is invalid.
     fn ver_ed25519<'a>(
         pub_key: &'a [u8],
         sig: &'a [u8],
         data: &'a [u8],
     ) -> AsyncCryptoResult<'a, bool, Self::Ed25519VerifyError>;
 
-    type AesCtrError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::AesCtrError;
+    type AesCtrError: core::fmt::Debug + Send + Sync + 'static = crate::error::AesCtrError;
 
-    /// Encrypt the plaintext using AES-256 in CTR mode with the given key and IV. Returns the ciphertext.
+    /// Encrypt the plaintext using AES-256 in CTR mode with the given key and
+    /// IV. Returns the ciphertext.
     fn aes_ctr_encrypt<'a>(
         key: &'a [u8; 32],
         iv: &'a [u8; 16],
         plaintext: &'a [u8],
     ) -> AsyncCryptoResult<'a, Vec<u8>, Self::AesCtrError>;
 
-    /// Decrypt the ciphertext using AES-256 in CTR mode with the given key and IV. Returns the plaintext.
+    /// Decrypt the ciphertext using AES-256 in CTR mode with the given key and
+    /// IV. Returns the plaintext.
     fn aes_ctr_decrypt<'a>(
         key: &'a [u8; 32],
         iv: &'a [u8; 16],
         cipher: &'a [u8],
     ) -> AsyncCryptoResult<'a, Vec<u8>, Self::AesCtrError>;
 
-    type KeyWrapError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::KeyWrapError;
+    type KeyWrapError: core::fmt::Debug + Send + Sync + 'static = crate::error::KeyWrapError;
 
-    type KeyUnwrapError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::KeyUnwrapError;
+    type KeyUnwrapError: core::fmt::Debug + Send + Sync + 'static = crate::error::KeyUnwrapError;
 
-    /// Wrap the given 32-byte key using the provided 32-byte KEK with the RFC3394 algorithm. Returns the wrapped key.
+    /// Wrap the given 32-byte key using the provided 32-byte KEK with the
+    /// RFC3394 algorithm. Returns the wrapped key.
     fn key_wrap_rfc3394<'a>(
         kek: &'a [u8; 32],
         key_to_wrap: &'a [u8; 32],
     ) -> AsyncCryptoResult<'a, [u8; 40], Self::KeyWrapError>;
 
-    /// Unwrap the given 40-byte wrapped key using the provided 32-byte KEK with the RFC3394 algorithm.
-    /// Returns the unwrapped key.
+    /// Unwrap the given 40-byte wrapped key using the provided 32-byte KEK with
+    /// the RFC3394 algorithm. Returns the unwrapped key.
     fn key_unwrap_rfc3394<'a>(
         kek: &'a [u8; 32],
         wrapped: &'a [u8; 40],
     ) -> AsyncCryptoResult<'a, [u8; 32], Self::KeyUnwrapError>;
 
-    type X25519GenError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::X25519GenError;
+    type X25519GenError: core::fmt::Debug + Send + Sync + 'static = crate::error::X25519GenError;
 
-    type X25519DeriveError: core::fmt::Debug + Send + Sync + 'static =
-        crate::error::X25519DeriveError;
+    type X25519DeriveError: core::fmt::Debug + Send + Sync + 'static = crate::error::X25519DeriveError;
 
-    /// Generate a new X25519 key pair. Returns the public key as a base58 string and the private key as bytes.
-    fn gen_x25519<'a>()
-    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::X25519GenError>;
+    /// Generate a new X25519 key pair. Returns the public key as a base58
+    /// string and the private key as bytes.
+    fn gen_x25519<'a>() -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::X25519GenError>;
 
-    /// Derive a shared secret using the X25519 key agreement protocol with the given private key and peer's public key.
-    /// Returns the derived 32-byte shared secret.
+    /// Derive a shared secret using the X25519 key agreement protocol with the
+    /// given private key and peer's public key. Returns the derived 32-byte
+    /// shared secret.
     fn derive_x25519<'a>(
         pri_key: &'a [u8; 32],
         peer_pub: &'a [u8; 32],
@@ -136,11 +126,10 @@ pub trait Crypto: Send + Sync {
         bs58::encode(data).into_string()
     }
 
-    /// Decode the given Base58 string into bytes. Returns an error if the input is not valid Base58.
+    /// Decode the given Base58 string into bytes. Returns an error if the input
+    /// is not valid Base58.
     fn dec_b58(data: &str) -> Result<Vec<u8>, B58DecodeError> {
-        bs58::decode(data)
-            .into_vec()
-            .map_err(|_| B58DecodeError::InvalidBase58)
+        bs58::decode(data).into_vec().map_err(|_| B58DecodeError::InvalidBase58)
     }
 }
 
@@ -161,22 +150,15 @@ mod tests {
             unimplemented!()
         }
 
-        fn hash_sha256<'a>(
-            _to_digest: &'a [u8],
-        ) -> AsyncCryptoResult<'a, [u8; 32], Self::Sha256Error> {
+        fn hash_sha256<'a>(_to_digest: &'a [u8]) -> AsyncCryptoResult<'a, [u8; 32], Self::Sha256Error> {
             unimplemented!()
         }
 
-        fn hkdf_sha256<'a>(
-            _ikm: &'a [u8],
-            _salt: &'a [u8],
-        ) -> AsyncCryptoResult<'a, [u8; 32], Self::HkdfError> {
+        fn hkdf_sha256<'a>(_ikm: &'a [u8], _salt: &'a [u8]) -> AsyncCryptoResult<'a, [u8; 32], Self::HkdfError> {
             unimplemented!()
         }
 
-        fn gen_ed25519<'a>()
-        -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::Ed25519GenError>
-        {
+        fn gen_ed25519<'a>() -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::Ed25519GenError> {
             unimplemented!()
         }
 
@@ -225,9 +207,7 @@ mod tests {
             unimplemented!()
         }
 
-        fn gen_x25519<'a>()
-        -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::X25519GenError>
-        {
+        fn gen_x25519<'a>() -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::X25519GenError> {
             unimplemented!()
         }
 
@@ -280,12 +260,6 @@ mod tests {
         // "2g" decodes to a single byte [0x61] ("a"), not 32 bytes.
         let s = "2g";
         let err = T::dec_b58_32(s).unwrap_err();
-        assert_eq!(
-            err,
-            B58DecodeError::WrongLength {
-                expected: 32,
-                got: 1
-            }
-        );
+        assert_eq!(err, B58DecodeError::WrongLength { expected: 32, got: 1 });
     }
 }

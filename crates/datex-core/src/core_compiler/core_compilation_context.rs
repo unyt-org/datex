@@ -1,18 +1,12 @@
-use crate::{
-    core_compiler::{
-        preamble::append_injected_values_preamble,
-        shared_value_tracking::SharedValueTracking,
-        to_instructions::ToInstructions,
-        value_visitor::compile_instructions_to_dxb,
-    },
-    prelude::*,
-    runtime::{
-        cache::shared_references_cache::SharedReferencesCache,
-        pointer_availability_lookup::PointerAvailabilityLookup,
-    },
-    shared_values::SharedContainer,
-    values::core_values::endpoint::Endpoint,
-};
+use crate::core_compiler::preamble::append_injected_values_preamble;
+use crate::core_compiler::shared_value_tracking::SharedValueTracking;
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::compile_instructions_to_dxb;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::runtime::pointer_availability_lookup::PointerAvailabilityLookup;
+use crate::shared_values::SharedContainer;
+use crate::values::core_values::endpoint::Endpoint;
 use binrw::io::Cursor;
 use core::cell::RefCell;
 
@@ -25,21 +19,21 @@ pub struct DXBWithSharedValues {
     pub shared_values: Vec<SharedContainer>,
 }
 impl DXBWithSharedValues {
-    /// Create a new [DXBWithSharedValues] with the provided DXB bytecode and shared values.
+    /// Create a new [DXBWithSharedValues] with the provided DXB bytecode and
+    /// shared values.
     pub fn new(dxb: Vec<u8>, shared_values: Vec<SharedContainer>) -> Self {
         DXBWithSharedValues { dxb, shared_values }
     }
 
-    /// Create a new [DXBWithSharedValues] with the provided DXB bytecode and shared values.
-    /// Tries to upgrade referenced shared containers to owned containers if possible.
+    /// Create a new [DXBWithSharedValues] with the provided DXB bytecode and
+    /// shared values. Tries to upgrade referenced shared containers to owned
+    /// containers if possible.
     ///
     /// # Safety
-    /// The caller must ensure for all shared_values that no other [OwnedSharedContainer] for the same
-    /// inner value exists if move_indicator of the [ReferencedSharedContainer] is set.
-    pub unsafe fn new_with_upgraded_owned_containers(
-        dxb: Vec<u8>,
-        shared_values: Vec<SharedContainer>,
-    ) -> Self {
+    /// The caller must ensure for all shared_values that no other
+    /// [OwnedSharedContainer] for the same inner value exists if move_indicator
+    /// of the [ReferencedSharedContainer] is set.
+    pub unsafe fn new_with_upgraded_owned_containers(dxb: Vec<u8>, shared_values: Vec<SharedContainer>) -> Self {
         // Force convert referenced containers with move_indicator flag
         // to OwnedSharedContainer.
         let shared_values = shared_values
@@ -64,10 +58,7 @@ pub struct CompileInput<'a> {
     pub receivers: &'a [Endpoint],
 }
 impl<'a> CompileInput<'a> {
-    pub fn new(
-        pointer_lookup: &'a PointerAvailabilityLookup,
-        receivers: &'a [Endpoint],
-    ) -> Self {
+    pub fn new(pointer_lookup: &'a PointerAvailabilityLookup, receivers: &'a [Endpoint]) -> Self {
         CompileInput {
             pointer_lookup,
             receivers,
@@ -76,14 +67,14 @@ impl<'a> CompileInput<'a> {
 }
 
 /// # Safety
-/// This function is unsafe because it creates a CompileInput with a static lifetime, which may lead to dangling references if used incorrectly. It should only be used in tests where the leaked memory is acceptable
+/// This function is unsafe because it creates a CompileInput with a static
+/// lifetime, which may lead to dangling references if used incorrectly. It
+/// should only be used in tests where the leaked memory is acceptable
 #[cfg(test)]
 #[allow(unused)]
 pub(crate) unsafe fn default_compile_input<'a>() -> CompileInput<'a> {
     CompileInput {
-        pointer_lookup: Box::leak(Box::new(
-            PointerAvailabilityLookup::default(),
-        )),
+        pointer_lookup: Box::leak(Box::new(PointerAvailabilityLookup::default())),
         receivers: Box::leak(Box::new([])),
     }
 }
@@ -98,8 +89,7 @@ pub struct CoreCompilationContext<'a> {
 /// This function is unsafe because it creates a CoreCompilationContext
 #[cfg(test)]
 #[allow(unused)]
-pub(crate) unsafe fn default_core_compilation_context<'a>()
--> CoreCompilationContext<'a> {
+pub(crate) unsafe fn default_core_compilation_context<'a>() -> CoreCompilationContext<'a> {
     CoreCompilationContext::new(unsafe { default_compile_input() })
 }
 
@@ -107,15 +97,13 @@ impl<'a> CoreCompilationContext<'a> {
     /// Create a new core compilation context with an initial byte input buffer
     pub fn new(input: CompileInput<'a>) -> CoreCompilationContext<'a> {
         CoreCompilationContext {
-            shared_value_tracking: RefCell::new(SharedValueTracking::new(
-                input.pointer_lookup,
-                input.receivers,
-            )),
+            shared_value_tracking: RefCell::new(SharedValueTracking::new(input.pointer_lookup, input.receivers)),
             input,
         }
     }
 
-    /// Create a new core compilation context for the provided receiver endpoints
+    /// Create a new core compilation context for the provided receiver
+    /// endpoints
     pub fn new_for_endpoints(
         pointer_lookup: &'a PointerAvailabilityLookup,
         receivers: &'a [Endpoint],
@@ -124,47 +112,37 @@ impl<'a> CoreCompilationContext<'a> {
         CoreCompilationContext::new(input)
     }
 
-    /// Compiles a [ToInstructions] value with shared value tracking and appends a preamble with the injected shared values.
-    /// Returns the final byte buffer and the list of shared values that were moved or referenced during compilation
+    /// Compiles a [ToInstructions] value with shared value tracking and appends
+    /// a preamble with the injected shared values. Returns the final byte
+    /// buffer and the list of shared values that were moved or referenced
+    /// during compilation
     pub fn compile_to_dxb_with_shared_values(
         mut self,
         input: &impl ToInstructions,
         cache: &mut SharedReferencesCache,
     ) -> DXBWithSharedValues {
-        let compiled_body = compile_instructions_to_dxb(
-            self.shared_value_tracking.get_mut(),
-            cache,
-            input,
-        );
+        let compiled_body = compile_instructions_to_dxb(self.shared_value_tracking.get_mut(), cache, input);
 
         self.append_preamble_to_dxb(compiled_body, cache)
     }
 
-    /// Appends a preamble with the injected shared values to the provided, already compiled body and returns a [DXBWithSharedValues]
-    /// containing the combined buffer and the list of shared values that were moved or referenced during compilation.
-    /// Note: This function should only be called with a body that results from a compilation that used the same shared value tracking as this context, otherwise the shared values may not match the body.
+    /// Appends a preamble with the injected shared values to the provided,
+    /// already compiled body and returns a [DXBWithSharedValues] containing the
+    /// combined buffer and the list of shared values that were moved or
+    /// referenced during compilation. Note: This function should only be called
+    /// with a body that results from a compilation that used the same shared
+    /// value tracking as this context, otherwise the shared values may not
+    /// match the body.
     pub fn append_preamble_to_dxb(
         self,
         compiled_body: Vec<u8>,
         cache: &mut SharedReferencesCache,
     ) -> DXBWithSharedValues {
-        let tracked_values = self
-            .shared_value_tracking
-            .into_inner()
-            .into_tracked_values();
-        let (combined_buffer, top_level_values) =
-            append_injected_values_preamble(
-                tracked_values,
-                compiled_body,
-                cache,
-            );
-        // SAFETY: it is assumed that the tracked values from the shared value tracking were
-        // moved inside the compilation and are no longer accessible from the outside
-        unsafe {
-            DXBWithSharedValues::new_with_upgraded_owned_containers(
-                combined_buffer,
-                top_level_values,
-            )
-        }
+        let tracked_values = self.shared_value_tracking.into_inner().into_tracked_values();
+        let (combined_buffer, top_level_values) = append_injected_values_preamble(tracked_values, compiled_body, cache);
+        // SAFETY: it is assumed that the tracked values from the shared value
+        // tracking were moved inside the compilation and are no longer
+        // accessible from the outside
+        unsafe { DXBWithSharedValues::new_with_upgraded_owned_containers(combined_buffer, top_level_values) }
     }
 }

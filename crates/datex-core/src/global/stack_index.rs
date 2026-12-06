@@ -1,11 +1,11 @@
 //! This module contains the definition of the [StackIndex] structure.
-//! The index is used to represent the position of a value in the stack during execution.
+//! The index is used to represent the position of a value in the stack during
+//! execution.
 use binrw::{BinRead, BinWrite};
-use core::{fmt::Display, ops::AddAssign};
+use core::fmt::Display;
+use core::ops::AddAssign;
 
-#[derive(
-    BinRead, BinWrite, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord,
-)]
+#[derive(BinRead, BinWrite, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[brw(little)]
 pub struct StackIndex(pub u32);
 

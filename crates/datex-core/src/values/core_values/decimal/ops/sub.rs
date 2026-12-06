@@ -1,6 +1,5 @@
-use crate::values::core_values::decimal::{
-    Decimal, typed_decimal::TypedDecimal,
-};
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
 use core::ops::{Neg, Sub};
 
 impl Sub for &Decimal {

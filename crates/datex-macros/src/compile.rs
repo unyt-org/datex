@@ -1,18 +1,14 @@
 use crate::utils::expr_to_value_container;
-use datex_core::{
-    compiler::{CompileOptions, compile_template},
-    prelude::*,
-    runtime::Runtime,
-    values::value_container::ValueContainer,
-};
+use datex_core::compiler::{CompileOptions, compile_template};
+use datex_core::prelude::*;
+use datex_core::runtime::Runtime;
+use datex_core::values::value_container::ValueContainer;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{
-    Expr, LitStr, Result,
-    parse::{Parse, ParseStream},
-    punctuated::Punctuated,
-    token::Comma,
-};
+use syn::parse::{Parse, ParseStream};
+use syn::punctuated::Punctuated;
+use syn::token::Comma;
+use syn::{Expr, LitStr, Result};
 
 pub struct PrecompileInput {
     pub script: String,

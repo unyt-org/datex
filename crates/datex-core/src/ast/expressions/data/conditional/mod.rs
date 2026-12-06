@@ -1,4 +1,5 @@
-//! This module defines the representation for conditional expressions in the AST.
+//! This module defines the representation for conditional expressions in the
+//! AST.
 use crate::ast::expressions::NormalExpression;
 
 #[cfg(feature = "compiler")]

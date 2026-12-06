@@ -1,29 +1,26 @@
-use crate::{
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::{core_values::map::Map, value_container::ValueContainer},
-};
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::map::Map;
+use crate::values::value_container::ValueContainer;
 
-use crate::value_updates::{
-    errors::UpdateError,
-    update_data::{DeleteEntryUpdateData, SetEntryUpdateData},
-    update_handler::{
-        InternalMutabilityUpdateHandler, UpdateCallbackData,
-        UpdateCallbackDataAccess, UpdateHandlerImpl,
-    },
+use crate::value_updates::errors::UpdateError;
+use crate::value_updates::update_data::{DeleteEntryUpdateData, SetEntryUpdateData};
+use crate::value_updates::update_handler::{
+    InternalMutabilityUpdateHandler, UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl,
 };
-use core::{cell::RefCell, result::Result};
+use core::cell::RefCell;
+use core::result::Result;
 
 impl InternalMutabilityUpdateHandler for Map {
-    fn set_update_callback_data(
-        &mut self,
-        observe_data: Option<UpdateCallbackData>,
-    ) {
+    fn set_update_callback_data(&mut self, observe_data: Option<UpdateCallbackData>) {
         // Update the update callback data for all child values
         for (key, child) in self.iter_local_values_mut() {
             child.set_update_callback_data(
-                observe_data
-                    .as_ref()
-                    .map(|data| data.with_child_path(key.clone())), // TODO: what happens if key can't be cloned here? (should not be allowed) - we have to use try_clone here once implemented for valuecontainer
+                observe_data.as_ref().map(|data| data.with_child_path(key.clone())), /* TODO: what happens if key
+                                                                                      * can't be cloned here?
+                                                                                      * (should not be allowed) - we
+                                                                                      * have to use try_clone here
+                                                                                      * once implemented for
+                                                                                      * valuecontainer */
             );
         }
         // Update the update callback data for the list itself
@@ -56,11 +53,7 @@ impl UpdateHandlerImpl for Map {
             .map_err(UpdateError::access_error)
     }
 
-    fn try_clear(
-        &mut self,
-        _cache: &RefCell<SharedReferencesCache>,
-    ) -> Result<ValueContainer, UpdateError> {
-        self.try_clear_with_source(None)
-            .map_err(UpdateError::access_error)
+    fn try_clear(&mut self, _cache: &RefCell<SharedReferencesCache>) -> Result<ValueContainer, UpdateError> {
+        self.try_clear_with_source(None).map_err(UpdateError::access_error)
     }
 }

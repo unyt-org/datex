@@ -1,13 +1,7 @@
-use crate::{
-    traits::{
-        iter_parts::IterParts,
-        local_child_path_resolver::LocalChildPathResolver,
-    },
-    values::core_values::{
-        endpoint::Endpoint,
-        native::{DatexNative, DatexNativeOps},
-    },
-};
+use crate::traits::iter_parts::IterParts;
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
 use core::any::Any;
 
 impl DatexNative for Endpoint {
@@ -22,9 +16,7 @@ impl DatexNative for Endpoint {
 impl DatexNativeOps for Endpoint {}
 impl LocalChildPathResolver for Endpoint {}
 
-use crate::value_updates::update_handler::{
-    UpdateCallbackDataAccess, UpdateHandlerImpl,
-};
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
 
 impl UpdateHandlerImpl for Endpoint {}
 impl UpdateCallbackDataAccess for Endpoint {}

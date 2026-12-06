@@ -1,10 +1,12 @@
 use datex_core::traits::convert_value_container::ConvertValueContainer;
 
-use crate::pipeline::setup::{Defined, Undefined, output::PipelineOutput};
+use crate::pipeline::setup::output::PipelineOutput;
+use crate::pipeline::setup::{Defined, Undefined};
 use core::marker::PhantomData;
 
 /// A builder for pipeline input,
-/// allowing the user to specify the source code, the Datex value, and the Rust value.
+/// allowing the user to specify the source code, the Datex value, and the Rust
+/// value.
 pub struct PipelineInput<T: ConvertValueContainer, SourceCode, Value> {
     pub(super) source_code: Option<String>,
     pub(super) value: Option<T>,
@@ -14,11 +16,9 @@ pub struct PipelineInput<T: ConvertValueContainer, SourceCode, Value> {
 
 #[cfg(feature = "compiler")]
 impl<T: ConvertValueContainer, Value> PipelineInput<T, Undefined, Value> {
-    /// Define a DATEX source code string input for which the pipeline will be tested.
-    pub fn source_code(
-        self,
-        source: impl Into<String>,
-    ) -> PipelineInput<T, Defined, Value> {
+    /// Define a DATEX source code string input for which the pipeline will be
+    /// tested.
+    pub fn source_code(self, source: impl Into<String>) -> PipelineInput<T, Defined, Value> {
         PipelineInput {
             source_code: Some(source.into()),
             value: self.value,
@@ -27,14 +27,9 @@ impl<T: ConvertValueContainer, Value> PipelineInput<T, Undefined, Value> {
     }
 }
 
-impl<T: ConvertValueContainer, SourceCode>
-    PipelineInput<T, SourceCode, Undefined>
-{
+impl<T: ConvertValueContainer, SourceCode> PipelineInput<T, SourceCode, Undefined> {
     /// Define a Rust value input for which the pipeline will be tested.
-    pub fn value<V: ConvertValueContainer>(
-        self,
-        value: V,
-    ) -> PipelineInput<V, SourceCode, Defined> {
+    pub fn value<V: ConvertValueContainer>(self, value: V) -> PipelineInput<V, SourceCode, Defined> {
         PipelineInput {
             source_code: self.source_code,
             value: Some(value),
@@ -43,18 +38,10 @@ impl<T: ConvertValueContainer, SourceCode>
     }
 }
 
-impl<T: ConvertValueContainer, SourceCode, Value>
-    PipelineInput<T, SourceCode, Value>
-{
-    /// Assert that every given input produces all expected outputs, as defined by the given [PipelineOutput].
-    pub fn expect<
-        OutT,
-        OutputTokens,
-        OutputAst,
-        OutputInstructions,
-        OutputSourceCode,
-        OutputValue,
-    >(
+impl<T: ConvertValueContainer, SourceCode, Value> PipelineInput<T, SourceCode, Value> {
+    /// Assert that every given input produces all expected outputs, as defined
+    /// by the given [PipelineOutput].
+    pub fn expect<OutT, OutputTokens, OutputAst, OutputInstructions, OutputSourceCode, OutputValue>(
         self,
         output: PipelineOutput<
             OutT,

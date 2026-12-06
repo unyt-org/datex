@@ -1,7 +1,5 @@
-use crate::{
-    crypto::CryptoImpl,
-    global::protocol_structures::routing_header::WrappedSymmetricKey,
-};
+use crate::crypto::CryptoImpl;
+use crate::global::protocol_structures::routing_header::WrappedSymmetricKey;
 use binrw::{BinRead, BinWrite};
 use core::ops::Deref;
 use datex_facades::crypto::Crypto;
@@ -60,20 +58,20 @@ impl Deref for SymmetricEncryptionKey {
 }
 
 impl SymmetricEncryptionKey {
-    /// Derives a Key Encryption Key (KEK) using the provided peer's public key and wraps the symmetric encryption key.
-    /// Returns a [WrappedSymmetricKey] containing the wrapped key and the ephemeral public key used for the derivation.
+    /// Derives a Key Encryption Key (KEK) using the provided peer's public key
+    /// and wraps the symmetric encryption key. Returns a [WrappedSymmetricKey]
+    /// containing the wrapped key and the ephemeral public key used for the
+    /// derivation.
     pub(crate) async fn derive_wrapped_symmetric_key(
         &self,
         peer_pub_enc_key: &PeerPublicEncryptionKey,
     ) -> WrappedSymmetricKey {
-        let (eph_priv_key, eph_pub_key) =
-            CryptoImpl::gen_x25519().await.unwrap();
+        let (eph_priv_key, eph_pub_key) = CryptoImpl::gen_x25519().await.unwrap();
 
         // derive kek
-        let shared_sec =
-            CryptoImpl::derive_x25519(&eph_priv_key, peer_pub_enc_key)
-                .await
-                .expect("Failed to derive shared secret");
+        let shared_sec = CryptoImpl::derive_x25519(&eph_priv_key, peer_pub_enc_key)
+            .await
+            .expect("Failed to derive shared secret");
         let kek = CryptoImpl::hkdf_sha256(&shared_sec, &[0u8; 16])
             .await
             .expect("Failed to hash shared secret");

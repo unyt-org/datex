@@ -4,17 +4,7 @@ use num_enum::TryFromPrimitive;
 
 use serde_repr::*;
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    TryFromPrimitive,
-    BinRead,
-    BinWrite,
-    Serialize_repr,
-    Deserialize_repr,
+    Clone, Copy, Debug, PartialEq, Eq, Hash, TryFromPrimitive, BinRead, BinWrite, Serialize_repr, Deserialize_repr,
 )]
 #[brw(repr(u8))]
 #[repr(u8)]

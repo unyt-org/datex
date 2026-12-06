@@ -1,7 +1,7 @@
-//! This module defines the representation for unary operation expressions in the AST.
-use crate::{
-    ast::expressions::NormalExpression, global::operators::UnaryOperator,
-};
+//! This module defines the representation for unary operation expressions in
+//! the AST.
+use crate::ast::expressions::NormalExpression;
+use crate::global::operators::UnaryOperator;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

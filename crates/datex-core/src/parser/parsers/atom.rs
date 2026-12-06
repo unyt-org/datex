@@ -1,45 +1,28 @@
-use crate::{
-    ast::{
-        expressions::{
-            NormalExpression, NormalExpressionData, RootPropertyAccess,
-            ValueAccessType,
-        },
-        spanned::Spanned,
-    },
-    global::stack_index::StackIndex,
-    parser::{
-        Parser, SpannedParserError,
-        errors::ParserError,
-        lexer::{DecimalWithVariant, IntegerWithVariant, Token},
-        utils::{
-            IntegerOrDecimal, IntegerOrTypedInteger, parse_integer_literal,
-            parse_integer_with_variant, unescape_text,
-        },
-    },
-    prelude::*,
-    values::core_values::{
-        decimal::{Decimal, typed_decimal::TypedDecimal},
-        endpoint::Endpoint,
-        instant::Instant,
-    },
+use crate::ast::expressions::{NormalExpression, NormalExpressionData, RootPropertyAccess, ValueAccessType};
+use crate::ast::spanned::Spanned;
+use crate::global::stack_index::StackIndex;
+use crate::parser::errors::ParserError;
+use crate::parser::lexer::{DecimalWithVariant, IntegerWithVariant, Token};
+use crate::parser::utils::{
+    IntegerOrDecimal, IntegerOrTypedInteger, parse_integer_literal, parse_integer_with_variant, unescape_text,
 };
+use crate::parser::{Parser, SpannedParserError};
+use crate::prelude::*;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::instant::Instant;
 use core::str::FromStr;
 
 impl Parser {
-    pub(crate) fn parse_atom(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_atom(&mut self) -> Result<NormalExpression, SpannedParserError> {
         Ok(match self.peek()?.token.clone() {
             Token::LeftCurly => self.parse_map()?,
             Token::LeftBracket => self.parse_list()?,
-            Token::TypeExpressionStart => {
-                self.parse_wrapped_type_expression()?
-            }
+            Token::TypeExpressionStart => self.parse_wrapped_type_expression()?,
             Token::LeftParen => self.parse_parenthesized_statements()?,
             Token::If => self.parse_if_else()?,
-            Token::Function | Token::Procedure => {
-                self.parse_callable_definition()?
-            }
+            Token::Function | Token::Procedure => self.parse_callable_definition()?,
             Token::Compile => self.parse_compile_expression()?,
 
             Token::Placeholder => self.parse_placeholder()?,
@@ -49,21 +32,13 @@ impl Parser {
             Token::Null => self.parse_null()?,
             Token::Identifier(name) => self.parse_identifier(name)?,
             Token::Tag(_) => self.parse_tagged_value()?,
-            Token::StackIndex(stack_index) => {
-                self.parse_stack_index(stack_index)?
-            }
-            Token::RootPropertyAccess(root_property_access) => {
-                self.parse_root_property_access(root_property_access)?
-            }
+            Token::StackIndex(stack_index) => self.parse_stack_index(stack_index)?,
+            Token::RootPropertyAccess(root_property_access) => self.parse_root_property_access(root_property_access)?,
             Token::StringLiteral(value) => self.parse_string_literal(value)?,
             Token::Infinity => self.parse_infinity()?,
             Token::Nan => self.parse_nan()?,
-            Token::Endpoint(endpoint_name) => {
-                self.parse_endpoint(endpoint_name)?
-            }
-            Token::IntegerLiteral(integer_literal) => {
-                self.parse_integer_literal(integer_literal)?
-            }
+            Token::Endpoint(endpoint_name) => self.parse_endpoint(endpoint_name)?,
+            Token::IntegerLiteral(integer_literal) => self.parse_integer_literal(integer_literal)?,
 
             Token::BinaryIntegerLiteral(integer_with_variant)
             | Token::HexadecimalIntegerLiteral(integer_with_variant)
@@ -71,17 +46,11 @@ impl Parser {
                 self.parse_integer_with_variant(integer_with_variant)?
             }
 
-            Token::DecimalLiteral(decimal_with_variant) => {
-                self.parse_decimal_with_variant(decimal_with_variant)?
-            }
+            Token::DecimalLiteral(decimal_with_variant) => self.parse_decimal_with_variant(decimal_with_variant)?,
 
-            Token::FractionLiteral(fraction) => {
-                self.parse_fraction_literal(fraction)?
-            }
+            Token::FractionLiteral(fraction) => self.parse_fraction_literal(fraction)?,
 
-            Token::IsoDateTime(iso_string) => {
-                self.parse_iso_datetime(iso_string)?
-            }
+            Token::IsoDateTime(iso_string) => self.parse_iso_datetime(iso_string)?,
 
             _ => {
                 return Err(SpannedParserError {
@@ -106,12 +75,10 @@ impl Parser {
                                 value: "".to_string(),
                                 variant: None,
                             }),
-                            Token::HexadecimalIntegerLiteral(
-                                IntegerWithVariant {
-                                    value: "".to_string(),
-                                    variant: None,
-                                },
-                            ),
+                            Token::HexadecimalIntegerLiteral(IntegerWithVariant {
+                                value: "".to_string(),
+                                variant: None,
+                            }),
                             Token::OctalIntegerLiteral(IntegerWithVariant {
                                 value: "".to_string(),
                                 variant: None,
@@ -130,9 +97,7 @@ impl Parser {
         })
     }
 
-    pub(crate) fn parse_wrapped_type_expression(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_wrapped_type_expression(&mut self) -> Result<NormalExpression, SpannedParserError> {
         let start_token = self.advance()?;
         let type_expression = self.parse_type_expression(0);
         match type_expression {
@@ -140,8 +105,7 @@ impl Parser {
                 // expect closing ')'
                 let end_token = self.expect(Token::RightAngle)?;
                 let span = start_token.span.start..end_token.span.end;
-                Ok(NormalExpressionData::TypeExpression(type_expression)
-                    .with_span(span))
+                Ok(NormalExpressionData::TypeExpression(type_expression).with_span(span))
             }
             Err(e) => self.collect_error_and_continue(e),
         }
@@ -153,18 +117,10 @@ impl Parser {
     ) -> Result<NormalExpression, SpannedParserError> {
         let span = self.advance()?.span.clone();
         Ok(match parse_integer_literal(integer_literal) {
-            Ok(IntegerOrDecimal::Integer(integer)) => {
-                NormalExpressionData::Integer(integer)
-            }
-            Ok(IntegerOrDecimal::TypedInteger(typed_integer)) => {
-                NormalExpressionData::TypedInteger(typed_integer)
-            }
-            Ok(IntegerOrDecimal::Decimal(decimal)) => {
-                NormalExpressionData::Decimal(decimal)
-            }
-            Ok(IntegerOrDecimal::TypedDecimal(typed_decimal)) => {
-                NormalExpressionData::TypedDecimal(typed_decimal)
-            }
+            Ok(IntegerOrDecimal::Integer(integer)) => NormalExpressionData::Integer(integer),
+            Ok(IntegerOrDecimal::TypedInteger(typed_integer)) => NormalExpressionData::TypedInteger(typed_integer),
+            Ok(IntegerOrDecimal::Decimal(decimal)) => NormalExpressionData::Decimal(decimal),
+            Ok(IntegerOrDecimal::TypedDecimal(typed_decimal)) => NormalExpressionData::TypedDecimal(typed_decimal),
             Err(e) => {
                 return self.collect_error_and_continue(SpannedParserError {
                     error: ParserError::NumberParseError(e),
@@ -182,26 +138,17 @@ impl Parser {
         let token = self.advance()?;
         let span = token.span.clone();
 
-        Ok(
-            match parse_integer_with_variant(integer_with_variant, token.token)
-            {
-                Ok(IntegerOrTypedInteger::Integer(integer)) => {
-                    NormalExpressionData::Integer(integer)
-                }
-                Ok(IntegerOrTypedInteger::TypedInteger(typed_integer)) => {
-                    NormalExpressionData::TypedInteger(typed_integer)
-                }
-                Err(e) => {
-                    return self.collect_error_and_continue(
-                        SpannedParserError {
-                            error: ParserError::NumberParseError(e),
-                            span,
-                        },
-                    );
-                }
+        Ok(match parse_integer_with_variant(integer_with_variant, token.token) {
+            Ok(IntegerOrTypedInteger::Integer(integer)) => NormalExpressionData::Integer(integer),
+            Ok(IntegerOrTypedInteger::TypedInteger(typed_integer)) => NormalExpressionData::TypedInteger(typed_integer),
+            Err(e) => {
+                return self.collect_error_and_continue(SpannedParserError {
+                    error: ParserError::NumberParseError(e),
+                    span,
+                });
             }
-            .with_span(span),
-        )
+        }
+        .with_span(span))
     }
 
     pub(crate) fn parse_decimal_with_variant(
@@ -213,10 +160,8 @@ impl Parser {
 
         let span = self.advance()?.span.clone();
         let res = match variant {
-            Some(var) => TypedDecimal::try_from_string_and_variant(&value, var)
-                .map(NormalExpressionData::TypedDecimal),
-            None => Decimal::try_from_string(&value)
-                .map(NormalExpressionData::Decimal),
+            Some(var) => TypedDecimal::try_from_string_and_variant(&value, var).map(NormalExpressionData::TypedDecimal),
+            None => Decimal::try_from_string(&value).map(NormalExpressionData::Decimal),
         };
         match res {
             Ok(expr) => Ok(expr.with_span(span)),
@@ -227,61 +172,35 @@ impl Parser {
         }
     }
 
-    pub(crate) fn parse_placeholder(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(
-            NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy)
-                .with_span(self.advance()?.span),
-        )
+    pub(crate) fn parse_placeholder(&mut self) -> Result<NormalExpression, SpannedParserError> {
+        Ok(NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy).with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_true(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(NormalExpressionData::Boolean(true.into())
-            .with_span(self.advance()?.span))
+    pub(crate) fn parse_true(&mut self) -> Result<NormalExpression, SpannedParserError> {
+        Ok(NormalExpressionData::Boolean(true.into()).with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_false(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(NormalExpressionData::Boolean(false.into())
-            .with_span(self.advance()?.span))
+    pub(crate) fn parse_false(&mut self) -> Result<NormalExpression, SpannedParserError> {
+        Ok(NormalExpressionData::Boolean(false.into()).with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_null(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_null(&mut self) -> Result<NormalExpression, SpannedParserError> {
         Ok(NormalExpressionData::Null.with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_identifier(
-        &mut self,
-        name: String,
-    ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(NormalExpressionData::Identifier(name)
-            .with_span(self.advance()?.span))
+    pub(crate) fn parse_identifier(&mut self, name: String) -> Result<NormalExpression, SpannedParserError> {
+        Ok(NormalExpressionData::Identifier(name).with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_infinity(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(NormalExpressionData::Decimal(Decimal::Infinity)
-            .with_span(self.advance()?.span))
+    pub(crate) fn parse_infinity(&mut self) -> Result<NormalExpression, SpannedParserError> {
+        Ok(NormalExpressionData::Decimal(Decimal::Infinity).with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_nan(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(NormalExpressionData::Decimal(Decimal::Nan)
-            .with_span(self.advance()?.span))
+    pub(crate) fn parse_nan(&mut self) -> Result<NormalExpression, SpannedParserError> {
+        Ok(NormalExpressionData::Decimal(Decimal::Nan).with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_endpoint(
-        &mut self,
-        endpoint_name: String,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_endpoint(&mut self, endpoint_name: String) -> Result<NormalExpression, SpannedParserError> {
         let span = self.advance()?.span.clone();
         match Endpoint::from_str(endpoint_name.as_str()) {
             Err(e) => self.collect_error_and_continue(SpannedParserError {
@@ -291,54 +210,38 @@ impl Parser {
                 },
                 span,
             }),
-            Ok(endpoint) => {
-                Ok(NormalExpressionData::Endpoint(endpoint).with_span(span))
-            }
+            Ok(endpoint) => Ok(NormalExpressionData::Endpoint(endpoint).with_span(span)),
         }
     }
 
-    pub(crate) fn parse_stack_index(
-        &mut self,
-        index: String,
-    ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(NormalExpressionData::StackIndex(StackIndex(
-            index[1..].parse::<u32>().unwrap(),
-        ))
-        .with_span(self.advance()?.span))
+    pub(crate) fn parse_stack_index(&mut self, index: String) -> Result<NormalExpression, SpannedParserError> {
+        Ok(
+            NormalExpressionData::StackIndex(StackIndex(index[1..].parse::<u32>().unwrap()))
+                .with_span(self.advance()?.span),
+        )
     }
 
     pub(crate) fn parse_root_property_access(
         &mut self,
         property_access: String,
     ) -> Result<NormalExpression, SpannedParserError> {
-        Ok(
-            NormalExpressionData::RootPropertyAccess(RootPropertyAccess {
-                property_name: property_access[2..].to_string(), // remove leading '$.'
-            })
-            .with_span(self.advance()?.span),
-        )
+        Ok(NormalExpressionData::RootPropertyAccess(RootPropertyAccess {
+            property_name: property_access[2..].to_string(), // remove leading '$.'
+        })
+        .with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_string_literal(
-        &mut self,
-        value: String,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_string_literal(&mut self, value: String) -> Result<NormalExpression, SpannedParserError> {
         let unescaped = unescape_text(&value);
-        Ok(NormalExpressionData::Text(unescaped.into())
-            .with_span(self.advance()?.span))
+        Ok(NormalExpressionData::Text(unescaped.into()).with_span(self.advance()?.span))
     }
 
-    pub(crate) fn parse_fraction_literal(
-        &mut self,
-        fraction: String,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_fraction_literal(&mut self, fraction: String) -> Result<NormalExpression, SpannedParserError> {
         let span = self.advance()?.span.clone();
         // remove all underscores from fraction string
         let fraction: String = fraction.chars().filter(|&c| c != '_').collect();
         match Decimal::try_from_string(&fraction) {
-            Ok(decimal) => {
-                Ok(NormalExpressionData::Decimal(decimal).with_span(span))
-            }
+            Ok(decimal) => Ok(NormalExpressionData::Decimal(decimal).with_span(span)),
             Err(e) => self.collect_error_and_continue(SpannedParserError {
                 error: ParserError::NumberParseError(e),
                 span,
@@ -346,10 +249,7 @@ impl Parser {
         }
     }
 
-    pub(crate) fn parse_iso_datetime(
-        &mut self,
-        iso_string: String,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_iso_datetime(&mut self, iso_string: String) -> Result<NormalExpression, SpannedParserError> {
         let span = self.advance()?.span.clone();
         let instant = Instant::instant_from_iso(&iso_string);
         Ok(NormalExpressionData::Instant(instant).with_span(span))
@@ -359,33 +259,23 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                CloneExpression, DeriveSharedRef, NormalExpressionData,
-                RootPropertyAccess, Statements, TypeExpressionData, Union,
-                ValueAccessType, expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        global::stack_index::StackIndex,
-        parser::{
-            errors::ParserError,
-            parser_result::ParserResult,
-            tests::{
-                parse, try_parse_and_collect_errors,
-                try_parse_and_return_on_first_error,
-            },
-        },
-        prelude::*,
-        shared_values::ReferenceMutability,
-        values::core_values::{
-            decimal::{Decimal, typed_decimal::TypedDecimal},
-            endpoint::{Endpoint, InvalidEndpointError},
-            instant::Instant,
-            integer::typed_integer::TypedInteger,
-        },
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{
+        CloneExpression, DeriveSharedRef, NormalExpressionData, RootPropertyAccess, Statements, TypeExpressionData,
+        Union, ValueAccessType,
     };
+    use crate::ast::spanned::Spanned;
+    use crate::global::stack_index::StackIndex;
+    use crate::parser::errors::ParserError;
+    use crate::parser::parser_result::ParserResult;
+    use crate::parser::tests::{parse, try_parse_and_collect_errors, try_parse_and_return_on_first_error};
+    use crate::prelude::*;
+    use crate::shared_values::ReferenceMutability;
+    use crate::values::core_values::decimal::Decimal;
+    use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+    use crate::values::core_values::endpoint::{Endpoint, InvalidEndpointError};
+    use crate::values::core_values::instant::Instant;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
     use core::assert_matches;
 
     #[test]
@@ -409,28 +299,19 @@ mod tests {
     #[test]
     fn parse_identifier() {
         let expr = parse("myVar");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::Identifier("myVar".to_string())
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::Identifier("myVar".to_string()));
     }
 
     #[test]
     fn parse_string_literal() {
         let expr = parse("\"Hello, World!\"");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::Text("Hello, World!".into())
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::Text("Hello, World!".into()));
     }
 
     #[test]
     fn parse_infinity() {
         let expr = parse("infinity");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::Decimal(Decimal::Infinity)
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::Decimal(Decimal::Infinity));
     }
 
     #[test]
@@ -442,10 +323,7 @@ mod tests {
     #[test]
     fn parse_endpoint() {
         let expr = parse("@example");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::Endpoint(Endpoint::new("@example"))
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::Endpoint(Endpoint::new("@example")));
     }
 
     #[test]
@@ -473,8 +351,7 @@ mod tests {
             &NormalExpressionData::Statements(Statements {
                 statements: vec![
                     NormalExpressionData::Recover.with_default_span(),
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
+                    NormalExpressionData::Boolean(true.into()).with_default_span(),
                 ],
                 is_terminated: false,
                 unbounded: None,
@@ -493,10 +370,7 @@ mod tests {
     #[test]
     fn parse_stack_index() {
         let expr = parse("\\42");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::StackIndex(StackIndex(42))
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::StackIndex(StackIndex(42)));
     }
 
     #[test]
@@ -525,10 +399,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
-                expression: (NormalExpressionData::Placeholder(
-                    ValueAccessType::MoveOrCopy
-                )
-                .with_default_span()),
+                expression: (NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy).with_default_span()),
                 mutability: ReferenceMutability::Immutable,
             })
         );
@@ -540,10 +411,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
-                expression: (NormalExpressionData::Placeholder(
-                    ValueAccessType::MoveOrCopy
-                )
-                .with_default_span()),
+                expression: (NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy).with_default_span()),
                 mutability: ReferenceMutability::Mutable,
             })
         );
@@ -555,10 +423,7 @@ mod tests {
         assert_eq!(
             expr.data(),
             &NormalExpressionData::Clone(CloneExpression {
-                expression: (NormalExpressionData::Placeholder(
-                    ValueAccessType::MoveOrCopy
-                )
-                .with_default_span())
+                expression: (NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy).with_default_span())
             })
         );
     }
@@ -572,10 +437,7 @@ mod tests {
     #[test]
     fn parse_integer_literal_with_underscores() {
         let expr = parse("12_345_678");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::Integer(12345678.into())
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::Integer(12345678.into()));
     }
 
     #[test]
@@ -596,7 +458,7 @@ mod tests {
     #[test]
     fn parse_hex_integer_literal() {
         let expr = parse("0x1A3F");
-        assert_eq!(expr.data(), &NormalExpressionData::Integer(0x1A3F.into()));
+        assert_eq!(expr.data(), &NormalExpressionData::Integer(0x1a3f.into()));
     }
 
     #[test]
@@ -614,10 +476,7 @@ mod tests {
     #[test]
     fn parse_typed_hex_integer_literal() {
         let expr = parse("0xFFu8");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::TypedInteger(TypedInteger::U8(0xFF))
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::TypedInteger(TypedInteger::U8(0xff)));
     }
 
     #[test]
@@ -643,9 +502,7 @@ mod tests {
         let expr = parse("123.456");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Decimal(
-                Decimal::try_from_string("123.456").unwrap()
-            )
+            &NormalExpressionData::Decimal(Decimal::try_from_string("123.456").unwrap())
         );
     }
 
@@ -663,9 +520,7 @@ mod tests {
         let expr = parse("-0.001");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Decimal(
-                Decimal::try_from_string("-0.001").unwrap()
-            )
+            &NormalExpressionData::Decimal(Decimal::try_from_string("-0.001").unwrap())
         );
     }
 
@@ -674,9 +529,7 @@ mod tests {
         let expr = parse("1.23e4");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Decimal(
-                Decimal::try_from_string("1.23e4").unwrap()
-            )
+            &NormalExpressionData::Decimal(Decimal::try_from_string("1.23e4").unwrap())
         );
     }
 
@@ -685,9 +538,7 @@ mod tests {
         let expr = parse("5.67e-8f64");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::TypedDecimal(TypedDecimal::F64(
-                5.67e-8.into()
-            ))
+            &NormalExpressionData::TypedDecimal(TypedDecimal::F64(5.67e-8.into()))
         );
     }
 
@@ -696,9 +547,7 @@ mod tests {
         let expr = parse("42e2");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Decimal(
-                Decimal::try_from_string("42e2").unwrap()
-            )
+            &NormalExpressionData::Decimal(Decimal::try_from_string("42e2").unwrap())
         );
     }
 
@@ -707,9 +556,7 @@ mod tests {
         let expr = parse("100e3_f32");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::TypedDecimal(TypedDecimal::F32(
-                100e3.into()
-            ))
+            &NormalExpressionData::TypedDecimal(TypedDecimal::F32(100e3.into()))
         );
     }
 
@@ -718,9 +565,7 @@ mod tests {
         let expr = parse("3/4");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Decimal(
-                Decimal::try_from_string("3/4").unwrap()
-            )
+            &NormalExpressionData::Decimal(Decimal::try_from_string("3/4").unwrap())
         );
     }
 
@@ -729,9 +574,7 @@ mod tests {
         let expr = parse("1_000/2_500");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Decimal(
-                Decimal::try_from_string("1000/2500").unwrap()
-            )
+            &NormalExpressionData::Decimal(Decimal::try_from_string("1000/2500").unwrap())
         );
     }
 
@@ -740,9 +583,7 @@ mod tests {
         let expr = parse("-7_500/2_500");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Decimal(
-                Decimal::try_from_string("-7500/2500").unwrap()
-            )
+            &NormalExpressionData::Decimal(Decimal::try_from_string("-7500/2500").unwrap())
         );
     }
 
@@ -751,9 +592,7 @@ mod tests {
         let expr = parse("2026-04-13T18:28:09.415Z");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Instant(Instant::instant_from_iso(
-                "2026-04-13T18:28:09.415Z"
-            ))
+            &NormalExpressionData::Instant(Instant::instant_from_iso("2026-04-13T18:28:09.415Z"))
         );
     }
 
@@ -762,9 +601,7 @@ mod tests {
         let expr = parse("2026-04-13T18:28:09Z");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Instant(Instant::instant_from_iso(
-                "2026-04-13T18:28:09Z"
-            ))
+            &NormalExpressionData::Instant(Instant::instant_from_iso("2026-04-13T18:28:09Z"))
         );
     }
 
@@ -774,9 +611,7 @@ mod tests {
         let expr = parse("2026-04-13T18:28Z");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Instant(Instant::instant_from_iso(
-                "2026-04-13T18:28Z"
-            ))
+            &NormalExpressionData::Instant(Instant::instant_from_iso("2026-04-13T18:28Z"))
         );
     }
 

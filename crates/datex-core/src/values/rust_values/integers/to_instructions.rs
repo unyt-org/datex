@@ -1,7 +1,5 @@
-use crate::{
-    core_compiler::into_regular_instruction::ToRegularInstruction,
-    instruction::regular_instruction::RegularInstruction,
-};
+use crate::core_compiler::into_regular_instruction::ToRegularInstruction;
+use crate::instruction::regular_instruction::RegularInstruction;
 impl ToRegularInstruction for u8 {
     fn to_regular_instruction(&self) -> RegularInstruction {
         RegularInstruction::uint8(*self)

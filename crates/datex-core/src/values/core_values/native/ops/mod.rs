@@ -5,9 +5,8 @@ pub use add::*;
 mod tests {
     use core::ops::Add;
 
-    use crate::values::core_values::{
-        integer::typed_integer::TypedInteger, native::NativeCoreValue,
-    };
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
+    use crate::values::core_values::native::NativeCoreValue;
 
     #[test]
     fn add() {
@@ -25,9 +24,7 @@ mod tests {
         let b = NativeCoreValue::new(TypedInteger::U32(10));
         let result = (&a).add(&b).expect("Addition failed");
         assert_eq!(
-            result
-                .try_as::<TypedInteger>()
-                .expect("Failed to get result as u32"),
+            result.try_as::<TypedInteger>().expect("Failed to get result as u32"),
             &TypedInteger::U32(20)
         );
     }

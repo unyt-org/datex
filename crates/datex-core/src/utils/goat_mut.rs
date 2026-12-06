@@ -1,8 +1,6 @@
-use core::{
-    cell::RefMut,
-    fmt::Debug,
-    ops::{Deref, DerefMut},
-};
+use core::cell::RefMut;
+use core::fmt::Debug;
+use core::ops::{Deref, DerefMut};
 
 /// A goat can be a Ref or a borrowed value
 pub enum GoatMut<'a, T: ?Sized> {
@@ -33,17 +31,12 @@ impl<'a, T: ?Sized> GoatMut<'a, T> {
         }
     }
 
-    pub fn try_filter_map<U: ?Sized, F>(
-        self,
-        f: F,
-    ) -> Result<GoatMut<'a, U>, Self>
+    pub fn try_filter_map<U: ?Sized, F>(self, f: F) -> Result<GoatMut<'a, U>, Self>
     where
         F: FnOnce(&mut T) -> Option<&mut U>,
     {
         match self {
-            GoatMut::Ref(r) => RefMut::filter_map(r, f)
-                .map(GoatMut::Ref)
-                .map_err(GoatMut::Ref),
+            GoatMut::Ref(r) => RefMut::filter_map(r, f).map(GoatMut::Ref).map_err(GoatMut::Ref),
             GoatMut::Borrowed(b) => {
                 let ptr: *mut T = b;
                 // SAFETY: `F` is higher-ranked over the borrow's lifetime

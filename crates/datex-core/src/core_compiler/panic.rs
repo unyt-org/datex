@@ -1,16 +1,13 @@
 //! Defines the `Panic` struct used for representing panic messages
 //! used by the core compiler.
-use crate::{
-    core_compiler::{
-        core_compilation_context::{CompileInput, CoreCompilationContext},
-        value_compiler::ApplyWithArgs,
-    },
-    instruction::regular_instruction::RegularInstruction,
-    libs::core::{core_lib_id::CoreLibId, value_id::CoreLibValueId},
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::value_container::ValueContainer,
-};
+use crate::core_compiler::core_compilation_context::{CompileInput, CoreCompilationContext};
+use crate::core_compiler::value_compiler::ApplyWithArgs;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::libs::core::core_lib_id::CoreLibId;
+use crate::libs::core::value_id::CoreLibValueId;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::value_container::ValueContainer;
 use core::fmt::Display;
 
 #[derive(Debug)]
@@ -31,17 +28,11 @@ impl Panic {
 
     /// Converts the panic message into a standalone
     /// response block dxb
-    pub fn to_bytes(
-        self,
-        compile_input: CompileInput,
-        cache: &mut SharedReferencesCache,
-    ) -> Vec<u8> {
+    pub fn to_bytes(self, compile_input: CompileInput, cache: &mut SharedReferencesCache) -> Vec<u8> {
         CoreCompilationContext::new(compile_input)
             .compile_to_dxb_with_shared_values(
                 &ApplyWithArgs::new(
-                    RegularInstruction::get_core_lib_value(
-                        CoreLibId::Value(CoreLibValueId::Panic).into(),
-                    ),
+                    RegularInstruction::get_core_lib_value(CoreLibId::Value(CoreLibValueId::Panic).into()),
                     vec![ValueContainer::Local(self.message.into())],
                 ),
                 cache,

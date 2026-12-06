@@ -14,17 +14,14 @@ mod value_access;
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        runtime::cache::shared_references_cache::SharedReferencesCache,
-        traits::{get_datex_type::GetDatexType, try_clone::TryClone},
-        types::type_definition::TypeDefinition,
-        values::{
-            core_values::{
-                endpoint::Endpoint, integer::Integer, native::NativeCoreValue,
-            },
-            value::Value,
-        },
-    };
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::traits::get_datex_type::GetDatexType;
+    use crate::traits::try_clone::TryClone;
+    use crate::types::type_definition::TypeDefinition;
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::native::NativeCoreValue;
+    use crate::values::value::Value;
 
     #[test]
     fn to_value() {
@@ -46,35 +43,27 @@ mod tests {
     fn from_value() {
         // Convert native Integer to Some(Integer) using try_convert_into_value
         let normal_value = Value::native(Integer::new(1));
-        let normal_some_option = normal_value
-            .try_convert_into_value::<Option<Integer>>()
-            .unwrap();
+        let normal_some_option = normal_value.try_convert_into_value::<Option<Integer>>().unwrap();
         assert_eq!(normal_some_option, Some(Integer::new(1)));
 
         // Convert null to None using try_convert_into_value
         let null_value = Value::null();
-        let null_none_option = null_value
-            .try_convert_into_value::<Option<Integer>>()
-            .unwrap();
+        let null_none_option = null_value.try_convert_into_value::<Option<Integer>>().unwrap();
         assert_eq!(null_none_option, None);
 
         // Convert Some(Integer) to Some(Integer) using try_into_value
         let some_value: Value = Value::native(Some(Integer::new(1)));
-        let some_option =
-            some_value.try_into_value::<Option<Integer>>().unwrap();
+        let some_option = some_value.try_into_value::<Option<Integer>>().unwrap();
         assert_eq!(some_option, Some(Integer::new(1)));
 
         // Convert None to None using try_into_value
         let none_value: Value = Value::native(None::<Integer>);
-        let none_option =
-            none_value.try_into_value::<Option<Integer>>().unwrap();
+        let none_option = none_value.try_into_value::<Option<Integer>>().unwrap();
         assert_eq!(none_option, None);
     }
     #[test]
     fn datex_type() {
-        let option_type = Option::<Integer>::datex_type(
-            &mut SharedReferencesCache::default(),
-        );
+        let option_type = Option::<Integer>::datex_type(&mut SharedReferencesCache::default());
         option_type.with_collapsed_type_definition(|td| {
             assert!(matches!(td, TypeDefinition::Box(_)));
         });
@@ -85,10 +74,7 @@ mod tests {
         let endpoint = Endpoint::new("@jonas");
         let boxed_endpoint = Some(endpoint.clone());
         let value: Value = Value::native(boxed_endpoint);
-        assert_eq!(
-            value,
-            Value::Native(NativeCoreValue::new(Some(endpoint.clone())))
-        );
+        assert_eq!(value, Value::Native(NativeCoreValue::new(Some(endpoint.clone()))));
         assert_eq!(
             value
                 .try_clone()
@@ -99,9 +85,7 @@ mod tests {
         );
 
         assert_eq!(
-            value
-                .try_convert_into_value::<Endpoint>()
-                .expect("Expected Endpoint"),
+            value.try_convert_into_value::<Endpoint>().expect("Expected Endpoint"),
             endpoint
         );
     }

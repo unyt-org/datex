@@ -1,7 +1,5 @@
-use crate::{
-    runtime::execution::execution_loop::state::RuntimeExecutionStack,
-    values::value_container::ValueContainer,
-};
+use crate::runtime::execution::execution_loop::state::RuntimeExecutionStack;
+use crate::values::value_container::ValueContainer;
 
 use crate::prelude::*;
 pub struct MemoryDump {

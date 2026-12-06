@@ -1,13 +1,10 @@
-use crate::{
-    traits::structural_eq::StructuralEq, types::type_definition::TypeDefinition,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::types::type_definition::TypeDefinition;
 
 impl StructuralEq for TypeDefinition {
     fn structural_eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (TypeDefinition::Literal(a), TypeDefinition::Literal(b)) => {
-                a.structural_eq(b)
-            }
+            (TypeDefinition::Literal(a), TypeDefinition::Literal(b)) => a.structural_eq(b),
             (TypeDefinition::Union(a), TypeDefinition::Union(b)) => {
                 if a.len() != b.len() {
                     return false;
@@ -30,28 +27,13 @@ impl StructuralEq for TypeDefinition {
                 }
                 true
             }
-            (TypeDefinition::Box(a), TypeDefinition::Box(b)) => {
-                a.structural_eq(b)
-            }
-            (TypeDefinition::Shared(a), TypeDefinition::Shared(b)) => {
-                a.structural_eq(b)
-            }
-            (TypeDefinition::Callable(a), TypeDefinition::Callable(b)) => {
-                a.structural_eq(b)
-            }
-            (TypeDefinition::CoreType(c), TypeDefinition::CoreType(d)) => {
-                c == d
-            }
-            (TypeDefinition::Map(a), TypeDefinition::Map(b)) => {
-                a.structural_eq(b)
-            }
-            (TypeDefinition::Range(a), TypeDefinition::Range(b)) => {
-                a.structural_eq(b)
-            }
-            (
-                TypeDefinition::Intersection(a),
-                TypeDefinition::Intersection(b),
-            ) => a.structural_eq(b),
+            (TypeDefinition::Box(a), TypeDefinition::Box(b)) => a.structural_eq(b),
+            (TypeDefinition::Shared(a), TypeDefinition::Shared(b)) => a.structural_eq(b),
+            (TypeDefinition::Callable(a), TypeDefinition::Callable(b)) => a.structural_eq(b),
+            (TypeDefinition::CoreType(c), TypeDefinition::CoreType(d)) => c == d,
+            (TypeDefinition::Map(a), TypeDefinition::Map(b)) => a.structural_eq(b),
+            (TypeDefinition::Range(a), TypeDefinition::Range(b)) => a.structural_eq(b),
+            (TypeDefinition::Intersection(a), TypeDefinition::Intersection(b)) => a.structural_eq(b),
             _ => false,
         }
     }

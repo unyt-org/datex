@@ -1,19 +1,12 @@
-use crate::{
-    ast::{
-        expressions::{
-            NormalExpression, NormalExpressionData, VariableDeclaration,
-            VariableKind,
-        },
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, errors::ParserError, lexer::Token},
-};
+use crate::ast::expressions::{NormalExpression, NormalExpressionData, VariableDeclaration, VariableKind};
+use crate::ast::spanned::Spanned;
+use crate::parser::errors::ParserError;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_variable_declaration(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_variable_declaration(&mut self) -> Result<NormalExpression, SpannedParserError> {
         Ok(match self.peek()?.token.clone() {
             // handle var and const declarations
             Token::Variable | Token::Const => {
@@ -66,17 +59,11 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                NormalExpressionData, TypeExpressionData, Union,
-                VariableDeclaration, VariableKind, expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        parser::tests::parse,
-        prelude::*,
-    };
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{NormalExpressionData, TypeExpressionData, Union, VariableDeclaration, VariableKind};
+    use crate::ast::spanned::Spanned;
+    use crate::parser::tests::parse;
+    use crate::prelude::*;
 
     #[test]
     fn parse_variable_declaration_var() {
@@ -88,8 +75,7 @@ mod tests {
                 kind: VariableKind::Var,
                 name: "myVar".to_string(),
                 type_annotation: None,
-                init_expression: (NormalExpressionData::Boolean(true.into())
-                    .with_default_span()),
+                init_expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }
@@ -104,8 +90,7 @@ mod tests {
                 kind: VariableKind::Const,
                 name: "myConst".to_string(),
                 type_annotation: None,
-                init_expression: (NormalExpressionData::Boolean(false.into())
-                    .with_default_span()),
+                init_expression: (NormalExpressionData::Boolean(false.into()).with_default_span()),
             })
         );
     }
@@ -119,12 +104,8 @@ mod tests {
                 id: None,
                 kind: VariableKind::Var,
                 name: "myVar".to_string(),
-                type_annotation: Some(
-                    TypeExpressionData::Identifier("boolean".to_string())
-                        .with_default_span()
-                ),
-                init_expression: (NormalExpressionData::Boolean(true.into())
-                    .with_default_span()),
+                type_annotation: Some(TypeExpressionData::Identifier("boolean".to_string()).with_default_span()),
+                init_expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }
@@ -140,15 +121,12 @@ mod tests {
                 name: "myConst".to_string(),
                 type_annotation: Some(
                     TypeExpressionData::Union(Union(vec![
-                        TypeExpressionData::Identifier("integer".to_string())
-                            .with_default_span(),
-                        TypeExpressionData::Identifier("text".to_string())
-                            .with_default_span(),
+                        TypeExpressionData::Identifier("integer".to_string()).with_default_span(),
+                        TypeExpressionData::Identifier("text".to_string()).with_default_span(),
                     ]))
                     .with_default_span()
                 ),
-                init_expression: (NormalExpressionData::Boolean(true.into())
-                    .with_default_span()),
+                init_expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }

@@ -1,11 +1,10 @@
-use crate::{
-    traits::datex_hash::DatexHash, values::core_values::receiver::Receiver,
-};
+use crate::traits::datex_hash::DatexHash;
+use crate::values::core_values::receiver::Receiver;
 use core::hash::{Hash, Hasher};
 impl<T> Hash for Receiver<T> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         // FIXME: senders / receivers should never be hashed to the same value
-        state.write_u8(0xFE);
+        state.write_u8(0xfe);
     }
 }
 
@@ -15,6 +14,6 @@ where
 {
     fn datex_hash(&self, state: &mut dyn Hasher) {
         // FIXME: senders / receivers should never be hashed to the same value
-        state.write_u8(0xFE);
+        state.write_u8(0xfe);
     }
 }

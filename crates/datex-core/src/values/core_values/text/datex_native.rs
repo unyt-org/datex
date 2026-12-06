@@ -1,10 +1,6 @@
-use crate::{
-    traits::local_child_path_resolver::LocalChildPathResolver,
-    values::core_values::{
-        native::{DatexNative, DatexNativeOps},
-        text::Text,
-    },
-};
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
+use crate::values::core_values::text::Text;
 use core::any::Any;
 
 impl DatexNative for Text {
@@ -21,9 +17,7 @@ impl LocalChildPathResolver for Text {}
 use crate::traits::iter_parts::IterParts;
 impl IterParts for Text {}
 
-use crate::value_updates::update_handler::{
-    UpdateCallbackDataAccess, UpdateHandlerImpl,
-};
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
 
 impl UpdateHandlerImpl for Text {}
 impl UpdateCallbackDataAccess for Text {}

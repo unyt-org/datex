@@ -1,25 +1,21 @@
-//! This module defines the representation for [TypeExpressionData] that can hold the various kinds of type expressions used in the AST.
-use alloc::{boxed::Box, string::String};
+//! This module defines the representation for [TypeExpressionData] that can
+//! hold the various kinds of type expressions used in the AST.
+use alloc::boxed::Box;
+use alloc::string::String;
 
-use crate::{
-    ast::{
-        expressions::{TypeExpression, VariableAccess},
-        spanned::Spanned,
-    },
-    values::core_values::{
-        boolean::Boolean,
-        decimal::{Decimal, typed_decimal::TypedDecimal},
-        endpoint::Endpoint,
-        integer::{Integer, typed_integer::TypedInteger},
-        text::Text,
-    },
-};
+use crate::ast::expressions::{TypeExpression, VariableAccess};
+use crate::ast::spanned::Spanned;
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::core_values::text::Text;
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
-use crate::{
-    libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId},
-    shared_values::PointerAddress,
-};
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
+use crate::shared_values::PointerAddress;
 use core::ops;
 
 mod structural_list;
@@ -61,7 +57,8 @@ pub enum TypeExpressionData {
     // used for error recovery
     Recover,
 
-    // a variable name or generic type identifier, e.g. integer, string, User, MyType, T
+    // a variable name or generic type identifier, e.g. integer, string, User,
+    // MyType, T
     Identifier(String),
 
     // a type name uniquely identified by a pointer address, e.g. User$1235

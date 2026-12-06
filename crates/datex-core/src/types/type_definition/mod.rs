@@ -1,30 +1,32 @@
-//! This module contains the implementation of the [TypeDefinition] enum, which represents a underlying type definition in the DATEX type system.
-//! A [TypeDefinition] can hold e.g. a [LiteralTypeDefinition], or a [CollectionTypeDefinition], or a [SharedContainerContainingType] wand impl types.
-//! The [TypeDefinition] is used as the underlying structure for type definitions in the type space and is wrapped by [TypeDefinitionWithMetadata] which holds additional metadata for type checking and inference.
+//! This module contains the implementation of the [TypeDefinition] enum, which
+//! represents a underlying type definition in the DATEX type system.
+//! A [TypeDefinition] can hold e.g. a [LiteralTypeDefinition], or a
+//! [CollectionTypeDefinition], or a [SharedContainerContainingType] wand impl
+//! types. The [TypeDefinition] is used as the underlying structure for type
+//! definitions in the type space and is wrapped by [TypeDefinitionWithMetadata]
+//! which holds additional metadata for type checking and inference.
 
 use strum::AsRefStr;
 pub mod binrw;
-use crate::{
-    libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId},
-    prelude::*,
-    shared_values::PointerAddress,
-    types::{
-        literal_type_definition::LiteralTypeDefinition,
-        shared_container_containing_type::SharedContainerContainingType,
-        r#type::Type,
-        type_definition::{
-            callable::CallableTypeDefinition,
-            collection::CollectionTypeDefinition, impl_type::ImplMarkers,
-            intersection::IntersectionTypeDefinition, list::ListTypeDefinition,
-            map::MapTypeDefinition, range::RangeTypeDefinition,
-            tagged_type::TaggedTypeDefinition, union::UnionTypeDefinition,
-        },
-        type_definition_with_metadata::{
-            TypeDefinitionWithMetadata, TypeMetadata,
-        },
-    },
-};
-use core::{fmt::Display, hash::Hash, ops::Deref};
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
+use crate::prelude::*;
+use crate::shared_values::PointerAddress;
+use crate::types::literal_type_definition::LiteralTypeDefinition;
+use crate::types::shared_container_containing_type::SharedContainerContainingType;
+use crate::types::r#type::Type;
+use crate::types::type_definition::callable::CallableTypeDefinition;
+use crate::types::type_definition::collection::CollectionTypeDefinition;
+use crate::types::type_definition::impl_type::ImplMarkers;
+use crate::types::type_definition::intersection::IntersectionTypeDefinition;
+use crate::types::type_definition::list::ListTypeDefinition;
+use crate::types::type_definition::map::MapTypeDefinition;
+use crate::types::type_definition::range::RangeTypeDefinition;
+use crate::types::type_definition::tagged_type::TaggedTypeDefinition;
+use crate::types::type_definition::union::UnionTypeDefinition;
+use crate::types::type_definition_with_metadata::{TypeDefinitionWithMetadata, TypeMetadata};
+use core::fmt::Display;
+use core::hash::Hash;
+use core::ops::Deref;
 
 pub mod callable;
 pub mod collection;
@@ -36,8 +38,8 @@ pub mod tagged_type;
 mod to_instructions;
 pub mod type_match;
 /// Base enum for a type definition
-/// This is normally the base for types at runtime, in contrast to [Type], which is the base for types
-/// at compile time.
+/// This is normally the base for types at runtime, in contrast to [Type], which
+/// is the base for types at compile time.
 #[derive(Debug, Clone, PartialEq, Eq, AsRefStr)]
 #[strum(serialize_all = "snake_case")]
 pub enum TypeDefinition {
@@ -58,22 +60,24 @@ pub enum TypeDefinition {
     /// type B = {a: $A}
     Shared(SharedContainerContainingType), // integer
 
-    /// needed for nested types with multiple reference layers (e.g. 'mut 'mut shared X or (integer | null) | null)
+    /// needed for nested types with multiple reference layers (e.g. 'mut 'mut
+    /// shared X or (integer | null) | null)
     Box(Box<Type>),
 
     /// a callable type definition (signature)
     Callable(CallableTypeDefinition),
 
     /// innerType + Marker1 + Marker2
-    /// A special type that behaves like `innerType` but is marked with additional
-    /// pointer addresses that represent meta information about the type.
-    /// The type is treated as equivalent to `innerType` for most operations,
-    /// but the impl markers can be used to enforce additional constraints during
-    /// type checking or runtime behavior.
+    /// A special type that behaves like `innerType` but is marked with
+    /// additional pointer addresses that represent meta information about the
+    /// type. The type is treated as equivalent to `innerType` for most
+    /// operations, but the impl markers can be used to enforce additional
+    /// constraints during type checking or runtime behavior.
     ImplMarkers(ImplMarkers),
 
-    /// NOTE: all the types below can never exist as actual types of a runtime value - they are only
-    /// relevant for type space definitions and type checking.
+    /// NOTE: all the types below can never exist as actual types of a runtime
+    /// value - they are only relevant for type space definitions and type
+    /// checking.
 
     /// A & B & C
     Intersection(IntersectionTypeDefinition),
@@ -110,13 +114,12 @@ pub enum TypeDefinitionKind {
 }
 
 impl TypeDefinition {
-    /// Returns true if the type definition is a structural type (e.g. a collection, literal, or shared type).
+    /// Returns true if the type definition is a structural type (e.g. a
+    /// collection, literal, or shared type).
     pub fn is_structural(&self) -> bool {
         !matches!(
             self,
-            TypeDefinition::CoreType(_)
-                | TypeDefinition::Box(Type::Entity(_))
-                | TypeDefinition::ImplMarkers(_)
+            TypeDefinition::CoreType(_) | TypeDefinition::Box(Type::Entity(_)) | TypeDefinition::ImplMarkers(_)
         )
     }
 
@@ -209,8 +212,7 @@ impl Display for TypeDefinition {
                 write!(f, "{{{}}}", entries_str.join(", "))
             }
             TypeDefinition::List(elements) => {
-                let elements_str: Vec<String> =
-                    elements.iter().map(|e| e.to_string()).collect();
+                let elements_str: Vec<String> = elements.iter().map(|e| e.to_string()).collect();
                 write!(f, "[{}]", elements_str.join(", "))
             }
             TypeDefinition::Range(range) => {
@@ -229,13 +231,11 @@ impl Display for TypeDefinition {
             }
 
             TypeDefinition::Union(types) => {
-                let types_str: Vec<String> =
-                    types.iter().map(|t| t.to_string()).collect();
+                let types_str: Vec<String> = types.iter().map(|t| t.to_string()).collect();
                 write!(f, "({})", types_str.join(" | "))
             }
             TypeDefinition::Intersection(types) => {
-                let types_str: Vec<String> =
-                    types.iter().map(|t| t.to_string()).collect();
+                let types_str: Vec<String> = types.iter().map(|t| t.to_string()).collect();
                 write!(f, "({})", types_str.join(" & "))
             }
             TypeDefinition::Callable(callable) => {
@@ -248,8 +248,7 @@ impl Display for TypeDefinition {
                     })
                     .collect();
                 // handle rest parameter
-                if let Some((param_name, param_type)) = &callable.rest_parameter
-                {
+                if let Some((param_name, param_type)) = &callable.rest_parameter {
                     params_code.push(match param_name {
                         Some(name) => format!("...{}: {}", name, param_type),
                         None => format!("...{}", param_type),
@@ -296,13 +295,12 @@ mod to_type_expression_data;
 pub mod union;
 
 impl TypeDefinition {
-    pub const UNIT: TypeDefinition =
-        TypeDefinition::CoreType(CoreLibTypeId::Base(CoreLibBaseTypeId::Unit));
+    pub const UNIT: TypeDefinition = TypeDefinition::CoreType(CoreLibTypeId::Base(CoreLibBaseTypeId::Unit));
 
-    pub const NULL: TypeDefinition =
-        TypeDefinition::CoreType(CoreLibTypeId::Base(CoreLibBaseTypeId::Null));
+    pub const NULL: TypeDefinition = TypeDefinition::CoreType(CoreLibTypeId::Base(CoreLibBaseTypeId::Null));
 
-    /// Calls the provided callback with a reference to the recursively collapsed inner [TypeDefinition] value
+    /// Calls the provided callback with a reference to the recursively
+    /// collapsed inner [TypeDefinition] value
     pub fn with_collapsed<R>(&self, f: impl FnOnce(&TypeDefinition) -> R) -> R {
         match self {
             TypeDefinition::Shared(reference) =>
@@ -368,28 +366,20 @@ impl TypeDefinition {
     /// Get the core lib type pointer id for this structural type definition
     pub fn core_lib_type_id(&self) -> Option<CoreLibTypeId> {
         match self {
-            TypeDefinition::Literal(literal_definition) => {
-                Some(literal_definition.core_lib_type_id())
-            }
-            TypeDefinition::List(_) => {
-                Some(CoreLibTypeId::Base(CoreLibBaseTypeId::List))
-            }
-            TypeDefinition::Map(_) => {
-                Some(CoreLibTypeId::Base(CoreLibBaseTypeId::Map))
-            }
-            TypeDefinition::Range(_) => {
-                Some(CoreLibTypeId::Base(CoreLibBaseTypeId::Range))
-            }
-            TypeDefinition::Callable(_) => {
-                Some(CoreLibTypeId::Base(CoreLibBaseTypeId::Callable))
-            }
+            TypeDefinition::Literal(literal_definition) => Some(literal_definition.core_lib_type_id()),
+            TypeDefinition::List(_) => Some(CoreLibTypeId::Base(CoreLibBaseTypeId::List)),
+            TypeDefinition::Map(_) => Some(CoreLibTypeId::Base(CoreLibBaseTypeId::Map)),
+            TypeDefinition::Range(_) => Some(CoreLibTypeId::Base(CoreLibBaseTypeId::Range)),
+            TypeDefinition::Callable(_) => Some(CoreLibTypeId::Base(CoreLibBaseTypeId::Callable)),
             TypeDefinition::CoreType(id) => Some(*id),
             _ => None,
         }
     }
 
-    /// Convert this type definition into a [Type] by wrapping it in a [Type::Definition] variant.
-    /// If the type definition is a [TypeDefinition::Container] variant, it will be unwrapped and returned as the inner [Type].
+    /// Convert this type definition into a [Type] by wrapping it in a
+    /// [Type::Definition] variant. If the type definition is a
+    /// [TypeDefinition::Container] variant, it will be unwrapped and returned
+    /// as the inner [Type].
     pub fn convert_to_type(self) -> Type {
         match self {
             TypeDefinition::Box(ty) => *ty,
@@ -399,8 +389,8 @@ impl TypeDefinition {
 }
 
 impl TypeDefinition {
-    /// Map a type definition (e.g. 42u8) to it's upper level base type (e.g. integer)
-    /// integer/u8 -> integer
+    /// Map a type definition (e.g. 42u8) to it's upper level base type (e.g.
+    /// integer) integer/u8 -> integer
     /// integer -> integer
     /// 42u8 -> integer
     /// 42 -> integer
@@ -411,8 +401,7 @@ impl TypeDefinition {
             TypeDefinition::Union(_) => {
                 core::todo!("#322 handle union base type"); // generic type base type / type
             }
-            TypeDefinition::Shared(reference) => reference
-                .with_collapsed_type_value(|ty| ty.base_core_lib_type()),
+            TypeDefinition::Shared(reference) => reference.with_collapsed_type_value(|ty| ty.base_core_lib_type()),
             _ => panic!("Unhandled type definition for base type"),
         }
     }
@@ -420,10 +409,7 @@ impl TypeDefinition {
 
 impl From<TypeDefinition> for TypeDefinitionWithMetadata {
     fn from(structural_definition: TypeDefinition) -> Self {
-        TypeDefinitionWithMetadata::new(
-            structural_definition,
-            TypeMetadata::default(),
-        )
+        TypeDefinitionWithMetadata::new(structural_definition, TypeMetadata::default())
     }
 }
 
@@ -438,11 +424,7 @@ impl From<Type> for TypeDefinitionWithMetadata {
 impl From<Type> for TypeDefinition {
     fn from(ty: Type) -> Self {
         match ty {
-            Type::Definition(definition)
-                if definition.has_default_metadata() =>
-            {
-                definition.definition
-            }
+            Type::Definition(definition) if definition.has_default_metadata() => definition.definition,
             _ => ty.convert_to_definition(),
         }
     }
@@ -450,9 +432,6 @@ impl From<Type> for TypeDefinition {
 
 impl From<LiteralTypeDefinition> for TypeDefinitionWithMetadata {
     fn from(literal_definition: LiteralTypeDefinition) -> Self {
-        TypeDefinitionWithMetadata::new(
-            literal_definition.into(),
-            TypeMetadata::default(),
-        )
+        TypeDefinitionWithMetadata::new(literal_definition.into(), TypeMetadata::default())
     }
 }

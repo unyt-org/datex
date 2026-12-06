@@ -8,8 +8,7 @@ struct UnitStruct;
 #[test]
 fn unit_struct_to_dif() {
     let example = UnitStruct;
-    let serialized =
-        datex_structs_derive::dif::serialize_to_json_value_default_ctx(example);
+    let serialized = datex_structs_derive::dif::serialize_to_json_value_default_ctx(example);
 
     assert_eq!(serialized, serde_json::json!(null));
 }
@@ -17,10 +16,7 @@ fn unit_struct_to_dif() {
 #[test]
 fn unit_struct_from_dif() {
     let json_value = serde_json::json!(null);
-    let deserialized: UnitStruct =
-        datex_structs_derive::dif::deserialize_from_dif_default_ctx(
-            &json_value,
-        );
+    let deserialized: UnitStruct = datex_structs_derive::dif::deserialize_from_dif_default_ctx(&json_value);
 
     assert_eq!(deserialized, UnitStruct);
 }

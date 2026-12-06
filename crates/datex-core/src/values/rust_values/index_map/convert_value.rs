@@ -1,29 +1,22 @@
-use crate::{
-    random::RandomState,
-    traits::convert_value::ConvertValue,
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_values::native::DatexNativeBase,
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    },
-};
+use crate::random::RandomState;
+use crate::traits::convert_value::ConvertValue;
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_values::native::DatexNativeBase;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 use core::hash::Hash;
 use indexmap::IndexMap;
 
-impl<K: DatexNativeBase + Eq + Hash + 'static, V: DatexNativeBase + 'static>
-    ConvertValue for IndexMap<K, V, RandomState>
+impl<K: DatexNativeBase + Eq + Hash + 'static, V: DatexNativeBase + 'static> ConvertValue
+    for IndexMap<K, V, RandomState>
 {
     fn to_value(self) -> Value {
         Value::native(self)
     }
     fn try_from_value(value: Value) -> Result<Self, Value> {
         match value {
-            Value::Native(native) => {
-                native.try_into_value().map_err(Value::Native)
-            }
+            Value::Native(native) => native.try_into_value().map_err(Value::Native),
             _ => Err(value),
         }
     }
@@ -43,32 +36,28 @@ impl<K: DatexNativeBase + Eq + Hash + 'static, V: DatexNativeBase + 'static>
     }
 }
 
-impl<'a, K: DatexNativeBase + Eq + Hash + 'static, V: DatexNativeBase + 'static>
-    TryFrom<BorrowedValue<'a>> for Goat<'a, IndexMap<K, V, RandomState>>
+impl<'a, K: DatexNativeBase + Eq + Hash + 'static, V: DatexNativeBase + 'static> TryFrom<BorrowedValue<'a>>
+    for Goat<'a, IndexMap<K, V, RandomState>>
 {
     type Error = ();
     fn try_from(value: BorrowedValue<'a>) -> Result<Self, Self::Error> {
         match value {
             BorrowedValue::Native(native) => native
-                .filter_map(|v| {
-                    v.as_any().downcast_ref::<IndexMap<K, V, RandomState>>()
-                })
+                .filter_map(|v| v.as_any().downcast_ref::<IndexMap<K, V, RandomState>>())
                 .ok_or(()),
             _ => Err(()),
         }
     }
 }
 
-impl<'a, K: DatexNativeBase + Eq + Hash + 'static, V: DatexNativeBase + 'static>
-    TryFrom<BorrowedValueMut<'a>> for GoatMut<'a, IndexMap<K, V, RandomState>>
+impl<'a, K: DatexNativeBase + Eq + Hash + 'static, V: DatexNativeBase + 'static> TryFrom<BorrowedValueMut<'a>>
+    for GoatMut<'a, IndexMap<K, V, RandomState>>
 {
     type Error = ();
     fn try_from(value: BorrowedValueMut<'a>) -> Result<Self, Self::Error> {
         match value {
             BorrowedValueMut::Native(native) => native
-                .filter_map(|v| {
-                    v.as_any_mut().downcast_mut::<IndexMap<K, V, RandomState>>()
-                })
+                .filter_map(|v| v.as_any_mut().downcast_mut::<IndexMap<K, V, RandomState>>())
                 .ok_or(()),
             _ => Err(()),
         }
@@ -77,19 +66,14 @@ impl<'a, K: DatexNativeBase + Eq + Hash + 'static, V: DatexNativeBase + 'static>
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        random::RandomState,
-        traits::convert_value::ConvertValue,
-        utils::{goat::Goat, goat_mut::GoatMut},
-        values::{
-            core_value::CoreValue,
-            value::{
-                Value,
-                borrowed_value::{BorrowedValue, BorrowedValueMut},
-            },
-        },
-    };
+    use crate::prelude::*;
+    use crate::random::RandomState;
+    use crate::traits::convert_value::ConvertValue;
+    use crate::utils::goat::Goat;
+    use crate::utils::goat_mut::GoatMut;
+    use crate::values::core_value::CoreValue;
+    use crate::values::value::Value;
+    use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
     use indexmap::IndexMap;
 
     type TestMap = IndexMap<i32, i32, RandomState>;
@@ -155,16 +139,14 @@ mod tests {
 
     #[test]
     fn try_borrowed_index_map_wrong_type_fails() {
-        let core_value =
-            Value::native(IndexMap::<String, String, RandomState>::default());
+        let core_value = Value::native(IndexMap::<String, String, RandomState>::default());
         let borrowed = BorrowedValue::from(&core_value);
         assert!(Goat::<TestMap>::try_from(borrowed).is_err());
     }
 
     #[test]
     fn try_borrowed_index_map_mut_wrong_type_fails() {
-        let mut core_value =
-            Value::native(IndexMap::<String, String, RandomState>::default());
+        let mut core_value = Value::native(IndexMap::<String, String, RandomState>::default());
         let borrowed = BorrowedValueMut::try_from(&mut core_value).unwrap();
         assert!(GoatMut::<TestMap>::try_from(borrowed).is_err());
     }

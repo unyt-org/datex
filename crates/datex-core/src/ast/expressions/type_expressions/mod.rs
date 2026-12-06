@@ -1,9 +1,8 @@
 //! This module defines the representation for type expressions in the AST.
 use alloc::boxed::Box;
 
-use crate::ast::expressions::{
-    TypeExpressionData, traits::expression::Expression,
-};
+use crate::ast::expressions::TypeExpressionData;
+use crate::ast::expressions::traits::expression::Expression;
 
 use crate::types::r#type::Type;
 use core::ops;
@@ -12,7 +11,8 @@ use core::ops;
 mod ast_node_to_instructions;
 
 #[derive(Clone, Debug)]
-/// Represents a type expression in the AST, including its data, span, and optional type.
+/// Represents a type expression in the AST, including its data, span, and
+/// optional type.
 pub struct TypeExpression {
     /// The data contained in the type expression.
     pub data: Box<TypeExpressionData>,

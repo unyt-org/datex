@@ -1,14 +1,12 @@
-use core::{
-    cell::{Ref, RefCell},
-    hash::{Hash, Hasher},
-};
+use core::cell::{Ref, RefCell};
+use core::hash::{Hash, Hasher};
 
-use crate::{
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::{SharedContainer, traits::SharedContainerCommon},
-    value_updates::{errors::UpdateError, update_handler::UpdateHandler},
-    values::value_container::ValueContainer,
-};
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::SharedContainer;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::value_updates::errors::UpdateError;
+use crate::value_updates::update_handler::UpdateHandler;
+use crate::values::value_container::ValueContainer;
 use fnv64_rs::Fnv1aHasher;
 
 use crate::prelude::*;
@@ -42,8 +40,9 @@ impl UpdateHistory {
         }
     }
 
-    /// Returns the index at which an update with the given id should be inserted
-    /// If an update with the same id already exists, the index of that update is returned
+    /// Returns the index at which an update with the given id should be
+    /// inserted If an update with the same id already exists, the index of that
+    /// update is returned
     fn insertion_index(&self, id: &UpdateId) -> usize {
         match self.entries.binary_search_by(|e| e.id.cmp(id)) {
             Ok(idx) => idx,
@@ -91,9 +90,7 @@ impl UpdateHistory {
         }
     }
     pub fn value(&self) -> Ref<'_, ValueContainer> {
-        Ref::map(self.current.base_shared_container(), |base| {
-            base.value_container()
-        })
+        Ref::map(self.current.base_shared_container(), |base| base.value_container())
     }
 
     pub fn insert(
@@ -124,14 +121,10 @@ impl UpdateHistory {
         Ok(true)
     }
 
-    fn replay_all(
-        &mut self,
-        cache: &RefCell<SharedReferencesCache>,
-    ) -> Result<(), UpdateError> {
+    fn replay_all(&mut self, cache: &RefCell<SharedReferencesCache>) -> Result<(), UpdateError> {
         self.current = self.snapshot.value.clone();
         for entry in &self.entries {
-            self.current
-                .try_handle_update(entry.update.clone(), cache)?;
+            self.current.try_handle_update(entry.update.clone(), cache)?;
         }
         Ok(())
     }
@@ -190,19 +183,13 @@ impl UpdateHistory {
 mod tests {
 
     use super::*;
-    use crate::{
-        runtime::pointer_address_provider::SelfOwnedPointerAddressProvider,
-        shared_values::{
-            SharedContainerMutability,
-            base_shared_value_container::observers::TransceiverId,
-        },
-        value_updates::update_data::{Update, UpdateData, UpdateOperation},
-        values::{core_values::endpoint::Endpoint, value::Value},
-    };
-    fn shared<T>(
-        value: T,
-        provider: &mut SelfOwnedPointerAddressProvider,
-    ) -> SharedContainer
+    use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+    use crate::shared_values::SharedContainerMutability;
+    use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+    use crate::value_updates::update_data::{Update, UpdateData, UpdateOperation};
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::value::Value;
+    fn shared<T>(value: T, provider: &mut SelfOwnedPointerAddressProvider) -> SharedContainer
     where
         T: Into<ValueContainer>,
     {
@@ -213,9 +200,7 @@ mod tests {
         )
     }
 
-    fn empty_value(
-        provider: &mut SelfOwnedPointerAddressProvider,
-    ) -> SharedContainer {
+    fn empty_value(provider: &mut SelfOwnedPointerAddressProvider) -> SharedContainer {
         shared(Value::null(), provider)
     }
 
@@ -225,10 +210,7 @@ mod tests {
                 timestamp,
                 endpoint: Endpoint::new("@jonas"),
             },
-            update: Update::new(
-                TransceiverId::Local,
-                UpdateData::new(UpdateOperation::replace(value)),
-            ),
+            update: Update::new(TransceiverId::Local, UpdateData::new(UpdateOperation::replace(value))),
             history_hash: 0,
         }
     }
@@ -253,11 +235,7 @@ mod tests {
         history.insert(entry(2, 20.into()), &cache).unwrap();
 
         assert_eq!(
-            history
-                .entries
-                .iter()
-                .map(|e| e.id.timestamp)
-                .collect::<Vec<_>>(),
+            history.entries.iter().map(|e| e.id.timestamp).collect::<Vec<_>>(),
             vec![1, 2, 3]
         );
     }
@@ -270,7 +248,8 @@ mod tests {
         let update = entry(1, 100.into());
         assert!(history.insert(update.clone(), &cache).unwrap());
 
-        // Inserting the same update again should return false and not change the length of the history
+        // Inserting the same update again should return false and not change
+        // the length of the history
         assert!(!history.insert(update, &cache).unwrap());
         assert_eq!(history.len(), 1);
     }
@@ -308,11 +287,7 @@ mod tests {
     fn hashes_deterministic() {
         let cache = RefCell::new(SharedReferencesCache::default());
         let provider = &mut SelfOwnedPointerAddressProvider::default();
-        let updates = vec![
-            entry(1, 10.into()),
-            entry(2, 20.into()),
-            entry(3, 30.into()),
-        ];
+        let updates = vec![entry(1, 10.into()), entry(2, 20.into()), entry(3, 30.into())];
 
         let mut a = UpdateHistory::new(empty_value(provider));
         let mut b = UpdateHistory::new(empty_value(provider));
@@ -379,13 +354,7 @@ mod tests {
 
         let batch = endpoint_owner.updates_after(None);
         endpoint_receiver.apply_batch(batch, &cache).unwrap();
-        assert_eq!(
-            endpoint_owner.value().clone(),
-            endpoint_receiver.value().clone()
-        );
-        assert_eq!(
-            endpoint_owner.history_hash(),
-            endpoint_receiver.history_hash()
-        );
+        assert_eq!(endpoint_owner.value().clone(), endpoint_receiver.value().clone());
+        assert_eq!(endpoint_owner.history_hash(), endpoint_receiver.history_hash());
     }
 }

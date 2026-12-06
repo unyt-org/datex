@@ -1,11 +1,8 @@
 //! This module defines the representation for data expressions in the AST.
-use crate::{
-    ast::expressions::{
-        NormalExpressionData, Statements, traits::expression::Expression,
-    },
-    prelude::*,
-    types::r#type::Type,
-};
+use crate::ast::expressions::traits::expression::Expression;
+use crate::ast::expressions::{NormalExpressionData, Statements};
+use crate::prelude::*;
+use crate::types::r#type::Type;
 use core::ops::{self};
 
 #[cfg(feature = "compiler")]

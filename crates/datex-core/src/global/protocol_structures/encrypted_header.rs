@@ -5,15 +5,7 @@ use binrw::{BinRead, BinWrite};
 use modular_bitfield::{Specifier, bitfield};
 
 // 4 bit
-#[derive(
-    serde::Serialize,
-    serde::Deserialize,
-    Debug,
-    PartialEq,
-    Clone,
-    Default,
-    Specifier,
-)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, PartialEq, Clone, Default, Specifier)]
 pub enum UserAgent {
     #[default]
     Unknown = 0,
@@ -111,16 +103,7 @@ mod flags_serde {
 
 // min: 1 byte
 // max: 1 byte + 21 bytes = 22 bytes
-#[derive(
-    serde::Serialize,
-    serde::Deserialize,
-    Debug,
-    Clone,
-    Default,
-    BinWrite,
-    BinRead,
-    PartialEq,
-)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Default, BinWrite, BinRead, PartialEq)]
 #[brw(little)]
 pub struct EncryptedHeader {
     pub flags: EncryptedFlags,

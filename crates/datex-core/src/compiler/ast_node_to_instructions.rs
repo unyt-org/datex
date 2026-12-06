@@ -1,17 +1,13 @@
-use crate::{
-    compiler::{
-        context::CompilationContext, error::CompilerError,
-        metadata::CompileContextMetadata,
-        precompiler::precompiled_ast::AstMetadata,
-    },
-    core_compiler::core_compilation_context::ByteCursor,
-    instruction::{
-        BytecodeItem, Instruction, Label, instruction_data::JumpData,
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::CompilerError;
+use crate::compiler::metadata::CompileContextMetadata;
+use crate::compiler::precompiler::precompiled_ast::AstMetadata;
+use crate::core_compiler::core_compilation_context::ByteCursor;
+use crate::instruction::instruction_data::JumpData;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::instruction::{BytecodeItem, Instruction, Label};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use binrw::BinWrite;
 
 pub trait AstNodeToInstructions {
@@ -23,7 +19,8 @@ pub trait AstNodeToInstructions {
         ctx_metadata: CompileContextMetadata,
     ) -> Box<dyn Iterator<Item = Result<BytecodeItem, CompilerError>> + 'a>;
 
-    /// Compiles a given AST node to a DXB byte buffer, using the provided compilation context, metadata, and scope.
+    /// Compiles a given AST node to a DXB byte buffer, using the provided
+    /// compilation context, metadata, and scope.
     fn try_compile_to_dxb(
         &self,
         compilation_context: &mut CompilationContext,
@@ -52,21 +49,14 @@ pub trait AstNodeToInstructions {
                     labels.insert(label, buffer.position() as u32);
                 }
                 BytecodeItem::Jump { target } => {
-                    let instruction = Instruction::Regular(
-                        RegularInstruction::Jump(JumpData { offset: 0 }),
-                    );
+                    let instruction = Instruction::Regular(RegularInstruction::Jump(JumpData { offset: 0 }));
                     let start = buffer.position() as u32;
                     instruction.write(&mut buffer)?;
                     fixes.push((start + 1, Label(start), target));
                 }
 
-                BytecodeItem::JumpIfFalse {
-                    target,
-                    condition_end,
-                } => {
-                    let instruction = Instruction::Regular(
-                        RegularInstruction::JumpIfFalse(JumpData { offset: 0 }),
-                    );
+                BytecodeItem::JumpIfFalse { target, condition_end } => {
+                    let instruction = Instruction::Regular(RegularInstruction::JumpIfFalse(JumpData { offset: 0 }));
                     let start = buffer.position() as u32;
                     instruction.write(&mut buffer)?;
                     fixes.push((start + 1, condition_end, target));
@@ -78,20 +68,13 @@ pub trait AstNodeToInstructions {
 
         for (operand_pos, base_label, target_label) in fixes {
             let base = match base_label {
-                Label(_) if !labels.contains_key(&base_label) => {
-                    operand_pos + 4
-                }
-                _ => *labels
-                    .get(&base_label)
-                    .ok_or_else(|| CompilerError::InvalidJump)?,
+                Label(_) if !labels.contains_key(&base_label) => operand_pos + 4,
+                _ => *labels.get(&base_label).ok_or_else(|| CompilerError::InvalidJump)?,
             };
 
-            let target = *labels
-                .get(&target_label)
-                .ok_or_else(|| CompilerError::InvalidJump)?;
+            let target = *labels.get(&target_label).ok_or_else(|| CompilerError::InvalidJump)?;
 
-            let offset = i32::try_from(target as i64 - base as i64)
-                .map_err(|_| CompilerError::InvalidJump)?;
+            let offset = i32::try_from(target as i64 - base as i64).map_err(|_| CompilerError::InvalidJump)?;
             let range = (operand_pos as usize)..operand_pos as usize + 4;
             bytes[range].copy_from_slice(&offset.to_le_bytes());
         }

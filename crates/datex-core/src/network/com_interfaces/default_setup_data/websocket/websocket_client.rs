@@ -1,9 +1,5 @@
-use crate::{
-    network::com_interfaces::com_interface::properties::{
-        ComInterfaceProperties, ReconnectionConfig,
-    },
-    prelude::*,
-};
+use crate::network::com_interfaces::com_interface::properties::{ComInterfaceProperties, ReconnectionConfig};
+use crate::prelude::*;
 use datex_macros_internal::Datex;
 use serde::{Deserialize, Serialize};
 

@@ -1,16 +1,12 @@
-use crate::{
-    disassembler::{
-        InstructionTree, disassemble_body, disassemble_body_to_string,
-        disassemble_instruction_tree_to_string, get_instruction_tree_from_list,
-        options::DisassemblerOptions,
-    },
-    dxb_parser::body::InstructionWithSpan,
-    instruction::{
-        CountOrUnbounded, Instruction, NestedInstructionResolutionStrategy,
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
+use crate::disassembler::options::DisassemblerOptions;
+use crate::disassembler::{
+    InstructionTree, disassemble_body, disassemble_body_to_string, disassemble_instruction_tree_to_string,
+    get_instruction_tree_from_list,
 };
+use crate::dxb_parser::body::InstructionWithSpan;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::instruction::{CountOrUnbounded, Instruction, NestedInstructionResolutionStrategy};
+use crate::prelude::*;
 use core::slice::Iter;
 
 pub macro assert_instructions_equal {
@@ -41,7 +37,8 @@ pub macro assert_instructions_equal {
 }
 
 /// Asserts that two lists of instructions are equal.
-/// The expected instructions can be provided either as a tuple of nested instructions or as a vector of instructions.
+/// The expected instructions can be provided either as a tuple of nested
+/// instructions or as a vector of instructions.
 pub macro assert_instruction_lists_eq {
     ($output:expr, ($($expected:expr),* $(,)?)) => {{
         use $crate::disassembler::assertions::assert_instruction_lists_eq;
@@ -81,26 +78,17 @@ pub fn assert_instruction_lists_eq(
 
         panic!(
             "Output did not match expected instructions:\n\nOutput:\n{}\n\nExpected:\n{}\n",
-            disassemble_body_to_string(
-                output_dxb,
-                DisassemblerOptions::default()
-            ),
-            disassemble_instruction_tree_to_string(
-                expected_tree,
-                expected_err,
-                DisassemblerOptions::default()
-            ),
+            disassemble_body_to_string(output_dxb, DisassemblerOptions::default()),
+            disassemble_instruction_tree_to_string(expected_tree, expected_err, DisassemblerOptions::default()),
         );
     }
 }
 
-/// Resolves the instructions from a DXB byte slice, panicking if there is an error
-/// This is called by the [assert_instructions_equal!] macro to resolve the instructions from the DXB and compare them to the expected instructions
+/// Resolves the instructions from a DXB byte slice, panicking if there is an
+/// error This is called by the [assert_instructions_equal!] macro to resolve
+/// the instructions from the DXB and compare them to the expected instructions
 pub fn resolve_instructions(dxb: &[u8]) -> Vec<Instruction> {
-    let (instructions, err) = disassemble_body(
-        dxb,
-        NestedInstructionResolutionStrategy::ResolveNestedScopesFlat,
-    );
+    let (instructions, err) = disassemble_body(dxb, NestedInstructionResolutionStrategy::ResolveNestedScopesFlat);
     if let Some(err) = err {
         panic!(
             "Disassembly error: {}:\n{}",
@@ -116,10 +104,7 @@ pub fn resolve_instructions(dxb: &[u8]) -> Vec<Instruction> {
 }
 
 impl RegularInstruction {
-    pub fn with_children(
-        self,
-        children: Vec<InstructionTree<Instruction>>,
-    ) -> InstructionTree<Instruction> {
+    pub fn with_children(self, children: Vec<InstructionTree<Instruction>>) -> InstructionTree<Instruction> {
         // assert that children count matches expected count
         if children.is_empty()
             && let CountOrUnbounded::Count(count) = self
@@ -139,10 +124,9 @@ impl RegularInstruction {
         InstructionTree::new_with_children(self.into(), children)
     }
 
-    /// Calculates the actual child count of a list of instructions, skipping nested child instructions
-    fn calculate_children_count(
-        children: &[InstructionTree<Instruction>],
-    ) -> u32 {
+    /// Calculates the actual child count of a list of instructions, skipping
+    /// nested child instructions
+    fn calculate_children_count(children: &[InstructionTree<Instruction>]) -> u32 {
         fn visit_next_child(
             count: &mut u32,
             skip: bool,
@@ -157,12 +141,10 @@ impl RegularInstruction {
                 *count += 1;
             }
 
-            // if instruction with next expected instructions, skip the next n instructions
+            // if instruction with next expected instructions, skip the next n
+            // instructions
             if current.children().is_empty()
-                && let Some(child_count) = current
-                    .instruction()
-                    .get_next_expected_instructions()
-                    .total_count()
+                && let Some(child_count) = current.instruction().get_next_expected_instructions().total_count()
                 && let CountOrUnbounded::Count(child_count) = child_count
             {
                 for _ in 0..child_count {
@@ -186,20 +168,12 @@ impl RegularInstruction {
         terminated: bool,
         children: Vec<InstructionTree<Instruction>>,
     ) -> InstructionTree<Instruction> {
-        RegularInstruction::statements(
-            RegularInstruction::calculate_children_count(&children),
-            terminated,
-        )
-        .with_children(children)
+        RegularInstruction::statements(RegularInstruction::calculate_children_count(&children), terminated)
+            .with_children(children)
     }
 
-    pub fn list_with_children(
-        children: Vec<InstructionTree<Instruction>>,
-    ) -> InstructionTree<Instruction> {
-        RegularInstruction::list(RegularInstruction::calculate_children_count(
-            &children,
-        ))
-        .with_children(children)
+    pub fn list_with_children(children: Vec<InstructionTree<Instruction>>) -> InstructionTree<Instruction> {
+        RegularInstruction::list(RegularInstruction::calculate_children_count(&children)).with_children(children)
     }
 }
 

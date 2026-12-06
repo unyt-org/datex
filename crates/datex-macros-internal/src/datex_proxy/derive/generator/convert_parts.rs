@@ -1,16 +1,6 @@
-use crate::{
-    datex_proxy::{
-        data::{
-            CommonFieldAttributes, FieldIdent, FieldMapping, Fields,
-            StructureData,
-        },
-        generator::helpers::{
-            SelfAccess, generate_struct_or_enum_variants_fields_mapping,
-            is_option,
-        },
-    },
-    generator::helpers::generate_from_parts_impl,
-};
+use crate::datex_proxy::data::{CommonFieldAttributes, FieldIdent, FieldMapping, Fields, StructureData};
+use crate::datex_proxy::generator::helpers::{SelfAccess, generate_struct_or_enum_variants_fields_mapping, is_option};
+use crate::generator::helpers::generate_from_parts_impl;
 use proc_macro2::{Ident, TokenStream};
 use quote::quote;
 use syn::Type;
@@ -28,9 +18,7 @@ pub fn generate_convert_parts(structure_data: &StructureData) -> TokenStream {
 }
 
 fn generate_into_parts(structure_data: &StructureData) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+    let StructureData { ident, generics, .. } = structure_data;
 
     let parts_kind = generate_struct_or_enum_variants_fields_mapping(
         &structure_data.structure,
@@ -50,12 +38,11 @@ fn generate_into_parts(structure_data: &StructureData) -> TokenStream {
         generate_into_list_parts_for_fields,
     );
 
-    let into_single_value_impl =
-        generate_struct_or_enum_variants_fields_mapping(
-            &structure_data.structure,
-            SelfAccess::Boxed,
-            generate_into_single_value_for_fields,
-        );
+    let into_single_value_impl = generate_struct_or_enum_variants_fields_mapping(
+        &structure_data.structure,
+        SelfAccess::Boxed,
+        generate_into_single_value_for_fields,
+    );
 
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
@@ -101,10 +88,7 @@ fn generate_into_parts(structure_data: &StructureData) -> TokenStream {
 }
 
 /// Determines the [PartsKind] based on the fields of the structure
-fn get_fields_parts_kind(
-    fields: &Fields,
-    _tag: Option<&String>,
-) -> TokenStream {
+fn get_fields_parts_kind(fields: &Fields, _tag: Option<&String>) -> TokenStream {
     match fields {
         Fields::Named(_) => quote! { PartsKind::Map },
         Fields::Unnamed(_) => quote! { PartsKind::List },
@@ -116,18 +100,13 @@ fn get_fields_parts_kind(
     }
 }
 
-fn generate_into_map_parts_for_fields(
-    fields: &Fields,
-    _tag: Option<&String>,
-) -> TokenStream {
+fn generate_into_map_parts_for_fields(fields: &Fields, _tag: Option<&String>) -> TokenStream {
     match fields {
         Fields::Named(fields) => {
             let yields = fields.iter().map(|field| {
                 let datex_field_name = field.datex_field_name();
-                let field_value_container = value_container_from_field(
-                    field.normalized_ident(),
-                    &field.attributes().field_mapping,
-                );
+                let field_value_container =
+                    value_container_from_field(field.normalized_ident(), &field.attributes().field_mapping);
                 quote! {
                     yield (
                         ValueContainer::from(#datex_field_name),
@@ -151,17 +130,12 @@ fn generate_into_map_parts_for_fields(
     }
 }
 
-fn generate_into_list_parts_for_fields(
-    fields: &Fields,
-    _tag: Option<&String>,
-) -> TokenStream {
+fn generate_into_list_parts_for_fields(fields: &Fields, _tag: Option<&String>) -> TokenStream {
     match fields {
         Fields::Unnamed(fields) => {
             let yields = fields.iter().map(|field| {
-                let field_value_container = value_container_from_field(
-                    field.normalized_ident(),
-                    &field.attributes().field_mapping,
-                );
+                let field_value_container =
+                    value_container_from_field(field.normalized_ident(), &field.attributes().field_mapping);
                 quote! {
                     yield #field_value_container;
                 }
@@ -182,26 +156,22 @@ fn generate_into_list_parts_for_fields(
     }
 }
 
-fn generate_into_single_value_for_fields(
-    fields: &Fields,
-    _tag: Option<&String>,
-) -> TokenStream {
+fn generate_into_single_value_for_fields(fields: &Fields, _tag: Option<&String>) -> TokenStream {
     match fields {
         Fields::Transparent(field) => {
             let accessor = field.normalized_ident();
             quote! { Box::new(#accessor).try_into_single_value() } // delegate to the single field's implementation
         }
         Fields::Unit => quote! { Ok(ValueContainer::Local(Value::null())) }, // unit structs can be represented as null
-        Fields::Named(_) | Fields::Unnamed(_) => quote! { Err(()) }, // only transparent structs can be converted into a single value
+        Fields::Named(_) | Fields::Unnamed(_) => quote! { Err(()) },         /* only transparent structs can be
+                                                                               * converted into a single value */
     }
 }
 
-/// Generates the appropriate ValueContainer conversion based on the field's mapping
-/// For fields with serde mapping, it uses `serde_to_value_container`, otherwise it uses `ValueContainer::from`.
-fn value_container_from_field(
-    accessor: Ident,
-    field_mapping: &FieldMapping,
-) -> TokenStream {
+/// Generates the appropriate ValueContainer conversion based on the field's
+/// mapping For fields with serde mapping, it uses `serde_to_value_container`,
+/// otherwise it uses `ValueContainer::from`.
+fn value_container_from_field(accessor: Ident, field_mapping: &FieldMapping) -> TokenStream {
     if field_mapping.is_serde() {
         quote! { serde_to_value_container(#accessor) }
     } else {
@@ -209,8 +179,9 @@ fn value_container_from_field(
     }
 }
 
-/// Generates the appropriate ValueContainer conversion from a ValueContainer based on the field's mapping
-/// For fields with serde mapping, it uses `try_serde_from_value_container`, otherwise it uses `try_into_value`.
+/// Generates the appropriate ValueContainer conversion from a ValueContainer
+/// based on the field's mapping For fields with serde mapping, it uses
+/// `try_serde_from_value_container`, otherwise it uses `try_into_value`.
 fn field_from_value_container(
     accessor_result: Ident,
     field_mapping: &FieldMapping,
@@ -262,28 +233,19 @@ fn generate_from_parts(structure_data: &StructureData) -> TokenStream {
     let from_map_parts_impl = if attributes.no_deserialize {
         quote! { Err(()) }
     } else {
-        generate_from_parts_impl(
-            &structure_data.structure,
-            generate_from_map_parts_for_fields,
-        )
+        generate_from_parts_impl(&structure_data.structure, generate_from_map_parts_for_fields)
     };
 
     let from_list_parts_impl = if attributes.no_deserialize {
         quote! { Err(()) }
     } else {
-        generate_from_parts_impl(
-            &structure_data.structure,
-            generate_from_list_parts_for_fields,
-        )
+        generate_from_parts_impl(&structure_data.structure, generate_from_list_parts_for_fields)
     };
 
     let from_single_value_impl = if attributes.no_deserialize {
         quote! { Err(()) }
     } else {
-        generate_from_parts_impl(
-            &structure_data.structure,
-            generate_from_single_value_for_fields,
-        )
+        generate_from_parts_impl(&structure_data.structure, generate_from_single_value_for_fields)
     };
 
     quote! {
@@ -313,10 +275,7 @@ fn generate_from_parts(structure_data: &StructureData) -> TokenStream {
     }
 }
 
-fn generate_from_map_parts_for_fields(
-    fields: &Fields,
-    variant_ident: Option<&syn::Ident>,
-) -> TokenStream {
+fn generate_from_map_parts_for_fields(fields: &Fields, variant_ident: Option<&syn::Ident>) -> TokenStream {
     let variant_ident = variant_ident
         .map(|ident| quote! { Self::#ident })
         .unwrap_or(quote! { Self });
@@ -358,10 +317,7 @@ fn generate_from_map_parts_for_fields(
     }
 }
 
-fn generate_from_list_parts_for_fields(
-    fields: &Fields,
-    variant_ident: Option<&syn::Ident>,
-) -> TokenStream {
+fn generate_from_list_parts_for_fields(fields: &Fields, variant_ident: Option<&syn::Ident>) -> TokenStream {
     let variant_ident = variant_ident
         .map(|ident| quote! { Self::#ident })
         .unwrap_or(quote! { Self });
@@ -403,10 +359,7 @@ fn generate_from_list_parts_for_fields(
     }
 }
 
-fn generate_from_single_value_for_fields(
-    fields: &Fields,
-    variant_ident: Option<&syn::Ident>,
-) -> TokenStream {
+fn generate_from_single_value_for_fields(fields: &Fields, variant_ident: Option<&syn::Ident>) -> TokenStream {
     let variant_ident = variant_ident
         .map(|ident| quote! { Self::#ident })
         .unwrap_or(quote! { Self });
@@ -418,7 +371,8 @@ fn generate_from_single_value_for_fields(
             } // delegate to the single field's implementation
         }
         Fields::Unit => {
-            // if value is null, we can construct the unit struct, otherwise we cannot
+            // if value is null, we can construct the unit struct, otherwise we
+            // cannot
             quote! {
                 if value.is_null() {
                     Ok(#variant_ident)
@@ -427,6 +381,7 @@ fn generate_from_single_value_for_fields(
                 }
             }
         }
-        Fields::Named(_) | Fields::Unnamed(_) => quote! { Err(()) }, // only transparent structs can be converted from a single value
+        Fields::Named(_) | Fields::Unnamed(_) => quote! { Err(()) }, /* only transparent structs can be converted
+                                                                      * from a single value */
     }
 }

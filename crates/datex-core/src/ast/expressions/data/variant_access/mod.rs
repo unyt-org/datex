@@ -1,5 +1,7 @@
-//! This module defines the representation for variant access expressions in the AST.
-use crate::{ast::expressions::ResolvedVariable, prelude::*};
+//! This module defines the representation for variant access expressions in the
+//! AST.
+use crate::ast::expressions::ResolvedVariable;
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

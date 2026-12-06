@@ -1,18 +1,12 @@
-use crate::{
-    dif::{
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        pointer_address::PointerAddressWithOwnership,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-    },
-    prelude::*,
-    runtime::cache::shared_values_cache::CacheValueRetrievalError,
-    shared_values::{
-        ReferenceMutability, SharedContainer, SharedContainerOwnership,
-        traits::SharedContainerCommon,
-    },
-    traits::clone_unsafe::CloneUnsafe,
-};
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::pointer_address::PointerAddressWithOwnership;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::prelude::*;
+use crate::runtime::cache::shared_values_cache::CacheValueRetrievalError;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::{ReferenceMutability, SharedContainer, SharedContainerOwnership};
+use crate::traits::clone_unsafe::CloneUnsafe;
 use alloc::format;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -21,8 +15,7 @@ impl SharedContainer {
         pointer_address_with_ownership: PointerAddressWithOwnership,
         ctx: &SerdeContext<'_>,
     ) -> Result<Self, CacheValueRetrievalError> {
-        let PointerAddressWithOwnership { address, ownership } =
-            pointer_address_with_ownership;
+        let PointerAddressWithOwnership { address, ownership } = pointer_address_with_ownership;
         ctx.shared_values_cache
             .borrow_mut()
             .try_get_shared_container_with_ownership(&address, ownership)
@@ -30,22 +23,10 @@ impl SharedContainer {
 }
 
 impl<'de> DeserializeWithSerdeContext<'de> for SharedContainer {
-    fn deserialize_with_ctx<D: Deserializer<'de>>(
-        ctx: &SerdeContext<'_>,
-        d: D,
-    ) -> Result<SharedContainer, D::Error> {
-        let pointer_address_with_ownership =
-            PointerAddressWithOwnership::deserialize(d)?;
-        SharedContainer::resolve_with_serde_context(
-            pointer_address_with_ownership,
-            ctx,
-        )
-        .map_err(|e| {
-            serde::de::Error::custom(format!(
-                "Failed to retrieve shared container from cache: {}",
-                e
-            ))
-        })
+    fn deserialize_with_ctx<D: Deserializer<'de>>(ctx: &SerdeContext<'_>, d: D) -> Result<SharedContainer, D::Error> {
+        let pointer_address_with_ownership = PointerAddressWithOwnership::deserialize(d)?;
+        SharedContainer::resolve_with_serde_context(pointer_address_with_ownership, ctx)
+            .map_err(|e| serde::de::Error::custom(format!("Failed to retrieve shared container from cache: {}", e)))
     }
 }
 impl<'ctx> SerdeContext<'ctx> {
@@ -57,13 +38,9 @@ impl<'ctx> SerdeContext<'ctx> {
         }
 
         let ownership = match value.ownership() {
-            SharedContainerOwnership::Referenced(
-                ReferenceMutability::Immutable,
-            ) => "'",
+            SharedContainerOwnership::Referenced(ReferenceMutability::Immutable) => "'",
 
-            SharedContainerOwnership::Referenced(
-                ReferenceMutability::Mutable,
-            ) => "'mut",
+            SharedContainerOwnership::Referenced(ReferenceMutability::Mutable) => "'mut",
 
             SharedContainerOwnership::Owned => "",
         };
@@ -74,15 +51,12 @@ impl<'ctx> SerdeContext<'ctx> {
 impl SerializeWithSerdeContext for SharedContainer {
     /// SAFETY:
     /// The caller of the `serialize` method must either
-    /// * guarantee that no direct value (accessible without borrow) is an owned shared value
-    ///   (this can be guaranteed by calling clone on the top level value before passing it to [SerializeWithSerdeContext])
-    /// * or guarantee that the value is dropped after calling `serialize`, so that the owned shared value
-    ///   is not leaked after serialization.
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    /// * guarantee that no direct value (accessible without borrow) is an owned
+    ///   shared value (this can be guaranteed by calling clone on the top level
+    ///   value before passing it to [SerializeWithSerdeContext])
+    /// * or guarantee that the value is dropped after calling `serialize`, so
+    ///   that the owned shared value is not leaked after serialization.
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -93,56 +67,45 @@ impl SerializeWithSerdeContext for SharedContainer {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        prelude::*,
-        runtime::pointer_address_provider::SelfOwnedPointerAddressProvider,
-        shared_values::{
-            OwnedSharedContainer, PointerAddress, ReferenceMutability,
-            SharedContainer, SharedContainerMutability,
-            SharedContainerOwnership,
-            errors::UnexpectedSharedContainerOwnershipError,
-        },
-        values::value_container::ValueContainer,
+    use crate::prelude::*;
+    use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+    use crate::shared_values::errors::UnexpectedSharedContainerOwnershipError;
+    use crate::shared_values::{
+        OwnedSharedContainer, PointerAddress, ReferenceMutability, SharedContainer, SharedContainerMutability,
+        SharedContainerOwnership,
     };
+    use crate::values::value_container::ValueContainer;
 
     #[test]
     fn serialize_shared_container_reference() {
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let mut context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
-        let owned_shared_container =
-            OwnedSharedContainer::new_with_inferred_allowed_type(
-                ValueContainer::from(42),
-                SharedContainerMutability::Immutable,
-                &mut SelfOwnedPointerAddressProvider::default(),
-            )
-            .derive_immutable_reference();
+        let owned_shared_container = OwnedSharedContainer::new_with_inferred_allowed_type(
+            ValueContainer::from(42),
+            SharedContainerMutability::Immutable,
+            &mut SelfOwnedPointerAddressProvider::default(),
+        )
+        .derive_immutable_reference();
         let address = owned_shared_container.pointer_address();
 
-        let serialized = context.serialize_to_json(
-            &SharedContainer::Referenced(owned_shared_container),
-        );
+        let serialized = context.serialize_to_json(&SharedContainer::Referenced(owned_shared_container));
         assert_eq!(serialized, format!(r#""'{}""#, address.to_string()));
     }
 
     #[test]
     fn serialize_shared_owned_container() {
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let mut context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
 
-        let owned_container =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                ValueContainer::from(42),
-                SharedContainerMutability::Mutable,
-                address_provider,
-            );
+        let owned_container = SharedContainer::new_owned_with_inferred_allowed_type(
+            ValueContainer::from(42),
+            SharedContainerMutability::Mutable,
+            address_provider,
+        );
 
         let serialized = context.serialize_to_json(&owned_container);
         assert_eq!(
@@ -151,40 +114,30 @@ mod tests {
         );
     }
 
-    use crate::{
-        dif::serde_context::SerdeContext,
-        runtime::cache::{
-            shared_references_cache::SharedReferencesCache,
-            shared_values_cache::{
-                CacheValueRetrievalError, SharedValuesCache,
-            },
-        },
-    };
-    use core::{assert_matches, cell::RefCell};
+    use crate::dif::serde_context::SerdeContext;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::runtime::cache::shared_values_cache::{CacheValueRetrievalError, SharedValuesCache};
+    use core::assert_matches;
+    use core::cell::RefCell;
 
     #[test]
     fn deserialize_owned_pointer_address_to_shared_container() {
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
-        let owned_shared_container =
-            OwnedSharedContainer::new_with_inferred_allowed_type(
-                ValueContainer::from(42),
-                SharedContainerMutability::Immutable,
-                &mut SelfOwnedPointerAddressProvider::default(),
-            );
-        let pointer_address = owned_shared_container.pointer_address().clone();
-        shared_values_cache.borrow_mut().store_shared_container(
-            SharedContainer::Owned(owned_shared_container),
+        let owned_shared_container = OwnedSharedContainer::new_with_inferred_allowed_type(
+            ValueContainer::from(42),
+            SharedContainerMutability::Immutable,
+            &mut SelfOwnedPointerAddressProvider::default(),
         );
+        let pointer_address = owned_shared_container.pointer_address().clone();
+        shared_values_cache
+            .borrow_mut()
+            .store_shared_container(SharedContainer::Owned(owned_shared_container));
 
         let outer = context
-            .try_deserialize_from_json(
-                format!(r#""{}""#, pointer_address).as_str(),
-            )
+            .try_deserialize_from_json(format!(r#""{}""#, pointer_address).as_str())
             .unwrap();
         if let SharedContainer::Owned(retrieved) = &outer {
             assert_eq!(*retrieved.pointer_address(), pointer_address);
@@ -197,23 +150,18 @@ mod tests {
     fn deserialize_pointer_address_to_shared_container() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
-        let owned_container =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                ValueContainer::from(42),
-                SharedContainerMutability::Mutable,
-                address_provider,
-            );
+        let owned_container = SharedContainer::new_owned_with_inferred_allowed_type(
+            ValueContainer::from(42),
+            SharedContainerMutability::Mutable,
+            address_provider,
+        );
         let ptr_address = owned_container.pointer_address();
         let ptr_address_hex = ptr_address.to_string();
 
-        shared_values_cache
-            .borrow_mut()
-            .store_shared_container(owned_container);
+        shared_values_cache.borrow_mut().store_shared_container(owned_container);
 
         let outer_ref = context
             .try_deserialize_from_json(&format!(r#""'{}""#, ptr_address_hex))
@@ -247,27 +195,23 @@ mod tests {
             if PointerAddress::SelfOwned(owned.pointer_address().clone()) == ptr_address
         );
 
-        // should no longer exist in memory as owned container should have been taken from cache
+        // should no longer exist in memory as owned container should have been
+        // taken from cache
         assert_matches!(
             shared_values_cache
                 .borrow_mut()
                 .try_take_owned_shared_container(&ptr_address),
-            Err(
-                CacheValueRetrievalError::UnexpectedSharedContainerOwnership(
-                    UnexpectedSharedContainerOwnershipError {
-                        actual: SharedContainerOwnership::Referenced(
-                            ReferenceMutability::Mutable
-                        ),
-                        expected: SharedContainerOwnership::Owned
-                    }
-                )
-            )
+            Err(CacheValueRetrievalError::UnexpectedSharedContainerOwnership(
+                UnexpectedSharedContainerOwnershipError {
+                    actual: SharedContainerOwnership::Referenced(ReferenceMutability::Mutable),
+                    expected: SharedContainerOwnership::Owned
+                }
+            ))
         );
 
-        // should no longer exist in memory at all after explicitly removing the shared container from cache
-        shared_values_cache
-            .borrow_mut()
-            .remove_shared_container(&ptr_address);
+        // should no longer exist in memory at all after explicitly removing the
+        // shared container from cache
+        shared_values_cache.borrow_mut().remove_shared_container(&ptr_address);
 
         assert_matches!(
             shared_values_cache

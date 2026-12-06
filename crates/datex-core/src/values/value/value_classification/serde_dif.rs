@@ -1,32 +1,20 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    prelude::*,
-    shared_values::{PointerAddress, SharedContainer},
-    types::entity_type::EntityType,
-    values::value::value_classification::{
-        ValueClassification, ValueTag,
-        unresolved_value_classification::UnresolvedValueClassification,
-    },
-};
-use serde::{
-    Deserialize, Deserializer, Serialize, Serializer,
-    de::{SeqAccess, Visitor},
-    ser::{SerializeSeq, SerializeTuple},
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::prelude::*;
+use crate::shared_values::{PointerAddress, SharedContainer};
+use crate::types::entity_type::EntityType;
+use crate::values::value::value_classification::unresolved_value_classification::UnresolvedValueClassification;
+use crate::values::value::value_classification::{ValueClassification, ValueTag};
+use serde::de::{SeqAccess, Visitor};
+use serde::ser::{SerializeSeq, SerializeTuple};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Serialization for [ValueClassification].
 impl SerializeWithSerdeContext for ValueClassification {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -34,10 +22,7 @@ impl SerializeWithSerdeContext for ValueClassification {
 
         // Serialize entity_type if it exists
         if let Some(entity_type) = &self.entity_type {
-            seq.serialize_element(&ValueWithSerdeContext::new(
-                entity_type.shared_container(),
-                ctx,
-            ))?;
+            seq.serialize_element(&ValueWithSerdeContext::new(entity_type.shared_container(), ctx))?;
             if self.impls.is_empty() && self.tag.is_none() {
                 return seq.end();
             }
@@ -85,28 +70,18 @@ impl Serialize for UnresolvedValueClassification {
 }
 
 impl<'de> DeserializeWithSerdeContext<'de> for ValueClassification {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_seq(DeserializeSerdeContext::<
-            ValueClassification,
-        >::new(ctx))
+        deserializer.deserialize_seq(DeserializeSerdeContext::<ValueClassification>::new(ctx))
     }
 }
 
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, ValueClassification>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, ValueClassification> {
     type Value = ValueClassification;
 
-    fn expecting(
-        &self,
-        formatter: &mut core::fmt::Formatter,
-    ) -> core::fmt::Result {
+    fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
         formatter.write_str("a value classification")
     }
 
@@ -137,8 +112,7 @@ impl Serialize for ValueTag {
     where
         S: Serializer,
     {
-        let mut tuple =
-            serializer.serialize_tuple(if self.is_empty { 2 } else { 1 })?;
+        let mut tuple = serializer.serialize_tuple(if self.is_empty { 2 } else { 1 })?;
         tuple.serialize_element(&self.name)?;
         if self.is_empty {
             tuple.serialize_element(&true)?;
@@ -161,10 +135,7 @@ struct ValueTagVisitor;
 impl<'de, 'a, 'ctx> Visitor<'de> for ValueTagVisitor {
     type Value = ValueTag;
 
-    fn expecting(
-        &self,
-        formatter: &mut core::fmt::Formatter,
-    ) -> core::fmt::Result {
+    fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
         formatter.write_str("a value tag")
     }
 

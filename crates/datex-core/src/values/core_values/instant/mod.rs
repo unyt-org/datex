@@ -1,9 +1,8 @@
-use crate::{
-    prelude::{String, format, *},
-    time,
-};
+use crate::prelude::{String, format, *};
+use crate::time;
 use chrono::*;
-use core::{fmt, time::Duration};
+use core::fmt;
+use core::time::Duration;
 mod classification;
 mod convert_parts;
 mod datex_hash;
@@ -39,15 +38,15 @@ impl Instant {
         Self(ms)
     }
 
-    /// Return ISO 8601 UTC string with millisecond precision (always ends with 'Z')
+    /// Return ISO 8601 UTC string with millisecond precision (always ends with
+    /// 'Z')
     pub fn to_iso_string(&self) -> String {
         // Extract seconds and remaining milliseconds from the Instant
         let secs = (self.0.div_euclid(1000)) as i64;
         let millis = (self.0.rem_euclid(1000)) as u32;
         let nanos = millis * 1_000_000;
 
-        let dt = DateTime::from_timestamp(secs, nanos)
-            .expect("Timestamp out of range for valid dates");
+        let dt = DateTime::from_timestamp(secs, nanos).expect("Timestamp out of range for valid dates");
 
         format!("{}.{:03}Z", dt.format("%Y-%m-%dT%H:%M:%S"), millis)
     }
@@ -100,12 +99,7 @@ impl Instant {
     /// Get hour, minute, second, millisecond
     pub fn time_components(&self) -> (u32, u32, u32, u32) {
         let dt: DateTime<Utc> = (*self).into();
-        (
-            dt.hour(),
-            dt.minute(),
-            dt.second(),
-            dt.timestamp_subsec_millis(),
-        )
+        (dt.hour(), dt.minute(), dt.second(), dt.timestamp_subsec_millis())
     }
 
     /// Human readable duration (e.g., "2 days ago", "in 3 hours")
@@ -117,29 +111,13 @@ impl Instant {
         let diff_days = diff_hours / 24;
 
         if diff_days > 0 {
-            format!(
-                "{} day{} ago",
-                diff_days,
-                if diff_days > 1 { "s" } else { "" }
-            )
+            format!("{} day{} ago", diff_days, if diff_days > 1 { "s" } else { "" })
         } else if diff_hours > 0 {
-            format!(
-                "{} hour{} ago",
-                diff_hours,
-                if diff_hours > 1 { "s" } else { "" }
-            )
+            format!("{} hour{} ago", diff_hours, if diff_hours > 1 { "s" } else { "" })
         } else if diff_mins > 0 {
-            format!(
-                "{} minute{} ago",
-                diff_mins,
-                if diff_mins > 1 { "s" } else { "" }
-            )
+            format!("{} minute{} ago", diff_mins, if diff_mins > 1 { "s" } else { "" })
         } else {
-            format!(
-                "{} second{} ago",
-                diff_secs,
-                if diff_secs > 1 { "s" } else { "" }
-            )
+            format!("{} second{} ago", diff_secs, if diff_secs > 1 { "s" } else { "" })
         }
     }
 
@@ -273,11 +251,7 @@ mod tests {
 
         for (timestamp, iso_string) in test_cases {
             let instant = Instant::instant_from_iso(iso_string);
-            assert_eq!(
-                instant.0, timestamp,
-                "Failed for timestamp: {}",
-                iso_string
-            );
+            assert_eq!(instant.0, timestamp, "Failed for timestamp: {}", iso_string);
         }
     }
 

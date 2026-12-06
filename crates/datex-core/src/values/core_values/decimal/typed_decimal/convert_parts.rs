@@ -1,14 +1,8 @@
-use crate::{
-    prelude::*,
-    traits::{
-        convert_parts::{FromParts, HasPartsKind, IntoParts},
-        convert_value_container::ConvertValueContainer,
-    },
-    values::{
-        core_values::decimal::typed_decimal::TypedDecimal,
-        value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts};
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::value_container::ValueContainer;
 
 /// Default implementations - cannot be split into parts
 impl IntoParts for TypedDecimal {
@@ -20,10 +14,7 @@ impl IntoParts for TypedDecimal {
     }
 }
 impl FromParts for TypedDecimal {
-    fn try_from_single_value_with_tag(
-        value: ValueContainer,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_single_value_with_tag(value: ValueContainer, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {

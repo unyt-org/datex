@@ -10,6 +10,5 @@ pub mod modification;
 pub mod unary;
 
 pub use unary::{
-    ArithmeticUnaryOperator, BitwiseUnaryOperator, LogicalUnaryOperator,
-    SharedValueUnaryOperator, UnaryOperator,
+    ArithmeticUnaryOperator, BitwiseUnaryOperator, LogicalUnaryOperator, SharedValueUnaryOperator, UnaryOperator,
 };

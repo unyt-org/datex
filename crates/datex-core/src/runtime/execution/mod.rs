@@ -1,32 +1,28 @@
-//! This module contains the implementation of the execution engine which is responsible for executing compiled DATEX bytecode (DXB) and handling interrupts that can occur during execution, such as calling functions, loading pointers, and performing pointer updates.
-use crate::{
-    core_compiler::instruction_input::InstructionInput,
-    global::root_properties::RootProperty,
-    instruction::regular_instruction::RegularInstruction,
-    libs::core::core_lib_id::CoreLibId,
-    prelude::*,
-    runtime::{
-        Runtime,
-        execution::{
-            context::{ExecutionMode, RemoteExecutionContext},
-            execution_input::ExecutionCallerMetadata,
-            execution_loop::{
-                internal_slots::get_root_property,
-                interrupts::{ExternalExecutionInterrupt, InterruptResult},
-            },
-            remote_execution_options::RemoteExecutionOptions,
-        },
-    },
-    shared_values::{
-        PointerAddress, ReferenceMutability, ReferencedSharedContainer,
-        RemotePointerAddress, SelfOwnedPointerAddress, SharedContainer,
-    },
-    traits::apply::Apply,
-    values::{
-        core_values::endpoint::Endpoint, value_container::ValueContainer,
-    },
+//! This module contains the implementation of the execution engine which is
+//! responsible for executing compiled DATEX bytecode (DXB) and handling
+//! interrupts that can occur during execution, such as calling functions,
+//! loading pointers, and performing pointer updates.
+use crate::core_compiler::instruction_input::InstructionInput;
+use crate::global::root_properties::RootProperty;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::libs::core::core_lib_id::CoreLibId;
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::runtime::execution::context::{ExecutionMode, RemoteExecutionContext};
+use crate::runtime::execution::execution_input::ExecutionCallerMetadata;
+use crate::runtime::execution::execution_loop::internal_slots::get_root_property;
+use crate::runtime::execution::execution_loop::interrupts::{ExternalExecutionInterrupt, InterruptResult};
+use crate::runtime::execution::remote_execution_options::RemoteExecutionOptions;
+use crate::shared_values::{
+    PointerAddress, ReferenceMutability, ReferencedSharedContainer, RemotePointerAddress, SelfOwnedPointerAddress,
+    SharedContainer,
 };
-use core::{result::Result, str::FromStr, unreachable};
+use crate::traits::apply::Apply;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value_container::ValueContainer;
+use core::result::Result;
+use core::str::FromStr;
+use core::unreachable;
 pub use errors::*;
 pub use execution_input::{ExecutionInput, ExecutionOptions};
 pub use stack_dump::*;
@@ -42,9 +38,7 @@ pub mod remote_execution_options;
 #[cfg(all(test, feature = "compiler"))]
 mod test_remote_execution;
 
-pub fn execute_dxb_sync(
-    input: ExecutionInput,
-) -> Result<Option<ValueContainer>, ExecutionError> {
+pub fn execute_dxb_sync(input: ExecutionInput) -> Result<Option<ValueContainer>, ExecutionError> {
     let runtime = input.runtime.clone();
     let execution_options = input.options.clone();
     let caller_metadata = input.caller_metadata.clone();
@@ -58,13 +52,9 @@ pub fn execute_dxb_sync(
                 value,
             } => {
                 if endpoint.is_local_or_equals_endpoint(runtime.endpoint()) {
-                    interrupt_provider.provide_result(
-                        InterruptResult::ResolvedValue(
-                            runtime
-                                .endpoint_properties_mut()
-                                .insert(property_name, value),
-                        ),
-                    );
+                    interrupt_provider.provide_result(InterruptResult::ResolvedValue(
+                        runtime.endpoint_properties_mut().insert(property_name, value),
+                    ));
                 } else {
                     return Err(ExecutionError::RequiresAsyncExecution);
                 }
@@ -74,81 +64,51 @@ pub fn execute_dxb_sync(
                 property_name,
             } => {
                 if endpoint.is_local_or_equals_endpoint(runtime.endpoint()) {
-                    interrupt_provider.provide_result(
-                        InterruptResult::ResolvedValue(Some(
-                            ValueContainer::new_from_option(
-                                get_local_endpoint_property(
-                                    &runtime,
-                                    &caller_metadata,
-                                    property_name,
-                                )?,
-                            ),
-                        )),
-                    );
+                    interrupt_provider.provide_result(InterruptResult::ResolvedValue(Some(
+                        ValueContainer::new_from_option(get_local_endpoint_property(
+                            &runtime,
+                            &caller_metadata,
+                            property_name,
+                        )?),
+                    )));
                 } else {
                     return Err(ExecutionError::RequiresAsyncExecution);
                 }
             }
             ExternalExecutionInterrupt::Result(result) => return Ok(result),
-            ExternalExecutionInterrupt::GetReferenceToRemotePointer(
-                address,
-                mutability,
-            ) => interrupt_provider.provide_result(
-                InterruptResult::ResolvedValue(
-                    get_remote_shared_container_reference(
-                        &runtime, address, mutability,
-                    )?
-                    .map(|v| {
-                        ValueContainer::Shared(SharedContainer::Referenced(v))
-                    }),
-                ),
-            ),
+            ExternalExecutionInterrupt::GetReferenceToRemotePointer(address, mutability) => interrupt_provider
+                .provide_result(InterruptResult::ResolvedValue(
+                    get_remote_shared_container_reference(&runtime, address, mutability)?
+                        .map(|v| ValueContainer::Shared(SharedContainer::Referenced(v))),
+                )),
             ExternalExecutionInterrupt::GetReferenceToLocalPointer(address) => {
-                // TODO #401: in the future, local pointer addresses should be relative to the block sender, not the local runtime
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValue(
-                        get_local_pointer_value(&runtime, address).map(|v| {
-                            ValueContainer::Shared(SharedContainer::Referenced(
-                                v,
-                            ))
-                        }),
-                    ),
-                );
+                // TODO #401: in the future, local pointer addresses should be
+                // relative to the block sender, not the local runtime
+                interrupt_provider.provide_result(InterruptResult::ResolvedValue(
+                    get_local_pointer_value(&runtime, address)
+                        .map(|v| ValueContainer::Shared(SharedContainer::Referenced(v))),
+                ));
             }
             ExternalExecutionInterrupt::GetCoreLibValue(id) => {
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValue(Some(
-                        get_core_lib_value_container(&runtime, id)?,
-                    )),
-                );
+                interrupt_provider.provide_result(InterruptResult::ResolvedValue(Some(get_core_lib_value_container(
+                    &runtime, id,
+                )?)));
             }
             ExternalExecutionInterrupt::Apply(callee, args) => {
                 let res = callee.try_apply_sync_checked(&runtime, args)?;
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValueAndBorrowedArgs(res),
-                );
+                interrupt_provider.provide_result(InterruptResult::ResolvedValueAndBorrowedArgs(res));
             }
-            ExternalExecutionInterrupt::CallMethod(
-                callee,
-                method_name,
-                args,
-            ) => {
-                let res = callee.try_call_method_sync(
-                    &method_name,
-                    args,
-                    &runtime,
-                )?;
+            ExternalExecutionInterrupt::CallMethod(callee, method_name, args) => {
+                let res = callee.try_call_method_sync(&method_name, args, &runtime)?;
 
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValueAndBorrowedArgs(res),
-                )
+                interrupt_provider.provide_result(InterruptResult::ResolvedValueAndBorrowedArgs(res))
             }
             ExternalExecutionInterrupt::RemoteExecution {
                 input: dxb_with_shared_values,
                 receivers,
-            } if receivers.iter().all(|r: &Endpoint| {
-                r.is_local_or_equals_endpoint(runtime.endpoint())
-            }) =>
+            } if receivers
+                .iter()
+                .all(|r: &Endpoint| r.is_local_or_equals_endpoint(runtime.endpoint())) =>
             {
                 let local_input = ExecutionInput::new(
                     dxb_with_shared_values,
@@ -157,8 +117,7 @@ pub fn execute_dxb_sync(
                     runtime.clone(),
                 );
                 let result = execute_dxb_sync(local_input)?;
-                interrupt_provider
-                    .provide_result(InterruptResult::ResolvedValue(result));
+                interrupt_provider.provide_result(InterruptResult::ResolvedValue(result));
             }
             _ => return Err(ExecutionError::RequiresAsyncExecution),
         }
@@ -167,9 +126,7 @@ pub fn execute_dxb_sync(
     Err(ExecutionError::RequiresAsyncExecution)
 }
 
-pub async fn execute_dxb(
-    input: ExecutionInput,
-) -> Result<Option<ValueContainer>, ExecutionError> {
+pub async fn execute_dxb(input: ExecutionInput) -> Result<Option<ValueContainer>, ExecutionError> {
     let runtime = input.runtime.clone();
     let caller_metadata = input.caller_metadata.clone();
     let execution_options = input.options.clone();
@@ -183,25 +140,13 @@ pub async fn execute_dxb(
                 value,
             } => {
                 if endpoint.is_local_or_equals_endpoint(runtime.endpoint()) {
-                    interrupt_provider.provide_result(
-                        InterruptResult::ResolvedValue(
-                            runtime
-                                .endpoint_properties_mut()
-                                .insert(property_name, value),
-                        ),
-                    );
+                    interrupt_provider.provide_result(InterruptResult::ResolvedValue(
+                        runtime.endpoint_properties_mut().insert(property_name, value),
+                    ));
                 } else {
-                    interrupt_provider.provide_result(
-                        InterruptResult::ResolvedValue(
-                            set_remote_endpoint_property(
-                                &runtime,
-                                endpoint,
-                                property_name,
-                                value,
-                            )
-                            .await?,
-                        ),
-                    );
+                    interrupt_provider.provide_result(InterruptResult::ResolvedValue(
+                        set_remote_endpoint_property(&runtime, endpoint, property_name, value).await?,
+                    ));
                 }
             }
             ExternalExecutionInterrupt::GetEndpointProperty {
@@ -209,66 +154,38 @@ pub async fn execute_dxb(
                 property_name,
             } => {
                 if endpoint.is_local_or_equals_endpoint(runtime.endpoint()) {
-                    interrupt_provider.provide_result(
-                        InterruptResult::ResolvedValue(Some(
-                            ValueContainer::new_from_option(
-                                get_local_endpoint_property(
-                                    &runtime,
-                                    &caller_metadata,
-                                    property_name,
-                                )?,
-                            ),
-                        )),
-                    );
+                    interrupt_provider.provide_result(InterruptResult::ResolvedValue(Some(
+                        ValueContainer::new_from_option(get_local_endpoint_property(
+                            &runtime,
+                            &caller_metadata,
+                            property_name,
+                        )?),
+                    )));
                 } else {
-                    interrupt_provider.provide_result(
-                        InterruptResult::ResolvedValue(
-                            get_remote_endpoint_property(
-                                &runtime,
-                                endpoint,
-                                property_name,
-                            )
-                            .await?,
-                        ),
-                    );
+                    interrupt_provider.provide_result(InterruptResult::ResolvedValue(
+                        get_remote_endpoint_property(&runtime, endpoint, property_name).await?,
+                    ));
                 }
             }
             ExternalExecutionInterrupt::Result(result) => return Ok(result),
-            ExternalExecutionInterrupt::GetReferenceToRemotePointer(
-                address,
-                mutability,
-            ) => {
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValue(
-                        get_remote_shared_container_reference(
-                            &runtime, address, mutability,
-                        )?
-                        .map(|v| {
-                            ValueContainer::Shared(SharedContainer::Referenced(
-                                v,
-                            ))
-                        }),
-                    ),
-                );
+            ExternalExecutionInterrupt::GetReferenceToRemotePointer(address, mutability) => {
+                interrupt_provider.provide_result(InterruptResult::ResolvedValue(
+                    get_remote_shared_container_reference(&runtime, address, mutability)?
+                        .map(|v| ValueContainer::Shared(SharedContainer::Referenced(v))),
+                ));
             }
             ExternalExecutionInterrupt::GetReferenceToLocalPointer(address) => {
-                // TODO #402: in the future, local pointer addresses should be relative to the block sender, not the local runtime
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValue(
-                        get_local_pointer_value(&runtime, address).map(|v| {
-                            ValueContainer::Shared(SharedContainer::Referenced(
-                                v,
-                            ))
-                        }),
-                    ),
-                );
+                // TODO #402: in the future, local pointer addresses should be
+                // relative to the block sender, not the local runtime
+                interrupt_provider.provide_result(InterruptResult::ResolvedValue(
+                    get_local_pointer_value(&runtime, address)
+                        .map(|v| ValueContainer::Shared(SharedContainer::Referenced(v))),
+                ));
             }
             ExternalExecutionInterrupt::GetCoreLibValue(id) => {
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValue(Some(
-                        get_core_lib_value_container(&runtime, id)?,
-                    )),
-                );
+                interrupt_provider.provide_result(InterruptResult::ResolvedValue(Some(get_core_lib_value_container(
+                    &runtime, id,
+                )?)));
             }
             ExternalExecutionInterrupt::RemoteExecution {
                 input: dxb_with_shared_values,
@@ -278,8 +195,7 @@ pub async fn execute_dxb(
                 assert_eq!(receivers.len(), 1);
 
                 // local remote execution (triggered when running @@local :: 1)
-                if receivers[0].is_local_or_equals_endpoint(runtime.endpoint())
-                {
+                if receivers[0].is_local_or_equals_endpoint(runtime.endpoint()) {
                     let local_input = ExecutionInput::new(
                         dxb_with_shared_values,
                         caller_metadata.clone(),
@@ -287,46 +203,28 @@ pub async fn execute_dxb(
                         runtime.clone(),
                     );
                     let result = execute_dxb_sync(local_input)?;
-                    interrupt_provider
-                        .provide_result(InterruptResult::ResolvedValue(result));
+                    interrupt_provider.provide_result(InterruptResult::ResolvedValue(result));
                 } else {
-                    let remote_execution_context = RemoteExecutionContext::new(
-                        receivers,
-                        ExecutionMode::Static,
-                        runtime.clone(),
-                    );
+                    let remote_execution_context =
+                        RemoteExecutionContext::new(receivers, ExecutionMode::Static, runtime.clone());
                     let res = runtime
                         .execute_remote_single_receiver(
                             &remote_execution_context.target,
                             dxb_with_shared_values,
-                            RemoteExecutionOptions::new_with_end_of_context(
-                                true,
-                            ),
+                            RemoteExecutionOptions::new_with_end_of_context(true),
                         )
                         .await?;
-                    interrupt_provider
-                        .provide_result(InterruptResult::ResolvedValue(res));
+                    interrupt_provider.provide_result(InterruptResult::ResolvedValue(res));
                 }
             }
             ExternalExecutionInterrupt::Apply(callee, args) => {
-                let res =
-                    callee.try_apply_async_checked(&runtime, args).await?;
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValueAndBorrowedArgs(res),
-                );
+                let res = callee.try_apply_async_checked(&runtime, args).await?;
+                interrupt_provider.provide_result(InterruptResult::ResolvedValueAndBorrowedArgs(res));
             }
-            ExternalExecutionInterrupt::CallMethod(
-                callee,
-                method_name,
-                args,
-            ) => {
-                let res = callee
-                    .try_call_method_async(&method_name, args, &runtime)
-                    .await?;
+            ExternalExecutionInterrupt::CallMethod(callee, method_name, args) => {
+                let res = callee.try_call_method_async(&method_name, args, &runtime).await?;
 
-                interrupt_provider.provide_result(
-                    InterruptResult::ResolvedValueAndBorrowedArgs(res),
-                )
+                interrupt_provider.provide_result(InterruptResult::ResolvedValueAndBorrowedArgs(res))
             }
         }
     }
@@ -370,7 +268,8 @@ async fn get_remote_endpoint_property(
         .await
 }
 
-/// Tries to get the endpoint property, either directly from endpoint properties, or from root properties ($.x), if not found
+/// Tries to get the endpoint property, either directly from endpoint
+/// properties, or from root properties ($.x), if not found
 fn get_local_endpoint_property(
     runtime: &Runtime,
     caller_metadata: &ExecutionCallerMetadata,
@@ -381,11 +280,7 @@ fn get_local_endpoint_property(
     if let Some(value) = value {
         return Ok(Some(value));
     } else if let Ok(root_property) = RootProperty::from_str(&property_name) {
-        return Ok(Some(get_root_property(
-            runtime,
-            caller_metadata,
-            root_property,
-        )?));
+        return Ok(Some(get_root_property(runtime, caller_metadata, root_property)?));
     }
 
     Ok(None)
@@ -404,18 +299,12 @@ fn get_remote_shared_container_reference(
     Ok(memory.get_reference(&resolved_address))
 }
 
-fn get_core_lib_value_container(
-    runtime: &Runtime,
-    id: CoreLibId,
-) -> Result<ValueContainer, ExecutionError> {
+fn get_core_lib_value_container(runtime: &Runtime, id: CoreLibId) -> Result<ValueContainer, ExecutionError> {
     let value = runtime.core_library().value_or_type_by_id(id);
     Ok(ValueContainer::Local(value.clone()))
 }
 
-fn get_local_pointer_value(
-    runtime: &Runtime,
-    address: SelfOwnedPointerAddress,
-) -> Option<ReferencedSharedContainer> {
+fn get_local_pointer_value(runtime: &Runtime, address: SelfOwnedPointerAddress) -> Option<ReferencedSharedContainer> {
     // convert slot to InternalSlot enum
     runtime
         .shared_references_cache_refcell()
@@ -427,58 +316,38 @@ fn get_local_pointer_value(
 #[cfg(feature = "compiler")]
 mod tests {
     use super::*;
-    use crate::{
-        compiler::{CompileOptions, compile_script, scope::CompilationScope},
-        core_compiler::core_compilation_context::DXBWithSharedValues,
-        disassembler::print_disassembled,
-        global::protocol_structures::serializable::Serializable,
-        libs::core::type_id::CoreLibBaseTypeId,
-        runtime::{
-            CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner,
-            execution::{
-                context::{ExecutionContext, LocalExecutionContext},
-                execution_input::{ExecutionCallerMetadata, ExecutionOptions},
-            },
-        },
-        shared_values::{
-            OwnedSharedContainer, SharedContainer, SharedContainerMutability,
-            traits::SharedContainerCommon,
-        },
-        traits::{
-            convert_value_container::ConvertValueContainer,
-            structural_eq::{StructuralEq, assert_structural_eq},
-            value_eq::assert_value_eq,
-        },
-        types::{
-            r#type::Type,
-            type_definition::callable::{CallableKind, CallableTypeDefinition},
-        },
-        values::{
-            core_value::CoreValue,
-            core_values::{
-                callable::{Callable, CallableBody, DatexBytecodeCallable},
-                decimal::Decimal,
-                endpoint::Endpoint,
-                integer::{Integer, typed_integer::TypedInteger},
-                list::{List, datex_list},
-                map::Map,
-            },
-            value::{
-                Value,
-                value_classification::{ValueClassification, ValueTag},
-            },
-        },
-    };
+    use crate::compiler::scope::CompilationScope;
+    use crate::compiler::{CompileOptions, compile_script};
+    use crate::core_compiler::core_compilation_context::DXBWithSharedValues;
+    use crate::disassembler::print_disassembled;
+    use crate::global::protocol_structures::serializable::Serializable;
+    use crate::libs::core::type_id::CoreLibBaseTypeId;
+    use crate::runtime::execution::context::{ExecutionContext, LocalExecutionContext};
+    use crate::runtime::execution::execution_input::{ExecutionCallerMetadata, ExecutionOptions};
+    use crate::runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner};
+    use crate::shared_values::traits::SharedContainerCommon;
+    use crate::shared_values::{OwnedSharedContainer, SharedContainer, SharedContainerMutability};
+    use crate::traits::convert_value_container::ConvertValueContainer;
+    use crate::traits::structural_eq::{StructuralEq, assert_structural_eq};
+    use crate::traits::value_eq::assert_value_eq;
+    use crate::types::r#type::Type;
+    use crate::types::type_definition::callable::{CallableKind, CallableTypeDefinition};
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_values::callable::{Callable, CallableBody, DatexBytecodeCallable};
+    use crate::values::core_values::decimal::Decimal;
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
+    use crate::values::core_values::list::{List, datex_list};
+    use crate::values::core_values::map::Map;
+    use crate::values::value::Value;
+    use crate::values::value::value_classification::{ValueClassification, ValueTag};
     use core::assert_matches;
     use log::{debug, info};
 
-    fn execute_datex_script_debug(
-        datex_script: &str,
-    ) -> Option<ValueContainer> {
+    fn execute_datex_script_debug(datex_script: &str) -> Option<ValueContainer> {
         let runtime = Runtime::stub();
-        let (dxb, _) =
-            compile_script(datex_script, CompileOptions::default(), &runtime)
-                .unwrap();
+        let (dxb, _) = compile_script(datex_script, CompileOptions::default(), &runtime).unwrap();
 
         flexi_logger::init();
         print_disassembled(&dxb);
@@ -495,23 +364,18 @@ mod tests {
     fn execute_datex_script_debug_unbounded(
         datex_script_parts: impl Iterator<Item = &'static str>,
         runtime: Runtime,
-    ) -> impl Iterator<Item = Result<Option<ValueContainer>, ExecutionError>>
-    {
+    ) -> impl Iterator<Item = Result<Option<ValueContainer>, ExecutionError>> {
         gen move {
             let datex_script_parts = datex_script_parts.collect::<Vec<_>>();
-            let mut execution_context =
-                ExecutionContext::Local(LocalExecutionContext::new(
-                    ExecutionMode::unbounded(),
-                    runtime.clone(),
-                    ExecutionCallerMetadata::local_default(),
-                ));
-            let mut compilation_scope =
-                CompilationScope::new(ExecutionMode::unbounded());
+            let mut execution_context = ExecutionContext::Local(LocalExecutionContext::new(
+                ExecutionMode::unbounded(),
+                runtime.clone(),
+                ExecutionCallerMetadata::local_default(),
+            ));
+            let mut compilation_scope = CompilationScope::new(ExecutionMode::unbounded());
 
             let len = datex_script_parts.len();
-            for (index, script_part) in
-                datex_script_parts.into_iter().enumerate()
-            {
+            for (index, script_part) in datex_script_parts.into_iter().enumerate() {
                 // if last part, compile and return static value if possible
                 if index == len - 1 {
                     compilation_scope.mark_as_last_execution();
@@ -519,18 +383,12 @@ mod tests {
 
                 let (dxb, new_compilation_scope) = compile_script(
                     script_part,
-                    CompileOptions::new(
-                        compilation_scope,
-                        vec![Endpoint::LOCAL],
-                    ),
+                    CompileOptions::new(compilation_scope, vec![Endpoint::LOCAL]),
                     &runtime,
                 )
                 .unwrap();
                 compilation_scope = new_compilation_scope;
-                yield execution_context.execute_dxb_sync(
-                    DXBWithSharedValues::new(dxb, vec![]),
-                    None,
-                );
+                yield execution_context.execute_dxb_sync(DXBWithSharedValues::new(dxb, vec![]), None);
             }
         }
     }
@@ -542,24 +400,17 @@ mod tests {
     ) {
         let input = input.into_iter();
         let expected_output = expected_output.into_iter();
-        for (result, expected) in execute_datex_script_debug_unbounded(
-            input.into_iter(),
-            runtime.clone(),
-        )
-        .zip(expected_output)
+        for (result, expected) in
+            execute_datex_script_debug_unbounded(input.into_iter(), runtime.clone()).zip(expected_output)
         {
             let result = result.unwrap();
             assert_eq!(result, expected);
         }
     }
 
-    fn execute_datex_script_debug_with_error(
-        datex_script: &str,
-    ) -> Result<Option<ValueContainer>, ExecutionError> {
+    fn execute_datex_script_debug_with_error(datex_script: &str) -> Result<Option<ValueContainer>, ExecutionError> {
         let runtime = Runtime::stub();
-        let (dxb, _) =
-            compile_script(datex_script, CompileOptions::default(), &runtime)
-                .unwrap();
+        let (dxb, _) = compile_script(datex_script, CompileOptions::default(), &runtime).unwrap();
         let context = ExecutionInput::new(
             DXBWithSharedValues::new(dxb, vec![]),
             ExecutionCallerMetadata::local_default(),
@@ -569,9 +420,7 @@ mod tests {
         execute_dxb_sync(context)
     }
 
-    fn execute_datex_script_debug_with_result(
-        datex_script: &str,
-    ) -> ValueContainer {
+    fn execute_datex_script_debug_with_result(datex_script: &str) -> ValueContainer {
         execute_datex_script_debug(datex_script).unwrap()
     }
 
@@ -582,12 +431,7 @@ mod tests {
         RuntimeRunner::new(config, CustomRuntimeInfo::default())
             .await
             .run(async |runtime| {
-                let (dxb, _) = compile_script(
-                    datex_script,
-                    CompileOptions::default(),
-                    &runtime,
-                )
-                .unwrap();
+                let (dxb, _) = compile_script(datex_script, CompileOptions::default(), &runtime).unwrap();
                 let context = ExecutionInput::new(
                     DXBWithSharedValues::new(dxb, vec![]),
                     ExecutionCallerMetadata::local_default(),
@@ -611,10 +455,7 @@ mod tests {
 
     #[test]
     fn single_value() {
-        assert_eq!(
-            execute_datex_script_debug_with_result("42"),
-            Integer::from(42i8).into()
-        );
+        assert_eq!(execute_datex_script_debug_with_result("42"), Integer::from(42i8).into());
     }
 
     #[test]
@@ -684,10 +525,7 @@ mod tests {
         let result = execute_datex_script_debug_with_result("[]");
         let list: &List = result.try_as().unwrap();
         assert_eq!(list.len(), 0);
-        assert_eq!(
-            result,
-            List::new(Vec::<ValueContainer>::new()).to_value_container()
-        );
+        assert_eq!(result, List::new(Vec::<ValueContainer>::new()).to_value_container());
     }
 
     #[test]
@@ -709,15 +547,11 @@ mod tests {
 
     #[test]
     fn empty_with_map() {
-        let result =
-            execute_datex_script_debug_with_result("#Example {a: true}");
+        let result = execute_datex_script_debug_with_result("#Example {a: true}");
         if let ValueContainer::Local(Value::Core(value)) = result {
             assert_eq!(
                 &value.inner,
-                &CoreValue::Map(Map::new_structural(vec![(
-                    "a".into(),
-                    ValueContainer::from(true)
-                )]))
+                &CoreValue::Map(Map::new_structural(vec![("a".into(), ValueContainer::from(true))]))
             );
             assert_eq!(
                 value.classification,
@@ -743,17 +577,13 @@ mod tests {
         assert_eq!(list.len(), 3);
         assert_eq!(result, expected.into());
         assert_eq!(result, List::new(vec![1i8, 2i8, 3i8]).to_value_container());
-        assert_structural_eq!(
-            result,
-            List::new(vec![1i8, 2i8, 3i8]).to_value_container()
-        );
+        assert_structural_eq!(result, List::new(vec![1i8, 2i8, 3i8]).to_value_container());
     }
 
     #[test]
     fn list_with_nested_scope() {
         let result = execute_datex_script_debug_with_result("[1, (2 + 3), 4]");
-        let expected =
-            datex_list![Integer::from(1), Integer::from(5), Integer::from(4)];
+        let expected = datex_list![Integer::from(1), Integer::from(5), Integer::from(4)];
 
         assert_eq!(result, expected.into());
         assert_ne!(
@@ -765,10 +595,7 @@ mod tests {
             ]
             .into()
         );
-        assert_structural_eq!(
-            result,
-            List::new(vec![1_u8, 5_u8, 4_u8]).to_value_container()
-        );
+        assert_structural_eq!(result, List::new(vec![1_u8, 5_u8, 4_u8]).to_value_container());
     }
 
     #[test]
@@ -792,10 +619,7 @@ mod tests {
     #[test]
     fn decimal_and_integer() {
         let result = execute_datex_script_debug_with_result("-2341324.0");
-        assert_eq!(
-            result,
-            Decimal::try_from_string("-2341324").unwrap().into()
-        );
+        assert_eq!(result, Decimal::try_from_string("-2341324").unwrap().into());
         assert!(!result.structural_eq(&ValueContainer::from(-2341324)));
     }
 
@@ -860,8 +684,7 @@ mod tests {
 
     #[test]
     fn map() {
-        let result =
-            execute_datex_script_debug_with_result("{x: 1, y: 2, z: 42}");
+        let result = execute_datex_script_debug_with_result("{x: 1, y: 2, z: 42}");
         let map = result.get_cloned_value();
         let map = map.try_into_value::<Map>().unwrap();
 
@@ -869,18 +692,9 @@ mod tests {
         assert_eq!(map.size(), 3);
 
         // access by key
-        assert_eq!(
-            map.try_get(&ValueContainer::from("x")),
-            Ok(&Integer::from(1).into())
-        );
-        assert_eq!(
-            map.try_get(&ValueContainer::from("y")),
-            Ok(&Integer::from(2).into())
-        );
-        assert_eq!(
-            map.try_get(&ValueContainer::from("z")),
-            Ok(&Integer::from(42).into())
-        );
+        assert_eq!(map.try_get(&ValueContainer::from("x")), Ok(&Integer::from(1).into()));
+        assert_eq!(map.try_get(&ValueContainer::from("y")), Ok(&Integer::from(2).into()));
+        assert_eq!(map.try_get(&ValueContainer::from("z")), Ok(&Integer::from(42).into()));
 
         // structural equality checks
         let expected_se: Map = Map::from(vec![
@@ -923,8 +737,7 @@ mod tests {
 
     #[test]
     fn empty_function() {
-        let result =
-            execute_datex_script_debug_with_result("function test() ()");
+        let result = execute_datex_script_debug_with_result("function test() ()");
         let callable: Callable = result.try_into_value().unwrap();
 
         assert_eq!(
@@ -952,8 +765,7 @@ mod tests {
 
     #[test]
     fn function_no_params() {
-        let result =
-            execute_datex_script_debug_with_result("function test() (null)");
+        let result = execute_datex_script_debug_with_result("function test() (null)");
         let callable: Callable = result.try_into_value().unwrap();
 
         assert_eq!(
@@ -981,9 +793,7 @@ mod tests {
 
     #[test]
     fn function() {
-        let result = execute_datex_script_debug_with_result(
-            "function test(a: integer) -> null (null)",
-        );
+        let result = execute_datex_script_debug_with_result("function test(a: integer) -> null (null)");
         let callable: Callable = result.try_into_value().unwrap();
 
         assert_eq!(
@@ -993,14 +803,9 @@ mod tests {
                 signature: CallableTypeDefinition {
                     kind: CallableKind::Function,
                     requires_async: false,
-                    parameters: vec![(
-                        Some("a".to_string()),
-                        Type::core(CoreLibBaseTypeId::Integer)
-                    )],
+                    parameters: vec![(Some("a".to_string()), Type::core(CoreLibBaseTypeId::Integer))],
                     rest_parameter: None,
-                    return_type: Some(Box::new(Type::core(
-                        CoreLibBaseTypeId::Null
-                    ))),
+                    return_type: Some(Box::new(Type::core(CoreLibBaseTypeId::Null))),
                     yeet_type: None,
                 },
                 body: CallableBody::DatexBytecode(DatexBytecodeCallable {
@@ -1016,27 +821,22 @@ mod tests {
 
     #[test]
     fn function_call_no_args() {
-        let result = execute_datex_script_debug_with_result(
-            "function test() -> integer (1 + 2)()",
-        );
+        let result = execute_datex_script_debug_with_result("function test() -> integer (1 + 2)()");
         let integer: Integer = result.try_into_value().unwrap();
         assert_eq!(integer, Integer::from(3));
     }
 
     #[test]
     fn function_call_with_arg() {
-        let result = execute_datex_script_debug_with_result(
-            "function test(x: integer) -> integer (x + 2)(1)",
-        );
+        let result = execute_datex_script_debug_with_result("function test(x: integer) -> integer (x + 2)(1)");
         let integer: Integer = result.try_into_value().unwrap();
         assert_eq!(integer, Integer::from(3));
     }
 
     #[test]
     fn function_call_with_arg_and_injected_value() {
-        let result = execute_datex_script_debug_with_result(
-            "const y = 42; function test(x: integer) -> integer (y + x + 2)(1)",
-        );
+        let result =
+            execute_datex_script_debug_with_result("const y = 42; function test(x: integer) -> integer (y + x + 2)(1)");
         let integer: Integer = result.try_into_value().unwrap();
         assert_eq!(integer, Integer::from(45));
     }
@@ -1055,23 +855,19 @@ mod tests {
 
     #[test]
     fn const_declaration_with_addition() {
-        let result =
-            execute_datex_script_debug_with_result("const x = 1 + 2; x");
+        let result = execute_datex_script_debug_with_result("const x = 1 + 2; x");
         assert_eq!(result, Integer::from(3).into());
     }
 
     #[test]
     fn unbox_shared() {
-        let result =
-            execute_datex_script_debug_with_result("const x = shared 42; *x");
+        let result = execute_datex_script_debug_with_result("const x = shared 42; *x");
         assert_eq!(result, ValueContainer::from(Integer::from(42)));
     }
 
     #[test]
     fn shared_creation_mut_ref_to_mut() {
-        let result = execute_datex_script_debug_with_result(
-            "const x = 'mut shared mut 42; x",
-        );
+        let result = execute_datex_script_debug_with_result("const x = 'mut shared mut 42; x");
         assert_matches!(result, ValueContainer::Shared(SharedContainer::Referenced(ref container)) if
             container.container_mutability() == SharedContainerMutability::Mutable &&
             container.reference_mutability() == ReferenceMutability::Mutable
@@ -1081,9 +877,7 @@ mod tests {
 
     #[test]
     fn shared_creation_immut_ref_to_mut() {
-        let result = execute_datex_script_debug_with_result(
-            "const x = 'shared mut 42; x",
-        );
+        let result = execute_datex_script_debug_with_result("const x = 'shared mut 42; x");
         assert_matches!(result, ValueContainer::Shared(SharedContainer::Referenced(ref container)) if
             container.container_mutability() == SharedContainerMutability::Mutable &&
             container.reference_mutability() == ReferenceMutability::Immutable
@@ -1094,8 +888,7 @@ mod tests {
 
     #[test]
     fn shared_creation_immut_ref() {
-        let result =
-            execute_datex_script_debug_with_result("const x = 'shared 42; x");
+        let result = execute_datex_script_debug_with_result("const x = 'shared 42; x");
         assert_matches!(result, ValueContainer::Shared(SharedContainer::Referenced(ref container)) if
             container.container_mutability() == SharedContainerMutability::Immutable &&
             container.reference_mutability() == ReferenceMutability::Immutable
@@ -1106,8 +899,7 @@ mod tests {
 
     #[test]
     fn shared_creation_immut() {
-        let result =
-            execute_datex_script_debug_with_result("const x = shared 42; x");
+        let result = execute_datex_script_debug_with_result("const x = shared 42; x");
         assert_matches!(result, ValueContainer::Shared(SharedContainer::Owned(ref container)) if
             container.container_mutability() == SharedContainerMutability::Immutable
         );
@@ -1117,9 +909,7 @@ mod tests {
 
     #[test]
     fn shared_creation_mut() {
-        let result = execute_datex_script_debug_with_result(
-            "const x = shared mut 42; x",
-        );
+        let result = execute_datex_script_debug_with_result("const x = shared mut 42; x");
         assert_matches!(result, ValueContainer::Shared(SharedContainer::Owned(
             ref container @ OwnedSharedContainer { .. }
         )) if container.container_mutability() == SharedContainerMutability::Mutable);
@@ -1128,20 +918,13 @@ mod tests {
 
     #[test]
     fn shared_creation_mut_ref_to_immut() {
-        let result = execute_datex_script_debug_with_error(
-            "const x = 'mut shared 42; x",
-        );
-        assert_matches!(
-            result,
-            Err(ExecutionError::MutableReferenceToNonMutableValue)
-        );
+        let result = execute_datex_script_debug_with_error("const x = 'mut shared 42; x");
+        assert_matches!(result, Err(ExecutionError::MutableReferenceToNonMutableValue));
     }
 
     #[test]
     fn shared_value_add_assignment() {
-        let result = execute_datex_script_debug_with_result(
-            "var x = shared mut 42; *x += 1; x",
-        );
+        let result = execute_datex_script_debug_with_result("var x = shared mut 42; *x += 1; x");
 
         assert_value_eq!(result, ValueContainer::from(Integer::from(43)));
         assert_matches!(result, ValueContainer::Shared(..));
@@ -1157,9 +940,7 @@ mod tests {
 
     #[test]
     fn shared_value_sub_assignment() {
-        let result = execute_datex_script_debug_with_result(
-            "const x = 'mut shared mut 42; *x -= 1; x",
-        );
+        let result = execute_datex_script_debug_with_result("const x = 'mut shared mut 42; *x -= 1; x");
 
         assert_matches!(result, ValueContainer::Shared(..));
         assert_value_eq!(result, ValueContainer::from(Integer::from(41)));
@@ -1167,9 +948,7 @@ mod tests {
 
     #[test]
     fn shared_value_assignment() {
-        let result = execute_datex_script_debug_with_result(
-            "const x = 'mut shared mut 42; *x = 100; x",
-        );
+        let result = execute_datex_script_debug_with_result("const x = 'mut shared mut 42; *x = 100; x");
 
         assert_matches!(result, ValueContainer::Shared(..));
         assert_value_eq!(result, ValueContainer::from(Integer::from(100)));
@@ -1192,10 +971,7 @@ mod tests {
         .await
         .unwrap();
         assert!(res.is_some());
-        let env = res
-            .unwrap()
-            .try_into_value::<IndexMap<String, String, _>>()
-            .unwrap();
+        let env = res.unwrap().try_into_value::<IndexMap<String, String, _>>().unwrap();
         assert_eq!(env.get("TEST_ENV_VAR"), Some(&"test_value".into()));
     }
 
@@ -1207,26 +983,19 @@ mod tests {
 
     #[test]
     fn single_line_comment() {
-        let result =
-            execute_datex_script_debug_with_result("// this is a comment\n42");
+        let result = execute_datex_script_debug_with_result("// this is a comment\n42");
         assert_eq!(result, Integer::from(42).into());
 
-        let result = execute_datex_script_debug_with_result(
-            "// this is a comment\n// another comment\n42",
-        );
+        let result = execute_datex_script_debug_with_result("// this is a comment\n// another comment\n42");
         assert_eq!(result, Integer::from(42).into());
     }
 
     #[test]
     fn multi_line_comment() {
-        let result = execute_datex_script_debug_with_result(
-            "/* this is a comment */\n42",
-        );
+        let result = execute_datex_script_debug_with_result("/* this is a comment */\n42");
         assert_eq!(result, Integer::from(42).into());
 
-        let result = execute_datex_script_debug_with_result(
-            "/* this is a comment\n   with multiple lines */\n42",
-        );
+        let result = execute_datex_script_debug_with_result("/* this is a comment\n   with multiple lines */\n42");
         assert_eq!(result, Integer::from(42).into());
 
         let result = execute_datex_script_debug_with_result("[1, /* 2, */ 3]");
@@ -1248,9 +1017,7 @@ mod tests {
         let result = execute_datex_script_debug_with_result("integer");
         assert_eq!(
             result,
-            ValueContainer::Local(Value::from(Type::core(
-                CoreLibBaseTypeId::Integer,
-            )))
+            ValueContainer::Local(Value::from(Type::core(CoreLibBaseTypeId::Integer,)))
         );
     }
 
@@ -1275,47 +1042,36 @@ mod tests {
 
     #[test]
     fn property_text_access() {
-        let result =
-            execute_datex_script_debug_with_result("var x = {a: 42}; x.a");
+        let result = execute_datex_script_debug_with_result("var x = {a: 42}; x.a");
         assert_eq!(result, Integer::from(42).into());
     }
 
     #[test]
     fn property_index_access() {
-        let result =
-            execute_datex_script_debug_with_result("var x = [1,2,3]; x.1");
+        let result = execute_datex_script_debug_with_result("var x = [1,2,3]; x.1");
         assert_eq!(result, Integer::from(2).into());
     }
 
     #[test]
     fn property_text_update() {
-        let result = execute_datex_script_debug_with_result(
-            "var x = {a: 42}; x.a = 100; x.a",
-        );
+        let result = execute_datex_script_debug_with_result("var x = {a: 42}; x.a = 100; x.a");
         assert_eq!(result, Integer::from(100).into());
     }
 
     #[test]
     fn nested_stack() {
-        let result = execute_datex_script_debug_with_result(
-            "var x = 1; var y = (var x = 2; x); [x, y]",
-        );
-        assert_eq!(
-            result,
-            List::from(vec![Integer::from(1), Integer::from(2)]).into()
-        );
+        let result = execute_datex_script_debug_with_result("var x = 1; var y = (var x = 2; x); [x, y]");
+        assert_eq!(result, List::from(vec![Integer::from(1), Integer::from(2)]).into());
     }
     #[test]
     fn conditional_true_branch() {
-        let result =
-            execute_datex_script_debug_with_result("if (true) (42) else (43)");
+        let result = execute_datex_script_debug_with_result("if (true) (42) else (43)");
         assert_eq!(result, Integer::from(42).into());
     }
 
     #[test]
     fn conditional_false_branch() {
-        let result =
-            execute_datex_script_debug_with_result("if (false) (42) else (43)");
+        let result = execute_datex_script_debug_with_result("if (false) (42) else (43)");
         assert_eq!(result, Integer::from(43).into());
     }
 
@@ -1327,49 +1083,37 @@ mod tests {
 
     #[test]
     fn conditional_nested_if_else() {
-        let result = execute_datex_script_debug_with_result(
-            "if (true) (1) else if (false) (2) else (3)",
-        );
+        let result = execute_datex_script_debug_with_result("if (true) (1) else if (false) (2) else (3)");
         assert_eq!(result, Integer::from(1).into());
     }
 
     #[test]
     fn conditional_nested_else_if() {
-        let result = execute_datex_script_debug_with_result(
-            "if (false) (1) else if (true) (2) else (3)",
-        );
+        let result = execute_datex_script_debug_with_result("if (false) (1) else if (true) (2) else (3)");
         assert_eq!(result, Integer::from(2).into());
     }
 
     #[test]
     fn conditional_nested_else_fallback() {
-        let result = execute_datex_script_debug_with_result(
-            "if (false) (1) else if (false) (2) else (3)",
-        );
+        let result = execute_datex_script_debug_with_result("if (false) (1) else if (false) (2) else (3)");
         assert_eq!(result, Integer::from(3).into());
     }
 
     #[test]
     fn conditional_with_variable() {
-        let result = execute_datex_script_debug_with_result(
-            "const x = 42; if (true) (x) else (0)",
-        );
+        let result = execute_datex_script_debug_with_result("const x = 42; if (true) (x) else (0)");
         assert_eq!(result, Integer::from(42).into());
     }
 
     #[test]
     fn conditional_with_variable_else_branch() {
-        let result = execute_datex_script_debug_with_result(
-            "const x = 99; if (false) (0) else (x)",
-        );
+        let result = execute_datex_script_debug_with_result("const x = 99; if (false) (0) else (x)");
         assert_eq!(result, Integer::from(99).into());
     }
 
     #[test]
     fn conditional_complex_condition() {
-        let result = execute_datex_script_debug_with_result(
-            "if (1 + 1 == 2) (100) else (200)",
-        );
+        let result = execute_datex_script_debug_with_result("if (1 + 1 == 2) (100) else (200)");
         assert_eq!(result, Integer::from(100).into());
     }
 

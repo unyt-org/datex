@@ -1,13 +1,11 @@
-use crate::{
-    ast::expressions::NormalExpression,
-    global::operators::UnaryOperator,
-    parser::lexer::Token,
-    values::core_values::{
-        endpoint::InvalidEndpointError, error::NumberParseError,
-    },
-};
+use crate::ast::expressions::NormalExpression;
+use crate::global::operators::UnaryOperator;
+use crate::parser::lexer::Token;
+use crate::values::core_values::endpoint::InvalidEndpointError;
+use crate::values::core_values::error::NumberParseError;
 
-use crate::{prelude::*, utils::maybe_action::ErrorCollector};
+use crate::prelude::*;
+use crate::utils::maybe_action::ErrorCollector;
 use core::ops::Range;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,7 +28,8 @@ pub enum ParserError {
         operator: UnaryOperator,
     },
     InvalidTypeVariantAccess,
-    // used in internal parser logic to indicate a failed parse attempt that lead to a rollback
+    // used in internal parser logic to indicate a failed parse attempt that
+    // lead to a rollback
     CouldNotMatchGenericParams,
 
     ExpressionNestingTooDeep,
@@ -57,7 +56,8 @@ impl SpannedParserError {
         self
     }
 
-    /// If the error is an UnexpectedToken, update the expected tokens to the provided list.
+    /// If the error is an UnexpectedToken, update the expected tokens to the
+    /// provided list.
     pub fn with_expected_tokens(mut self, expected: Vec<Token>) -> Self {
         if let ParserError::UnexpectedToken {
             found: _,

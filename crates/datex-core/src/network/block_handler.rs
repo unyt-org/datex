@@ -1,30 +1,21 @@
-use crate::{
-    channel::mpsc::{
-        UnboundedReceiver, UnboundedSender, create_unbounded_channel,
-    },
-    collections::HashMap,
-    global::dxb_block::{
-        global_block_id::GlobalBlockId,
-        incoming_section::{
-            IncomingBlockNumber, IncomingContextId, IncomingEndpointContextId,
-            IncomingEndpointContextSectionId, IncomingSection,
-            IncomingSectionIndex, OutgoingContextId, OutgoingSectionIndex,
-        },
-    },
-    network::com_interfaces::com_interface::socket::ComInterfaceSocketUUID,
-    random::RandomState,
+use crate::channel::mpsc::{UnboundedReceiver, UnboundedSender, create_unbounded_channel};
+use crate::collections::HashMap;
+use crate::global::dxb_block::global_block_id::GlobalBlockId;
+use crate::global::dxb_block::incoming_section::{
+    IncomingBlockNumber, IncomingContextId, IncomingEndpointContextId, IncomingEndpointContextSectionId,
+    IncomingSection, IncomingSectionIndex, OutgoingContextId, OutgoingSectionIndex,
 };
+use crate::network::com_interfaces::com_interface::socket::ComInterfaceSocketUUID;
+use crate::random::RandomState;
 use alloc::rc::Weak;
 
-use crate::{
-    disassembler::print_disassembled,
-    global::{
-        dxb_block::{dxb_parsed::ParsedDXBBlock, dxb_raw::RawDXBBlock},
-        protocol_structures::block_header::BlockId,
-    },
-    prelude::*,
-};
-use core::{cell::RefCell, fmt::Debug};
+use crate::disassembler::print_disassembled;
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::dxb_block::dxb_raw::RawDXBBlock;
+use crate::global::protocol_structures::block_header::BlockId;
+use crate::prelude::*;
+use core::cell::RefCell;
+use core::fmt::Debug;
 use log::{info, warn};
 use ringmap::RingMap;
 
@@ -34,8 +25,8 @@ pub struct ScopeContext {
     pub next_section_index: IncomingSectionIndex,
     pub next_block_number: IncomingBlockNumber,
     /// timestamp of the last keep alive block
-    /// when a specific time has passed since the timestamp, the scope context is disposed
-    /// TODO #171: implement dispose of scope context
+    /// when a specific time has passed since the timestamp, the scope context
+    /// is disposed TODO #171: implement dispose of scope context
     pub keep_alive_timestamp: u64,
     // a reference to the sender for the current section
     pub current_queue_sender: Option<UnboundedSender<ParsedDXBBlock>>,
@@ -59,36 +50,31 @@ impl Default for ScopeContext {
 // fn that gets a scope context as callback
 type SectionObserver = Box<dyn FnMut(IncomingSection)>;
 
-// FIXME: handle backpressure for incoming sections in block handler with optional bounded senders/receivers
+// FIXME: handle backpressure for incoming sections in block handler with
+// optional bounded senders/receivers
 
 // pub type IncomingSectionSender = Sender<IncomingSection>;
 // pub type IncomingSectionReceiver = Receiver<IncomingSection>;
 //
 // const INCOMING_SECTIONS_CHANNEL_CAPACITY: usize = 2;
 //
-// pub fn create_incoming_sections_channel() -> (IncomingSectionSender, IncomingSectionReceiver) {
+// pub fn create_incoming_sections_channel() -> (IncomingSectionSender,
+// IncomingSectionReceiver) {
 //     create_bounded_channel(INCOMING_SECTIONS_CHANNEL_CAPACITY)
 // }
 
 pub type IncomingSectionSender = UnboundedSender<IncomingSection>;
 pub type IncomingSectionReceiver = UnboundedReceiver<IncomingSection>;
-pub fn create_incoming_sections_channel()
--> (IncomingSectionSender, IncomingSectionReceiver) {
+pub fn create_incoming_sections_channel() -> (IncomingSectionSender, IncomingSectionReceiver) {
     create_unbounded_channel()
 }
 
-/// A wrapper for the incoming section receiver that removes the observer from the block handler when dropped
+/// A wrapper for the incoming section receiver that removes the observer from
+/// the block handler when dropped
 pub struct IncomingSectionReceiverWrapper {
     rx: IncomingSectionReceiver,
     key: (OutgoingContextId, OutgoingSectionIndex),
-    observers: Weak<
-        RefCell<
-            HashMap<
-                (OutgoingContextId, OutgoingSectionIndex),
-                Box<dyn FnMut(IncomingSection)>,
-            >,
-        >,
-    >,
+    observers: Weak<RefCell<HashMap<(OutgoingContextId, OutgoingSectionIndex), Box<dyn FnMut(IncomingSection)>>>>,
 }
 
 impl IncomingSectionReceiverWrapper {
@@ -122,17 +108,13 @@ pub struct BlockHandler {
     /// the scopes can be retrieved from the request_scopes map
     pub incoming_sections_sender: RefCell<IncomingSectionSender>,
 
-    /// a map of observers for incoming response blocks (by context_id + block_index)
-    /// contains an observer callback and an optional queue of blocks if the response block is a multi-block stream
-    pub section_observers: Rc<
-        RefCell<
-            HashMap<(IncomingContextId, IncomingSectionIndex), SectionObserver>,
-        >,
-    >,
+    /// a map of observers for incoming response blocks (by context_id +
+    /// block_index) contains an observer callback and an optional queue of
+    /// blocks if the response block is a multi-block stream
+    pub section_observers: Rc<RefCell<HashMap<(IncomingContextId, IncomingSectionIndex), SectionObserver>>>,
 
     /// history of all incoming blocks
-    pub incoming_blocks_history:
-        RefCell<RingMap<GlobalBlockId, BlockHistoryData, RandomState>>,
+    pub incoming_blocks_history: RefCell<RingMap<GlobalBlockId, BlockHistoryData, RandomState>>,
 }
 
 impl Debug for BlockHandler {
@@ -148,21 +130,16 @@ impl Debug for BlockHandler {
 impl BlockHandler {
     pub const DEFAULT_HISTORY_CAPACITY: usize = 200; // TODO: adjust for different targets;
 
-    pub fn init(
-        incoming_sections_sender: IncomingSectionSender,
-        history_capacity: usize,
-    ) -> BlockHandler {
+    pub fn init(incoming_sections_sender: IncomingSectionSender, history_capacity: usize) -> BlockHandler {
         BlockHandler {
             current_context_id: RefCell::new(0),
             block_cache: RefCell::new(HashMap::new()),
             incoming_sections_sender: RefCell::new(incoming_sections_sender),
             section_observers: Rc::new(RefCell::new(HashMap::new())),
-            incoming_blocks_history: RefCell::new(
-                RingMap::with_capacity_and_hasher(
-                    history_capacity,
-                    RandomState::default(),
-                ),
-            ),
+            incoming_blocks_history: RefCell::new(RingMap::with_capacity_and_hasher(
+                history_capacity,
+                RandomState::default(),
+            )),
         }
     }
 
@@ -177,9 +154,7 @@ impl BlockHandler {
         let mut history = self.incoming_blocks_history.borrow_mut();
         // only add if original block
         if !history.contains_key(&block_id) {
-            let block_data = BlockHistoryData {
-                original_socket_uuid,
-            };
+            let block_data = BlockHistoryData { original_socket_uuid };
             history.insert(block_id, block_data);
         }
     }
@@ -191,10 +166,7 @@ impl BlockHandler {
         history.contains_key(&block_id)
     }
 
-    pub fn get_block_data_from_history(
-        &self,
-        block: &RawDXBBlock,
-    ) -> Option<BlockHistoryData> {
+    pub fn get_block_data_from_history(&self, block: &RawDXBBlock) -> Option<BlockHistoryData> {
         let history = self.incoming_blocks_history.borrow();
         let block_id = block.block_id();
         history.get(&block_id).cloned()
@@ -207,15 +179,9 @@ impl BlockHandler {
         let context_id = block.block_id().context_id;
         let section_index = block.block_id().section_index;
         let block_number = block.block_id().block_number;
-        let is_response = block
-            .block_header()
-            .flags_and_timestamp
-            .block_type()
-            .is_response();
+        let is_response = block.block_header().flags_and_timestamp.block_type().is_response();
 
-        info!(
-            "Received block (context={context_id}, section={section_index}, block_nr={block_number})"
-        );
+        info!("Received block (context={context_id}, section={section_index}, block_nr={block_number})");
         print_disassembled(block.body());
 
         // handle observers if response block
@@ -228,8 +194,7 @@ impl BlockHandler {
 
     // Handles incoming request blocks by putting them into the request queue
     fn handle_incoming_request_block(&self, block: ParsedDXBBlock) {
-        let new_sections =
-            self.extract_complete_sections_with_new_incoming_block(block);
+        let new_sections = self.extract_complete_sections_with_new_incoming_block(block);
         // put into request queue
         let sender = &self.incoming_sections_sender;
         for section in new_sections {
@@ -237,16 +202,16 @@ impl BlockHandler {
         }
     }
 
-    /// Handles incoming response blocks by calling the observer if an observer is registered
-    /// Returns true when the observer has consumed all blocks and should be removed
+    /// Handles incoming response blocks by calling the observer if an observer
+    /// is registered Returns true when the observer has consumed all blocks and
+    /// should be removed
     fn handle_incoming_response_block(&self, block: ParsedDXBBlock) {
         let context_id = block.block_id().context_id;
         let endpoint_context_id = IncomingEndpointContextId {
             sender: block.sender().clone(),
             context_id,
         };
-        let new_sections =
-            self.extract_complete_sections_with_new_incoming_block(block);
+        let new_sections = self.extract_complete_sections_with_new_incoming_block(block);
         // try to call the observer for the incoming response block
         for section in new_sections {
             let section_index = section.get_section_index();
@@ -267,68 +232,53 @@ impl BlockHandler {
         }
     }
 
-    /// Takes a new incoming block and returns a vector of all new available incoming sections
-    /// for the block's scope
-    fn extract_complete_sections_with_new_incoming_block(
-        &self,
-        block: ParsedDXBBlock,
-    ) -> Vec<IncomingSection> {
+    /// Takes a new incoming block and returns a vector of all new available
+    /// incoming sections for the block's scope
+    fn extract_complete_sections_with_new_incoming_block(&self, block: ParsedDXBBlock) -> Vec<IncomingSection> {
         let block_header = block.block_header();
         let section_index = block_header.block_id.section_index;
         let block_number = block_header.block_id.block_number;
         let skip_after_block = block_header.skip_after_block;
-        let is_end_of_section =
-            block_header.flags_and_timestamp.is_end_of_section();
-        let is_end_of_context =
-            block_header.flags_and_timestamp.is_end_of_context();
+        let is_end_of_section = block_header.flags_and_timestamp.is_end_of_section();
+        let is_end_of_context = block_header.flags_and_timestamp.is_end_of_context();
         let endpoint_context_id = IncomingEndpointContextId {
             sender: block.sender().clone(),
             context_id: block_header.block_id.context_id,
         };
-        let section_context_id = IncomingEndpointContextSectionId::new(
-            endpoint_context_id.clone(),
-            section_index,
-        );
+        let section_context_id = IncomingEndpointContextSectionId::new(endpoint_context_id.clone(), section_index);
 
         // get scope context if it already exists
-        let has_scope_context =
-            { self.block_cache.borrow().contains_key(&endpoint_context_id) };
+        let has_scope_context = { self.block_cache.borrow().contains_key(&endpoint_context_id) };
 
-        // Case 1: shortcut if no scope context exists and the block is a single block
-        if !has_scope_context
-            && block_number == 0
-            && (is_end_of_section || is_end_of_context)
-        {
+        // Case 1: shortcut if no scope context exists and the block is a single
+        // block
+        if !has_scope_context && block_number == 0 && (is_end_of_section || is_end_of_context) {
             // context continues after this section -> remember the state,
-            // otherwise the next block (block_number 1) would wait forever for block 0
+            // otherwise the next block (block_number 1) would wait forever for
+            // block 0
             if !is_end_of_context {
                 let mut request_scopes = self.block_cache.borrow_mut();
-                let scope_context = request_scopes
-                    .entry(endpoint_context_id.clone())
-                    .or_default();
+                let scope_context = request_scopes.entry(endpoint_context_id.clone()).or_default();
                 scope_context.next_block_number = 1;
                 scope_context.next_section_index = section_index + 1;
             }
 
-            return vec![IncomingSection::SingleBlock((
-                Some(block),
-                section_context_id.clone(),
-            ))];
+            return vec![IncomingSection::SingleBlock((Some(block), section_context_id.clone()))];
         }
 
         // make sure a scope context exists from here on
         let mut request_scopes = self.block_cache.borrow_mut();
-        let scope_context = request_scopes
-            .entry(endpoint_context_id.clone())
-            .or_default();
+        let scope_context = request_scopes.entry(endpoint_context_id.clone()).or_default();
 
-        // TODO #172: what happens if the endpoint has not received all blocks starting with block_number 0?
-        // we should still potentially process those blocks
+        // TODO #172: what happens if the endpoint has not received all blocks
+        // starting with block_number 0? we should still potentially process
+        // those blocks
 
         // special handling of skipped blocks:
         if let Some(skip_after_block) = skip_after_block {
-            // if skip_after_block is set and is next_block_number is skip_after_block + 1
-            // set next_block_number to current block (skip all blocks up to the current block)
+            // if skip_after_block is set and is next_block_number is
+            // skip_after_block + 1 set next_block_number to current block (skip
+            // all blocks up to the current block)
             if scope_context.next_block_number == skip_after_block + 1 {
                 scope_context.next_block_number = block_number;
             }
@@ -349,8 +299,9 @@ impl BlockHandler {
             }
         }
 
-        // Case 2: if the block is the next expected block in the current section, put it into the
-        // section block queue and try to drain blocks from the cache
+        // Case 2: if the block is the next expected block in the current
+        // section, put it into the section block queue and try to drain blocks
+        // from the cache
         if block_number == scope_context.next_block_number {
             // list of IncomingSections that is returned at the end
             let mut new_blocks = vec![];
@@ -361,14 +312,15 @@ impl BlockHandler {
             let mut next_block = block;
             let mut section_index = section_index;
 
-            // loop over the input block and potential blocks from the cache until the next block cannot be found
-            // or the end of the scope is reached
+            // loop over the input block and potential blocks from the cache
+            // until the next block cannot be found or the end of the scope is
+            // reached
             loop {
                 if let Some(sender) = &mut scope_context.current_queue_sender {
                     // send the next block to the section queue receiver
-                    sender.start_send(next_block).expect(
-                        "Failed to send block to current section queue",
-                    );
+                    sender
+                        .start_send(next_block)
+                        .expect("Failed to send block to current section queue");
                 } else {
                     // create a new block queue for the current section
                     let (mut sender, receiver) = create_unbounded_channel();
@@ -376,16 +328,13 @@ impl BlockHandler {
                     // add the first block to the queue
                     new_blocks.push(IncomingSection::BlockStream((
                         Some(receiver),
-                        IncomingEndpointContextSectionId::new(
-                            endpoint_context_id.clone(),
-                            section_index,
-                        ),
+                        IncomingEndpointContextSectionId::new(endpoint_context_id.clone(), section_index),
                     )));
 
                     // send the next block to the section queue receiver
-                    sender.start_send(next_block).expect(
-                        "Failed to send first block to current section queue",
-                    );
+                    sender
+                        .start_send(next_block)
+                        .expect("Failed to send first block to current section queue");
 
                     scope_context.current_queue_sender = Some(sender);
                 }
@@ -404,29 +353,18 @@ impl BlockHandler {
                     // increment section index
                     scope_context.next_section_index += 1;
                     // close and remove the current section queue sender
-                    if let Some(sender) =
-                        scope_context.current_queue_sender.take()
-                    {
+                    if let Some(sender) = scope_context.current_queue_sender.take() {
                         sender.close_channel();
                     }
                 }
                 // ========================================================
 
                 // check if next block is in cache for next iteration
-                if let Some(next_cached_block) = scope_context
-                    .cached_blocks
-                    .remove(&scope_context.next_block_number)
-                {
+                if let Some(next_cached_block) = scope_context.cached_blocks.remove(&scope_context.next_block_number) {
                     // check if block is end of section
-                    is_end_of_section = next_cached_block
-                        .block_header()
-                        .flags_and_timestamp
-                        .is_end_of_section();
+                    is_end_of_section = next_cached_block.block_header().flags_and_timestamp.is_end_of_section();
                     // check if block is end of scope
-                    is_end_of_context = next_cached_block
-                        .block_header()
-                        .flags_and_timestamp
-                        .is_end_of_context();
+                    is_end_of_context = next_cached_block.block_header().flags_and_timestamp.is_end_of_context();
                     // set next block
                     next_block = next_cached_block;
 
@@ -445,11 +383,10 @@ impl BlockHandler {
         // put it into the block cache
         else {
             // check if block is already in cache
-            // TODO #173: this should not happen, we should make sure duplicate blocks are dropped before
+            // TODO #173: this should not happen, we should make sure duplicate
+            // blocks are dropped before
             if scope_context.cached_blocks.contains_key(&block_number) {
-                log::warn!(
-                    "Block {block_number} already in cache, dropping block"
-                );
+                log::warn!("Block {block_number} already in cache, dropping block");
             }
 
             // add block to cache
@@ -472,8 +409,9 @@ impl BlockHandler {
         }
     }
 
-    /// Adds a new observer for incoming blocks with a specific scope id and block index
-    /// Returns a receiver that can be awaited to get the incoming sections
+    /// Adds a new observer for incoming blocks with a specific scope id and
+    /// block index Returns a receiver that can be awaited to get the incoming
+    /// sections
     pub fn register_incoming_block_observer(
         &self,
         context_id: OutgoingContextId,
@@ -485,9 +423,7 @@ impl BlockHandler {
         // create observer callback for scope id + block index
         let observer = move |blocks: IncomingSection| {
             if let Err(_e) = tx.borrow_mut().start_send(blocks) {
-                warn!(
-                    "Failed to send incoming section to observer, receiver was dropped"
-                );
+                warn!("Failed to send incoming section to observer, receiver was dropped");
             }
         };
 
@@ -514,14 +450,14 @@ impl BlockHandler {
         }
     }
 
-    /// Waits for incoming response block with a specific scope id and block index
+    /// Waits for incoming response block with a specific scope id and block
+    /// index
     pub async fn wait_for_incoming_response_block(
         &self,
         context_id: OutgoingContextId,
         section_index: OutgoingSectionIndex,
     ) -> Option<IncomingSection> {
-        let _rx =
-            self.register_incoming_block_observer(context_id, section_index);
+        let _rx = self.register_incoming_block_observer(context_id, section_index);
         // Await the result from the callback
         // FIXME #174
         None
@@ -532,18 +468,11 @@ impl BlockHandler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        global::{
-            dxb_block::{
-                dxb_builder::DXBBlockBuilder, incoming_section::IncomingSection,
-            },
-            protocol_structures::{
-                block_header::{BlockId, BlockType},
-                routing_header::EndpointReceivers,
-            },
-        },
-        values::core_values::endpoint::Endpoint,
-    };
+    use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
+    use crate::global::dxb_block::incoming_section::IncomingSection;
+    use crate::global::protocol_structures::block_header::{BlockId, BlockType};
+    use crate::global::protocol_structures::routing_header::EndpointReceivers;
+    use crate::values::core_values::endpoint::Endpoint;
     use core::str::FromStr;
 
     lazy_static::lazy_static! {
@@ -552,17 +481,13 @@ mod tests {
         pub static ref TEST_ENDPOINT_B: Endpoint = Endpoint::from_str("@test-b").unwrap();
     }
 
-    /// Builds a block from the given builder, addresses it to TEST_ENDPOINT_ORIGIN
-    /// and parses it back, like a block arriving over the wire.
-    async fn build_parsed_block(
-        builder: DXBBlockBuilder<'_>,
-    ) -> ParsedDXBBlock {
+    /// Builds a block from the given builder, addresses it to
+    /// TEST_ENDPOINT_ORIGIN and parses it back, like a block arriving over the
+    /// wire.
+    async fn build_parsed_block(builder: DXBBlockBuilder<'_>) -> ParsedDXBBlock {
         let (block, _) = builder.build().await;
-        let outgoing_block = block.build_addressed_block(
-            EndpointReceivers::new(vec![TEST_ENDPOINT_ORIGIN.clone()]),
-            0,
-            false,
-        );
+        let outgoing_block =
+            block.build_addressed_block(EndpointReceivers::new(vec![TEST_ENDPOINT_ORIGIN.clone()]), 0, false);
         let raw_block = RawDXBBlock::try_from_slice(&outgoing_block).unwrap();
         raw_block.to_parsed_block_unchecked().await
     }
@@ -607,13 +532,9 @@ mod tests {
 
     #[tokio::test]
     async fn receive_single_block() {
-        let (incoming_sections_sender, mut incoming_sections_receiver) =
-            create_incoming_sections_channel();
+        let (incoming_sections_sender, mut incoming_sections_receiver) = create_incoming_sections_channel();
 
-        let block_handler = BlockHandler::init(
-            incoming_sections_sender,
-            BlockHandler::DEFAULT_HISTORY_CAPACITY,
-        );
+        let block_handler = BlockHandler::init(incoming_sections_sender, BlockHandler::DEFAULT_HISTORY_CAPACITY);
         let context_id = block_handler.get_new_context_id();
 
         // Create a single DXB block
@@ -634,13 +555,9 @@ mod tests {
 
     #[tokio::test]
     async fn receive_multiple_blocks() {
-        let (incoming_sections_sender, mut incoming_sections_receiver) =
-            create_incoming_sections_channel();
+        let (incoming_sections_sender, mut incoming_sections_receiver) = create_incoming_sections_channel();
 
-        let block_handler = BlockHandler::init(
-            incoming_sections_sender,
-            BlockHandler::DEFAULT_HISTORY_CAPACITY,
-        );
+        let block_handler = BlockHandler::init(incoming_sections_sender, BlockHandler::DEFAULT_HISTORY_CAPACITY);
 
         let context_id = block_handler.get_new_context_id();
         let section_index = 42;
@@ -660,15 +577,9 @@ mod tests {
         // block must be in incoming_sections_queue
         let mut section = incoming_sections_receiver.next().await.unwrap();
         match &section {
-            IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+            IncomingSection::BlockStream((Some(_), incoming_context_section_id)) => {
                 // section must match
-                assert_eq!(
-                    incoming_context_section_id.section_index,
-                    section_index
-                );
+                assert_eq!(incoming_context_section_id.section_index, section_index);
 
                 // blocks queue must contain the first block
                 assert!(section.next().await.is_some());
@@ -682,15 +593,9 @@ mod tests {
         // no new incoming sections, old section receives new blocks
         // block must be a block stream
         match &section {
-            IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+            IncomingSection::BlockStream((Some(_), incoming_context_section_id)) => {
                 // section must match
-                assert_eq!(
-                    incoming_context_section_id.section_index,
-                    section_index
-                );
+                assert_eq!(incoming_context_section_id.section_index, section_index);
                 // blocks queue must contain the remaining second block
                 assert_eq!(section.drain().await.len(), 1);
             }
@@ -700,18 +605,15 @@ mod tests {
 
     #[tokio::test]
     async fn receive_multiple_blocks_wrong_order() {
-        let (incoming_sections_sender, mut incoming_sections_receiver) =
-            create_unbounded_channel::<IncomingSection>();
+        let (incoming_sections_sender, mut incoming_sections_receiver) = create_unbounded_channel::<IncomingSection>();
 
-        let block_handler = BlockHandler::init(
-            incoming_sections_sender,
-            BlockHandler::DEFAULT_HISTORY_CAPACITY,
-        );
+        let block_handler = BlockHandler::init(incoming_sections_sender, BlockHandler::DEFAULT_HISTORY_CAPACITY);
 
         let context_id = block_handler.get_new_context_id();
         let section_index = 42;
 
-        // Create multiple DXB blocks for the same context and section in wrong order
+        // Create multiple DXB blocks for the same context and section in wrong
+        // order
         let mut blocks = vec![
             test_block(context_id, section_index, 1, true, true).await,
             test_block(context_id, section_index, 0, false, false).await,
@@ -728,15 +630,9 @@ mod tests {
         let mut section = incoming_sections_receiver.next().await.unwrap();
         // block must be a block stream
         match &section {
-            IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+            IncomingSection::BlockStream((Some(_), incoming_context_section_id)) => {
                 // section must match
-                assert_eq!(
-                    incoming_context_section_id.section_index,
-                    section_index
-                );
+                assert_eq!(incoming_context_section_id.section_index, section_index);
                 // blocks queue length must be 2
                 let blocks = section.drain().await;
                 assert_eq!(blocks.len(), 2);
@@ -755,13 +651,9 @@ mod tests {
 
     #[tokio::test]
     async fn receive_multiple_sections() {
-        let (incoming_sections_sender, mut incoming_sections_receiver) =
-            create_incoming_sections_channel();
+        let (incoming_sections_sender, mut incoming_sections_receiver) = create_incoming_sections_channel();
 
-        let block_handler = BlockHandler::init(
-            incoming_sections_sender,
-            BlockHandler::DEFAULT_HISTORY_CAPACITY,
-        );
+        let block_handler = BlockHandler::init(incoming_sections_sender, BlockHandler::DEFAULT_HISTORY_CAPACITY);
 
         let context_id = block_handler.get_new_context_id();
         let section_index_1 = 42;
@@ -785,15 +677,9 @@ mod tests {
         let mut section = incoming_sections_receiver.next().await.unwrap();
         // block must be a block stream
         match &section {
-            IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+            IncomingSection::BlockStream((Some(_), incoming_context_section_id)) => {
                 // section must match
-                assert_eq!(
-                    incoming_context_section_id.section_index,
-                    section_index_1
-                );
+                assert_eq!(incoming_context_section_id.section_index, section_index_1);
                 // block queue must contain the first block
                 assert!(section.next().await.is_some());
             }
@@ -805,15 +691,9 @@ mod tests {
 
         // block must be a block stream
         match &section {
-            IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+            IncomingSection::BlockStream((Some(_), incoming_context_section_id)) => {
                 // section must match
-                assert_eq!(
-                    incoming_context_section_id.section_index,
-                    section_index_1
-                );
+                assert_eq!(incoming_context_section_id.section_index, section_index_1);
 
                 // blocks queue length must be 1
                 assert_eq!(section.drain().await.len(), 1);
@@ -828,15 +708,9 @@ mod tests {
         let mut section = incoming_sections_receiver.next().await.unwrap();
         // block must be a block stream
         match &section {
-            IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+            IncomingSection::BlockStream((Some(_), incoming_context_section_id)) => {
                 // section must match
-                assert_eq!(
-                    incoming_context_section_id.section_index,
-                    section_index_2
-                );
+                assert_eq!(incoming_context_section_id.section_index, section_index_2);
                 // block queue must contain the first block
                 assert!(section.next().await.is_some());
             }
@@ -849,15 +723,9 @@ mod tests {
         // block must not be in incoming_sections_queue
         // block must be a block stream
         match &section {
-            IncomingSection::BlockStream((
-                Some(_),
-                incoming_context_section_id,
-            )) => {
+            IncomingSection::BlockStream((Some(_), incoming_context_section_id)) => {
                 // section must match
-                assert_eq!(
-                    incoming_context_section_id.section_index,
-                    section_index_2
-                );
+                assert_eq!(incoming_context_section_id.section_index, section_index_2);
                 // blocks queue length must be 1
                 assert_eq!(section.drain().await.len(), 1);
             }
@@ -867,27 +735,21 @@ mod tests {
 
     #[tokio::test]
     async fn await_response_block() {
-        let (incoming_sections_sender, _incoming_sections_receiver) =
-            create_incoming_sections_channel();
+        let (incoming_sections_sender, _incoming_sections_receiver) = create_incoming_sections_channel();
 
-        let block_handler = BlockHandler::init(
-            incoming_sections_sender,
-            BlockHandler::DEFAULT_HISTORY_CAPACITY,
-        );
+        let block_handler = BlockHandler::init(incoming_sections_sender, BlockHandler::DEFAULT_HISTORY_CAPACITY);
 
         let context_id = block_handler.get_new_context_id();
         let section_index = 42;
 
         // Create a single DXB response block
         let block = build_parsed_block(
-            block_builder(context_id, section_index, 0, true, true)
-                .with_block_type(BlockType::Response),
+            block_builder(context_id, section_index, 0, true, true).with_block_type(BlockType::Response),
         )
         .await;
 
         // set observer for the block
-        let mut rx = block_handler
-            .register_incoming_block_observer(context_id, section_index);
+        let mut rx = block_handler.register_incoming_block_observer(context_id, section_index);
 
         // Put into incoming queue of mock interface
         block_handler.handle_incoming_block(block);
@@ -908,21 +770,13 @@ mod tests {
 
     #[tokio::test]
     async fn receive_single_block_sections_in_open_context() {
-        let (incoming_sections_sender, mut incoming_sections_receiver) =
-            create_incoming_sections_channel();
-        let block_handler = BlockHandler::init(
-            incoming_sections_sender,
-            BlockHandler::DEFAULT_HISTORY_CAPACITY,
-        );
+        let (incoming_sections_sender, mut incoming_sections_receiver) = create_incoming_sections_channel();
+        let block_handler = BlockHandler::init(incoming_sections_sender, BlockHandler::DEFAULT_HISTORY_CAPACITY);
         let context_id = block_handler.get_new_context_id();
 
         // two executions in the same open context, one block each
-        block_handler.handle_incoming_block(
-            test_block(context_id, 0, 0, true, false).await,
-        );
-        block_handler.handle_incoming_block(
-            test_block(context_id, 1, 1, true, false).await,
-        );
+        block_handler.handle_incoming_block(test_block(context_id, 0, 0, true, false).await);
+        block_handler.handle_incoming_block(test_block(context_id, 1, 1, true, false).await);
 
         let first = incoming_sections_receiver.next().await.unwrap();
         assert_eq!(first.get_section_index(), 0);

@@ -1,4 +1,7 @@
-//! This module contains the implementation of the Language Server Protocol (LSP) for DATEX, which provides features such as hover information, code completion, diagnostics, and go-to-definition for DATEX source files in compatible editors.
+//! This module contains the implementation of the Language Server Protocol
+//! (LSP) for DATEX, which provides features such as hover information, code
+//! completion, diagnostics, and go-to-definition for DATEX source files in
+//! compatible editors.
 mod errors;
 mod type_hint_collector;
 mod utils;
@@ -7,43 +10,31 @@ use core::cell::RefCell;
 
 pub mod io;
 
-use crate::{
-    ast::expressions::{
-        NormalExpressionData, ValueAccessType, VariableAccess,
-        VariableAssignment, VariableDeclaration,
-    },
-    collections::HashMap,
-    compiler::{
-        precompiler::precompiled_ast::RichAst, workspace::CompilerWorkspace,
-    },
-    lsp::{
-        errors::SpannedLSPCompilerError,
-        variable_declaration_finder::VariableDeclarationFinder,
-    },
-    runtime::Runtime,
-    visitor::expression::ExpressionVisitor,
+use crate::ast::expressions::{
+    NormalExpressionData, ValueAccessType, VariableAccess, VariableAssignment, VariableDeclaration,
 };
-use realhydroper_lsp::{
-    Client, LanguageServer, LspService, Server,
-    jsonrpc::{Error, ErrorCode},
-    lsp_types::*,
-};
+use crate::collections::HashMap;
+use crate::compiler::precompiler::precompiled_ast::RichAst;
+use crate::compiler::workspace::CompilerWorkspace;
+use crate::lsp::errors::SpannedLSPCompilerError;
+use crate::lsp::variable_declaration_finder::VariableDeclarationFinder;
+use crate::runtime::Runtime;
+use crate::visitor::expression::ExpressionVisitor;
+use realhydroper_lsp::jsonrpc::{Error, ErrorCode};
+use realhydroper_lsp::lsp_types::*;
+use realhydroper_lsp::{Client, LanguageServer, LspService, Server};
 
-use crate::{
-    libs::core::type_id::CoreLibBaseTypeId,
-    prelude::*,
-    types::{
-        literal_type_definition::LiteralTypeDefinition, r#type::Type,
-        type_definition::TypeDefinition,
-    },
-};
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::prelude::*;
+use crate::types::literal_type_definition::LiteralTypeDefinition;
+use crate::types::r#type::Type;
+use crate::types::type_definition::TypeDefinition;
 use futures::io::{AsyncRead, AsyncWrite};
 
 pub struct LanguageServerBackend {
     pub client: Client,
     pub compiler_workspace: RefCell<CompilerWorkspace>,
-    pub spanned_compiler_errors:
-        RefCell<HashMap<Url, Vec<SpannedLSPCompilerError>>>,
+    pub spanned_compiler_errors: RefCell<HashMap<Url, Vec<SpannedLSPCompilerError>>>,
 }
 
 impl LanguageServerBackend {
@@ -58,27 +49,20 @@ impl LanguageServerBackend {
 
 #[realhydroper_lsp::async_trait(?Send)]
 impl LanguageServer for LanguageServerBackend {
-    async fn initialize(
-        &self,
-        _: InitializeParams,
-    ) -> realhydroper_lsp::jsonrpc::Result<InitializeResult> {
+    async fn initialize(&self, _: InitializeParams) -> realhydroper_lsp::jsonrpc::Result<InitializeResult> {
         Ok(InitializeResult {
             capabilities: ServerCapabilities {
                 hover_provider: Some(HoverProviderCapability::Simple(true)),
                 completion_provider: Some(CompletionOptions::default()),
-                text_document_sync: Some(TextDocumentSyncCapability::Kind(
-                    TextDocumentSyncKind::FULL,
-                )),
-                diagnostic_provider: Some(
-                    DiagnosticServerCapabilities::Options(DiagnosticOptions {
-                        inter_file_dependencies: true,
-                        workspace_diagnostics: false,
-                        identifier: None,
-                        work_done_progress_options: WorkDoneProgressOptions {
-                            work_done_progress: None,
-                        },
-                    }),
-                ),
+                text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
+                diagnostic_provider: Some(DiagnosticServerCapabilities::Options(DiagnosticOptions {
+                    inter_file_dependencies: true,
+                    workspace_diagnostics: false,
+                    identifier: None,
+                    work_done_progress_options: WorkDoneProgressOptions {
+                        work_done_progress: None,
+                    },
+                })),
                 inlay_hint_provider: Some(OneOf::Left(true)),
                 document_link_provider: Some(DocumentLinkOptions {
                     resolve_provider: Some(true),
@@ -92,9 +76,7 @@ impl LanguageServer for LanguageServerBackend {
     }
 
     async fn initialized(&self, _: InitializedParams) {
-        self.client
-            .log_message(MessageType::INFO, "server initialized!")
-            .await;
+        self.client.log_message(MessageType::INFO, "server initialized!").await;
     }
 
     async fn shutdown(&self) -> realhydroper_lsp::jsonrpc::Result<()> {
@@ -103,25 +85,16 @@ impl LanguageServer for LanguageServerBackend {
 
     async fn did_open(&self, params: DidOpenTextDocumentParams) {
         self.client
-            .log_message(
-                MessageType::INFO,
-                format!("File opened: {}", params.text_document.uri),
-            )
+            .log_message(MessageType::INFO, format!("File opened: {}", params.text_document.uri))
             .await;
 
-        self.update_file_contents(
-            params.text_document.uri,
-            params.text_document.text,
-        )
-        .await;
+        self.update_file_contents(params.text_document.uri, params.text_document.text)
+            .await;
     }
 
     async fn did_change(&self, params: DidChangeTextDocumentParams) {
         self.client
-            .log_message(
-                MessageType::INFO,
-                format!("File changed: {}", params.text_document.uri),
-            )
+            .log_message(MessageType::INFO, format!("File changed: {}", params.text_document.uri))
             .await;
         let new_content = params
             .content_changes
@@ -129,28 +102,23 @@ impl LanguageServer for LanguageServerBackend {
             .next()
             .map(|change| change.text)
             .unwrap_or_default();
-        self.update_file_contents(params.text_document.uri, new_content)
-            .await;
+        self.update_file_contents(params.text_document.uri, new_content).await;
     }
 
     async fn completion(
         &self,
         params: CompletionParams,
     ) -> realhydroper_lsp::jsonrpc::Result<Option<CompletionResponse>> {
-        self.client
-            .log_message(MessageType::INFO, "completion!")
-            .await;
+        self.client.log_message(MessageType::INFO, "completion!").await;
 
         let position = params.text_document_position;
 
-        // For simplicity, we assume the prefix is the last word before the cursor.
-        // In a real implementation, you would extract this from the document content.
+        // For simplicity, we assume the prefix is the last word before the
+        // cursor. In a real implementation, you would extract this from the
+        // document content.
         let prefix = self.get_previous_text_at_position(&position);
         self.client
-            .log_message(
-                MessageType::INFO,
-                format!("Completion prefix: {}", prefix),
-            )
+            .log_message(MessageType::INFO, format!("Completion prefix: {}", prefix))
             .await;
 
         let variables = self.find_variable_starting_with(&prefix);
@@ -174,28 +142,15 @@ impl LanguageServer for LanguageServerBackend {
         Ok(Some(CompletionResponse::Array(items)))
     }
 
-    async fn hover(
-        &self,
-        params: HoverParams,
-    ) -> realhydroper_lsp::jsonrpc::Result<Option<Hover>> {
-        let expression = self
-            .get_expression_at_position(&params.text_document_position_params);
+    async fn hover(&self, params: HoverParams) -> realhydroper_lsp::jsonrpc::Result<Option<Hover>> {
+        let expression = self.get_expression_at_position(&params.text_document_position_params);
 
         if let Some(expression) = expression {
             Ok(match *expression.data {
                 // show variable type info on hover
-                NormalExpressionData::VariableDeclaration(
-                    VariableDeclaration {
-                        name, id: Some(id), ..
-                    },
-                )
-                | NormalExpressionData::VariableAssignment(
-                    VariableAssignment {
-                        name, id: Some(id), ..
-                    },
-                ) => {
-                    let variable_metadata =
-                        self.get_variable_by_id(id).unwrap();
+                NormalExpressionData::VariableDeclaration(VariableDeclaration { name, id: Some(id), .. })
+                | NormalExpressionData::VariableAssignment(VariableAssignment { name, id: Some(id), .. }) => {
+                    let variable_metadata = self.get_variable_by_id(id).unwrap();
                     Some(self.get_language_string_hover(&format!(
                         "{} {}: {}",
                         variable_metadata.shape,
@@ -206,13 +161,8 @@ impl LanguageServer for LanguageServerBackend {
                     )))
                 }
 
-                NormalExpressionData::VariableAccess(VariableAccess {
-                    id,
-                    name,
-                    access_type,
-                }) => {
-                    let variable_metadata =
-                        self.get_variable_by_id(id).unwrap();
+                NormalExpressionData::VariableAccess(VariableAccess { id, name, access_type }) => {
+                    let variable_metadata = self.get_variable_by_id(id).unwrap();
                     Some(self.get_language_string_hover(&format!(
                         "{}{} {}: {}",
                         match access_type {
@@ -229,36 +179,20 @@ impl LanguageServer for LanguageServerBackend {
                 }
 
                 // show value info on hover for literals
-                NormalExpressionData::Integer(integer) => Some(
-                    self.get_language_string_hover(&format!("{}", integer)),
-                ),
+                NormalExpressionData::Integer(integer) => Some(self.get_language_string_hover(&format!("{}", integer))),
                 NormalExpressionData::TypedInteger(typed_integer) => {
-                    Some(self.get_language_string_hover(&format!(
-                        "{}",
-                        typed_integer
-                    )))
+                    Some(self.get_language_string_hover(&format!("{}", typed_integer)))
                 }
-                NormalExpressionData::Decimal(decimal) => Some(
-                    self.get_language_string_hover(&format!("{}", decimal)),
-                ),
+                NormalExpressionData::Decimal(decimal) => Some(self.get_language_string_hover(&format!("{}", decimal))),
                 NormalExpressionData::TypedDecimal(typed_decimal) => {
-                    Some(self.get_language_string_hover(&format!(
-                        "{}",
-                        typed_decimal
-                    )))
+                    Some(self.get_language_string_hover(&format!("{}", typed_decimal)))
                 }
-                NormalExpressionData::Boolean(boolean) => Some(
-                    self.get_language_string_hover(&format!("{}", boolean)),
-                ),
-                NormalExpressionData::Text(text) => Some(
-                    self.get_language_string_hover(&format!("\"{}\"", text)),
-                ),
-                NormalExpressionData::Endpoint(endpoint) => Some(
-                    self.get_language_string_hover(&format!("{}", endpoint)),
-                ),
-                NormalExpressionData::Null => {
-                    Some(self.get_language_string_hover("null"))
+                NormalExpressionData::Boolean(boolean) => Some(self.get_language_string_hover(&format!("{}", boolean))),
+                NormalExpressionData::Text(text) => Some(self.get_language_string_hover(&format!("\"{}\"", text))),
+                NormalExpressionData::Endpoint(endpoint) => {
+                    Some(self.get_language_string_hover(&format!("{}", endpoint)))
                 }
+                NormalExpressionData::Null => Some(self.get_language_string_hover("null")),
 
                 _ => None,
             })
@@ -271,10 +205,7 @@ impl LanguageServer for LanguageServerBackend {
         }
     }
 
-    async fn inlay_hint(
-        &self,
-        params: InlayHintParams,
-    ) -> realhydroper_lsp::jsonrpc::Result<Option<Vec<InlayHint>>> {
+    async fn inlay_hint(&self, params: InlayHintParams) -> realhydroper_lsp::jsonrpc::Result<Option<Vec<InlayHint>>> {
         // show type hints for variables
         let type_hints = self
             .get_type_hints(params.text_document.uri)
@@ -299,34 +230,22 @@ impl LanguageServer for LanguageServerBackend {
         &self,
         params: GotoDefinitionParams,
     ) -> realhydroper_lsp::jsonrpc::Result<Option<GotoDefinitionResponse>> {
-        let expression = self
-            .get_expression_at_position(&params.text_document_position_params);
+        let expression = self.get_expression_at_position(&params.text_document_position_params);
         if let Some(expression) = expression {
             match *expression.data {
-                NormalExpressionData::VariableAccess(VariableAccess {
-                    id,
-                    name: _,
-                    ..
-                }) => {
-                    let uri =
-                        params.text_document_position_params.text_document.uri;
+                NormalExpressionData::VariableAccess(VariableAccess { id, name: _, .. }) => {
+                    let uri = params.text_document_position_params.text_document.uri;
                     let mut workspace = self.compiler_workspace.borrow_mut();
                     let file = workspace.get_file_mut(&uri).unwrap();
                     if let Some(RichAst { ast, .. }) = &mut file.rich_ast {
                         let mut finder = VariableDeclarationFinder::new(id);
                         finder.visit_datex_expression(ast).unwrap();
-                        Ok(finder.variable_declaration_position.map(
-                            |position| {
-                                GotoDefinitionResponse::Scalar(Location {
-                                    uri,
-                                    range: self
-                                        .convert_byte_range_to_document_range(
-                                            &position,
-                                            &file.content,
-                                        ),
-                                })
-                            },
-                        ))
+                        Ok(finder.variable_declaration_position.map(|position| {
+                            GotoDefinitionResponse::Scalar(Location {
+                                uri,
+                                range: self.convert_byte_range_to_document_range(&position, &file.content),
+                            })
+                        }))
                     } else {
                         Ok(None)
                     }
@@ -351,9 +270,7 @@ impl LanguageServer for LanguageServerBackend {
         &self,
         params: DocumentDiagnosticParams,
     ) -> realhydroper_lsp::jsonrpc::Result<DocumentDiagnosticReportResult> {
-        self.client
-            .log_message(MessageType::INFO, "diagnostics!")
-            .await;
+        self.client.log_message(MessageType::INFO, "diagnostics!").await;
 
         let uri = params.text_document.uri;
         let diagnostics = self.get_diagnostics_for_file(&uri);
@@ -362,29 +279,22 @@ impl LanguageServer for LanguageServerBackend {
             items: diagnostics,
         };
 
-        Ok(DocumentDiagnosticReportResult::Report(
-            DocumentDiagnosticReport::Full(
-                RelatedFullDocumentDiagnosticReport {
-                    related_documents: None,
-                    full_document_diagnostic_report: report,
-                },
-            ),
-        ))
+        Ok(DocumentDiagnosticReportResult::Report(DocumentDiagnosticReport::Full(
+            RelatedFullDocumentDiagnosticReport {
+                related_documents: None,
+                full_document_diagnostic_report: report,
+            },
+        )))
     }
 }
 
 impl LanguageServerBackend {
     fn get_language_string_hover(&self, text: &str) -> Hover {
-        let contents = HoverContents::Scalar(MarkedString::LanguageString(
-            LanguageString {
-                language: "datex".to_string(),
-                value: text.to_string(),
-            },
-        ));
-        Hover {
-            contents,
-            range: None,
-        }
+        let contents = HoverContents::Scalar(MarkedString::LanguageString(LanguageString {
+            language: "datex".to_string(),
+            value: text.to_string(),
+        }));
+        Hover { contents, range: None }
     }
 
     fn get_diagnostics_for_file(&self, url: &Url) -> Vec<Diagnostic> {
@@ -410,58 +320,43 @@ impl LanguageServerBackend {
     }
 }
 
-pub fn create_lsp<I, O>(
-    runtime: Runtime,
-    input: I,
-    output: O,
-) -> impl core::future::Future<Output = ()>
+pub fn create_lsp<I, O>(runtime: Runtime, input: I, output: O) -> impl core::future::Future<Output = ()>
 where
     I: AsyncRead + Unpin,
     O: AsyncWrite,
 {
     let compiler_workspace = CompilerWorkspace::new(runtime);
-    let (service, socket) = LspService::new(|client| {
-        LanguageServerBackend::new(client, compiler_workspace)
-    });
+    let (service, socket) = LspService::new(|client| LanguageServerBackend::new(client, compiler_workspace));
     Server::new(input, output, socket).serve(service)
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*, runtime::RuntimeConfig,
-        values::core_values::endpoint::Endpoint,
-    };
+    use crate::prelude::*;
+    use crate::runtime::RuntimeConfig;
+    use crate::values::core_values::endpoint::Endpoint;
     use core::str::FromStr;
     use futures::channel::mpsc;
     use futures_util::StreamExt;
 
     use super::*;
-    use crate::{
-        lsp::io::{Reader, Writer},
-        runtime::{CustomRuntimeInfo, RuntimeRunner},
-    };
-    use tokio::{
-        task::LocalSet,
-        time::{Duration, timeout},
-    };
+    use crate::lsp::io::{Reader, Writer};
+    use crate::runtime::{CustomRuntimeInfo, RuntimeRunner};
+    use tokio::task::LocalSet;
+    use tokio::time::{Duration, timeout};
 
     #[tokio::test(flavor = "current_thread")]
     async fn lsp_initialization() {
         LocalSet::new()
             .run_until(async move {
                 RuntimeRunner::new(
-                    RuntimeConfig::new_with_endpoint(
-                        Endpoint::from_str("@lspler").unwrap(),
-                    ),
+                    RuntimeConfig::new_with_endpoint(Endpoint::from_str("@lspler").unwrap()),
                     CustomRuntimeInfo::default(),
                 )
                 .await
                 .run(async |runtime| {
-                    let (tx_to_lsp, rx_from_client) =
-                        mpsc::unbounded::<Vec<u8>>();
-                    let (tx_to_client, mut rx_from_lsp) =
-                        mpsc::unbounded::<Vec<u8>>();
+                    let (tx_to_lsp, rx_from_client) = mpsc::unbounded::<Vec<u8>>();
+                    let (tx_to_client, mut rx_from_lsp) = mpsc::unbounded::<Vec<u8>>();
 
                     let reader = Reader::new(rx_from_client);
                     let writer = Writer::new(tx_to_client);
@@ -481,22 +376,15 @@ mod tests {
                         }
                     }"#;
 
-                    let init_request = format!(
-                        "Content-Length: {}\r\n\r\n{}",
-                        init_body.len(),
-                        init_body
-                    );
+                    let init_request = format!("Content-Length: {}\r\n\r\n{}", init_body.len(), init_body);
 
-                    tx_to_lsp
-                        .unbounded_send(init_request.as_bytes().to_vec())
-                        .unwrap();
+                    tx_to_lsp.unbounded_send(init_request.as_bytes().to_vec()).unwrap();
 
                     // Read response
-                    let response =
-                        timeout(Duration::from_secs(2), rx_from_lsp.next())
-                            .await
-                            .unwrap()
-                            .unwrap();
+                    let response = timeout(Duration::from_secs(2), rx_from_lsp.next())
+                        .await
+                        .unwrap()
+                        .unwrap();
 
                     let response = String::from_utf8_lossy(&response);
                     assert!(response.contains(r#""id":1"#));

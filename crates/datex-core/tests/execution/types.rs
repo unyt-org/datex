@@ -1,48 +1,31 @@
-use datex_core::{
-    compiler::{
-        CompileOptions, compilation_result::CompilationResult,
-        compile_template, scope::CompilationScope,
-    },
-    disassembler::{
-        options::DisassemblerOptions, print_disassembled_with_options,
-    },
-    libs::core::type_id::CoreLibTypeId,
-    runtime::{
-        Runtime,
-        execution::{
-            ExecutionInput, ExecutionOptions, execute_dxb_sync,
-            execution_input::ExecutionCallerMetadata,
-        },
-    },
-    shared_values::{
-        PointerAddress, SharedContainer, SharedContainerMutability,
-    },
-    types::{
-        literal_type_definition::LiteralTypeDefinition,
-        shared_container_containing_type::SharedContainerContainingType,
-        r#type::Type,
-        type_definition::{
-            TypeDefinition,
-            callable::{CallableKind, CallableTypeDefinition},
-            collection::{
-                CollectionTypeDefinition,
-                type_definition::{
-                    ListCollectionTypeDefinition, MapCollectionTypeDefinition,
-                },
-            },
-            impl_type::ImplMarkers,
-            intersection::IntersectionTypeDefinition,
-            map::MapTypeDefinition,
-            range::RangeTypeDefinition,
-            tagged_type::TaggedTypeDefinition,
-            union::UnionTypeDefinition,
-        },
-    },
-    values::{
-        core_values::{endpoint::Endpoint, integer::Integer},
-        value_container::ValueContainer,
-    },
+use datex_core::compiler::compilation_result::CompilationResult;
+use datex_core::compiler::scope::CompilationScope;
+use datex_core::compiler::{CompileOptions, compile_template};
+use datex_core::disassembler::options::DisassemblerOptions;
+use datex_core::disassembler::print_disassembled_with_options;
+use datex_core::libs::core::type_id::CoreLibTypeId;
+use datex_core::runtime::Runtime;
+use datex_core::runtime::execution::execution_input::ExecutionCallerMetadata;
+use datex_core::runtime::execution::{ExecutionInput, ExecutionOptions, execute_dxb_sync};
+use datex_core::shared_values::{PointerAddress, SharedContainer, SharedContainerMutability};
+use datex_core::types::literal_type_definition::LiteralTypeDefinition;
+use datex_core::types::shared_container_containing_type::SharedContainerContainingType;
+use datex_core::types::r#type::Type;
+use datex_core::types::type_definition::TypeDefinition;
+use datex_core::types::type_definition::callable::{CallableKind, CallableTypeDefinition};
+use datex_core::types::type_definition::collection::CollectionTypeDefinition;
+use datex_core::types::type_definition::collection::type_definition::{
+    ListCollectionTypeDefinition, MapCollectionTypeDefinition,
 };
+use datex_core::types::type_definition::impl_type::ImplMarkers;
+use datex_core::types::type_definition::intersection::IntersectionTypeDefinition;
+use datex_core::types::type_definition::map::MapTypeDefinition;
+use datex_core::types::type_definition::range::RangeTypeDefinition;
+use datex_core::types::type_definition::tagged_type::TaggedTypeDefinition;
+use datex_core::types::type_definition::union::UnionTypeDefinition;
+use datex_core::values::core_values::endpoint::Endpoint;
+use datex_core::values::core_values::integer::Integer;
+use datex_core::values::value_container::ValueContainer;
 use test_case::test_case;
 
 #[test_case(LiteralTypeDefinition::Integer(Integer::from(42)))]
@@ -60,11 +43,9 @@ fn literal(literal: LiteralTypeDefinition) {
 #[test]
 fn list() {
     let ty = Type::Definition(
-        TypeDefinition::Collection(CollectionTypeDefinition::List(
-            ListCollectionTypeDefinition::new(Type::Definition(
-                LiteralTypeDefinition::Integer(42.into()).into(),
-            )),
-        ))
+        TypeDefinition::Collection(CollectionTypeDefinition::List(ListCollectionTypeDefinition::new(
+            Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()),
+        )))
         .into(),
     );
     round_trip_type(ty, Runtime::stub());
@@ -73,10 +54,7 @@ fn list() {
 #[test]
 fn core_type() {
     for id in CoreLibTypeId::iter() {
-        round_trip_type_definition(
-            TypeDefinition::CoreType(id),
-            Runtime::stub(),
-        );
+        round_trip_type_definition(TypeDefinition::CoreType(id), Runtime::stub());
     }
 }
 
@@ -108,9 +86,7 @@ fn union() {
     let ty = Type::Definition(
         TypeDefinition::Union(UnionTypeDefinition::new(vec![
             Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()),
-            Type::Definition(
-                LiteralTypeDefinition::Text("Hello".to_string().into()).into(),
-            ),
+            Type::Definition(LiteralTypeDefinition::Text("Hello".to_string().into()).into()),
         ]))
         .into(),
     );
@@ -120,9 +96,9 @@ fn union() {
 #[test]
 fn impl_type() {
     let ty = Type::Definition(
-        TypeDefinition::ImplMarkers(ImplMarkers::new(vec![
-            PointerAddress::self_owned([1u8, 2u8, 3u8, 4u8, 5u8]),
-        ]))
+        TypeDefinition::ImplMarkers(ImplMarkers::new(vec![PointerAddress::self_owned([
+            1u8, 2u8, 3u8, 4u8, 5u8,
+        ])]))
         .into(),
     );
     round_trip_type(ty, Runtime::stub());
@@ -135,9 +111,7 @@ fn callable() {
             kind: CallableKind::Function,
             parameters: vec![(
                 Some("test".to_owned()),
-                Type::Definition(
-                    LiteralTypeDefinition::Integer(Integer::from(42)).into(),
-                ),
+                Type::Definition(LiteralTypeDefinition::Integer(Integer::from(42)).into()),
             )],
             return_type: Some(Box::new(Type::Definition(
                 LiteralTypeDefinition::Text("Hello".to_string().into()).into(),
@@ -169,22 +143,14 @@ fn shared_reference() {
     let runtime = Runtime::stub();
     let ty = Type::Definition(
         TypeDefinition::Shared(unsafe {
-            SharedContainerContainingType::new_unchecked(
-                SharedContainer::Referenced(
-                    SharedContainer::new_owned_with_inferred_allowed_type(
-                        ValueContainer::Local(
-                            Type::Definition(
-                                LiteralTypeDefinition::Integer(42.into())
-                                    .into(),
-                            )
-                            .into(),
-                        ),
-                        SharedContainerMutability::Immutable,
-                        &mut runtime.pointer_address_provider_mut(),
-                    )
-                    .derive_immutable_reference(),
-                ),
-            )
+            SharedContainerContainingType::new_unchecked(SharedContainer::Referenced(
+                SharedContainer::new_owned_with_inferred_allowed_type(
+                    ValueContainer::Local(Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()).into()),
+                    SharedContainerMutability::Immutable,
+                    &mut runtime.pointer_address_provider_mut(),
+                )
+                .derive_immutable_reference(),
+            ))
         })
         .into(),
     );
@@ -199,10 +165,7 @@ fn shared_reference() {
 	Type::Definition(LiteralTypeDefinition::Text("Hello".to_string().into()).into()),
 )))]
 fn collection(collection: CollectionTypeDefinition) {
-    round_trip_type_definition(
-        TypeDefinition::Collection(collection),
-        Runtime::stub(),
-    );
+    round_trip_type_definition(TypeDefinition::Collection(collection), Runtime::stub());
 }
 
 #[test]
@@ -210,9 +173,7 @@ fn intersection() {
     let ty = Type::Definition(
         TypeDefinition::Intersection(IntersectionTypeDefinition::new(vec![
             Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()),
-            Type::Definition(
-                LiteralTypeDefinition::Text("Hello".to_string().into()).into(),
-            ),
+            Type::Definition(LiteralTypeDefinition::Text("Hello".to_string().into()).into()),
         ]))
         .into(),
     );
@@ -236,21 +197,12 @@ fn map() {
     let ty = Type::Definition(
         TypeDefinition::Map(MapTypeDefinition::new(vec![
             (
-                Type::Definition(
-                    LiteralTypeDefinition::Integer(42.into()).into(),
-                ),
-                Type::Definition(
-                    LiteralTypeDefinition::Text("Hello".to_string().into())
-                        .into(),
-                ),
+                Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()),
+                Type::Definition(LiteralTypeDefinition::Text("Hello".to_string().into()).into()),
             ),
             (
-                Type::Definition(
-                    LiteralTypeDefinition::Boolean(true.into()).into(),
-                ),
-                Type::Definition(
-                    LiteralTypeDefinition::Decimal(1.14.into()).into(),
-                ),
+                Type::Definition(LiteralTypeDefinition::Boolean(true.into()).into()),
+                Type::Definition(LiteralTypeDefinition::Decimal(1.14.into()).into()),
             ),
         ]))
         .into(),
@@ -264,8 +216,7 @@ fn round_trip_type_definition(ty: TypeDefinition, runtime: Runtime) {
 
 fn round_trip_type(ty: Type, runtime: Runtime) {
     let CompilationResult {
-        dxb_with_shared_values,
-        ..
+        dxb_with_shared_values, ..
     } = compile_template(
         "?",
         vec![Some(ValueContainer::local(ty.clone()))],
@@ -273,10 +224,7 @@ fn round_trip_type(ty: Type, runtime: Runtime) {
         &runtime,
     )
     .unwrap();
-    print_disassembled_with_options(
-        &dxb_with_shared_values.dxb,
-        DisassemblerOptions::default(),
-    );
+    print_disassembled_with_options(&dxb_with_shared_values.dxb, DisassemblerOptions::default());
     let result = execute_dxb_sync(ExecutionInput::new(
         dxb_with_shared_values,
         ExecutionCallerMetadata::local_default(),

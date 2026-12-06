@@ -1,15 +1,10 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    instruction::{
-        instruction_data::{CallableSignatureData, ShortTextData},
-        type_instruction::TypeInstruction,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    types::type_definition::callable::CallableTypeDefinition,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::instruction_data::{CallableSignatureData, ShortTextData};
+use crate::instruction::type_instruction::TypeInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::types::type_definition::callable::CallableTypeDefinition;
 use core::ops::Deref;
 
 impl ToInstructions for CallableTypeDefinition {
@@ -20,7 +15,8 @@ impl ToInstructions for CallableTypeDefinition {
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
         Box::new(gen move {
             yield TypeInstruction::Callable(CallableSignatureData {
-                // TODO shall we use an option here, or an Enum for unnamed or named methods?
+                // TODO shall we use an option here, or an Enum for unnamed or
+                // named methods?
                 name: ShortTextData::new("".to_string()),
                 kind: self.kind,
                 parameter_count: self.parameters.len() as u8,
@@ -31,48 +27,31 @@ impl ToInstructions for CallableTypeDefinition {
                 parameter_names: self
                     .parameters
                     .iter()
-                    .map(|(name, _)| {
-                        ShortTextData::new(name.clone().unwrap_or_default())
-                    })
+                    .map(|(name, _)| ShortTextData::new(name.clone().unwrap_or_default()))
                     .collect(),
-                rest_parameter_name: self.rest_parameter.as_ref().map(
-                    |(name, _)| {
-                        ShortTextData::new(name.clone().unwrap_or_default())
-                    },
-                ),
+                rest_parameter_name: self
+                    .rest_parameter
+                    .as_ref()
+                    .map(|(name, _)| ShortTextData::new(name.clone().unwrap_or_default())),
             })
             .into();
             for (_, ty) in &self.parameters {
-                for instruction in
-                    ty.to_instructions(visitor, cache).collect::<Vec<_>>()
-                {
+                for instruction in ty.to_instructions(visitor, cache).collect::<Vec<_>>() {
                     yield instruction;
                 }
             }
             if let Some((_, rest_type)) = &self.rest_parameter {
-                for instruction in rest_type
-                    .deref()
-                    .to_instructions(visitor, cache)
-                    .collect::<Vec<_>>()
-                {
+                for instruction in rest_type.deref().to_instructions(visitor, cache).collect::<Vec<_>>() {
                     yield instruction;
                 }
             }
             if let Some(return_type) = &self.return_type {
-                for instruction in return_type
-                    .deref()
-                    .to_instructions(visitor, cache)
-                    .collect::<Vec<_>>()
-                {
+                for instruction in return_type.deref().to_instructions(visitor, cache).collect::<Vec<_>>() {
                     yield instruction;
                 }
             }
             if let Some(yeet_type) = &self.yeet_type {
-                for instruction in yeet_type
-                    .deref()
-                    .to_instructions(visitor, cache)
-                    .collect::<Vec<_>>()
-                {
+                for instruction in yeet_type.deref().to_instructions(visitor, cache).collect::<Vec<_>>() {
                     yield instruction;
                 }
             }

@@ -1,31 +1,21 @@
-use binrw::{
-    BinRead, BinResult, BinWrite, Endian,
-    io::{Read, Seek, Write},
-    meta::{EndianKind, ReadEndian},
-};
+use binrw::io::{Read, Seek, Write};
+use binrw::meta::{EndianKind, ReadEndian};
+use binrw::{BinRead, BinResult, BinWrite, Endian};
 use num::BigInt;
 
-use crate::{
-    prelude::*,
-    values::core_values::decimal::{
-        BigDecimalType, Decimal, rational::Rational,
-    },
-};
+use crate::prelude::*;
+use crate::values::core_values::decimal::rational::Rational;
+use crate::values::core_values::decimal::{BigDecimalType, Decimal};
 
 impl BinRead for Decimal {
     type Args<'a> = ();
 
-    fn read_options<R: Read + Seek>(
-        reader: &mut R,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<Self> {
+    fn read_options<R: Read + Seek>(reader: &mut R, endian: Endian, _: Self::Args<'_>) -> BinResult<Self> {
         // only handle le for now
         if endian != Endian::Little {
             return Err(binrw::Error::AssertFail {
                 pos: reader.stream_position().unwrap_or(0),
-                message: "Only little-endian is supported for Decimal"
-                    .to_string(),
+                message: "Only little-endian is supported for Decimal".to_string(),
             });
         }
         let big_decimal_type = BigDecimalType::try_from(u8::read_le(reader)?);
@@ -42,8 +32,7 @@ impl BinRead for Decimal {
                 reader.read_exact(&mut denominator_bytes)?;
 
                 let numerator = BigInt::from_signed_bytes_le(&numerator_bytes);
-                let denominator =
-                    BigInt::from_signed_bytes_le(&denominator_bytes);
+                let denominator = BigInt::from_signed_bytes_le(&denominator_bytes);
 
                 Ok(Decimal::Finite(Rational::new(numerator, denominator)))
             }
@@ -59,18 +48,12 @@ impl BinRead for Decimal {
 impl BinWrite for Decimal {
     type Args<'a> = ();
 
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
         // only handle le for now
         if endian != Endian::Little {
             return Err(binrw::Error::AssertFail {
                 pos: writer.stream_position().unwrap_or(0),
-                message: "Only little-endian is supported for Decimal"
-                    .to_string(),
+                message: "Only little-endian is supported for Decimal".to_string(),
             });
         }
         // write type

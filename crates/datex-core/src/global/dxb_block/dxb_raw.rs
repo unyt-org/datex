@@ -1,46 +1,26 @@
-use crate::{
-    global::{
-        dxb_block::{
-            dxb_parsed::ParsedDXBBlock,
-            error::{DXBBlockParseError, DXBHeaderParsingError},
-            global_block_id::GlobalBlockId,
-            incoming_section::IncomingEndpointContextId,
-        },
-        protocol_structures::{
-            block_header::{BlockHeader, BlockType},
-            encrypted_header::EncryptedHeader,
-            routing_header::{
-                EncryptionType, Receivers, RoutingHeader, SignatureType,
-            },
-        },
-    },
-    prelude::*,
-    values::core_values::endpoint::Endpoint,
-};
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::dxb_block::error::{DXBBlockParseError, DXBHeaderParsingError};
+use crate::global::dxb_block::global_block_id::GlobalBlockId;
+use crate::global::dxb_block::incoming_section::IncomingEndpointContextId;
+use crate::global::protocol_structures::block_header::{BlockHeader, BlockType};
+use crate::global::protocol_structures::encrypted_header::EncryptedHeader;
+use crate::global::protocol_structures::routing_header::{EncryptionType, Receivers, RoutingHeader, SignatureType};
+use crate::prelude::*;
+use crate::values::core_values::endpoint::Endpoint;
 
-use binrw::{
-    BinRead,
-    io::{Cursor, Read},
-};
+use binrw::BinRead;
+use binrw::io::{Cursor, Read};
 use core::fmt::Display;
 use datex_facades::crypto::Crypto;
 
-use crate::{
-    crypto::CryptoImpl,
-    global::{
-        dxb_block::{
-            dxb_builder::SIGNATURE_SIZE,
-            keys::{OwnPrivateEncryptionKey, PeerPublicSignatureKey},
-            unaddressed_dxb_block::{
-                SIZE_BYTE_POSITION, SIZE_BYTES, UnaddressedDXBBlock,
-                UnaddressedRoutingHeader, update_dxb_block_size,
-            },
-        },
-        protocol_structures::{
-            routing_header::EndpointReceivers, serializable::Serializable,
-        },
-    },
+use crate::crypto::CryptoImpl;
+use crate::global::dxb_block::dxb_builder::SIGNATURE_SIZE;
+use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, PeerPublicSignatureKey};
+use crate::global::dxb_block::unaddressed_dxb_block::{
+    SIZE_BYTE_POSITION, SIZE_BYTES, UnaddressedDXBBlock, UnaddressedRoutingHeader, update_dxb_block_size,
 };
+use crate::global::protocol_structures::routing_header::EndpointReceivers;
+use crate::global::protocol_structures::serializable::Serializable;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawDXBBlock {
@@ -49,7 +29,8 @@ pub struct RawDXBBlock {
 
     pub signature: Option<Vec<u8>>,
 
-    /// The raw bytes of the block, containing the optionally encrypted parts: [EncryptedHeader] and the body of the block.
+    /// The raw bytes of the block, containing the optionally encrypted parts:
+    /// [EncryptedHeader] and the body of the block.
     pub raw_bytes: Vec<u8>,
 }
 
@@ -59,7 +40,8 @@ fn has_dxb_magic_number(dxb: &[u8]) -> bool {
 
 impl RawDXBBlock {
     pub fn to_unaddressed_block(self) -> UnaddressedDXBBlock {
-        // create a new UnaddressedRoutingHeader from the routing header, without the receivers list
+        // create a new UnaddressedRoutingHeader from the routing header,
+        // without the receivers list
         let routing_header = UnaddressedRoutingHeader::new(
             self.routing_header.distance,
             self.routing_header.ttl,
@@ -67,7 +49,8 @@ impl RawDXBBlock {
             self.routing_header.flags,
         );
 
-        // restore the full bytes of the block (signature + block header + raw bytes)
+        // restore the full bytes of the block (signature + block header + raw
+        // bytes)
         let mut remaining_bytes = if let Some(mut signature) = self.signature {
             signature.extend(self.block_header.to_bytes());
             signature
@@ -76,23 +59,15 @@ impl RawDXBBlock {
         };
         remaining_bytes.extend(self.raw_bytes);
 
-        UnaddressedDXBBlock::new(
-            routing_header,
-            self.block_header,
-            remaining_bytes,
-        )
+        UnaddressedDXBBlock::new(routing_header, self.block_header, remaining_bytes)
     }
 
-    pub fn to_unaddressed_block_and_receivers(
-        self,
-    ) -> (UnaddressedDXBBlock, Receivers) {
+    pub fn to_unaddressed_block_and_receivers(self) -> (UnaddressedDXBBlock, Receivers) {
         let receivers = self.routing_header.receivers();
         (self.to_unaddressed_block(), receivers)
     }
 
-    pub(crate) fn extract_dxb_block_length(
-        dxb: &[u8],
-    ) -> Result<u16, DXBHeaderParsingError> {
+    pub(crate) fn extract_dxb_block_length(dxb: &[u8]) -> Result<u16, DXBHeaderParsingError> {
         if dxb.len() < SIZE_BYTE_POSITION + SIZE_BYTES {
             return Err(DXBHeaderParsingError::InsufficientLength);
         }
@@ -103,22 +78,19 @@ impl RawDXBBlock {
         }
 
         // block size is u16 at SIZE_BYTE_POSITION
-        let block_size_bytes =
-            &dxb[SIZE_BYTE_POSITION..SIZE_BYTE_POSITION + SIZE_BYTES];
+        let block_size_bytes = &dxb[SIZE_BYTE_POSITION..SIZE_BYTE_POSITION + SIZE_BYTES];
         Ok(u16::from_le_bytes(block_size_bytes.try_into().unwrap()))
     }
 
-    /// Returns a [ParsedDXBBlock] from the given [RawDXBBlock] without performing any decryption or validation.
-    /// Assumes the block is not signed or encrypted, and will panic if it is. This is only for testing purposes.
-    /// TODO: should not be publicly accessible, but needed for integration tests
+    /// Returns a [ParsedDXBBlock] from the given [RawDXBBlock] without
+    /// performing any decryption or validation. Assumes the block is not signed
+    /// or encrypted, and will panic if it is. This is only for testing
+    /// purposes. TODO: should not be publicly accessible, but needed for
+    /// integration tests
     pub async fn to_parsed_block_unchecked(self) -> ParsedDXBBlock {
-        self.decrypt_and_validate_inner(
-            &Endpoint::LOCAL,
-            None,
-            OwnPrivateEncryptionKey::default(),
-        )
-        .await
-        .unwrap()
+        self.decrypt_and_validate_inner(&Endpoint::LOCAL, None, OwnPrivateEncryptionKey::default())
+            .await
+            .unwrap()
     }
 
     pub async fn decrypt_and_validate(
@@ -127,16 +99,13 @@ impl RawDXBBlock {
         peer_pub_sig_key: PeerPublicSignatureKey,
         own_pri_enc_key: OwnPrivateEncryptionKey,
     ) -> Result<ParsedDXBBlock, DXBBlockParseError> {
-        self.decrypt_and_validate_inner(
-            receiver_endpoint,
-            Some(peer_pub_sig_key),
-            own_pri_enc_key,
-        )
-        .await
+        self.decrypt_and_validate_inner(receiver_endpoint, Some(peer_pub_sig_key), own_pri_enc_key)
+            .await
     }
 
-    /// Decrypts and validates the block, returning a [ParsedDXBBlock] if successful.
-    /// This method is used internally and might let signed blocks pass if the peer public signature key is not provided.
+    /// Decrypts and validates the block, returning a [ParsedDXBBlock] if
+    /// successful. This method is used internally and might let signed blocks
+    /// pass if the peer public signature key is not provided.
     /// Use [Self::decrypt_and_validate] for proper validation.
     async fn decrypt_and_validate_inner(
         self,
@@ -144,15 +113,10 @@ impl RawDXBBlock {
         peer_pub_sig_key: Option<PeerPublicSignatureKey>,
         own_pri_enc_key: OwnPrivateEncryptionKey,
     ) -> Result<ParsedDXBBlock, DXBBlockParseError> {
-        let wrapped_cry_key = match self.routing_header.flags.encryption_type()
-        {
+        let wrapped_cry_key = match self.routing_header.flags.encryption_type() {
             EncryptionType::Encrypted => {
                 match self.routing_header.receivers() {
-                    Receivers::EndpointReceivers(
-                        EndpointReceivers::EndpointsWithKeys(
-                            endpoints_with_keys,
-                        ),
-                    ) => {
+                    Receivers::EndpointReceivers(EndpointReceivers::EndpointsWithKeys(endpoints_with_keys)) => {
                         let key = endpoints_with_keys
                             .into_iter()
                             .find(|e| &e.endpoint == receiver_endpoint) // TODO: match instances
@@ -168,7 +132,8 @@ impl RawDXBBlock {
             EncryptionType::None => None,
         };
 
-        // verify signature over the signed part: block header + (encrypted) part
+        // verify signature over the signed part: block header + (encrypted)
+        // part
         let valid = match (&self.signature, &peer_pub_sig_key) {
             // unchecked: signature present but verification skipped
             (_, None) => true,
@@ -182,8 +147,7 @@ impl RawDXBBlock {
                     .await
                     .map_err(|_| DXBBlockParseError::IllegalState)?
             }
-            (None, Some(_)) => match self.routing_header.flags.signature_type()
-            {
+            (None, Some(_)) => match self.routing_header.flags.signature_type() {
                 SignatureType::Signed => {
                     return Err(DXBBlockParseError::IllegalState);
                 }
@@ -198,30 +162,21 @@ impl RawDXBBlock {
         // raw_bytes is the (encrypted) part: encrypted header + body
         let decrypted_part = match self.routing_header.flags.encryption_type() {
             EncryptionType::Encrypted => {
-                let wrapped_key =
-                    wrapped_cry_key.ok_or(DXBBlockParseError::IllegalState)?;
+                let wrapped_key = wrapped_cry_key.ok_or(DXBBlockParseError::IllegalState)?;
 
-                let shared_sec = CryptoImpl::derive_x25519(
-                    &own_pri_enc_key,
-                    &wrapped_key.eph_pub_key,
-                )
-                .await
-                .map_err(|_| DXBBlockParseError::IllegalState)?;
+                let shared_sec = CryptoImpl::derive_x25519(&own_pri_enc_key, &wrapped_key.eph_pub_key)
+                    .await
+                    .map_err(|_| DXBBlockParseError::IllegalState)?;
                 let kek = CryptoImpl::hkdf_sha256(&shared_sec, &[0u8; 16])
                     .await
                     .map_err(|_| DXBBlockParseError::IllegalState)?;
-                let data_key = CryptoImpl::key_unwrap_rfc3394(
-                    &kek,
-                    &wrapped_key.wrapped_key,
-                )
-                .await
-                .map_err(|_| DXBBlockParseError::IllegalState)?;
+                let data_key = CryptoImpl::key_unwrap_rfc3394(&kek, &wrapped_key.wrapped_key)
+                    .await
+                    .map_err(|_| DXBBlockParseError::IllegalState)?;
 
-                // We must have an IV in the block header if the block is encrypted, otherwise it's an illegal state
-                let iv = self
-                    .block_header
-                    .iv
-                    .ok_or(DXBBlockParseError::IllegalState)?;
+                // We must have an IV in the block header if the block is
+                // encrypted, otherwise it's an illegal state
+                let iv = self.block_header.iv.ok_or(DXBBlockParseError::IllegalState)?;
 
                 CryptoImpl::aes_ctr_decrypt(&data_key, &iv, &self.raw_bytes)
                     .await
@@ -231,39 +186,25 @@ impl RawDXBBlock {
         };
 
         let mut decrypted_part_reader = Cursor::new(&decrypted_part);
-        let encrypted_header =
-            EncryptedHeader::read(&mut decrypted_part_reader)?;
+        let encrypted_header = EncryptedHeader::read(&mut decrypted_part_reader)?;
         let mut body = Vec::new();
         decrypted_part_reader
             .read_to_end(&mut body)
             .map_err(|e| e.to_string())?;
 
-        let block = ParsedDXBBlock::new(
-            self.routing_header,
-            self.block_header,
-            encrypted_header,
-            body,
-        );
+        let block = ParsedDXBBlock::new(self.routing_header, self.block_header, encrypted_header, body);
 
         Ok(block)
     }
 
     /// Parses the routing header, optional signature and block header from the
-    /// start of the provided buffer and returns them together with the offset where the
-    /// raw bytes (encrypted header + body) start.
-    fn parse_headers(
-        bytes: &[u8],
-    ) -> Result<
-        (RoutingHeader, Option<Vec<u8>>, BlockHeader, usize),
-        DXBBlockParseError,
-    > {
+    /// start of the provided buffer and returns them together with the offset
+    /// where the raw bytes (encrypted header + body) start.
+    fn parse_headers(bytes: &[u8]) -> Result<(RoutingHeader, Option<Vec<u8>>, BlockHeader, usize), DXBBlockParseError> {
         let mut reader = Cursor::new(bytes);
         let routing_header = RoutingHeader::read(&mut reader)?;
 
-        let is_signed = matches!(
-            routing_header.flags.signature_type(),
-            SignatureType::Signed
-        );
+        let is_signed = matches!(routing_header.flags.signature_type(), SignatureType::Signed);
 
         // skip signature bytes if present
         let signature = if is_signed {
@@ -276,20 +217,12 @@ impl RawDXBBlock {
 
         let block_header = BlockHeader::read(&mut reader)?;
 
-        Ok((
-            routing_header,
-            signature,
-            block_header,
-            reader.position() as usize,
-        ))
+        Ok((routing_header, signature, block_header, reader.position() as usize))
     }
 
     /// Tries to parse a [RawDXBBlock] from  a u8 slice
-    pub fn try_from_slice(
-        bytes: &[u8],
-    ) -> Result<RawDXBBlock, DXBBlockParseError> {
-        let (routing_header, signature, block_header, raw_bytes_offset) =
-            Self::parse_headers(bytes)?;
+    pub fn try_from_slice(bytes: &[u8]) -> Result<RawDXBBlock, DXBBlockParseError> {
+        let (routing_header, signature, block_header, raw_bytes_offset) = Self::parse_headers(bytes)?;
 
         Ok(RawDXBBlock {
             routing_header,
@@ -301,12 +234,10 @@ impl RawDXBBlock {
 
     /// Tries to parse a [RawDXBBlock] from  a [Vec<u8>]
     /// In contrast to [Self::try_from_slice], this prevents extra allocations.
-    /// The headers are removed from the front of the vector, the raw bytes are kept in place
-    pub fn try_from_vec(
-        mut bytes: Vec<u8>,
-    ) -> Result<RawDXBBlock, DXBBlockParseError> {
-        let (routing_header, signature, block_header, raw_bytes_offset) =
-            Self::parse_headers(&bytes)?;
+    /// The headers are removed from the front of the vector, the raw bytes are
+    /// kept in place
+    pub fn try_from_vec(mut bytes: Vec<u8>) -> Result<RawDXBBlock, DXBBlockParseError> {
+        let (routing_header, signature, block_header, raw_bytes_offset) = Self::parse_headers(&bytes)?;
 
         bytes.drain(..raw_bytes_offset);
 
@@ -318,21 +249,20 @@ impl RawDXBBlock {
         })
     }
 
-    /// Get the body of the block. This only returns the body if the block is not encrypted. If the block is encrypted, it returns None.
+    /// Get the body of the block. This only returns the body if the block is
+    /// not encrypted. If the block is encrypted, it returns None.
     pub fn get_body(&self) -> Option<&[u8]> {
-        if self.routing_header.flags.encryption_type()
-            == EncryptionType::Encrypted
-        {
+        if self.routing_header.flags.encryption_type() == EncryptionType::Encrypted {
             return None;
         }
         Some(&self.raw_bytes[self.body_offset()?..])
     }
 
-    /// Sets the body of the block. This only works if the block is not encrypted or signed. If the block is encrypted or signed, it returns an error.
+    /// Sets the body of the block. This only works if the block is not
+    /// encrypted or signed. If the block is encrypted or signed, it returns an
+    /// error.
     pub fn set_body(&mut self, body: &[u8]) -> Result<(), ()> {
-        if self.routing_header.flags.encryption_type()
-            == EncryptionType::Encrypted
-        {
+        if self.routing_header.flags.encryption_type() == EncryptionType::Encrypted {
             return Err(());
         }
         if self.routing_header.flags.signature_type() != SignatureType::None {
@@ -345,7 +275,8 @@ impl RawDXBBlock {
         Ok(())
     }
 
-    /// Byte offset where the body starts in raw_bytes, or None if it can't be parsed.
+    /// Byte offset where the body starts in raw_bytes, or None if it can't be
+    /// parsed.
     fn body_offset(&self) -> Option<usize> {
         let mut reader = Cursor::new(&self.raw_bytes);
         EncryptedHeader::read(&mut reader).ok()?;
@@ -376,10 +307,7 @@ impl RawDXBBlock {
     }
 
     pub fn block_id(&self) -> GlobalBlockId {
-        GlobalBlockId::new(
-            self.routing_header.sender.clone(),
-            &self.block_header,
-        )
+        GlobalBlockId::new(self.routing_header.sender.clone(), &self.block_header)
     }
 
     pub fn clone_with_new_receivers(&self, new_receivers: Receivers) -> Self {
@@ -395,7 +323,9 @@ impl RawDXBBlock {
 }
 
 impl Serializable for RawDXBBlock {
-    /// Converts the [RawDXBBlock] back into its original DXB representation, including the routing header, signature (if present), block header, and raw bytes.
+    /// Converts the [RawDXBBlock] back into its original DXB representation,
+    /// including the routing header, signature (if present), block header, and
+    /// raw bytes.
     fn to_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::new();
         bytes.extend(self.routing_header.to_bytes());
@@ -424,21 +354,15 @@ impl Display for RawDXBBlock {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::global::{
-        dxb_block::dxb_builder::DXBBlockBuilder,
-        protocol_structures::block_header::BlockId,
-    };
+    use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
+    use crate::global::protocol_structures::block_header::BlockId;
 
     #[test]
     pub fn raw_dxb_from_to_bytes_roundtrip() {
         let dxb = DXBBlockBuilder::new(Endpoint::LOCAL, BlockId::default())
             .with_body(b"Hello, world!")
             .build_unencrypted()
-            .build_addressed_block(
-                EndpointReceivers::Endpoints(vec![Endpoint::new("@example")]),
-                0,
-                false,
-            );
+            .build_addressed_block(EndpointReceivers::Endpoints(vec![Endpoint::new("@example")]), 0, false);
 
         let raw_block = RawDXBBlock::try_from_slice(&dxb).unwrap();
         let bytes = raw_block.to_bytes();

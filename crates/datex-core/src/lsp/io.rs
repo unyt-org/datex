@@ -1,8 +1,7 @@
-use core::{
-    pin::Pin,
-    task::{Context, Poll},
-};
-use futures::{AsyncRead, AsyncWrite, StreamExt, channel::mpsc};
+use core::pin::Pin;
+use core::task::{Context, Poll};
+use futures::channel::mpsc;
+use futures::{AsyncRead, AsyncWrite, StreamExt};
 
 pub struct Writer {
     tx: mpsc::UnboundedSender<Vec<u8>>,
@@ -14,26 +13,16 @@ impl Writer {
 }
 
 impl AsyncWrite for Writer {
-    fn poll_write(
-        self: Pin<&mut Self>,
-        _cx: &mut Context<'_>,
-        buf: &[u8],
-    ) -> Poll<Result<usize, std::io::Error>> {
+    fn poll_write(self: Pin<&mut Self>, _cx: &mut Context<'_>, buf: &[u8]) -> Poll<Result<usize, std::io::Error>> {
         let _ = self.tx.unbounded_send(buf.to_vec());
         Poll::Ready(Ok(buf.len()))
     }
 
-    fn poll_flush(
-        self: Pin<&mut Self>,
-        _cx: &mut Context<'_>,
-    ) -> Poll<Result<(), std::io::Error>> {
+    fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), std::io::Error>> {
         Poll::Ready(Ok(()))
     }
 
-    fn poll_close(
-        self: Pin<&mut Self>,
-        _cx: &mut Context<'_>,
-    ) -> Poll<Result<(), std::io::Error>> {
+    fn poll_close(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<Result<(), std::io::Error>> {
         Poll::Ready(Ok(()))
     }
 }

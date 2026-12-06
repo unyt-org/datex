@@ -1,22 +1,15 @@
-use crate::{
-    collections::HashMap,
-    prelude::*,
-    shared_values::{
-        OwnedSharedContainer, PointerAddress, ReferenceMutability,
-        ReferencedSharedContainer, SharedContainer, SharedContainerOwnership,
-        errors::{
-            UnexpectedImmutableReferenceError,
-            UnexpectedSharedContainerOwnershipError,
-        },
-        traits::SharedContainerCommon,
-    },
-    values::core_values::callable::Callable,
+use crate::collections::HashMap;
+use crate::prelude::*;
+use crate::shared_values::errors::{UnexpectedImmutableReferenceError, UnexpectedSharedContainerOwnershipError};
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::{
+    OwnedSharedContainer, PointerAddress, ReferenceMutability, ReferencedSharedContainer, SharedContainer,
+    SharedContainerOwnership,
 };
+use crate::values::core_values::callable::Callable;
 
-use core::{
-    fmt::Display,
-    hash::{Hash, Hasher},
-};
+use core::fmt::Display;
+use core::hash::{Hash, Hasher};
 
 /// Cache layer that stores references or owned and referenced shared containers
 #[derive(Debug, Default)]
@@ -48,9 +41,7 @@ impl Display for CacheValueRetrievalError {
             CacheValueRetrievalError::UnexpectedImmutableReference(err) => {
                 write!(f, "Unexpected immutable reference: {}", err)
             }
-            CacheValueRetrievalError::UnexpectedSharedContainerOwnership(
-                err,
-            ) => {
+            CacheValueRetrievalError::UnexpectedSharedContainerOwnership(err) => {
                 write!(f, "Unexpected shared container ownership: {}", err)
             }
             CacheValueRetrievalError::ValueNotFoundInCache(err) => {
@@ -72,17 +63,16 @@ impl From<ValueNotFoundInCacheError> for CacheValueRetrievalError {
     }
 }
 
-impl From<UnexpectedSharedContainerOwnershipError>
-    for CacheValueRetrievalError
-{
+impl From<UnexpectedSharedContainerOwnershipError> for CacheValueRetrievalError {
     fn from(error: UnexpectedSharedContainerOwnershipError) -> Self {
         CacheValueRetrievalError::UnexpectedSharedContainerOwnership(error)
     }
 }
 
 impl SharedValuesCache {
-    /// Creates a new SharedValuesCache and populates it with the provided shared containers.
-    /// Assumes that all provided containers have unique pointer addresses.
+    /// Creates a new SharedValuesCache and populates it with the provided
+    /// shared containers. Assumes that all provided containers have unique
+    /// pointer addresses.
     pub fn new(values: Vec<SharedContainer>) -> Self {
         SharedValuesCache {
             values: values
@@ -95,7 +85,8 @@ impl SharedValuesCache {
     }
 
     /// Stores a shared container in the cache, indexed by its pointer address.
-    /// If a container already exists at the address, the container with the maximum ownership is kept.
+    /// If a container already exists at the address, the container with the
+    /// maximum ownership is kept.
     pub fn store_shared_container(&mut self, container: SharedContainer) {
         if let Some(existing) = self.values.get(&container.pointer_address())
             && existing.ownership() > container.ownership()
@@ -106,7 +97,8 @@ impl SharedValuesCache {
     }
 
     /// Stores a callable in the cache and returns its hash value.
-    /// TODO: use different hash and HashMap<hash, callable> to reduce collisions?
+    /// TODO: use different hash and HashMap<hash, callable> to reduce
+    /// collisions?
     pub fn store_callable(&mut self, callable: Callable) -> u64 {
         let mut hasher = default_hasher();
         callable.hash(&mut hasher);
@@ -137,17 +129,18 @@ impl SharedValuesCache {
         self.callables.remove(&hash);
     }
 
-    /// Removes the shared container for the given pointer address from the cache, if it exists.
-    pub fn remove_shared_container(
-        &mut self,
-        pointer_address: &PointerAddress,
-    ) {
+    /// Removes the shared container for the given pointer address from the
+    /// cache, if it exists.
+    pub fn remove_shared_container(&mut self, pointer_address: &PointerAddress) {
         self.values.remove(pointer_address);
     }
 
-    /// Tries to take an owned shared container from the cache for the given pointer address.
-    /// If the container for the address is not an owned shared container, or if there is no container for the address, None is returned and the cache is not modified.
-    /// If an owned shared container is found for the address, it is replaced with a reference in the cache and the owned container is returned
+    /// Tries to take an owned shared container from the cache for the given
+    /// pointer address. If the container for the address is not an owned shared
+    /// container, or if there is no container for the address, None is returned
+    /// and the cache is not modified. If an owned shared container is found for
+    /// the address, it is replaced with a reference in the cache and the owned
+    /// container is returned
     pub fn try_take_owned_shared_container(
         &mut self,
         pointer_address: &PointerAddress,
@@ -156,28 +149,21 @@ impl SharedValuesCache {
             Some(container) => {
                 match container {
                     SharedContainer::Owned(container) => {
-                        // replace owned with reference in cache and return owned
+                        // replace owned with reference in cache and return
+                        // owned
                         match self.values.insert(
                             pointer_address.clone(),
-                            SharedContainer::Referenced(
-                                container.derive_with_max_mutability(),
-                            ),
+                            SharedContainer::Referenced(container.derive_with_max_mutability()),
                         ) {
-                            Some(SharedContainer::Owned(owned_container)) => {
-                                Ok(owned_container)
-                            }
+                            Some(SharedContainer::Owned(owned_container)) => Ok(owned_container),
                             _ => unreachable!(),
                         }
                     }
-                    SharedContainer::Referenced(reference) => {
-                        Err(UnexpectedSharedContainerOwnershipError {
-                            actual: SharedContainerOwnership::Referenced(
-                                reference.reference_mutability(),
-                            ),
-                            expected: SharedContainerOwnership::Owned,
-                        }
-                        .into())
+                    SharedContainer::Referenced(reference) => Err(UnexpectedSharedContainerOwnershipError {
+                        actual: SharedContainerOwnership::Referenced(reference.reference_mutability()),
+                        expected: SharedContainerOwnership::Owned,
                     }
+                    .into()),
                 }
             }
             _ => Err(ValueNotFoundInCacheError(pointer_address.clone()).into()),
@@ -193,27 +179,25 @@ impl SharedValuesCache {
             .ok_or(ValueNotFoundInCacheError(pointer_address.clone()))
     }
 
-    /// Tries to get a mutable reference to a shared container from the cache at the given pointer address.
-    /// If the container for the address is not in the cache, a [ValueNotFoundInCacheError] is returned.
+    /// Tries to get a mutable reference to a shared container from the cache at
+    /// the given pointer address. If the container for the address is not in
+    /// the cache, a [ValueNotFoundInCacheError] is returned.
     pub fn try_get_shared_container_reference(
         &self,
         pointer_address: &PointerAddress,
         mutability: ReferenceMutability,
     ) -> Result<ReferencedSharedContainer, CacheValueRetrievalError> {
         match mutability {
-            ReferenceMutability::Mutable => {
-                self.try_get_shared_container_mutable_reference(pointer_address)
-            }
-            ReferenceMutability::Immutable => Ok(self
-                .try_get_shared_container_immutable_reference(
-                    pointer_address,
-                )?),
+            ReferenceMutability::Mutable => self.try_get_shared_container_mutable_reference(pointer_address),
+            ReferenceMutability::Immutable => Ok(self.try_get_shared_container_immutable_reference(pointer_address)?),
         }
     }
 
-    /// Tries to get a mutable reference to a shared container from the cache at the given pointer address.
-    /// If the container for the address is not in the cache, a [ValueNotFoundInCacheError] is returned.
-    /// If the container cannot be accessed as a mutable reference, an [UnexpectedImmutableReferenceError] error is returned.
+    /// Tries to get a mutable reference to a shared container from the cache at
+    /// the given pointer address. If the container for the address is not in
+    /// the cache, a [ValueNotFoundInCacheError] is returned. If the container
+    /// cannot be accessed as a mutable reference, an
+    /// [UnexpectedImmutableReferenceError] error is returned.
     pub fn try_get_shared_container_mutable_reference(
         &self,
         pointer_address: &PointerAddress,
@@ -225,8 +209,9 @@ impl SharedValuesCache {
             .try_derive_mutable_reference()?)
     }
 
-    /// Tries to get an immutable reference to a shared container from the cache at the given pointer address.
-    /// If the container for the address is not in the cache, a [ValueNotFoundInCacheError] is returned.
+    /// Tries to get an immutable reference to a shared container from the cache
+    /// at the given pointer address. If the container for the address is not in
+    /// the cache, a [ValueNotFoundInCacheError] is returned.
     pub fn try_get_shared_container_immutable_reference(
         &self,
         pointer_address: &PointerAddress,
@@ -238,8 +223,10 @@ impl SharedValuesCache {
             .derive_immutable_reference())
     }
 
-    /// Tries to get a shared container from the cache at the given pointer address with the specified ownership.
-    /// If the container for the address is not in the cache, or if the container cannot be accessed with the specified ownership, a [CacheValueRetrievalError] is returned.
+    /// Tries to get a shared container from the cache at the given pointer
+    /// address with the specified ownership. If the container for the address
+    /// is not in the cache, or if the container cannot be accessed with the
+    /// specified ownership, a [CacheValueRetrievalError] is returned.
     pub fn try_get_shared_container_with_ownership(
         &mut self,
         pointer_address: &PointerAddress,
@@ -249,14 +236,10 @@ impl SharedValuesCache {
             SharedContainerOwnership::Owned => self
                 .try_take_owned_shared_container(pointer_address)
                 .map(SharedContainer::Owned),
-            SharedContainerOwnership::Referenced(
-                ReferenceMutability::Mutable,
-            ) => self
+            SharedContainerOwnership::Referenced(ReferenceMutability::Mutable) => self
                 .try_get_shared_container_mutable_reference(pointer_address)
                 .map(SharedContainer::Referenced),
-            SharedContainerOwnership::Referenced(
-                ReferenceMutability::Immutable,
-            ) => Ok(self
+            SharedContainerOwnership::Referenced(ReferenceMutability::Immutable) => Ok(self
                 .try_get_shared_container_immutable_reference(pointer_address)
                 .map(SharedContainer::Referenced)?),
         }
@@ -275,10 +258,9 @@ impl SharedValuesCache {
 #[cfg(feature = "decompiler")]
 impl Display for SharedValuesCache {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        use crate::{
-            decompiler::{ast_to_source_code::value_to_source_code, *},
-            values::value_container::ValueContainer,
-        };
+        use crate::decompiler::ast_to_source_code::value_to_source_code;
+        use crate::decompiler::*;
+        use crate::values::value_container::ValueContainer;
 
         writeln!(f, "Values:")?;
         for (address, value) in &self.values {
@@ -287,9 +269,7 @@ impl Display for SharedValuesCache {
                 "  {}: {}",
                 address,
                 value_to_source_code(
-                    &ValueContainer::Shared(
-                        value.clone_with_move_indicator_if_owned()
-                    ),
+                    &ValueContainer::Shared(value.clone_with_move_indicator_if_owned()),
                     DecompileOptions::default()
                 )
             )?;

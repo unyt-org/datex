@@ -1,25 +1,14 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::{
-    datex_proxy::{
-        data::{
-            EnumVariant, Field, FieldMapping, Fields, NamedField, Structure,
-            StructureData, TypeKind,
-        },
-        helpers::get_pointer_address_for_struct,
-    },
-    utils::{
-        get_datex_core_crate_name_with_options, get_project_relative_file_path,
-    },
+use crate::datex_proxy::data::{
+    EnumVariant, Field, FieldMapping, Fields, NamedField, Structure, StructureData, TypeKind,
 };
+use crate::datex_proxy::helpers::get_pointer_address_for_struct;
+use crate::utils::{get_datex_core_crate_name_with_options, get_project_relative_file_path};
 
-pub fn generate_core_lib_type_id(
-    structure_data: &StructureData,
-) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+pub fn generate_core_lib_type_id(structure_data: &StructureData) -> TokenStream {
+    let StructureData { ident, generics, .. } = structure_data;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     quote! {
@@ -75,9 +64,8 @@ pub fn generate_datex_type(structure_data: &StructureData) -> TokenStream {
 }
 
 fn generate_type_registration(structure_data: &StructureData) -> TokenStream {
-    let datex_core_crate_name = get_datex_core_crate_name_with_options(
-        structure_data.attributes.force_datex_core_namespace,
-    );
+    let datex_core_crate_name =
+        get_datex_core_crate_name_with_options(structure_data.attributes.force_datex_core_namespace);
 
     let StructureData {
         ident,
@@ -100,9 +88,7 @@ fn generate_type_registration(structure_data: &StructureData) -> TokenStream {
     let namespace = {
         let mut ns = get_project_relative_file_path();
         ns.set_extension("");
-        ns.to_str()
-            .expect("Failed to convert file path to string")
-            .to_string()
+        ns.to_str().expect("Failed to convert file path to string").to_string()
     };
 
     quote! {
@@ -122,17 +108,15 @@ fn generate_type_registration(structure_data: &StructureData) -> TokenStream {
     }
 }
 
-/// Generates a type definition for fields. Returns a TokenStream of [TypeDefinition].
+/// Generates a type definition for fields. Returns a TokenStream of
+/// [TypeDefinition].
 fn generate_datex_type_definition(fields: &Fields) -> TokenStream {
     match fields {
         Fields::Unit => quote! {
             TypeDefinition::UNIT
         },
         Fields::Named(fields) => {
-            let field_types = fields
-                .iter()
-                .map(named_field_to_definition)
-                .collect::<Vec<_>>();
+            let field_types = fields.iter().map(named_field_to_definition).collect::<Vec<_>>();
             quote! {
                 TypeDefinition::Map(MapTypeDefinition(vec![
                     #(#field_types),*
@@ -140,10 +124,7 @@ fn generate_datex_type_definition(fields: &Fields) -> TokenStream {
             }
         }
         Fields::Unnamed(field) => {
-            let field_types = field
-                .iter()
-                .map(|f| field_to_definition(&f.field))
-                .collect::<Vec<_>>();
+            let field_types = field.iter().map(|f| field_to_definition(&f.field)).collect::<Vec<_>>();
 
             quote! {
                 TypeDefinition::List(ListTypeDefinition(vec![
@@ -160,7 +141,8 @@ fn generate_datex_type_definition(fields: &Fields) -> TokenStream {
     }
 }
 
-/// Generates a type definition for a single field. Returns a TokenStream of [TypeDefinition].
+/// Generates a type definition for a single field. Returns a TokenStream of
+/// [TypeDefinition].
 fn field_to_definition(field: &Field) -> TokenStream {
     let field_type = &field.ty;
     match &field.attributes.field_mapping {
@@ -178,7 +160,8 @@ fn field_to_definition(field: &Field) -> TokenStream {
     }
 }
 
-/// Generates a type definition for a named field. Returns a TokenStream with a tuple of name and [TypeDefinition].
+/// Generates a type definition for a named field. Returns a TokenStream with a
+/// tuple of name and [TypeDefinition].
 fn named_field_to_definition(field: &NamedField) -> TokenStream {
     let field_definition = field_to_definition(&field.field);
     let name = field.datex_field_name().to_string();
@@ -190,7 +173,8 @@ fn named_field_to_definition(field: &NamedField) -> TokenStream {
     }
 }
 
-/// Generates a type definition for an enum. Returns a TokenStream of [TypeDefinition].
+/// Generates a type definition for an enum. Returns a TokenStream of
+/// [TypeDefinition].
 fn generate_datex_enum_type(enum_ty: &[EnumVariant]) -> TokenStream {
     let variants_datex_types = enum_ty.iter().map(|variant| {
         let name = &variant.name;

@@ -1,9 +1,8 @@
-use core::{
-    fmt::{self, Display},
-    ops::Range,
-};
+use core::fmt::{self, Display};
+use core::ops::Range;
 
-use crate::{parser::errors::InvalidToken, prelude::*};
+use crate::parser::errors::InvalidToken;
+use crate::prelude::*;
 use logos::{Lexer, Logos};
 
 pub type SourceId = usize;
@@ -13,10 +12,8 @@ pub struct Loc {
     pub source: SourceId,
     pub span: Range<usize>,
 }
-use crate::values::core_values::{
-    decimal::typed_decimal::DecimalTypeVariant,
-    integer::typed_integer::IntegerTypeVariant,
-};
+use crate::values::core_values::decimal::typed_decimal::DecimalTypeVariant;
+use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
 use strum::IntoEnumIterator;
 
 impl Loc {
@@ -385,16 +382,11 @@ pub struct SpannedToken {
     pub span: Range<usize>,
 }
 
-pub fn get_spanned_tokens_from_source(
-    src: &str,
-) -> (Vec<SpannedToken>, Vec<InvalidToken>) {
+pub fn get_spanned_tokens_from_source(src: &str) -> (Vec<SpannedToken>, Vec<InvalidToken>) {
     let lexer = Token::lexer(src);
     let (oks, errs): (Vec<_>, Vec<_>) = lexer
         .spanned()
-        .map(|(tok, span)| {
-            tok.map(|token| SpannedToken { token, span })
-                .map_err(InvalidToken::new)
-        })
+        .map(|(tok, span)| tok.map(|token| SpannedToken { token, span }).map_err(InvalidToken::new))
         .partition(Result::is_ok);
 
     let tokens = oks.into_iter().map(Result::unwrap).collect();
@@ -425,9 +417,7 @@ impl Display for LiteralWithVariant<IntegerTypeVariant> {
 trait TypeSuffix: IntoEnumIterator + Copy + AsRef<str> {}
 impl<T> TypeSuffix for T where T: IntoEnumIterator + Copy + AsRef<str> {}
 
-fn parse_typed_literal<T: TypeSuffix>(
-    lex: &mut Lexer<Token>,
-) -> LiteralWithVariant<T> {
+fn parse_typed_literal<T: TypeSuffix>(lex: &mut Lexer<Token>) -> LiteralWithVariant<T> {
     let mut variant = None;
     let mut number_part = lex.slice();
     for suffix in T::iter() {
@@ -463,10 +453,7 @@ mod tests {
     #[test]
     fn integer() {
         let mut lexer = Token::lexer("42");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("42".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("42".to_string())));
     }
 
     #[test]
@@ -498,22 +485,13 @@ mod tests {
     #[test]
     fn integer_with_type() {
         let mut lexer = Token::lexer("42u8");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("42u8".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("42u8".to_string())));
 
         let mut lexer = Token::lexer("42i32");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("42i32".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("42i32".to_string())));
 
         let mut lexer = Token::lexer("42ibig");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("42ibig".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("42ibig".to_string())));
     }
 
     #[test]
@@ -535,9 +513,8 @@ mod tests {
     //         lexer.next().unwrap(),
     //         Ok(Token::DecimalLiteralWithSuffix(TypedLiteral::<
     //             DecimalTypeVariant,
-    //         > {
-    //             value: "3.14".to_string(),
-    //             variant: Some(DecimalTypeVariant::F32)
+    //         > { value: "3.14".to_string(), variant:
+    //         > Some(DecimalTypeVariant::F32)
     //         }))
     //     );
 
@@ -546,9 +523,8 @@ mod tests {
     //         lexer.next().unwrap(),
     //         Ok(Token::DecimalLiteralWithSuffix(TypedLiteral::<
     //             DecimalTypeVariant,
-    //         > {
-    //             value: "3.14".to_string(),
-    //             variant: Some(DecimalTypeVariant::F64)
+    //         > { value: "3.14".to_string(), variant:
+    //         > Some(DecimalTypeVariant::F64)
     //         }))
     //     );
     // }
@@ -590,22 +566,13 @@ mod tests {
     #[test]
     fn fraction() {
         let mut lexer = Token::lexer("1/2");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::FractionLiteral("1/2".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::FractionLiteral("1/2".to_string())));
 
         let mut lexer = Token::lexer("3/4");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::FractionLiteral("3/4".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::FractionLiteral("3/4".to_string())));
 
         let mut lexer = Token::lexer("51_11/6");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::FractionLiteral("51_11/6".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::FractionLiteral("51_11/6".to_string())));
     }
 
     #[test]
@@ -674,10 +641,7 @@ mod tests {
     #[test]
     fn integers_with_underscores() {
         let mut lexer = Token::lexer("1_000");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("1_000".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("1_000".to_string())));
 
         let mut lexer = Token::lexer("0xFF_FF_FF");
         assert_eq!(
@@ -744,15 +708,9 @@ mod tests {
     #[test]
     fn add() {
         let mut lexer = Token::lexer("1 + 2");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("1".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("1".to_string())));
         assert_eq!(lexer.next().unwrap(), Ok(Token::Plus));
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("2".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("2".to_string())));
         assert_eq!(lexer.next(), None);
     }
 
@@ -767,54 +725,33 @@ mod tests {
             }))
         );
         assert_eq!(lexer.next().unwrap(), Ok(Token::Slash));
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("3".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("3".to_string())));
     }
 
     #[test]
     fn equality() {
         let mut lexer = Token::lexer("a == b");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::Identifier("a".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::Identifier("a".to_string())));
         assert_eq!(lexer.next().unwrap(), Ok(Token::StructuralEqual));
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::Identifier("b".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::Identifier("b".to_string())));
         assert_eq!(lexer.next(), None);
     }
 
     #[test]
     fn is_operator() {
         let mut lexer = Token::lexer("a is b");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::Identifier("a".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::Identifier("a".to_string())));
         assert_eq!(lexer.next().unwrap(), Ok(Token::Is));
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::Identifier("b".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::Identifier("b".to_string())));
         assert_eq!(lexer.next(), None);
     }
 
     #[test]
     fn matches_operator() {
         let mut lexer = Token::lexer("a matches b");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::Identifier("a".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::Identifier("a".to_string())));
         assert_eq!(lexer.next().unwrap(), Ok(Token::Matches));
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::Identifier("b".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::Identifier("b".to_string())));
         assert_eq!(lexer.next(), None);
     }
 
@@ -825,25 +762,16 @@ mod tests {
             lexer.next().unwrap(),
             Ok(Token::LineDoc(" This is a line doc".to_string()))
         );
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("42".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("42".to_string())));
         assert_eq!(lexer.next(), None);
     }
 
     #[test]
     fn divide() {
         let mut lexer = Token::lexer("8 /2");
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("8".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("8".to_string())));
         assert_eq!(lexer.next().unwrap(), Ok(Token::Slash));
-        assert_eq!(
-            lexer.next().unwrap(),
-            Ok(Token::IntegerLiteral("2".to_string()))
-        );
+        assert_eq!(lexer.next().unwrap(), Ok(Token::IntegerLiteral("2".to_string())));
         assert_eq!(lexer.next(), None);
     }
 }

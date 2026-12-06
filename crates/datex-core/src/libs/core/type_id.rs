@@ -1,44 +1,26 @@
-use crate::{
-    libs::core::core_lib_id::{
-        CoreLibIdIndex, CoreLibIdTrait, TYPE_SPACE_BASE,
-        TYPE_VARIANT_SPACE_BASE,
-    },
-    prelude::*,
-    values::core_values::{
-        decimal::typed_decimal::DecimalTypeVariant,
-        integer::typed_integer::IntegerTypeVariant,
-    },
-};
-use binrw::{
-    BinRead, BinWrite, Endian,
-    meta::{EndianKind, ReadEndian},
-};
-use core::{fmt::Display, mem::variant_count, str::FromStr};
+use crate::libs::core::core_lib_id::{CoreLibIdIndex, CoreLibIdTrait, TYPE_SPACE_BASE, TYPE_VARIANT_SPACE_BASE};
+use crate::prelude::*;
+use crate::values::core_values::decimal::typed_decimal::DecimalTypeVariant;
+use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
+use binrw::meta::{EndianKind, ReadEndian};
+use binrw::{BinRead, BinWrite, Endian};
+use core::fmt::Display;
+use core::mem::variant_count;
+use core::str::FromStr;
 use log::info;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use strum::{EnumIter, IntoEnumIterator};
 use strum_macros::{Display, EnumString};
 
 #[derive(
-    Debug,
-    Copy,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    EnumIter,
-    IntoPrimitive,
-    TryFromPrimitive,
-    EnumString,
-    Display,
-    Default,
+    Debug, Copy, Clone, PartialEq, Eq, Hash, EnumIter, IntoPrimitive, TryFromPrimitive, EnumString, Display, Default,
 )]
 #[repr(u16)]
 #[strum(serialize_all = "snake_case")]
 /// A base type defined in the core library
-/// Every variant automatically gets mapped to a new nominal type definition with
-/// the enum variant name in lowercase as the name, and stored in the core library map
-/// with the name as a key.
+/// Every variant automatically gets mapped to a new nominal type definition
+/// with the enum variant name in lowercase as the name, and stored in the core
+/// library map with the name as a key.
 pub enum CoreLibBaseTypeId {
     #[default]
     Null, // #core.null
@@ -75,35 +57,24 @@ pub enum CoreLibBaseTypeId {
 }
 
 impl CoreLibBaseTypeId {
-    pub fn variant(
-        &self,
-        variant_name: &str,
-    ) -> Result<CoreLibVariantTypeId, ()> {
+    pub fn variant(&self, variant_name: &str) -> Result<CoreLibVariantTypeId, ()> {
         match self {
-            CoreLibBaseTypeId::Integer => {
-                IntegerTypeVariant::from_str(variant_name)
-                    .map(CoreLibVariantTypeId::Integer)
-                    .map_err(|_| ())
-            }
-            CoreLibBaseTypeId::Decimal => {
-                DecimalTypeVariant::from_str(variant_name)
-                    .map(CoreLibVariantTypeId::Decimal)
-                    .map_err(|_| ())
-            }
+            CoreLibBaseTypeId::Integer => IntegerTypeVariant::from_str(variant_name)
+                .map(CoreLibVariantTypeId::Integer)
+                .map_err(|_| ()),
+            CoreLibBaseTypeId::Decimal => DecimalTypeVariant::from_str(variant_name)
+                .map(CoreLibVariantTypeId::Decimal)
+                .map_err(|_| ()),
             _ => Err(()),
         }
     }
 }
 
-pub const INTEGER_VARIANT_COUNT: u16 =
-    variant_count::<IntegerTypeVariant>() as u16;
-pub const DECIMAL_VARIANT_COUNT: u16 =
-    variant_count::<DecimalTypeVariant>() as u16;
+pub const INTEGER_VARIANT_COUNT: u16 = variant_count::<IntegerTypeVariant>() as u16;
+pub const DECIMAL_VARIANT_COUNT: u16 = variant_count::<DecimalTypeVariant>() as u16;
 
-pub const TOTAL_TYPE_VARIANT_COUNT: u16 =
-    INTEGER_VARIANT_COUNT + DECIMAL_VARIANT_COUNT;
-pub const TOTAL_CORE_LIB_TYPE_COUNT: u16 =
-    variant_count::<CoreLibBaseTypeId>() as u16 + TOTAL_TYPE_VARIANT_COUNT;
+pub const TOTAL_TYPE_VARIANT_COUNT: u16 = INTEGER_VARIANT_COUNT + DECIMAL_VARIANT_COUNT;
+pub const TOTAL_CORE_LIB_TYPE_COUNT: u16 = variant_count::<CoreLibBaseTypeId>() as u16 + TOTAL_TYPE_VARIANT_COUNT;
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, EnumIter)]
 pub enum CoreLibVariantTypeId {
@@ -119,9 +90,7 @@ impl CoreLibVariantTypeId {
     fn iter() -> impl Iterator<Item = Self> {
         IntegerTypeVariant::iter()
             .map(CoreLibVariantTypeId::Integer)
-            .chain(
-                DecimalTypeVariant::iter().map(CoreLibVariantTypeId::Decimal),
-            )
+            .chain(DecimalTypeVariant::iter().map(CoreLibVariantTypeId::Decimal))
     }
 }
 
@@ -165,10 +134,7 @@ impl TryFrom<CoreLibIdIndex> for CoreLibVariantTypeId {
                 id - INTEGER_VARIANT_COUNT
             );
             Ok(CoreLibVariantTypeId::Decimal(
-                DecimalTypeVariant::try_from(
-                    (id - INTEGER_VARIANT_COUNT) as u8,
-                )
-                .unwrap(),
+                DecimalTypeVariant::try_from((id - INTEGER_VARIANT_COUNT) as u8).unwrap(),
             ))
         } else {
             Err(())
@@ -182,9 +148,7 @@ impl From<CoreLibVariantTypeId> for CoreLibIdIndex {
             TYPE_VARIANT_SPACE_BASE
                 + match val {
                     CoreLibVariantTypeId::Integer(variant) => variant as u16,
-                    CoreLibVariantTypeId::Decimal(variant) => {
-                        INTEGER_VARIANT_COUNT + (variant as u16)
-                    }
+                    CoreLibVariantTypeId::Decimal(variant) => INTEGER_VARIANT_COUNT + (variant as u16),
                 },
         )
     }
@@ -203,16 +167,10 @@ impl CoreLibVariantTypeId {
             CoreLibVariantTypeId::Decimal(variant) => format!("{}", variant),
         }
     }
-    pub fn variant_ids(
-        base_id: &CoreLibBaseTypeId,
-    ) -> Vec<CoreLibVariantTypeId> {
+    pub fn variant_ids(base_id: &CoreLibBaseTypeId) -> Vec<CoreLibVariantTypeId> {
         match base_id {
-            CoreLibBaseTypeId::Integer => IntegerTypeVariant::iter()
-                .map(CoreLibVariantTypeId::Integer)
-                .collect(),
-            CoreLibBaseTypeId::Decimal => DecimalTypeVariant::iter()
-                .map(CoreLibVariantTypeId::Decimal)
-                .collect(),
+            CoreLibBaseTypeId::Integer => IntegerTypeVariant::iter().map(CoreLibVariantTypeId::Integer).collect(),
+            CoreLibBaseTypeId::Decimal => DecimalTypeVariant::iter().map(CoreLibVariantTypeId::Decimal).collect(),
             _ => Vec::new(),
         }
     }
@@ -278,11 +236,9 @@ impl BinRead for CoreLibTypeId {
         args: Self::Args<'_>,
     ) -> binrw::prelude::BinResult<Self> {
         let id_index = CoreLibIdIndex::read_options(reader, endian, args)?;
-        CoreLibTypeId::try_from(id_index).map_err(|_| {
-            binrw::Error::AssertFail {
-                pos: reader.stream_position().unwrap_or(0),
-                message: "Invalid CoreLibTypeId index".to_string(),
-            }
+        CoreLibTypeId::try_from(id_index).map_err(|_| binrw::Error::AssertFail {
+            pos: reader.stream_position().unwrap_or(0),
+            message: "Invalid CoreLibTypeId index".to_string(),
         })
     }
 }
@@ -307,11 +263,7 @@ impl CoreLibTypeId {
         CoreLibVariantTypeId::from_str(string)
             .map(CoreLibTypeId::Variant)
             .ok()
-            .or_else(|| {
-                CoreLibBaseTypeId::from_str(string)
-                    .map(CoreLibTypeId::Base)
-                    .ok()
-            })
+            .or_else(|| CoreLibBaseTypeId::from_str(string).map(CoreLibTypeId::Base).ok())
     }
     pub fn index(&self) -> CoreLibIdIndex {
         match self {

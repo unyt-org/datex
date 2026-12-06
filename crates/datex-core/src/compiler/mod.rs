@@ -1,42 +1,33 @@
-//! This module contains the main compiler logic for DATEX, precompilation, and compilation to DXB bytecode.
-use crate::{
-    ast::expressions::{
-        NormalExpression, NormalExpressionData, Statements, UnboundedStatement,
-        VariableId, VariableKind, expression::Expression,
-    },
-    compiler::{
-        compilation_result::CompilationResult,
-        context::CompilationContext,
-        error::{
-            CompilerError, DetailedCompilerErrorsWithMaybeRichAst,
-            SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst,
-            SpannedCompilerError,
-        },
-        scope::CompilationScope,
-    },
-    core_compiler::core_compilation_context::{
-        CompileInput, DXBWithSharedValues,
-    },
-    global::stack_index::StackIndex,
-    instruction::instruction_data::InstructionBlockData,
-    parser::{Parser, ParserOptions, errors::SpannedParserError},
-    prelude::*,
-    runtime::{
-        Runtime, cache::shared_references_cache::SharedReferencesCache,
-        execution::context::ExecutionMode,
-    },
-    time::Instant as TimingInstant,
-    values::{
-        core_values::endpoint::Endpoint, value_container::ValueContainer,
-    },
+//! This module contains the main compiler logic for DATEX, precompilation, and
+//! compilation to DXB bytecode.
+use crate::ast::expressions::expression::Expression;
+use crate::ast::expressions::{
+    NormalExpression, NormalExpressionData, Statements, UnboundedStatement, VariableId, VariableKind,
 };
+use crate::compiler::compilation_result::CompilationResult;
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::{
+    CompilerError, DetailedCompilerErrorsWithMaybeRichAst, SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst,
+    SpannedCompilerError,
+};
+use crate::compiler::scope::CompilationScope;
+use crate::core_compiler::core_compilation_context::{CompileInput, DXBWithSharedValues};
+use crate::global::stack_index::StackIndex;
+use crate::instruction::instruction_data::InstructionBlockData;
+use crate::parser::errors::SpannedParserError;
+use crate::parser::{Parser, ParserOptions};
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::runtime::execution::context::ExecutionMode;
+use crate::time::Instant as TimingInstant;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value_container::ValueContainer;
 use core::ops::DerefMut;
 use log::debug;
-use precompiler::{
-    options::PrecompilerOptions,
-    precompile_ast,
-    precompiled_ast::{AstMetadata, RichAst, VariableMetadata},
-};
+use precompiler::options::PrecompilerOptions;
+use precompiler::precompile_ast;
+use precompiler::precompiled_ast::{AstMetadata, RichAst, VariableMetadata};
 
 pub mod ast_node_to_instructions;
 pub mod compilation_result;
@@ -53,15 +44,13 @@ pub struct CompileOptions {
     pub compile_scope: CompilationScope,
     pub parser_options: ParserOptions,
 
-    /// If the receiver of a compilation is known (e.g. remote execution), we can pass that value
+    /// If the receiver of a compilation is known (e.g. remote execution), we
+    /// can pass that value
     pub receivers: Vec<Endpoint>,
 }
 
 impl CompileOptions {
-    pub fn new(
-        compile_scope: CompilationScope,
-        receivers: Vec<Endpoint>,
-    ) -> Self {
+    pub fn new(compile_scope: CompilationScope, receivers: Vec<Endpoint>) -> Self {
         CompileOptions {
             compile_scope,
             parser_options: ParserOptions::default(),
@@ -118,8 +107,7 @@ impl VariableModel {
         variable_kind: &VariableKind,
         execution_mode: ExecutionMode,
     ) -> Self {
-        let variable_metadata =
-            variable_id.and_then(|id| ast_metadata.variable_metadata(id));
+        let variable_metadata = variable_id.and_then(|id| ast_metadata.variable_metadata(id));
         Self::infer(variable_kind, variable_metadata.cloned(), execution_mode)
     }
 }
@@ -149,11 +137,7 @@ impl Variable {
         }
     }
 
-    pub fn new_variable_slot(
-        name: String,
-        kind: VariableKind,
-        index: StackIndex,
-    ) -> Self {
+    pub fn new_variable_slot(name: String, kind: VariableKind, index: StackIndex) -> Self {
         Variable {
             name,
             kind,
@@ -164,40 +148,34 @@ impl Variable {
 }
 
 /// Compiles a DATEX script text into a DXB body
-/// As there can be no potential shared values injected, and we plan to resolve a literal
-/// pointer id only to execution, no shared values are returned.
+/// As there can be no potential shared values injected, and we plan to resolve
+/// a literal pointer id only to execution, no shared values are returned.
 pub fn compile_script(
     datex_script: &str,
     options: CompileOptions,
     runtime: &Runtime,
 ) -> Result<(Vec<u8>, CompilationScope), SpannedCompilerError> {
-    compile_template(datex_script, vec![], options, runtime)
-        .map(|e| (e.dxb_with_shared_values.dxb, e.scope))
+    compile_template(datex_script, vec![], options, runtime).map(|e| (e.dxb_with_shared_values.dxb, e.scope))
 }
 
 /// Directly extracts a static value from a DATEX script as a `ValueContainer`.
-/// This only works if the script does not contain any dynamic values or operations.
-/// All JSON-files can be compiled to static values, but not all DATEX scripts.
-pub fn extract_static_value_from_script(
-    datex_script: &str,
-) -> Result<Option<ValueContainer>, SpannedParserError> {
+/// This only works if the script does not contain any dynamic values or
+/// operations. All JSON-files can be compiled to static values, but not all
+/// DATEX scripts.
+pub fn extract_static_value_from_script(datex_script: &str) -> Result<Option<ValueContainer>, SpannedParserError> {
     let valid_parse_result = Parser::parse_with_default_options(datex_script)?;
     Ok(ValueContainer::try_from(valid_parse_result.data()).ok())
 }
 
-/// Converts a DATEX script template text with inserted values into an AST with metadata
-/// If the script does not contain any dynamic values or operations, the static result value is
-/// directly returned instead of the AST.
+/// Converts a DATEX script template text with inserted values into an AST with
+/// metadata If the script does not contain any dynamic values or operations,
+/// the static result value is directly returned instead of the AST.
 pub fn compile_script_or_return_static_value(
     datex_script: &str,
     mut options: CompileOptions,
     runtime: &Runtime,
 ) -> Result<(StaticValueOrDXB, CompilationScope), SpannedCompilerError> {
-    let ast = parse_datex_script_to_rich_ast_simple_error(
-        datex_script,
-        &mut options,
-        runtime.clone(),
-    )?;
+    let ast = parse_datex_script_to_rich_ast_simple_error(datex_script, &mut options, runtime.clone())?;
     let lookup = runtime.pointer_availability_lookup();
     let mut cache = runtime.shared_references_cache_mut();
     let compilation_context = CompilationContext::new(
@@ -206,12 +184,11 @@ pub fn compile_script_or_return_static_value(
         CompileInput::new(&lookup, &options.receivers),
         options.compile_scope,
     );
-    let compilation_result = compilation_context
-        .compile_ast_node_to_dxb_with_shared_values(
-            &*ast.ast.data,
-            &mut ast.metadata.borrow_mut(),
-            cache.deref_mut(),
-        )?;
+    let compilation_result = compilation_context.compile_ast_node_to_dxb_with_shared_values(
+        &*ast.ast.data,
+        &mut ast.metadata.borrow_mut(),
+        cache.deref_mut(),
+    )?;
     drop(cache);
     if compilation_result.has_non_static_value {
         Ok((
@@ -219,7 +196,8 @@ pub fn compile_script_or_return_static_value(
             compilation_result.scope,
         ))
     } else {
-        // try to extract static value from AST, otherwise panic (should not happen if compilation_result.has_non_static_value is false)
+        // try to extract static value from AST, otherwise panic (should not
+        // happen if compilation_result.has_non_static_value is false)
         let value_container = ValueContainer::try_from(ast.ast.data())
             .expect("AST should be a static value if compilation_result.has_non_static_value is false");
 
@@ -232,10 +210,7 @@ pub fn compile_script_or_return_static_value(
 
 /// Ensure that the root ast node is a statements node
 /// Returns if the initial ast was terminated
-fn ensure_statements(
-    ast: &mut NormalExpression,
-    unbounded_section: Option<UnboundedStatement>,
-) -> bool {
+fn ensure_statements(ast: &mut NormalExpression, unbounded_section: Option<UnboundedStatement>) -> bool {
     if let NormalExpressionData::Statements(Statements {
         is_terminated,
         unbounded,
@@ -256,31 +231,29 @@ fn ensure_statements(
     }
 }
 
-/// Parses and precompiles a DATEX script template text with inserted values into an AST with metadata
-/// Only returns the first occurring error
+/// Parses and precompiles a DATEX script template text with inserted values
+/// into an AST with metadata Only returns the first occurring error
 pub fn parse_datex_script_to_rich_ast_simple_error(
     datex_script: &str,
     options: &mut CompileOptions,
     runtime: Runtime,
 ) -> Result<RichAst, SpannedCompilerError> {
     // TODO #481: do this (somewhere else)
-    // // shortcut if datex_script is "?" - call compile_value_container directly
-    // if datex_script == "?" {
+    // // shortcut if datex_script is "?" - call compile_value_container
+    // directly if datex_script == "?" {
     //     if inserted_values.len() != 1 {
     //         return Err(CompilerError::InvalidPlaceholderCount);
     //     }
     //     let result =
-    //         compile_value_container(inserted_values[0]).map(StaticValueOrAst::from)?;
-    //     return Ok((result, options.compile_scope));
-    // }
+    //         compile_value_container(inserted_values[0]).
+    // map(StaticValueOrAst::from)?;     return Ok((result,
+    // options.compile_scope)); }
     let parse_start = TimingInstant::now();
-    let mut valid_parse_result =
-        Parser::parse(datex_script, options.parser_options.clone())?;
+    let mut valid_parse_result = Parser::parse(datex_script, options.parser_options.clone())?;
 
-    // make sure to append a statements block for the first block in ExecutionMode::Unbounded
-    let is_terminated = if let ExecutionMode::Unbounded { has_next } =
-        options.compile_scope.execution_mode
-    {
+    // make sure to append a statements block for the first block in
+    // ExecutionMode::Unbounded
+    let is_terminated = if let ExecutionMode::Unbounded { has_next } = options.compile_scope.execution_mode {
         ensure_statements(
             &mut valid_parse_result,
             Some(UnboundedStatement {
@@ -303,9 +276,7 @@ pub fn parse_datex_script_to_rich_ast_simple_error(
     let res = precompile_to_rich_ast(
         valid_parse_result,
         &mut options.compile_scope,
-        PrecompilerOptions {
-            detailed_errors: false,
-        },
+        PrecompilerOptions { detailed_errors: false },
         runtime,
     )
     .map_err(|e| match e {
@@ -316,39 +287,31 @@ pub fn parse_datex_script_to_rich_ast_simple_error(
         // store information about termination (last semicolon) in metadata
         ast.metadata.borrow_mut().is_terminated = is_terminated;
     });
-    debug!(
-        " [precompile took {} ms]",
-        precompile_start.elapsed().as_millis()
-    );
+    debug!(" [precompile took {} ms]", precompile_start.elapsed().as_millis());
     res
 }
 
-/// Parses and precompiles a DATEX script template text with inserted values into an AST with metadata
-/// Returns all occurring errors and the AST if one or more errors occur.
+/// Parses and precompiles a DATEX script template text with inserted values
+/// into an AST with metadata Returns all occurring errors and the AST if one or
+/// more errors occur.
 pub fn parse_datex_script_to_rich_ast_detailed_errors(
     datex_script: &str,
     options: &mut CompileOptions,
     runtime: Runtime,
 ) -> Result<RichAst, DetailedCompilerErrorsWithMaybeRichAst> {
-    let (ast, parser_errors) =
-        Parser::parse_collecting_with_default_options(datex_script)
-            .into_ast_and_errors();
+    let (ast, parser_errors) = Parser::parse_collecting_with_default_options(datex_script).into_ast_and_errors();
     precompile_to_rich_ast(
         ast,
         &mut options.compile_scope,
-        PrecompilerOptions {
-            detailed_errors: true,
-        },
+        PrecompilerOptions { detailed_errors: true },
         runtime,
     )
     .map_err(|e| match e {
-        SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Detailed(
-            mut e,
-        ) => {
+        SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Detailed(mut e) => {
             // append parser errors to detailed errors
-            e.errors.errors.extend(
-                parser_errors.into_iter().map(SpannedCompilerError::from),
-            );
+            e.errors
+                .errors
+                .extend(parser_errors.into_iter().map(SpannedCompilerError::from));
             e.into()
         }
         _ => unreachable!(), // because detailed_errors: true
@@ -362,11 +325,7 @@ pub fn compile_template(
     mut options: CompileOptions,
     runtime: &Runtime,
 ) -> Result<CompilationResult, SpannedCompilerError> {
-    let ast = parse_datex_script_to_rich_ast_simple_error(
-        datex_script,
-        &mut options,
-        runtime.clone(),
-    )?;
+    let ast = parse_datex_script_to_rich_ast_simple_error(datex_script, &mut options, runtime.clone())?;
     compile_ast(ast, inserted_values, options, runtime)
 }
 
@@ -388,24 +347,19 @@ pub fn compile_ast(
 
     let mut cache = runtime.shared_references_cache_mut();
     let res = compilation_context
-        .compile_ast_with_metadata_to_dxb_with_shared_values(
-            ast,
-            cache.deref_mut(),
-        )
+        .compile_ast_with_metadata_to_dxb_with_shared_values(ast, cache.deref_mut())
         .map_err(SpannedCompilerError::from);
 
-    debug!(
-        " [compile_ast took {} ms]",
-        compile_start.elapsed().as_millis()
-    );
+    debug!(" [compile_ast took {} ms]", compile_start.elapsed().as_millis());
     res
 }
 
-/// Macro for compiling a DATEX script template text with inserted values into a DXB body,
-/// behaves like the format! macro.
+/// Macro for compiling a DATEX script template text with inserted values into a
+/// DXB body, behaves like the format! macro.
 /// Example:
 /// ```
-/// use datex_core::{compile, runtime::Runtime};
+/// use datex_core::compile;
+/// use datex_core::runtime::Runtime;
 /// let runtime: Runtime;
 ///
 /// # runtime = Runtime::stub();
@@ -433,13 +387,9 @@ fn precompile_to_rich_ast(
 ) -> Result<RichAst, SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst> {
     // if static execution mode and scope already used, return error
     if scope.execution_mode == ExecutionMode::Static && scope.was_used {
-        return Err(
-            SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Simple(
-                SpannedCompilerError::from(
-                    CompilerError::OnceScopeUsedMultipleTimes,
-                ),
-            ),
-        );
+        return Err(SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst::Simple(
+            SpannedCompilerError::from(CompilerError::OnceScopeUsedMultipleTimes),
+        ));
     }
 
     // set was_used to true
@@ -473,8 +423,7 @@ pub fn compile_child_realm_instructions(
     let input = compilation_context.core_context.input.clone();
     // compile remote execution block
 
-    let stack_index_offset =
-        StackIndex(injected_variable_count + existing_variables.len() as u32);
+    let stack_index_offset = StackIndex(injected_variable_count + existing_variables.len() as u32);
 
     let injected_values_offset = StackIndex(existing_variables.len() as u32);
 
@@ -487,38 +436,24 @@ pub fn compile_child_realm_instructions(
         child_scope.register_variable_slot(variable);
     }
 
-    let execution_block_ctx = CompilationContext::new(
-        vec![],
-        ExecutionMode::Static,
-        input,
-        child_scope,
-    );
+    let execution_block_ctx = CompilationContext::new(vec![], ExecutionMode::Static, input, child_scope);
 
     // TODO: what to do with the shared values? [shared_values]
     let CompilationResult {
-        dxb_with_shared_values:
-            DXBWithSharedValues {
-                dxb,
-                shared_values: _,
-            },
+        dxb_with_shared_values: DXBWithSharedValues { dxb, shared_values: _ },
         scope: child_scope,
         ..
-    } = execution_block_ctx.compile_ast_node_to_dxb_with_shared_values(
-        &*ast.data, metadata, cache,
-    )?;
+    } = execution_block_ctx.compile_ast_node_to_dxb_with_shared_values(&*ast.data, metadata, cache)?;
 
     // reset to current scope
-    let external_parent_scope = child_scope
-        .pop_external()
-        .ok_or(CompilerError::ScopePopError)?;
+    let external_parent_scope = child_scope.pop_external().ok_or(CompilerError::ScopePopError)?;
 
     // insert remote execution instruction
     Ok((
         InstructionBlockData {
             // block size (len of compilation_context.buffer)
             length: dxb.len() as u32,
-            injected_value_count: external_parent_scope.injected_values.len()
-                as u32,
+            injected_value_count: external_parent_scope.injected_values.len() as u32,
             injected_values: external_parent_scope.injected_values,
             body: dxb,
         },
@@ -530,64 +465,42 @@ pub fn compile_child_realm_instructions(
 #[cfg(feature = "disassembler")]
 pub mod tests {
     use super::{
-        CompilationContext, CompileOptions, StaticValueOrDXB, compile_script,
-        compile_script_or_return_static_value, compile_template,
-        parse_datex_script_to_rich_ast_simple_error,
+        CompilationContext, CompileOptions, StaticValueOrDXB, compile_script, compile_script_or_return_static_value,
+        compile_template, parse_datex_script_to_rich_ast_simple_error,
     };
-    use crate::{
-        compiler::scope::CompilationScope,
-        core_compiler::core_compilation_context::{
-            DXBWithSharedValues, default_compile_input,
-        },
-        instruction::{
-            instruction_data::{CallableSignatureData, TextData},
-            regular_instruction::RegularInstruction,
-            type_instruction::TypeInstruction,
-        },
-        runtime::execution::context::ExecutionMode,
-        types::{
-            literal_type_definition::LiteralTypeDefinition,
-            type_definition::callable::CallableKind,
-        },
-        values::value_container::ValueContainer,
-    };
+    use crate::compiler::scope::CompilationScope;
+    use crate::core_compiler::core_compilation_context::{DXBWithSharedValues, default_compile_input};
+    use crate::instruction::instruction_data::{CallableSignatureData, TextData};
+    use crate::instruction::regular_instruction::RegularInstruction;
+    use crate::instruction::type_instruction::TypeInstruction;
+    use crate::runtime::execution::context::ExecutionMode;
+    use crate::types::literal_type_definition::LiteralTypeDefinition;
+    use crate::types::type_definition::callable::CallableKind;
+    use crate::values::value_container::ValueContainer;
 
     use crate::instruction::instruction_data::{
-        CallableDeclarationDataDebugTree, ClassifiedValueData,
-        InstructionBlockDataDebugFlat,
+        CallableDeclarationDataDebugTree, ClassifiedValueData, InstructionBlockDataDebugFlat,
     };
 
-    use crate::{
-        compiler::{
-            compilation_result::CompilationResult, error::CompilerError,
-        },
-        disassembler::assertions::{
-            assert_instructions_equal, instructions, instructions_with_span,
-        },
-        global::{
-            protocol_structures::injected_values::{
-                InjectedValueDeclaration, InjectedValueType,
-                SharedInjectedValueType,
-            },
-            root_properties::RootProperty,
-            stack_index::StackIndex,
-        },
-        instruction::{
-            Instruction,
-            instruction_data::{
-                InstructionBlockDataDebugTree, ShortMapData, ShortTextData,
-            },
-        },
-        libs::core::{
-            core_lib_id::CoreLibId,
-            type_id::{CoreLibBaseTypeId, CoreLibTypeId},
-        },
-        prelude::*,
-        runtime::Runtime,
-        values::core_values::integer::{Integer, typed_integer::TypedInteger},
+    use crate::compiler::compilation_result::CompilationResult;
+    use crate::compiler::error::CompilerError;
+    use crate::disassembler::assertions::{assert_instructions_equal, instructions, instructions_with_span};
+    use crate::global::protocol_structures::injected_values::{
+        InjectedValueDeclaration, InjectedValueType, SharedInjectedValueType,
     };
+    use crate::global::root_properties::RootProperty;
+    use crate::global::stack_index::StackIndex;
+    use crate::instruction::Instruction;
+    use crate::instruction::instruction_data::{InstructionBlockDataDebugTree, ShortMapData, ShortTextData};
+    use crate::libs::core::core_lib_id::CoreLibId;
+    use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
+    use crate::prelude::*;
+    use crate::runtime::Runtime;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
     use alloc::format;
-    use core::{assert_matches, ops::DerefMut};
+    use core::assert_matches;
+    use core::ops::DerefMut;
 
     /// Compiles a DATEX script and unwraps the result, panicking on error.
     fn compile_unwrap(script: &str) -> Vec<u8> {
@@ -596,11 +509,9 @@ pub mod tests {
             .0
     }
 
-    /// Compiles a DATEX script and returns the compilation result, including the DXB and shared values.
-    fn compile_template_to_dxb(
-        template: &str,
-        args: Vec<ValueContainer>,
-    ) -> Vec<u8> {
+    /// Compiles a DATEX script and returns the compilation result, including
+    /// the DXB and shared values.
+    fn compile_template_to_dxb(template: &str, args: Vec<ValueContainer>) -> Vec<u8> {
         compile_template(
             template,
             args.into_iter().map(Some).collect(),
@@ -612,16 +523,12 @@ pub mod tests {
         .dxb
     }
 
-    /// Compiles a DATEX script and returns the compilation result, including the DXB and shared values.
+    /// Compiles a DATEX script and returns the compilation result, including
+    /// the DXB and shared values.
     fn get_compilation_result(script: &'_ str) -> CompilationResult {
         let mut options = CompileOptions::default();
         let runtime = Runtime::stub();
-        let ast = parse_datex_script_to_rich_ast_simple_error(
-            script,
-            &mut options,
-            runtime.clone(),
-        )
-        .unwrap();
+        let ast = parse_datex_script_to_rich_ast_simple_error(script, &mut options, runtime.clone()).unwrap();
         let input = unsafe { default_compile_input() };
         let compilation_context = CompilationContext::new(
             vec![],
@@ -631,25 +538,20 @@ pub mod tests {
         );
         let mut cache = runtime.shared_references_cache_mut();
         compilation_context
-            .compile_ast_with_metadata_to_dxb_with_shared_values(
-                ast,
-                cache.deref_mut(),
-            )
+            .compile_ast_with_metadata_to_dxb_with_shared_values(ast, cache.deref_mut())
             .unwrap()
     }
 
-    /// Compiles a DATEX script in unbounded execution mode and returns an iterator over the resulting DXB blocks.
+    /// Compiles a DATEX script in unbounded execution mode and returns an
+    /// iterator over the resulting DXB blocks.
     fn compile_datex_script_debug_unbounded(
         datex_script_parts: impl Iterator<Item = &'static str>,
     ) -> impl Iterator<Item = Vec<u8>> {
         let datex_script_parts = datex_script_parts.collect::<Vec<_>>();
         gen move {
-            let mut compilation_scope =
-                CompilationScope::new(ExecutionMode::unbounded());
+            let mut compilation_scope = CompilationScope::new(ExecutionMode::unbounded());
             let len = datex_script_parts.len();
-            for (index, script_part) in
-                datex_script_parts.into_iter().enumerate()
-            {
+            for (index, script_part) in datex_script_parts.into_iter().enumerate() {
                 // if last part, compile and return static value if possible
                 if index == len - 1 {
                     compilation_scope.mark_as_last_execution();
@@ -705,10 +607,7 @@ pub mod tests {
     fn shared_value() {
         let datex_script = "shared null";
         let result = compile_unwrap(datex_script);
-        assert_instructions_equal!(
-            &result,
-            (RegularInstruction::CreateShared, RegularInstruction::Null)
-        );
+        assert_instructions_equal!(&result, (RegularInstruction::CreateShared, RegularInstruction::Null));
     }
 
     #[test]
@@ -717,10 +616,7 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (
-                RegularInstruction::CreateSharedMut,
-                RegularInstruction::Null,
-            )
+            (RegularInstruction::CreateSharedMut, RegularInstruction::Null,)
         );
     }
 
@@ -738,9 +634,7 @@ pub mod tests {
             )
         );
 
-        let datex_script =
-            "const a = shared mut 42u8; const b = 'mut 69u8; a is b"
-                .to_string(); // a is b
+        let datex_script = "const a = shared mut 42u8; const b = 'mut 69u8; a is b".to_string(); // a is b
         let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
@@ -947,12 +841,8 @@ pub mod tests {
             &result,
             (
                 Instruction::Regular(RegularInstruction::Range),
-                Instruction::Regular(RegularInstruction::Integer(
-                    Integer::new(start)
-                )),
-                Instruction::Regular(RegularInstruction::Integer(
-                    Integer::new(end)
-                ))
+                Instruction::Regular(RegularInstruction::Integer(Integer::new(start))),
+                Instruction::Regular(RegularInstruction::Integer(Integer::new(end)))
             )
         )
     }
@@ -964,27 +854,21 @@ pub mod tests {
 
         assert_instructions_equal!(
             &result,
-            (Instruction::Regular(RegularInstruction::Decimal(
-                42.5.into()
-            )),)
+            (Instruction::Regular(RegularInstruction::Decimal(42.5.into())),)
         );
 
         let datex_script = "42.5f32";
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (Instruction::Regular(RegularInstruction::DecimalF32(
-                42.5.into()
-            )),)
+            (Instruction::Regular(RegularInstruction::DecimalF32(42.5.into())),)
         );
 
         let datex_script = "42.5f64";
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (Instruction::Regular(RegularInstruction::DecimalF64(
-                42.5.into()
-            )),)
+            (Instruction::Regular(RegularInstruction::DecimalF64(42.5.into())),)
         );
     }
 
@@ -996,9 +880,7 @@ pub mod tests {
         let result = compile_unwrap(&datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::ShortText(ShortTextData(
-                val.to_string()
-            )),)
+            (RegularInstruction::ShortText(ShortTextData(val.to_string())),)
         );
     }
 
@@ -1015,8 +897,7 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::list(1)
-                .with_children(instructions!(RegularInstruction::uint8(42),)),)
+            (RegularInstruction::list(1).with_children(instructions!(RegularInstruction::uint8(42),)),)
         );
     }
 
@@ -1093,10 +974,8 @@ pub mod tests {
                 allow_only_text_keys: true,
             })
             .with_children(instructions!(
-                RegularInstruction::KeyValueShortText(ShortTextData(
-                    "key".to_string()
-                ))
-                .with_children(instructions!(RegularInstruction::uint8(42))),
+                RegularInstruction::KeyValueShortText(ShortTextData("key".to_string()))
+                    .with_children(instructions!(RegularInstruction::uint8(42))),
             )),)
         );
     }
@@ -1111,14 +990,9 @@ pub mod tests {
                 element_count: 1,
                 allow_only_text_keys: false,
             })
-            .with_children(instructions!(
-                RegularInstruction::KeyValueDynamic.with_children(
-                    instructions!(
-                        RegularInstruction::uint8(10),
-                        RegularInstruction::uint8(42),
-                    )
-                ),
-            )),)
+            .with_children(instructions!(RegularInstruction::KeyValueDynamic.with_children(
+                instructions!(RegularInstruction::uint8(10), RegularInstruction::uint8(42),)
+            ),)),)
         );
     }
 
@@ -1133,14 +1007,12 @@ pub mod tests {
                 element_count: 1,
                 allow_only_text_keys: true,
             })
-            .with_children(instructions!(
-                RegularInstruction::KeyValueDynamic.with_children(
-                    instructions!(
-                        RegularInstruction::Text(TextData(long_key.clone())),
-                        RegularInstruction::uint8(42),
-                    )
-                ),
-            )),)
+            .with_children(instructions!(RegularInstruction::KeyValueDynamic.with_children(
+                instructions!(
+                    RegularInstruction::Text(TextData(long_key.clone())),
+                    RegularInstruction::uint8(42),
+                )
+            ),)),)
         );
     }
 
@@ -1150,21 +1022,15 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::map_short(1, false).with_children(
-                instructions!(
-                    RegularInstruction::KeyValueDynamic.with_children(
-                        instructions!(
-                            RegularInstruction::Add.with_children(
-                                instructions!(
-                                    RegularInstruction::uint8(1),
-                                    RegularInstruction::uint8(2),
-                                )
-                            ),
-                            RegularInstruction::uint8(42),
-                        )
-                    ),
-                )
-            ),)
+            (RegularInstruction::map_short(1, false).with_children(instructions!(
+                RegularInstruction::KeyValueDynamic.with_children(instructions!(
+                    RegularInstruction::Add.with_children(instructions!(
+                        RegularInstruction::uint8(1),
+                        RegularInstruction::uint8(2),
+                    )),
+                    RegularInstruction::uint8(42),
+                )),
+            )),)
         );
     }
 
@@ -1174,33 +1040,21 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::map_short(3, false).with_children(
-                instructions!(
-                    RegularInstruction::KeyValueShortText(ShortTextData(
-                        "key".to_string()
-                    ))
-                    .with_children(instructions!(
-                        RegularInstruction::uint8(42)
+            (RegularInstruction::map_short(3, false).with_children(instructions!(
+                RegularInstruction::KeyValueShortText(ShortTextData("key".to_string()))
+                    .with_children(instructions!(RegularInstruction::uint8(42))),
+                RegularInstruction::KeyValueDynamic.with_children(instructions!(
+                    RegularInstruction::uint8(4),
+                    RegularInstruction::uint8(43),
+                )),
+                RegularInstruction::KeyValueDynamic.with_children(instructions!(
+                    RegularInstruction::Add.with_children(instructions!(
+                        RegularInstruction::uint8(1),
+                        RegularInstruction::uint8(2),
                     )),
-                    RegularInstruction::KeyValueDynamic.with_children(
-                        instructions!(
-                            RegularInstruction::uint8(4),
-                            RegularInstruction::uint8(43),
-                        )
-                    ),
-                    RegularInstruction::KeyValueDynamic.with_children(
-                        instructions!(
-                            RegularInstruction::Add.with_children(
-                                instructions!(
-                                    RegularInstruction::uint8(1),
-                                    RegularInstruction::uint8(2),
-                                )
-                            ),
-                            RegularInstruction::uint8(44),
-                        )
-                    ),
-                )
-            ),)
+                    RegularInstruction::uint8(44),
+                )),
+            )),)
         );
     }
 
@@ -1208,10 +1062,7 @@ pub mod tests {
     fn empty_map() {
         let datex_script = "{}";
         let result = compile_unwrap(datex_script);
-        assert_instructions_equal!(
-            &result,
-            (RegularInstruction::map_short(0, true),)
-        );
+        assert_instructions_equal!(&result, (RegularInstruction::map_short(0, true),));
     }
 
     #[test]
@@ -1250,9 +1101,7 @@ pub mod tests {
                     element_count: 1,
                     allow_only_text_keys: true
                 }),
-                RegularInstruction::KeyValueShortText(ShortTextData(
-                    "a".to_string()
-                )),
+                RegularInstruction::KeyValueShortText(ShortTextData("a".to_string())),
                 RegularInstruction::True,
             )
         )
@@ -1273,9 +1122,7 @@ pub mod tests {
                     impls: vec![],
                     is_entity: false,
                 }),
-                RegularInstruction::ShortText(ShortTextData(
-                    "test".to_string()
-                )),
+                RegularInstruction::ShortText(ShortTextData("test".to_string())),
             )
         )
     }
@@ -1306,8 +1153,7 @@ pub mod tests {
         let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::PushToStack
-                .with_children(instructions!(RegularInstruction::uint8(42),)),)
+            (RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(42),)),)
         );
     }
 
@@ -1320,9 +1166,7 @@ pub mod tests {
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(RegularInstruction::uint8(42),)
-                    ),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(42),)),
                     RegularInstruction::Add.with_children(instructions!(
                         RegularInstruction::take_stack_value(StackIndex(0)),
                         RegularInstruction::uint8(1),
@@ -1341,15 +1185,12 @@ pub mod tests {
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(RegularInstruction::uint8(42),)
-                    ),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(42),)),
                     RegularInstruction::statements_with_children(
                         false,
                         instructions!(
-                            RegularInstruction::PushToStack.with_children(
-                                instructions!(RegularInstruction::uint8(43),)
-                            ),
+                            RegularInstruction::PushToStack
+                                .with_children(instructions!(RegularInstruction::uint8(43),)),
                             RegularInstruction::take_stack_value(StackIndex(1)),
                         ),
                     ),
@@ -1361,26 +1202,20 @@ pub mod tests {
 
     #[test]
     fn allocate_scoped_variables_with_parent_variables() {
-        let script =
-            "const a = 42u8; const b = 41u8; (const a = 43u8; a; b); a";
+        let script = "const a = 42u8; const b = 41u8; (const a = 43u8; a; b); a";
         let result = compile_unwrap(script);
         assert_instructions_equal!(
             &result,
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(RegularInstruction::uint8(42),)
-                    ),
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(RegularInstruction::uint8(41),)
-                    ),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(42),)),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(41),)),
                     RegularInstruction::statements_with_children(
                         false,
                         instructions!(
-                            RegularInstruction::PushToStack.with_children(
-                                instructions!(RegularInstruction::uint8(43),)
-                            ),
+                            RegularInstruction::PushToStack
+                                .with_children(instructions!(RegularInstruction::uint8(43),)),
                             RegularInstruction::take_stack_value(StackIndex(2)),
                             RegularInstruction::take_stack_value(StackIndex(1)),
                         ),
@@ -1398,9 +1233,7 @@ pub mod tests {
         assert_instructions_equal!(
             &result,
             (RegularInstruction::PushToStack.with_children(instructions!(
-                RegularInstruction::CreateShared.with_children(instructions!(
-                    RegularInstruction::uint8(42),
-                )),
+                RegularInstruction::CreateShared.with_children(instructions!(RegularInstruction::uint8(42),)),
             )),)
         );
     }
@@ -1414,13 +1247,9 @@ pub mod tests {
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(
-                            RegularInstruction::CreateShared.with_children(
-                                instructions!(RegularInstruction::uint8(42),)
-                            ),
-                        )
-                    ),
+                    RegularInstruction::PushToStack.with_children(instructions!(
+                        RegularInstruction::CreateShared.with_children(instructions!(RegularInstruction::uint8(42),)),
+                    )),
                     RegularInstruction::take_stack_value(StackIndex(0)),
                 ),
             ),)
@@ -1431,10 +1260,7 @@ pub mod tests {
     fn compile() {
         let result = compile_template_to_dxb(
             "? + ?",
-            vec![
-                (TypedInteger::from(1u8).into()),
-                (TypedInteger::from(2u8).into()),
-            ],
+            vec![(TypedInteger::from(1u8).into()), (TypedInteger::from(2u8).into())],
         );
         assert_instructions_equal!(
             &result,
@@ -1448,12 +1274,8 @@ pub mod tests {
     #[test]
     fn compile_macro() {
         let a = TypedInteger::from(1u8);
-        let result = compile!(&Runtime::stub(), "?", a)
-            .expect("Failed to compile macro");
-        assert_instructions_equal!(
-            &result.dxb_with_shared_values.dxb,
-            (RegularInstruction::uint8(1),)
-        );
+        let result = compile!(&Runtime::stub(), "?", a).expect("Failed to compile macro");
+        assert_instructions_equal!(&result.dxb_with_shared_values.dxb, (RegularInstruction::uint8(1),));
     }
 
     #[test]
@@ -1481,8 +1303,8 @@ pub mod tests {
     //     let file_path = format!("benches/json/{file_path}");
     //     let file_path = std::path::Path::new(&file_path);
     //     let file =
-    //         std::fs::File::open(file_path).expect("Failed to open test.json");
-    //     let mut reader = std::io::BufReader::new(file);
+    //         std::fs::File::open(file_path).expect("Failed to open
+    // test.json");     let mut reader = std::io::BufReader::new(file);
     //     let mut json_string = String::new();
     //     reader
     //         .read_to_string(&mut json_string)
@@ -1547,13 +1369,9 @@ pub mod tests {
     #[test]
     fn compile_auto_static_value_detection() {
         let script = "1u8";
-        let res = compile_script_or_return_static_value(
-            script,
-            CompileOptions::default(),
-            &Runtime::stub(),
-        )
-        .unwrap()
-        .0;
+        let res = compile_script_or_return_static_value(script, CompileOptions::default(), &Runtime::stub())
+            .unwrap()
+            .0;
 
         assert_matches!(
             res,
@@ -1561,13 +1379,9 @@ pub mod tests {
         );
 
         let script = "1u8 + 2u8";
-        let res = compile_script_or_return_static_value(
-            script,
-            CompileOptions::default(),
-            &Runtime::stub(),
-        )
-        .unwrap()
-        .0;
+        let res = compile_script_or_return_static_value(script, CompileOptions::default(), &Runtime::stub())
+            .unwrap()
+            .0;
 
         let dxb = match res {
             StaticValueOrDXB::DXB(DXBWithSharedValues { dxb, .. }) => dxb,
@@ -1628,16 +1442,12 @@ pub mod tests {
         assert_instructions_equal!(
             &res,
             (
-                RegularInstruction::_RemoteExecutionDebugFlat(
-                    InstructionBlockDataDebugFlat {
-                        length: 2,
-                        injected_variable_count: 0,
-                        injected_values: vec![],
-                        body: instructions_with_span!(Instruction::Regular(
-                            RegularInstruction::uint8(43),
-                        )),
-                    }
-                ),
+                RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
+                    length: 2,
+                    injected_variable_count: 0,
+                    injected_values: vec![],
+                    body: instructions_with_span!(Instruction::Regular(RegularInstruction::uint8(43),)),
+                }),
                 RegularInstruction::uint8(42),
             )
         );
@@ -1650,19 +1460,17 @@ pub mod tests {
         assert_instructions_equal!(
             &res,
             (
-                RegularInstruction::_RemoteExecutionDebugTree(
-                    InstructionBlockDataDebugTree {
-                        length: 5,
-                        injected_variable_count: 0,
-                        injected_values: vec![],
-                        body: RegularInstruction::Add
-                            .with_children(instructions!(
-                                RegularInstruction::uint8(1),
-                                RegularInstruction::uint8(2),
-                            ))
-                            .into(),
-                    }
-                ),
+                RegularInstruction::_RemoteExecutionDebugTree(InstructionBlockDataDebugTree {
+                    length: 5,
+                    injected_variable_count: 0,
+                    injected_values: vec![],
+                    body: RegularInstruction::Add
+                        .with_children(instructions!(
+                            RegularInstruction::uint8(1),
+                            RegularInstruction::uint8(2),
+                        ))
+                        .into(),
+                }),
                 RegularInstruction::uint8(42),
             )
         );
@@ -1671,8 +1479,7 @@ pub mod tests {
     #[test]
     fn remote_execution_invalid_reassignment_of_external_variable() {
         let script = "var x = 42u8; 1u8 :: (x = 43u8)";
-        let result =
-            compile_script(script, CompileOptions::default(), &Runtime::stub());
+        let result = compile_script(script, CompileOptions::default(), &Runtime::stub());
         assert!(result.is_err());
         assert_matches!(
             result.err().unwrap().error,
@@ -1691,26 +1498,18 @@ pub mod tests {
                 instructions!(
                     RegularInstruction::PushToStack,
                     RegularInstruction::uint8(42),
-                    RegularInstruction::_RemoteExecutionDebugFlat(
-                        InstructionBlockDataDebugFlat {
-                            length: 5,
-                            injected_variable_count: 1,
-                            // FIXME should be local
-                            injected_values: vec![InjectedValueDeclaration {
-                                index: StackIndex(0),
-                                ty: InjectedValueType::Shared(
-                                    SharedInjectedValueType::Move
-                                )
-                            }],
-                            body: instructions_with_span!(
-                                Instruction::Regular(
-                                    RegularInstruction::take_stack_value(
-                                        StackIndex(0)
-                                    )
-                                )
-                            )
-                        }
-                    ),
+                    RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
+                        length: 5,
+                        injected_variable_count: 1,
+                        // FIXME should be local
+                        injected_values: vec![InjectedValueDeclaration {
+                            index: StackIndex(0),
+                            ty: InjectedValueType::Shared(SharedInjectedValueType::Move)
+                        }],
+                        body: instructions_with_span!(Instruction::Regular(RegularInstruction::take_stack_value(
+                            StackIndex(0)
+                        )))
+                    }),
                     RegularInstruction::uint8(1),
                 )
             ),)
@@ -1719,8 +1518,9 @@ pub mod tests {
 
     #[test]
     fn remote_execution_injected_shared_move() {
-        // var x only refers to a value, not a ref, but since it is transferred to a
-        // remote context, its state is synced via a ref (VariableReference model)
+        // var x only refers to a value, not a ref, but since it is transferred
+        // to a remote context, its state is synced via a ref (VariableReference
+        // model)
         let script = "const x = shared 42u8; 1u8 :: x";
         let res = compile_unwrap(script);
         assert_instructions_equal!(
@@ -1731,25 +1531,17 @@ pub mod tests {
                     RegularInstruction::PushToStack,
                     RegularInstruction::CreateShared,
                     RegularInstruction::uint8(42),
-                    RegularInstruction::_RemoteExecutionDebugFlat(
-                        InstructionBlockDataDebugFlat {
-                            length: 5,
-                            injected_variable_count: 1,
-                            injected_values: vec![InjectedValueDeclaration {
-                                index: StackIndex(0),
-                                ty: InjectedValueType::Shared(
-                                    SharedInjectedValueType::Move
-                                )
-                            }],
-                            body: instructions_with_span!(
-                                Instruction::Regular(
-                                    RegularInstruction::take_stack_value(
-                                        StackIndex(0)
-                                    )
-                                )
-                            ),
-                        }
-                    ),
+                    RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
+                        length: 5,
+                        injected_variable_count: 1,
+                        injected_values: vec![InjectedValueDeclaration {
+                            index: StackIndex(0),
+                            ty: InjectedValueType::Shared(SharedInjectedValueType::Move)
+                        }],
+                        body: instructions_with_span!(Instruction::Regular(RegularInstruction::take_stack_value(
+                            StackIndex(0)
+                        ))),
+                    }),
                     RegularInstruction::uint8(1),
                 )
             ),)
@@ -1768,23 +1560,17 @@ pub mod tests {
                     RegularInstruction::PushToStack,
                     RegularInstruction::CreateShared,
                     RegularInstruction::uint8(42),
-                    RegularInstruction::_RemoteExecutionDebugFlat(
-                        InstructionBlockDataDebugFlat {
-                            length: 5,
-                            injected_variable_count: 1,
-                            injected_values: vec![InjectedValueDeclaration {
-                                index: StackIndex(0),
-                                ty: InjectedValueType::Shared(
-                                    SharedInjectedValueType::Ref
-                                )
-                            }],
-                            body: instructions_with_span!(Instruction::Regular(
-                                RegularInstruction::get_stack_value_shared_ref(
-                                    StackIndex(0)
-                                )
-                            )),
-                        }
-                    ),
+                    RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
+                        length: 5,
+                        injected_variable_count: 1,
+                        injected_values: vec![InjectedValueDeclaration {
+                            index: StackIndex(0),
+                            ty: InjectedValueType::Shared(SharedInjectedValueType::Ref)
+                        }],
+                        body: instructions_with_span!(Instruction::Regular(
+                            RegularInstruction::get_stack_value_shared_ref(StackIndex(0))
+                        )),
+                    }),
                     RegularInstruction::uint8(1),
                 )
             ),)
@@ -1803,29 +1589,22 @@ pub mod tests {
                     RegularInstruction::PushToStack,
                     RegularInstruction::CreateShared,
                     RegularInstruction::uint8(42),
-                    RegularInstruction::_RemoteExecutionDebugTree(
-                        InstructionBlockDataDebugTree {
-                            length: 13,
-                            injected_variable_count: 1,
-                            injected_values: vec![InjectedValueDeclaration {
-                                index: StackIndex(0),
-                                ty: InjectedValueType::Shared(
-                                    SharedInjectedValueType::Move
-                                )
-                            }],
-                            body: RegularInstruction::statements_with_children(
-                                false,
-                                instructions!(
-                                    RegularInstruction::get_stack_value_shared_ref(
-                                        StackIndex(0)
-                                    ),
-                                    RegularInstruction::take_stack_value(
-                                        StackIndex(0)
-                                    )
-                                )
-                            ).into(),
-                        }
-                    ),
+                    RegularInstruction::_RemoteExecutionDebugTree(InstructionBlockDataDebugTree {
+                        length: 13,
+                        injected_variable_count: 1,
+                        injected_values: vec![InjectedValueDeclaration {
+                            index: StackIndex(0),
+                            ty: InjectedValueType::Shared(SharedInjectedValueType::Move)
+                        }],
+                        body: RegularInstruction::statements_with_children(
+                            false,
+                            instructions!(
+                                RegularInstruction::get_stack_value_shared_ref(StackIndex(0)),
+                                RegularInstruction::take_stack_value(StackIndex(0))
+                            )
+                        )
+                        .into(),
+                    }),
                     RegularInstruction::uint8(1),
                 )
             ),)
@@ -1845,40 +1624,26 @@ pub mod tests {
                     RegularInstruction::uint8(42),
                     RegularInstruction::PushToStack,
                     RegularInstruction::uint8(69),
-                    RegularInstruction::_RemoteExecutionDebugFlat(
-                        InstructionBlockDataDebugFlat {
-                            length: 11,
-                            injected_variable_count: 2,
-                            injected_values: vec![
-                                // FIXME should be local
-                                InjectedValueDeclaration {
-                                    index: StackIndex(0),
-                                    ty: InjectedValueType::Shared(
-                                        SharedInjectedValueType::Move
-                                    )
-                                },
-                                InjectedValueDeclaration {
-                                    index: StackIndex(1),
-                                    ty: InjectedValueType::Shared(
-                                        SharedInjectedValueType::Move
-                                    )
-                                },
-                            ],
-                            body: instructions_with_span!(
-                                Instruction::Regular(RegularInstruction::add()),
-                                Instruction::Regular(
-                                    RegularInstruction::take_stack_value(
-                                        StackIndex(0)
-                                    )
-                                ),
-                                Instruction::Regular(
-                                    RegularInstruction::take_stack_value(
-                                        StackIndex(1)
-                                    )
-                                ),
-                            ),
-                        }
-                    ),
+                    RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
+                        length: 11,
+                        injected_variable_count: 2,
+                        injected_values: vec![
+                            // FIXME should be local
+                            InjectedValueDeclaration {
+                                index: StackIndex(0),
+                                ty: InjectedValueType::Shared(SharedInjectedValueType::Move)
+                            },
+                            InjectedValueDeclaration {
+                                index: StackIndex(1),
+                                ty: InjectedValueType::Shared(SharedInjectedValueType::Move)
+                            },
+                        ],
+                        body: instructions_with_span!(
+                            Instruction::Regular(RegularInstruction::add()),
+                            Instruction::Regular(RegularInstruction::take_stack_value(StackIndex(0))),
+                            Instruction::Regular(RegularInstruction::take_stack_value(StackIndex(1))),
+                        ),
+                    }),
                     RegularInstruction::uint8(1),
                 )
             ),)
@@ -1887,8 +1652,7 @@ pub mod tests {
 
     #[test]
     fn remote_execution_shadow_const() {
-        let script =
-            "const x = 42u8; const y = 69u8; 1u8 :: (const x = 5u8; x + y)";
+        let script = "const x = 42u8; const y = 69u8; 1u8 :: (const x = 5u8; x + y)";
         let res = compile_unwrap(script);
         assert_instructions_equal!(
             &res,
@@ -1899,36 +1663,28 @@ pub mod tests {
                     RegularInstruction::uint8(42),
                     RegularInstruction::PushToStack,
                     RegularInstruction::uint8(69),
-                    RegularInstruction::_RemoteExecutionDebugTree(
-                        InstructionBlockDataDebugTree {
-                            length: 17,
-                            injected_variable_count: 1,
-                            injected_values: vec![
-                                // FIXME should be local
-                                InjectedValueDeclaration {
-                                    index: StackIndex(1),
-                                    ty: InjectedValueType::Shared(
-                                        SharedInjectedValueType::Move
-                                    )
-                                },
-                            ],
-                            body: RegularInstruction::statements_with_children(
-                                false,
-                                instructions!(
-                                    RegularInstruction::PushToStack,
-                                    RegularInstruction::uint8(5),
-                                    RegularInstruction::Add,
-                                    RegularInstruction::take_stack_value(
-                                        StackIndex(1)
-                                    ),
-                                    RegularInstruction::take_stack_value(
-                                        StackIndex(0)
-                                    ),
-                                )
+                    RegularInstruction::_RemoteExecutionDebugTree(InstructionBlockDataDebugTree {
+                        length: 17,
+                        injected_variable_count: 1,
+                        injected_values: vec![
+                            // FIXME should be local
+                            InjectedValueDeclaration {
+                                index: StackIndex(1),
+                                ty: InjectedValueType::Shared(SharedInjectedValueType::Move)
+                            },
+                        ],
+                        body: RegularInstruction::statements_with_children(
+                            false,
+                            instructions!(
+                                RegularInstruction::PushToStack,
+                                RegularInstruction::uint8(5),
+                                RegularInstruction::Add,
+                                RegularInstruction::take_stack_value(StackIndex(1)),
+                                RegularInstruction::take_stack_value(StackIndex(0)),
                             )
-                            .into(),
-                        }
-                    ),
+                        )
+                        .into(),
+                    }),
                     RegularInstruction::uint8(1),
                 )
             ),)
@@ -1945,9 +1701,7 @@ pub mod tests {
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(instructions!(
-                        RegularInstruction::uint8(42),
-                    )),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(42),)),
                     RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
                         length: 21,
                         injected_variable_count: 1,
@@ -1956,23 +1710,19 @@ pub mod tests {
                             ty: InjectedValueType::Shared(SharedInjectedValueType::Move),
                         }],
                         body: instructions_with_span!(
-                            Instruction::Regular(
-                                RegularInstruction::_RemoteExecutionDebugFlat(
-                                    InstructionBlockDataDebugFlat {
-                                        length: 5,
-                                        injected_variable_count: 1,
-                                        injected_values: vec![InjectedValueDeclaration {
-                                            index: StackIndex(0),
-                                            ty: InjectedValueType::Shared(
-                                                SharedInjectedValueType::Move,
-                                            ),
-                                        }],
-                                        body: instructions_with_span!(Instruction::Regular(
-                                            RegularInstruction::take_stack_value(StackIndex(0)),
-                                        )),
-                                    },
-                                ),
-                            ),
+                            Instruction::Regular(RegularInstruction::_RemoteExecutionDebugFlat(
+                                InstructionBlockDataDebugFlat {
+                                    length: 5,
+                                    injected_variable_count: 1,
+                                    injected_values: vec![InjectedValueDeclaration {
+                                        index: StackIndex(0),
+                                        ty: InjectedValueType::Shared(SharedInjectedValueType::Move,),
+                                    }],
+                                    body: instructions_with_span!(Instruction::Regular(
+                                        RegularInstruction::take_stack_value(StackIndex(0)),
+                                    )),
+                                },
+                            ),),
                             Instruction::Regular(RegularInstruction::uint8(2)),
                         ),
                     }),
@@ -1992,12 +1742,8 @@ pub mod tests {
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(instructions!(
-                        RegularInstruction::uint8(42),
-                    )),
-                    RegularInstruction::PushToStack.with_children(instructions!(
-                        RegularInstruction::uint8(43),
-                    )),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(42),)),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(43),)),
                     RegularInstruction::_RemoteExecutionDebugFlat(InstructionBlockDataDebugFlat {
                         length: 24,
                         injected_variable_count: 2,
@@ -2012,26 +1758,20 @@ pub mod tests {
                             },
                         ],
                         body: instructions_with_span!(
-                            Instruction::Regular(
-                                RegularInstruction::_RemoteExecutionDebugFlat(
-                                    InstructionBlockDataDebugFlat {
-                                        length: 5,
-                                        injected_variable_count: 1,
-                                        injected_values: vec![InjectedValueDeclaration {
-                                            index: StackIndex(0),
-                                            ty: InjectedValueType::Shared(
-                                                SharedInjectedValueType::Move,
-                                            ),
-                                        }],
-                                        body: instructions_with_span!(Instruction::Regular(
-                                            RegularInstruction::take_stack_value(StackIndex(0)),
-                                        )),
-                                    },
-                                ),
-                            ),
-                            Instruction::Regular(
-                                RegularInstruction::take_stack_value(StackIndex(1)),
-                            ),
+                            Instruction::Regular(RegularInstruction::_RemoteExecutionDebugFlat(
+                                InstructionBlockDataDebugFlat {
+                                    length: 5,
+                                    injected_variable_count: 1,
+                                    injected_values: vec![InjectedValueDeclaration {
+                                        index: StackIndex(0),
+                                        ty: InjectedValueType::Shared(SharedInjectedValueType::Move,),
+                                    }],
+                                    body: instructions_with_span!(Instruction::Regular(
+                                        RegularInstruction::take_stack_value(StackIndex(0)),
+                                    )),
+                                },
+                            ),),
+                            Instruction::Regular(RegularInstruction::take_stack_value(StackIndex(1)),),
                         ),
                     }),
                     RegularInstruction::uint8(1),
@@ -2043,43 +1783,35 @@ pub mod tests {
     #[test]
     fn assignment_to_const() {
         let script = "const a = 42; a = 43";
-        let result =
-            compile_script(script, CompileOptions::default(), &Runtime::stub())
-                .map_err(|e| e.error);
+        let result = compile_script(script, CompileOptions::default(), &Runtime::stub()).map_err(|e| e.error);
         assert_matches!(result, Err(CompilerError::AssignmentToConst { .. }));
     }
 
     #[test]
     fn assignment_to_const_mut() {
         let script = "const a = &mut 42; a = 43";
-        let result =
-            compile_script(script, CompileOptions::default(), &Runtime::stub())
-                .map_err(|e| e.error);
+        let result = compile_script(script, CompileOptions::default(), &Runtime::stub()).map_err(|e| e.error);
         assert_matches!(result, Err(CompilerError::AssignmentToConst { .. }));
     }
 
     #[test]
     fn internal_assignment_to_const_mut() {
         let script = "const a = &mut 42; *a = 43";
-        let result =
-            compile_script(script, CompileOptions::default(), &Runtime::stub());
+        let result = compile_script(script, CompileOptions::default(), &Runtime::stub());
         assert_matches!(result, Ok(_));
     }
 
     #[test]
     fn addition_to_const_mut_ref() {
         let script = "const a = &mut 42; *a += 1;";
-        let result =
-            compile_script(script, CompileOptions::default(), &Runtime::stub());
+        let result = compile_script(script, CompileOptions::default(), &Runtime::stub());
         assert_matches!(result, Ok(_));
     }
 
     #[test]
     fn addition_to_const_variable() {
         let script = "const a = 42; a += 1";
-        let result =
-            compile_script(script, CompileOptions::default(), &Runtime::stub())
-                .map_err(|e| e.error);
+        let result = compile_script(script, CompileOptions::default(), &Runtime::stub()).map_err(|e| e.error);
         assert_matches!(result, Err(CompilerError::AssignmentToConst { .. }));
     }
 
@@ -2087,20 +1819,14 @@ pub mod tests {
     fn root_property_endpoint() {
         let script = "$.endpoint";
         let res = compile_unwrap(script);
-        assert_instructions_equal!(
-            &res,
-            (RegularInstruction::GetRootProperty(RootProperty::ENDPOINT))
-        );
+        assert_instructions_equal!(&res, (RegularInstruction::GetRootProperty(RootProperty::ENDPOINT)));
     }
 
     #[test]
     fn root_property_caller() {
         let script = "$.caller";
         let res = compile_unwrap(script);
-        assert_instructions_equal!(
-            &res,
-            (RegularInstruction::GetRootProperty(RootProperty::CALLER))
-        );
+        assert_instructions_equal!(&res, (RegularInstruction::GetRootProperty(RootProperty::CALLER)));
     }
 
     #[test]
@@ -2109,39 +1835,30 @@ pub mod tests {
         let res = compile_unwrap(script);
         assert_instructions_equal!(
             &res,
-            (RegularInstruction::_CallableDeclarationDebugTree(
-                CallableDeclarationDataDebugTree {
-                    signature: CallableSignatureData {
-                        has_rest_parameter: false,
-                        requires_async: false,
-                        name: ShortTextData("add".to_string()),
-                        kind: CallableKind::Function,
-                        parameter_names: vec![
-                            ShortTextData("a".to_string()),
-                            ShortTextData("b".to_string())
-                        ],
-                        has_return_type: true,
-                        has_yeet_type: false,
-                        parameter_count: 2,
-                        rest_parameter_name: None,
-                    },
-                    body: InstructionBlockDataDebugTree {
-                        length: 11,
-                        injected_variable_count: 0,
-                        injected_values: vec![],
-                        body: RegularInstruction::Add
-                            .with_children(instructions!(
-                                RegularInstruction::TakeStackValue(StackIndex(
-                                    0
-                                )),
-                                RegularInstruction::TakeStackValue(StackIndex(
-                                    1
-                                )),
-                            ))
-                            .into()
-                    }
+            (RegularInstruction::_CallableDeclarationDebugTree(CallableDeclarationDataDebugTree {
+                signature: CallableSignatureData {
+                    has_rest_parameter: false,
+                    requires_async: false,
+                    name: ShortTextData("add".to_string()),
+                    kind: CallableKind::Function,
+                    parameter_names: vec![ShortTextData("a".to_string()), ShortTextData("b".to_string())],
+                    has_return_type: true,
+                    has_yeet_type: false,
+                    parameter_count: 2,
+                    rest_parameter_name: None,
+                },
+                body: InstructionBlockDataDebugTree {
+                    length: 11,
+                    injected_variable_count: 0,
+                    injected_values: vec![],
+                    body: RegularInstruction::Add
+                        .with_children(instructions!(
+                            RegularInstruction::TakeStackValue(StackIndex(0)),
+                            RegularInstruction::TakeStackValue(StackIndex(1)),
+                        ))
+                        .into()
                 }
-            )
+            })
             .with_children(instructions!(
                 // parameter types
                 TypeInstruction::CoreType(CoreLibBaseTypeId::Integer.into()),
@@ -2154,67 +1871,47 @@ pub mod tests {
 
     #[test]
     fn callable_declaration_with_injected_value() {
-        let script =
-            "const x = 42; function add(a: integer) -> integer (x + a)";
+        let script = "const x = 42; function add(a: integer) -> integer (x + a)";
         let res = compile_unwrap(script);
         assert_instructions_equal!(
             &res,
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(RegularInstruction::Integer(
-                            Integer::from(42)
-                        ))
-                    ),
-                    RegularInstruction::_CallableDeclarationDebugTree(
-                        CallableDeclarationDataDebugTree {
-                            signature: CallableSignatureData {
-                                has_rest_parameter: false,
-                                name: ShortTextData("add".to_string()),
-                                kind: CallableKind::Function,
-                                requires_async: false,
-                                parameter_names: vec![ShortTextData(
-                                    "a".to_string()
-                                ),],
-                                has_return_type: true,
-                                has_yeet_type: false,
-                                parameter_count: 1,
-                                rest_parameter_name: None,
-                            },
-                            body: InstructionBlockDataDebugTree {
-                                length: 11,
-                                injected_variable_count: 1,
-                                injected_values: vec![
-                                    InjectedValueDeclaration {
-                                        index: StackIndex(0),
-                                        ty: InjectedValueType::Shared(
-                                            SharedInjectedValueType::Move
-                                        ),
-                                    }
-                                ],
-                                body: RegularInstruction::Add
-                                    .with_children(instructions!(
-                                        RegularInstruction::TakeStackValue(
-                                            StackIndex(1)
-                                        ),
-                                        RegularInstruction::TakeStackValue(
-                                            StackIndex(0)
-                                        ),
-                                    ))
-                                    .into()
-                            }
+                    RegularInstruction::PushToStack
+                        .with_children(instructions!(RegularInstruction::Integer(Integer::from(42)))),
+                    RegularInstruction::_CallableDeclarationDebugTree(CallableDeclarationDataDebugTree {
+                        signature: CallableSignatureData {
+                            has_rest_parameter: false,
+                            name: ShortTextData("add".to_string()),
+                            kind: CallableKind::Function,
+                            requires_async: false,
+                            parameter_names: vec![ShortTextData("a".to_string()),],
+                            has_return_type: true,
+                            has_yeet_type: false,
+                            parameter_count: 1,
+                            rest_parameter_name: None,
+                        },
+                        body: InstructionBlockDataDebugTree {
+                            length: 11,
+                            injected_variable_count: 1,
+                            injected_values: vec![InjectedValueDeclaration {
+                                index: StackIndex(0),
+                                ty: InjectedValueType::Shared(SharedInjectedValueType::Move),
+                            }],
+                            body: RegularInstruction::Add
+                                .with_children(instructions!(
+                                    RegularInstruction::TakeStackValue(StackIndex(1)),
+                                    RegularInstruction::TakeStackValue(StackIndex(0)),
+                                ))
+                                .into()
                         }
-                    )
+                    })
                     .with_children(instructions!(
                         // parameter types
-                        TypeInstruction::CoreType(
-                            CoreLibBaseTypeId::Integer.into()
-                        ),
+                        TypeInstruction::CoreType(CoreLibBaseTypeId::Integer.into()),
                         // return type
-                        TypeInstruction::CoreType(
-                            CoreLibBaseTypeId::Integer.into()
-                        )
+                        TypeInstruction::CoreType(CoreLibBaseTypeId::Integer.into())
                     ))
                 )
             ))
@@ -2228,8 +1925,7 @@ pub mod tests {
         let res = compile_unwrap(script);
         assert_instructions_equal!(
             &res,
-            (RegularInstruction::Unbox
-                .with_children(instructions!(RegularInstruction::uint8(10),)),)
+            (RegularInstruction::Unbox.with_children(instructions!(RegularInstruction::uint8(10),)),)
         );
     }
 
@@ -2242,12 +1938,9 @@ pub mod tests {
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(RegularInstruction::uint8(10),)
-                    ),
-                    RegularInstruction::Unbox.with_children(instructions!(
-                        RegularInstruction::BorrowStackValue(StackIndex(0)),
-                    )),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(10),)),
+                    RegularInstruction::Unbox
+                        .with_children(instructions!(RegularInstruction::BorrowStackValue(StackIndex(0)),)),
                 ),
             ),)
         );
@@ -2262,9 +1955,7 @@ pub mod tests {
             &res,
             (
                 Instruction::Regular(RegularInstruction::TypeExpression),
-                Instruction::Type(TypeInstruction::Literal(
-                    LiteralTypeDefinition::Integer(1.into())
-                ))
+                Instruction::Type(TypeInstruction::Literal(LiteralTypeDefinition::Integer(1.into())))
             )
         );
     }
@@ -2277,10 +1968,7 @@ pub mod tests {
         assert_instructions_equal!(
             &res,
             (RegularInstruction::GetCoreLibValue(
-                CoreLibId::Type(CoreLibTypeId::Base(
-                    CoreLibBaseTypeId::Integer
-                ))
-                .into()
+                CoreLibId::Type(CoreLibTypeId::Base(CoreLibBaseTypeId::Integer)).into()
             ))
         )
     }
@@ -2295,14 +1983,12 @@ pub mod tests {
 
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::unbounded_statements().with_children(
-                instructions!(
-                    RegularInstruction::uint8(1),
-                    RegularInstruction::uint8(2),
-                    RegularInstruction::uint8(3),
-                    RegularInstruction::unbounded_statements_end(true),
-                )
-            ),)
+            (RegularInstruction::unbounded_statements().with_children(instructions!(
+                RegularInstruction::uint8(1),
+                RegularInstruction::uint8(2),
+                RegularInstruction::uint8(3),
+                RegularInstruction::unbounded_statements_end(true),
+            )),)
         );
     }
 
@@ -2316,17 +2002,15 @@ pub mod tests {
 
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::unbounded_statements().with_children(
-                instructions!(
-                    RegularInstruction::uint8(1),
-                    RegularInstruction::Add.with_children(instructions!(
-                        RegularInstruction::uint8(2),
-                        RegularInstruction::uint8(3),
-                    )),
+            (RegularInstruction::unbounded_statements().with_children(instructions!(
+                RegularInstruction::uint8(1),
+                RegularInstruction::Add.with_children(instructions!(
+                    RegularInstruction::uint8(2),
                     RegularInstruction::uint8(3),
-                    RegularInstruction::unbounded_statements_end(false),
-                )
-            ),)
+                )),
+                RegularInstruction::uint8(3),
+                RegularInstruction::unbounded_statements_end(false),
+            )),)
         );
     }
 
@@ -2340,18 +2024,13 @@ pub mod tests {
 
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::unbounded_statements().with_children(
-                instructions!(
-                    RegularInstruction::uint8(1),
-                    RegularInstruction::GetCoreLibValue(
-                        CoreLibId::Type(CoreLibTypeId::Base(
-                            CoreLibBaseTypeId::Integer
-                        ))
-                        .into()
-                    ),
-                    RegularInstruction::unbounded_statements_end(false),
-                )
-            ),)
+            (RegularInstruction::unbounded_statements().with_children(instructions!(
+                RegularInstruction::uint8(1),
+                RegularInstruction::GetCoreLibValue(
+                    CoreLibId::Type(CoreLibTypeId::Base(CoreLibBaseTypeId::Integer)).into()
+                ),
+                RegularInstruction::unbounded_statements_end(false),
+            )),)
         );
     }
 
@@ -2361,14 +2040,11 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::GetEntryText(ShortTextData(
-                "example".to_string()
-            ))
-            .with_children(instructions!(
-                RegularInstruction::ShortText(ShortTextData(
-                    "test".to_string()
-                ))
-            )),)
+            (
+                RegularInstruction::GetEntryText(ShortTextData("example".to_string())).with_children(instructions!(
+                    RegularInstruction::ShortText(ShortTextData("test".to_string()))
+                )),
+            )
         );
     }
 
@@ -2378,14 +2054,11 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::GetEntryText(ShortTextData(
-                "example".to_string()
-            ))
-            .with_children(instructions!(
-                RegularInstruction::ShortText(ShortTextData(
-                    "test".to_string()
-                ))
-            )),)
+            (
+                RegularInstruction::GetEntryText(ShortTextData("example".to_string())).with_children(instructions!(
+                    RegularInstruction::ShortText(ShortTextData("test".to_string()))
+                )),
+            )
         );
     }
 
@@ -2395,11 +2068,11 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::get_entry_index(42).with_children(
-                instructions!(RegularInstruction::ShortText(ShortTextData(
-                    "test".to_string()
-                )),)
-            ),)
+            (
+                RegularInstruction::get_entry_index(42).with_children(instructions!(RegularInstruction::ShortText(
+                    ShortTextData("test".to_string())
+                ),)),
+            )
         );
     }
 
@@ -2409,19 +2082,13 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (
-                RegularInstruction::GetEntryDynamic.with_children(
-                    instructions!(
-                        RegularInstruction::Add.with_children(instructions!(
-                            RegularInstruction::uint8(1),
-                            RegularInstruction::uint8(2),
-                        )),
-                        RegularInstruction::ShortText(ShortTextData(
-                            "test".to_string()
-                        )),
-                    )
-                ),
-            )
+            (RegularInstruction::GetEntryDynamic.with_children(instructions!(
+                RegularInstruction::Add.with_children(instructions!(
+                    RegularInstruction::uint8(1),
+                    RegularInstruction::uint8(2),
+                )),
+                RegularInstruction::ShortText(ShortTextData("test".to_string())),
+            )),)
         );
     }
 
@@ -2431,15 +2098,12 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::SetEntryText(ShortTextData(
-                "example".to_string()
-            ))
-            .with_children(instructions!(
-                RegularInstruction::uint8(42),
-                RegularInstruction::ShortText(ShortTextData(
-                    "test".to_string()
+            (
+                RegularInstruction::SetEntryText(ShortTextData("example".to_string())).with_children(instructions!(
+                    RegularInstruction::uint8(42),
+                    RegularInstruction::ShortText(ShortTextData("test".to_string())),
                 )),
-            )),)
+            )
         );
     }
 
@@ -2449,14 +2113,10 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::set_entry_index(42).with_children(
-                instructions!(
-                    RegularInstruction::uint8(43),
-                    RegularInstruction::ShortText(ShortTextData(
-                        "test".to_string()
-                    )),
-                )
-            ),)
+            (RegularInstruction::set_entry_index(42).with_children(instructions!(
+                RegularInstruction::uint8(43),
+                RegularInstruction::ShortText(ShortTextData("test".to_string())),
+            )),)
         );
     }
 
@@ -2466,20 +2126,14 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (
-                RegularInstruction::SetEntryDynamic.with_children(
-                    instructions!(
-                        RegularInstruction::Add.with_children(instructions!(
-                            RegularInstruction::uint8(1),
-                            RegularInstruction::uint8(2),
-                        )),
-                        RegularInstruction::uint8(43),
-                        RegularInstruction::ShortText(ShortTextData(
-                            "test".to_string()
-                        )),
-                    )
-                ),
-            )
+            (RegularInstruction::SetEntryDynamic.with_children(instructions!(
+                RegularInstruction::Add.with_children(instructions!(
+                    RegularInstruction::uint8(1),
+                    RegularInstruction::uint8(2),
+                )),
+                RegularInstruction::uint8(43),
+                RegularInstruction::ShortText(ShortTextData("test".to_string())),
+            )),)
         );
     }
 
@@ -2490,30 +2144,25 @@ pub mod tests {
         assert_instructions_equal!(
             &res,
             (RegularInstruction::apply(0).with_children(instructions!(
-                RegularInstruction::_CallableDeclarationDebugTree(
-                    CallableDeclarationDataDebugTree {
-                        signature: CallableSignatureData {
-                            has_rest_parameter: false,
-                            name: ShortTextData("add".to_string()),
-                            kind: CallableKind::Function,
-                            requires_async: false,
-                            parameter_names: vec![],
-                            has_return_type: false,
-                            has_yeet_type: false,
-                            parameter_count: 0,
-                            rest_parameter_name: None,
-                        },
-                        body: InstructionBlockDataDebugTree {
-                            length: 1,
-                            injected_variable_count: 0,
-                            injected_values: vec![],
-                            body: Instruction::Regular(
-                                RegularInstruction::Null
-                            )
-                            .into()
-                        }
+                RegularInstruction::_CallableDeclarationDebugTree(CallableDeclarationDataDebugTree {
+                    signature: CallableSignatureData {
+                        has_rest_parameter: false,
+                        name: ShortTextData("add".to_string()),
+                        kind: CallableKind::Function,
+                        requires_async: false,
+                        parameter_names: vec![],
+                        has_return_type: false,
+                        has_yeet_type: false,
+                        parameter_count: 0,
+                        rest_parameter_name: None,
+                    },
+                    body: InstructionBlockDataDebugTree {
+                        length: 1,
+                        injected_variable_count: 0,
+                        injected_values: vec![],
+                        body: Instruction::Regular(RegularInstruction::Null).into()
                     }
-                )
+                })
             )))
         )
     }
@@ -2524,11 +2173,9 @@ pub mod tests {
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
-            (RegularInstruction::apply(0).with_children(instructions!(
-                RegularInstruction::ShortText(ShortTextData(
-                    "test".to_string()
-                )),
-            )))
+            (RegularInstruction::apply(0).with_children(instructions!(RegularInstruction::ShortText(ShortTextData(
+                "test".to_string()
+            )),)))
         )
     }
 
@@ -2540,9 +2187,7 @@ pub mod tests {
             &result,
             (RegularInstruction::apply(1).with_children(instructions!(
                 RegularInstruction::uint8(42),
-                RegularInstruction::ShortText(ShortTextData(
-                    "test".to_string()
-                )),
+                RegularInstruction::ShortText(ShortTextData("test".to_string())),
             )))
         );
     }
@@ -2557,9 +2202,7 @@ pub mod tests {
                 RegularInstruction::uint8(1),
                 RegularInstruction::uint8(2),
                 RegularInstruction::uint8(3),
-                RegularInstruction::ShortText(ShortTextData(
-                    "test".to_string()
-                )),
+                RegularInstruction::ShortText(ShortTextData("test".to_string())),
             )))
         );
     }
@@ -2573,14 +2216,9 @@ pub mod tests {
             (RegularInstruction::statements_with_children(
                 false,
                 instructions!(
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(RegularInstruction::uint8(10),)
-                    ),
-                    RegularInstruction::PushToStack.with_children(
-                        instructions!(RegularInstruction::CloneStackValue(
-                            StackIndex(0)
-                        ),)
-                    ),
+                    RegularInstruction::PushToStack.with_children(instructions!(RegularInstruction::uint8(10),)),
+                    RegularInstruction::PushToStack
+                        .with_children(instructions!(RegularInstruction::CloneStackValue(StackIndex(0)),)),
                     RegularInstruction::take_stack_value(StackIndex(0)),
                 ),
             ),)
@@ -2589,8 +2227,7 @@ pub mod tests {
 
     #[test]
     fn variable_shadowing() {
-        let datex_script =
-            "var x = 42u8; (var x = 43u8;); (var y = 43u8; y); x";
+        let datex_script = "var x = 42u8; (var x = 43u8;); (var y = 43u8; y); x";
         let result = compile_unwrap(datex_script);
         assert_instructions_equal!(
             &result,
@@ -2603,10 +2240,7 @@ pub mod tests {
                     // var x = 43u8;
                     RegularInstruction::statements_with_children(
                         true,
-                        instructions!(
-                            RegularInstruction::PushToStack,
-                            RegularInstruction::uint8(43),
-                        )
+                        instructions!(RegularInstruction::PushToStack, RegularInstruction::uint8(43),)
                     ),
                     // var y = 43u8; y
                     RegularInstruction::statements_with_children(
@@ -2669,12 +2303,10 @@ pub mod tests {
                     RegularInstruction::PushToStack,
                     RegularInstruction::list(0),
                     // x->append(true)
-                    RegularInstruction::AppendEntry.with_children(
-                        instructions!(
-                            RegularInstruction::True,
-                            RegularInstruction::BorrowStackValue(StackIndex(0)),
-                        )
-                    )
+                    RegularInstruction::AppendEntry.with_children(instructions!(
+                        RegularInstruction::True,
+                        RegularInstruction::BorrowStackValue(StackIndex(0)),
+                    ))
                 )
             ),)
         );
@@ -2770,10 +2402,7 @@ pub mod tests {
                 RegularInstruction::True,
                 RegularInstruction::statements_with_children(
                     true,
-                    instructions!(
-                        RegularInstruction::uint8(0),
-                        RegularInstruction::uint8(1)
-                    )
+                    instructions!(RegularInstruction::uint8(0), RegularInstruction::uint8(1))
                 ),
                 RegularInstruction::jump(18),
                 RegularInstruction::unbounded_statements(),

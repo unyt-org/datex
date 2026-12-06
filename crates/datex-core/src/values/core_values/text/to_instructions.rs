@@ -1,11 +1,8 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::text::Text,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::text::Text;
 
 impl ToInstructions for Text {
     fn to_instructions(
@@ -14,10 +11,7 @@ impl ToInstructions for Text {
         cache: &mut SharedReferencesCache,
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction>> {
         // FIXME: more efficient way to do this without collecting?
-        let instructions = self
-            .as_string()
-            .to_instructions(visitor, cache)
-            .collect::<Vec<_>>();
+        let instructions = self.as_string().to_instructions(visitor, cache).collect::<Vec<_>>();
         Box::new(instructions.into_iter())
     }
 }

@@ -1,7 +1,9 @@
 use crate::ast::expressions::{NormalExpression, VariableKind};
 
-use crate::{prelude::*, types::r#type::Type};
-use core::{cell::RefCell, fmt::Display};
+use crate::prelude::*;
+use crate::types::r#type::Type;
+use core::cell::RefCell;
+use core::fmt::Display;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VariableMetadata {
@@ -48,10 +50,7 @@ impl AstMetadata {
         self.variables.get(id)
     }
 
-    pub fn variable_metadata_mut(
-        &mut self,
-        id: usize,
-    ) -> Option<&mut VariableMetadata> {
+    pub fn variable_metadata_mut(&mut self, id: usize) -> Option<&mut VariableMetadata> {
         self.variables.get_mut(id)
     }
 }
@@ -66,16 +65,12 @@ impl Eq for RichAst {}
 
 impl PartialEq for RichAst {
     fn eq(&self, other: &Self) -> bool {
-        self.ast == other.ast
-            && *self.metadata.borrow() == *other.metadata.borrow()
+        self.ast == other.ast && *self.metadata.borrow() == *other.metadata.borrow()
     }
 }
 
 impl RichAst {
-    pub fn new(
-        ast: NormalExpression,
-        metadata: &Rc<RefCell<AstMetadata>>,
-    ) -> Self {
+    pub fn new(ast: NormalExpression, metadata: &Rc<RefCell<AstMetadata>>) -> Self {
         RichAst {
             ast,
             metadata: metadata.clone(),

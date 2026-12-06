@@ -1,35 +1,26 @@
-//! This module defines the representation for [NormalExpressionData] that can hold the various kinds of data used in expressions.
+//! This module defines the representation for [NormalExpressionData] that can
+//! hold the various kinds of data used in expressions.
+use crate::ast::expressions::expression::Expression;
+use crate::ast::expressions::{NormalExpression, TypeExpression, ValueAccessType};
+use crate::ast::spanned::Spanned;
+use crate::global::operators::{ArithmeticUnaryOperator, UnaryOperator};
+use crate::global::stack_index::StackIndex;
+use crate::libs::core::core_lib_id::CoreLibId;
 pub use crate::prelude::*;
-use crate::{
-    ast::{
-        expressions::{
-            NormalExpression, TypeExpression, ValueAccessType,
-            expression::Expression,
-        },
-        spanned::Spanned,
-    },
-    global::{
-        operators::{ArithmeticUnaryOperator, UnaryOperator},
-        stack_index::StackIndex,
-    },
-    libs::core::core_lib_id::CoreLibId,
-    shared_values::SelfOwnedPointerAddress,
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        core_values::{
-            self,
-            boolean::Boolean,
-            decimal::{Decimal, typed_decimal::TypedDecimal},
-            endpoint::Endpoint,
-            instant::Instant,
-            integer::{Integer, typed_integer::TypedInteger},
-            text::Text,
-        },
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::shared_values::SelfOwnedPointerAddress;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::instant::Instant;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::core_values::text::Text;
+use crate::values::core_values::{self};
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 use core::ops::{self, Neg};
 
 // Reexport all data modules for expressions
@@ -212,7 +203,8 @@ pub enum NormalExpressionData {
     Conditional(Conditional),
 
     // TODO #611: Give information on type kind (nominal & structural)
-    /// Variable declaration, e.g. const x = 1, const mut x = 1, or var y = 2. VariableId is always set to 0 by the ast parser.
+    /// Variable declaration, e.g. const x = 1, const mut x = 1, or var y = 2.
+    /// VariableId is always set to 0 by the ast parser.
     VariableDeclaration(VariableDeclaration),
     /// Variable assignment, e.g. x = 42 or y += 1
     VariableAssignment(VariableAssignment),
@@ -231,7 +223,8 @@ pub enum NormalExpressionData {
     /// Type expression, e.g. type(1 | 2)
     TypeExpression(TypeExpression),
 
-    /// callable (function/procedure) declaration, e.g. function my_function() -> type ( ... )
+    /// callable (function/procedure) declaration, e.g. function my_function()
+    /// -> type ( ... )
     CallableDeclaration(Box<CallableDeclaration>),
 
     /// Create a new shared container
@@ -307,12 +300,8 @@ pub enum NormalExpressionData {
 }
 
 impl NormalExpressionData {
-    pub fn callable_declaration(
-        callable_declaration: CallableDeclaration,
-    ) -> Self {
-        NormalExpressionData::CallableDeclaration(Box::new(
-            callable_declaration,
-        ))
+    pub fn callable_declaration(callable_declaration: CallableDeclaration) -> Self {
+        NormalExpressionData::CallableDeclaration(Box::new(callable_declaration))
     }
 }
 
@@ -368,24 +357,15 @@ impl TryFrom<&NormalExpressionData> for ValueContainer {
 
     fn try_from(expr: &NormalExpressionData) -> Result<Self, Self::Error> {
         Ok(match expr {
-            NormalExpressionData::UnaryOperation(UnaryOperation {
-                operator,
-                expression,
-            }) => {
+            NormalExpressionData::UnaryOperation(UnaryOperation { operator, expression }) => {
                 let value = ValueContainer::try_from(expression.data())?;
                 match value {
-                    ValueContainer::Local(Value::Core(
-                        CoreValueWithClassification {
-                            inner: CoreValue::Integer(_) | CoreValue::Decimal(_),
-                            ..
-                        },
-                    )) => match operator {
-                        UnaryOperator::Arithmetic(
-                            ArithmeticUnaryOperator::Plus,
-                        ) => value,
-                        UnaryOperator::Arithmetic(
-                            ArithmeticUnaryOperator::Minus,
-                        ) => value.neg().map_err(|_| ())?,
+                    ValueContainer::Local(Value::Core(CoreValueWithClassification {
+                        inner: CoreValue::Integer(_) | CoreValue::Decimal(_),
+                        ..
+                    })) => match operator {
+                        UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Plus) => value,
+                        UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus) => value.neg().map_err(|_| ())?,
                         _ => Err(())?,
                     },
                     _ => Err(())?,
@@ -396,15 +376,9 @@ impl TryFrom<&NormalExpressionData> for ValueContainer {
             NormalExpressionData::Text(s) => ValueContainer::from(s.clone()),
             NormalExpressionData::Decimal(d) => ValueContainer::from(d.clone()),
             NormalExpressionData::Integer(i) => ValueContainer::from(i.clone()),
-            NormalExpressionData::TypedInteger(i) => {
-                ValueContainer::from(i.clone())
-            }
-            NormalExpressionData::TypedDecimal(d) => {
-                ValueContainer::from(d.clone())
-            }
-            NormalExpressionData::Endpoint(e) => {
-                ValueContainer::from(e.clone())
-            }
+            NormalExpressionData::TypedInteger(i) => ValueContainer::from(i.clone()),
+            NormalExpressionData::TypedDecimal(d) => ValueContainer::from(d.clone()),
+            NormalExpressionData::Endpoint(e) => ValueContainer::from(e.clone()),
             NormalExpressionData::List(list) => {
                 let entries = list
                     .items

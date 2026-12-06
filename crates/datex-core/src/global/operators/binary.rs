@@ -1,12 +1,8 @@
 use core::fmt::Display;
 
-use crate::{
-    instruction::{
-        instruction_codes::InstructionCode,
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-};
+use crate::instruction::instruction_codes::InstructionCode;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
 #[derive(Clone, Debug, PartialEq, Copy)]
 pub enum BinaryOperator {
     Arithmetic(ArithmeticOperator),
@@ -115,10 +111,7 @@ impl From<&RangeOperator> for InstructionCode {
         match op {
             RangeOperator::Inclusive => InstructionCode::RANGE,
             _ => {
-                core::todo!(
-                    "Bitwise operator {:?} not implemented for InstructionCode",
-                    op
-                )
+                core::todo!("Bitwise operator {:?} not implemented for InstructionCode", op)
             }
         }
     }
@@ -144,10 +137,7 @@ impl From<&BitwiseOperator> for InstructionCode {
             BitwiseOperator::Or => InstructionCode::OR,
             BitwiseOperator::Not => InstructionCode::NOT,
             _ => {
-                core::todo!(
-                    "Bitwise operator {:?} not implemented for InstructionCode",
-                    op
-                )
+                core::todo!("Bitwise operator {:?} not implemented for InstructionCode", op)
             }
         }
     }
@@ -203,35 +193,16 @@ impl From<BinaryOperator> for InstructionCode {
 impl From<&InstructionCode> for BinaryOperator {
     fn from(code: &InstructionCode) -> Self {
         match code {
-            InstructionCode::ADD => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Add)
-            }
-            InstructionCode::SUBTRACT => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Subtract)
-            }
-            InstructionCode::MULTIPLY => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Multiply)
-            }
-            InstructionCode::DIVIDE => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Divide)
-            }
-            InstructionCode::MODULO => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Modulo)
-            }
-            InstructionCode::POWER => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Power)
-            }
-            InstructionCode::AND => {
-                BinaryOperator::Logical(LogicalOperator::And)
-            }
+            InstructionCode::ADD => BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+            InstructionCode::SUBTRACT => BinaryOperator::Arithmetic(ArithmeticOperator::Subtract),
+            InstructionCode::MULTIPLY => BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
+            InstructionCode::DIVIDE => BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
+            InstructionCode::MODULO => BinaryOperator::Arithmetic(ArithmeticOperator::Modulo),
+            InstructionCode::POWER => BinaryOperator::Arithmetic(ArithmeticOperator::Power),
+            InstructionCode::AND => BinaryOperator::Logical(LogicalOperator::And),
             InstructionCode::OR => BinaryOperator::Logical(LogicalOperator::Or),
-            InstructionCode::RANGE => {
-                BinaryOperator::Range(RangeOperator::Inclusive)
-            }
-            _ => core::todo!(
-                "#154 Binary operator for {:?} not implemented",
-                code
-            ),
+            InstructionCode::RANGE => BinaryOperator::Range(RangeOperator::Inclusive),
+            _ => core::todo!("#154 Binary operator for {:?} not implemented", code),
         }
     }
 }
@@ -245,26 +216,13 @@ impl From<InstructionCode> for BinaryOperator {
 impl From<&RegularInstruction> for BinaryOperator {
     fn from(instruction: &RegularInstruction) -> Self {
         match instruction {
-            RegularInstruction::Add => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Add)
-            }
-            RegularInstruction::Subtract => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Subtract)
-            }
-            RegularInstruction::Multiply => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Multiply)
-            }
-            RegularInstruction::Divide => {
-                BinaryOperator::Arithmetic(ArithmeticOperator::Divide)
-            }
-            RegularInstruction::Range => {
-                BinaryOperator::Range(RangeOperator::Inclusive)
-            }
+            RegularInstruction::Add => BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+            RegularInstruction::Subtract => BinaryOperator::Arithmetic(ArithmeticOperator::Subtract),
+            RegularInstruction::Multiply => BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
+            RegularInstruction::Divide => BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
+            RegularInstruction::Range => BinaryOperator::Range(RangeOperator::Inclusive),
             _ => {
-                core::todo!(
-                    "#155 Binary operator for instruction {:?} not implemented",
-                    instruction
-                );
+                core::todo!("#155 Binary operator for instruction {:?} not implemented", instruction);
             }
         }
     }

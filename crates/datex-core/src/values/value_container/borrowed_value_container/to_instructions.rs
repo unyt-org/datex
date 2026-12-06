@@ -1,11 +1,8 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::value_container::borrowed_value_container::BorrowedValueContainer,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::value_container::borrowed_value_container::BorrowedValueContainer;
 
 impl ToInstructions for BorrowedValueContainer<'_> {
     fn to_instructions<'a>(
@@ -14,12 +11,8 @@ impl ToInstructions for BorrowedValueContainer<'_> {
         cache: &'a mut SharedReferencesCache,
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
         match self {
-            BorrowedValueContainer::Local(value) => {
-                value.to_instructions(visitor, cache)
-            }
-            BorrowedValueContainer::Shared(shared_container) => {
-                shared_container.to_instructions(visitor, cache)
-            }
+            BorrowedValueContainer::Local(value) => value.to_instructions(visitor, cache),
+            BorrowedValueContainer::Shared(shared_container) => shared_container.to_instructions(visitor, cache),
         }
     }
 }

@@ -1,25 +1,18 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    prelude::*,
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        value::value_classification::{ValueClassification, ValueTag},
-    },
-};
-use core::{fmt, str::FromStr};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::prelude::*;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::value::value_classification::{ValueClassification, ValueTag};
+use core::fmt;
+use core::str::FromStr;
 use num_traits::ToPrimitive;
-use serde::{
-    Deserializer, Serialize, Serializer,
-    de::{self, Error, MapAccess, Visitor},
-    ser::SerializeMap,
-};
+use serde::de::{self, Error, MapAccess, Visitor};
+use serde::ser::SerializeMap;
+use serde::{Deserializer, Serialize, Serializer};
 
 struct TaggedCoreValue<'a> {
     core_value: &'a CoreValue,
@@ -27,11 +20,7 @@ struct TaggedCoreValue<'a> {
 }
 
 impl SerializeWithSerdeContext for TaggedCoreValue<'_> {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(Some(3))?;
         map.serialize_entry(TagMarker::Hint.as_ref(), TagMarker::Tag.as_ref())?;
         map.serialize_entry(TagMarker::Tag.as_ref(), self.tag)?;
@@ -45,9 +34,7 @@ impl SerializeWithSerdeContext for TaggedCoreValue<'_> {
 
 use strum::{AsRefStr, EnumString, VariantNames};
 
-#[derive(
-    Debug, Clone, PartialEq, Eq, Hash, AsRefStr, EnumString, VariantNames,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, AsRefStr, EnumString, VariantNames)]
 pub enum TagMarker {
     #[strum(serialize = "_")]
     Hint,
@@ -60,22 +47,14 @@ pub enum TagMarker {
 }
 
 impl SerializeWithSerdeContext for CoreValueWithClassification {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let classification = &self.classification;
 
-        // if classification, add "c" layer with classification data and inner value
-        if !classification.impls.is_empty()
-            || classification.entity_type.is_some()
-        {
+        // if classification, add "c" layer with classification data and inner
+        // value
+        if !classification.impls.is_empty() || classification.entity_type.is_some() {
             let mut map = serializer.serialize_map(Some(3))?;
-            map.serialize_entry(
-                TagMarker::Hint.as_ref(),
-                TagMarker::Classification.as_ref(),
-            )?;
+            map.serialize_entry(TagMarker::Hint.as_ref(), TagMarker::Classification.as_ref())?;
             map.serialize_entry(
                 TagMarker::Classification.as_ref(),
                 &ValueWithSerdeContext::new(classification, ctx),
@@ -95,10 +74,7 @@ impl SerializeWithSerdeContext for CoreValueWithClassification {
             }
             // if no tag, just serialize the inner value with the context
             else {
-                map.serialize_entry(
-                    TagMarker::Value.as_ref(),
-                    &ValueWithSerdeContext::new(&self.inner, ctx),
-                )?;
+                map.serialize_entry(TagMarker::Value.as_ref(), &ValueWithSerdeContext::new(&self.inner, ctx))?;
             }
 
             map.end()
@@ -122,22 +98,15 @@ impl SerializeWithSerdeContext for CoreValueWithClassification {
 }
 
 impl<'de> DeserializeWithSerdeContext<'de> for CoreValueWithClassification {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_any(DeserializeSerdeContext::<
-            CoreValueWithClassification,
-        >::new(ctx))
+        deserializer.deserialize_any(DeserializeSerdeContext::<CoreValueWithClassification>::new(ctx))
     }
 }
 
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, CoreValueWithClassification>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, CoreValueWithClassification> {
     type Value = CoreValueWithClassification;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -180,19 +149,19 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     where
         E: Error,
     {
-        self.visit_f64(v.to_f64().ok_or_else(|| {
-            Error::custom(format!("i64 value {v} is too large to fit into f64"))
-        })?)
+        self.visit_f64(
+            v.to_f64()
+                .ok_or_else(|| Error::custom(format!("i64 value {v} is too large to fit into f64")))?,
+        )
     }
     fn visit_i128<E>(self, v: i128) -> Result<Self::Value, E>
     where
         E: Error,
     {
-        self.visit_f64(v.to_f64().ok_or_else(|| {
-            Error::custom(format!(
-                "i128 value {v} is too large to fit into f64"
-            ))
-        })?)
+        self.visit_f64(
+            v.to_f64()
+                .ok_or_else(|| Error::custom(format!("i128 value {v} is too large to fit into f64")))?,
+        )
     }
 
     fn visit_u8<E>(self, v: u8) -> Result<Self::Value, E>
@@ -218,19 +187,19 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     where
         E: Error,
     {
-        self.visit_f64(v.to_f64().ok_or_else(|| {
-            Error::custom(format!("u64 value {v} is too large to fit into f64"))
-        })?)
+        self.visit_f64(
+            v.to_f64()
+                .ok_or_else(|| Error::custom(format!("u64 value {v} is too large to fit into f64")))?,
+        )
     }
     fn visit_u128<E>(self, v: u128) -> Result<Self::Value, E>
     where
         E: Error,
     {
-        self.visit_f64(v.to_f64().ok_or_else(|| {
-            Error::custom(format!(
-                "u128 value {v} is too large to fit into f64"
-            ))
-        })?)
+        self.visit_f64(
+            v.to_f64()
+                .ok_or_else(|| Error::custom(format!("u128 value {v} is too large to fit into f64")))?,
+        )
     }
     fn visit_f32<E>(self, v: f32) -> Result<Self::Value, E>
     where
@@ -243,18 +212,14 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     where
         E: Error,
     {
-        Ok(CoreValueWithClassification::new(
-            self.cast::<CoreValue>().visit_f64(v)?,
-        ))
+        Ok(CoreValueWithClassification::new(self.cast::<CoreValue>().visit_f64(v)?))
     }
     /// default mapping for string: text
     fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
     where
         E: Error,
     {
-        Ok(CoreValueWithClassification::new(
-            self.cast::<CoreValue>().visit_str(v)?,
-        ))
+        Ok(CoreValueWithClassification::new(self.cast::<CoreValue>().visit_str(v)?))
     }
 
     fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
@@ -275,9 +240,7 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     where
         E: Error,
     {
-        Ok(CoreValueWithClassification::new(
-            self.cast::<CoreValue>().visit_unit()?,
-        ))
+        Ok(CoreValueWithClassification::new(self.cast::<CoreValue>().visit_unit()?))
     }
     /// mapping for [core_lib_type_id, core_value]
     fn visit_seq<A>(self, seq: A) -> Result<Self::Value, A::Error>
@@ -298,9 +261,9 @@ impl<'de, 'a, 'ctx> Visitor<'de>
         // TODO: classification
 
         while let Some(field) = map.next_key::<String>()? {
-            match TagMarker::from_str(&field).map_err(|_| {
-                de::Error::unknown_variant(field.as_str(), TagMarker::VARIANTS)
-            })? {
+            match TagMarker::from_str(&field)
+                .map_err(|_| de::Error::unknown_variant(field.as_str(), TagMarker::VARIANTS))?
+            {
                 TagMarker::Hint => {
                     // if is "_" key, skip it (but expect value to be "t")
                     let marker: String = map.next_value()?;
@@ -312,8 +275,7 @@ impl<'de, 'a, 'ctx> Visitor<'de>
                     }
                 }
                 TagMarker::Value => {
-                    core_value =
-                        Some(map.next_value_seed(self.cast::<CoreValue>())?);
+                    core_value = Some(map.next_value_seed(self.cast::<CoreValue>())?);
                 }
                 TagMarker::Tag => {
                     tag = Some(map.next_value()?);
@@ -323,15 +285,11 @@ impl<'de, 'a, 'ctx> Visitor<'de>
         }
 
         match core_value {
-            Some(core_value) => {
-                Ok(CoreValueWithClassification::new_with_classification(
-                    core_value,
-                    ValueClassification::new_with_maybe_tag(tag),
-                ))
-            }
-            None => Err(A::Error::custom(
-                "Expected a 'v' key for the DIF value with tag",
+            Some(core_value) => Ok(CoreValueWithClassification::new_with_classification(
+                core_value,
+                ValueClassification::new_with_maybe_tag(tag),
             )),
+            None => Err(A::Error::custom("Expected a 'v' key for the DIF value with tag")),
         }
     }
 }

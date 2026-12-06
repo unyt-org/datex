@@ -1,29 +1,20 @@
-use core::{cell::Ref, ops::DerefMut};
-use datex_core::{
-    self,
-    libs::core::type_id::{CoreLibTypeId, CoreLibVariantTypeId},
-    runtime::Runtime,
-    traits::{
-        apply::{Apply, ApplyArgument},
-        classification::Classification,
-        get_datex_type::GetDatexType,
-        try_clone::TryClone,
-        value_access::ValueAccess,
-    },
-    types::{
-        entities::entity_type_definition::EntityTypeDefinition,
-        r#type::Type,
-        type_definition::callable::{CallableKind, CallableTypeDefinition},
-    },
-    values::{
-        core_values::{
-            callable::Callable,
-            integer::typed_integer::{IntegerTypeVariant, TypedInteger},
-        },
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use core::cell::Ref;
+use core::ops::DerefMut;
+use datex_core::libs::core::type_id::{CoreLibTypeId, CoreLibVariantTypeId};
+use datex_core::runtime::Runtime;
+use datex_core::traits::apply::{Apply, ApplyArgument};
+use datex_core::traits::classification::Classification;
+use datex_core::traits::get_datex_type::GetDatexType;
+use datex_core::traits::try_clone::TryClone;
+use datex_core::traits::value_access::ValueAccess;
+use datex_core::types::entities::entity_type_definition::EntityTypeDefinition;
+use datex_core::types::r#type::Type;
+use datex_core::types::type_definition::callable::{CallableKind, CallableTypeDefinition};
+use datex_core::values::core_values::callable::Callable;
+use datex_core::values::core_values::integer::typed_integer::{IntegerTypeVariant, TypedInteger};
+use datex_core::values::value::Value;
+use datex_core::values::value_container::ValueContainer;
+use datex_core::{self};
 use datex_macros_internal::{Datex, datex};
 
 #[derive(Datex, Debug, Clone, PartialEq)]
@@ -56,9 +47,7 @@ impl Example {
 }
 
 /// Helper function to extract the [EntityTypeDefinition] from a given [Type].
-fn entity_type_definition_from_type(
-    ty: &Type,
-) -> Ref<'_, EntityTypeDefinition> {
+fn entity_type_definition_from_type(ty: &Type) -> Ref<'_, EntityTypeDefinition> {
     match ty {
         Type::Entity(entity) => entity.entity_definition(),
         _ => panic!("Expected entity type, got {:?}", ty),
@@ -71,7 +60,8 @@ fn take_from_cache() {
     let mut cache = runtime.shared_references_cache_mut();
     let example_type = Example::datex_type(cache.deref_mut());
 
-    // when calling the datex_type function multiple times, it should return the same type definition from cache
+    // when calling the datex_type function multiple times, it should return the
+    // same type definition from cache
     assert_eq!(example_type, Example::datex_type(cache.deref_mut()));
 }
 
@@ -83,7 +73,8 @@ fn try_clone() {
 
     42u8.try_clone().unwrap();
 
-    // rust core types that implement Clone should also be able to be cloned via try_clone
+    // rust core types that implement Clone should also be able to be cloned via
+    // try_clone
     let u8_value = Value::native(42u8);
     u8_value.try_clone().unwrap();
 }
@@ -97,18 +88,13 @@ fn call_instance_method_from_runtime() {
     let example_vc = Value::native(example);
 
     let example_type = Example::datex_type(cache.borrow_mut().deref_mut());
-    let set_a = example_type
-        .try_get_property(&ValueContainer::from("set_a"))
-        .unwrap();
+    let set_a = example_type.try_get_property(&ValueContainer::from("set_a")).unwrap();
     let set_a_callable = set_a.try_as::<Callable>().unwrap();
 
     let (res, mut borrows) = set_a_callable
         .try_apply_sync_checked(
             &runtime,
-            vec![
-                ApplyArgument::referenced(example_vc),
-                TypedInteger::U8(10).into(),
-            ],
+            vec![ApplyArgument::referenced(example_vc), TypedInteger::U8(10).into()],
         )
         .unwrap();
 
@@ -130,8 +116,7 @@ async fn call_async_instance_method_from_runtime() {
     let example = Example::new(1, 2);
     let example_vc = Value::native(example);
 
-    let example_type =
-        Example::datex_type(runtime.shared_references_cache_mut().deref_mut());
+    let example_type = Example::datex_type(runtime.shared_references_cache_mut().deref_mut());
     let async_test = example_type
         .try_get_property(&ValueContainer::from("async_test"))
         .unwrap();
@@ -140,10 +125,7 @@ async fn call_async_instance_method_from_runtime() {
     let (res, mut borrows) = async_test_callable
         .try_apply_async_checked(
             &runtime,
-            vec![
-                ApplyArgument::referenced(example_vc),
-                "test".to_string().into(),
-            ],
+            vec![ApplyArgument::referenced(example_vc), "test".to_string().into()],
         )
         .await
         .unwrap();
@@ -169,18 +151,13 @@ fn signatures() {
     match &example_type {
         Type::Entity(entity) => {
             let definition = entity.entity_definition();
-            let static_add_method = &definition
-                .try_get_property("add")
-                .expect("Static add method not found");
+            let static_add_method = &definition.try_get_property("add").expect("Static add method not found");
 
             // call the static add method
             let result = static_add_method
                 .try_apply_sync(
                     &Runtime::stub(),
-                    vec![
-                        TypedInteger::U8(1).into(),
-                        TypedInteger::U8(2).into(),
-                    ],
+                    vec![TypedInteger::U8(1).into(), TypedInteger::U8(2).into()],
                 )
                 .unwrap()
                 .0
@@ -208,19 +185,15 @@ fn signatures() {
                     (Some("self".to_string()), example_type.clone(),),
                     (
                         Some("a".to_string()),
-                        Type::core(CoreLibTypeId::Variant(
-                            CoreLibVariantTypeId::Integer(
-                                IntegerTypeVariant::U8
-                            )
-                        ))
+                        Type::core(CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(
+                            IntegerTypeVariant::U8
+                        )))
                     )
                 ],
                 rest_parameter: None,
-                return_type: Some(Box::new(Type::core(
-                    CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(
-                        IntegerTypeVariant::U8
-                    ))
-                ))),
+                return_type: Some(Box::new(Type::core(CoreLibTypeId::Variant(
+                    CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)
+                )))),
                 yeet_type: None,
             }
         );
@@ -240,11 +213,9 @@ fn signatures() {
                     (Some("self".to_string()), example_type.clone(),),
                     (
                         Some("b".to_string()),
-                        Type::core(CoreLibTypeId::Variant(
-                            CoreLibVariantTypeId::Integer(
-                                IntegerTypeVariant::U8
-                            )
-                        ))
+                        Type::core(CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(
+                            IntegerTypeVariant::U8
+                        )))
                     )
                 ],
                 rest_parameter: None,
@@ -267,19 +238,15 @@ fn signatures() {
                 parameters: vec![
                     (
                         Some("a".to_string()),
-                        Type::core(CoreLibTypeId::Variant(
-                            CoreLibVariantTypeId::Integer(
-                                IntegerTypeVariant::U8
-                            )
-                        ))
+                        Type::core(CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(
+                            IntegerTypeVariant::U8
+                        )))
                     ),
                     (
                         Some("b".to_string()),
-                        Type::core(CoreLibTypeId::Variant(
-                            CoreLibVariantTypeId::Integer(
-                                IntegerTypeVariant::U8
-                            )
-                        ))
+                        Type::core(CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(
+                            IntegerTypeVariant::U8
+                        )))
                     )
                 ],
                 rest_parameter: None,
@@ -300,8 +267,7 @@ fn methods_calls_on_value_container() {
     let example_instance_vc = ValueContainer::from(example_instance);
 
     // get type
-    let example_type =
-        example_instance_vc.entity_type(cache.deref_mut()).unwrap();
+    let example_type = example_instance_vc.entity_type(cache.deref_mut()).unwrap();
 
     // set_a
     let set_a = example_type

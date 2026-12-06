@@ -1,4 +1,5 @@
-use crate::{prelude::*, shared_values::PointerAddress};
+use crate::prelude::*;
+use crate::shared_values::PointerAddress;
 use core::fmt::Display;
 use itertools::Itertools;
 

@@ -1,19 +1,14 @@
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::errors::AccessError,
-    traits::local_child_path_resolver::LocalChildPathResolver,
-    value_updates::{
-        errors::UpdateError::{self},
-        update_data::*,
-        update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl},
-    },
-    values::{
-        core_values::native::{DatexNative, DatexNativeOps},
-        value_container::ValueContainer,
-    },
-};
-use core::{any::Any, cell::RefCell};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::errors::AccessError;
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::value_updates::errors::UpdateError::{self};
+use crate::value_updates::update_data::*;
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
+use crate::values::value_container::ValueContainer;
+use core::any::Any;
+use core::cell::RefCell;
 
 impl DatexNative for () {
     fn as_any(&self) -> &dyn Any {
@@ -55,10 +50,7 @@ impl UpdateHandlerImpl for () {
             "Cannot append entry to null value".to_string(),
         )))
     }
-    fn try_clear(
-        &mut self,
-        _cache: &RefCell<SharedReferencesCache>,
-    ) -> Result<ValueContainer, UpdateError> {
+    fn try_clear(&mut self, _cache: &RefCell<SharedReferencesCache>) -> Result<ValueContainer, UpdateError> {
         Err(UpdateError::access_error(AccessError::InvalidOperation(
             "Cannot clear null value".to_string(),
         )))

@@ -1,8 +1,7 @@
-use crate::{
-    ast::expressions::NormalExpressionData, prelude::*,
-    traits::to_datex_expression_data::ToDatexExpressionData,
-    values::core_values::text::Text,
-};
+use crate::ast::expressions::NormalExpressionData;
+use crate::prelude::*;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
+use crate::values::core_values::text::Text;
 
 impl ToDatexExpressionData for &str {
     fn to_datex_expression_data(&self) -> NormalExpressionData {

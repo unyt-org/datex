@@ -3,23 +3,20 @@ pub trait StructuralEq {
     fn structural_eq(&self, other: &Self) -> bool;
 }
 
-pub macro assert_structural_eq {
-    ($left_val:expr, $right_val:expr $(,)?) => {{
-        use $crate::traits::structural_eq::StructuralEq as _;
+pub macro assert_structural_eq($left_val:expr, $right_val:expr $(,)?) {{
+    use $crate::traits::structural_eq::StructuralEq as _;
 
-        match (&$left_val, &$right_val) {
-            (left, right) => {
-                if !left.structural_eq(right) {
-                    panic!(
-                        "structural equality assertion failed: `(left == right)`\n  left: `{:?}`,\n right: `{:?}`",
-                        left,
-                        right
-                    );
-                }
+    match (&$left_val, &$right_val) {
+        (left, right) => {
+            if !left.structural_eq(right) {
+                panic!(
+                    "structural equality assertion failed: `(left == right)`\n  left: `{:?}`,\n right: `{:?}`",
+                    left, right
+                );
             }
         }
-    }}
-}
+    }
+}}
 impl<T: StructuralEq> StructuralEq for Option<T> {
     fn structural_eq(&self, other: &Self) -> bool {
         match (self, other) {

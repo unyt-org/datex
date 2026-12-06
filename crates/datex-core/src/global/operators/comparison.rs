@@ -1,6 +1,5 @@
-use crate::instruction::{
-    instruction_codes::InstructionCode, regular_instruction::RegularInstruction,
-};
+use crate::instruction::instruction_codes::InstructionCode;
+use crate::instruction::regular_instruction::RegularInstruction;
 use core::fmt::Display;
 
 #[derive(Clone, Debug, PartialEq, Copy)]
@@ -41,20 +40,13 @@ impl Display for ComparisonOperator {
 impl From<&ComparisonOperator> for InstructionCode {
     fn from(op: &ComparisonOperator) -> Self {
         match op {
-            ComparisonOperator::StructuralEqual => {
-                InstructionCode::STRUCTURAL_EQUAL
-            }
-            ComparisonOperator::NotStructuralEqual => {
-                InstructionCode::NOT_STRUCTURAL_EQUAL
-            }
+            ComparisonOperator::StructuralEqual => InstructionCode::STRUCTURAL_EQUAL,
+            ComparisonOperator::NotStructuralEqual => InstructionCode::NOT_STRUCTURAL_EQUAL,
             ComparisonOperator::Equal => InstructionCode::EQUAL,
             ComparisonOperator::NotEqual => InstructionCode::NOT_EQUAL,
             ComparisonOperator::Is => InstructionCode::IS,
             ComparisonOperator::Matches => InstructionCode::MATCHES,
-            operator => core::todo!(
-                "Comparison operator {:?} not implemented for InstructionCode",
-                operator
-            ),
+            operator => core::todo!("Comparison operator {:?} not implemented for InstructionCode", operator),
         }
     }
 }
@@ -67,21 +59,14 @@ impl From<ComparisonOperator> for InstructionCode {
 impl From<&RegularInstruction> for ComparisonOperator {
     fn from(instruction: &RegularInstruction) -> Self {
         match instruction {
-            RegularInstruction::StructuralEqual => {
-                ComparisonOperator::StructuralEqual
-            }
+            RegularInstruction::StructuralEqual => ComparisonOperator::StructuralEqual,
             RegularInstruction::Equal => ComparisonOperator::Equal,
-            RegularInstruction::NotStructuralEqual => {
-                ComparisonOperator::NotStructuralEqual
-            }
+            RegularInstruction::NotStructuralEqual => ComparisonOperator::NotStructuralEqual,
             RegularInstruction::NotEqual => ComparisonOperator::NotEqual,
             RegularInstruction::Is => ComparisonOperator::Is,
             RegularInstruction::Matches => ComparisonOperator::Matches,
             _ => {
-                core::todo!(
-                    "Comparison operator for instruction {:?} not implemented",
-                    instruction
-                );
+                core::todo!("Comparison operator for instruction {:?} not implemented", instruction);
             }
         }
     }

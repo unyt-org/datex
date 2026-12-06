@@ -2,24 +2,15 @@ use proc_macro2::{Span, TokenStream};
 use quote::quote;
 use syn::Ident;
 
-use crate::{
-    datex_proxy::data::{
-        CommonFieldAttributes, FieldIdent, Fields, Structure, StructureData,
-    },
-    generator::helpers::{
-        SelfAccess, generate_struct_or_enum_variants_fields_mapping,
-    },
-};
+use crate::datex_proxy::data::{CommonFieldAttributes, FieldIdent, Fields, Structure, StructureData};
+use crate::generator::helpers::{SelfAccess, generate_struct_or_enum_variants_fields_mapping};
 
 /// Generates the [IterParts] implementations
 pub fn generate_child_iterator(structure_data: &StructureData) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+    let StructureData { ident, generics, .. } = structure_data;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
-    let iterator_methods =
-        generate_child_property_methods(&structure_data.structure);
+    let iterator_methods = generate_child_property_methods(&structure_data.structure);
 
     quote! {
         #[automatically_derived]
@@ -30,26 +21,22 @@ pub fn generate_child_iterator(structure_data: &StructureData) -> TokenStream {
 }
 
 fn generate_child_property_methods(structure: &Structure) -> TokenStream {
-    let iter_list_parts = generate_struct_or_enum_variants_fields_mapping(
-        structure,
-        SelfAccess::Borrowed,
-        |fields, _| generate_iter_list_parts(fields, false),
-    );
-    let iter_list_parts_mut = generate_struct_or_enum_variants_fields_mapping(
-        structure,
-        SelfAccess::BorrowedMut,
-        |fields, _| generate_iter_list_parts(fields, true),
-    );
-    let iter_map_parts = generate_struct_or_enum_variants_fields_mapping(
-        structure,
-        SelfAccess::Borrowed,
-        |fields, _| generate_iter_map_parts(fields, false),
-    );
-    let iter_map_parts_mut = generate_struct_or_enum_variants_fields_mapping(
-        structure,
-        SelfAccess::BorrowedMut,
-        |fields, _| generate_iter_map_parts(fields, true),
-    );
+    let iter_list_parts =
+        generate_struct_or_enum_variants_fields_mapping(structure, SelfAccess::Borrowed, |fields, _| {
+            generate_iter_list_parts(fields, false)
+        });
+    let iter_list_parts_mut =
+        generate_struct_or_enum_variants_fields_mapping(structure, SelfAccess::BorrowedMut, |fields, _| {
+            generate_iter_list_parts(fields, true)
+        });
+    let iter_map_parts =
+        generate_struct_or_enum_variants_fields_mapping(structure, SelfAccess::Borrowed, |fields, _| {
+            generate_iter_map_parts(fields, false)
+        });
+    let iter_map_parts_mut =
+        generate_struct_or_enum_variants_fields_mapping(structure, SelfAccess::BorrowedMut, |fields, _| {
+            generate_iter_map_parts(fields, true)
+        });
     quote! {
         fn iter_list_parts<'a>(
             &'a self,

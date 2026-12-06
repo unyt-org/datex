@@ -1,11 +1,8 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::{ReferencedSharedContainer, SharedContainer},
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::{ReferencedSharedContainer, SharedContainer};
 
 impl ToInstructions for ReferencedSharedContainer {
     fn to_instructions<'a>(
@@ -14,8 +11,7 @@ impl ToInstructions for ReferencedSharedContainer {
         cache: &mut SharedReferencesCache,
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
         let reference = SharedContainer::Referenced(self.clone());
-        let instructions: Vec<_> =
-            reference.to_instructions(visitor, cache).collect(); // FIXME: no collect
+        let instructions: Vec<_> = reference.to_instructions(visitor, cache).collect(); // FIXME: no collect
         Box::new(instructions.into_iter())
     }
 }

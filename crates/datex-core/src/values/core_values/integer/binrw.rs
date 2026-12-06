@@ -1,20 +1,14 @@
-use crate::{prelude::*, values::core_values::integer::Integer};
-use binrw::{
-    BinRead, BinResult, BinWrite, Endian,
-    io::{Read, Seek, Write},
-    meta::{EndianKind, ReadEndian},
-};
+use crate::prelude::*;
+use crate::values::core_values::integer::Integer;
+use binrw::io::{Read, Seek, Write};
+use binrw::meta::{EndianKind, ReadEndian};
+use binrw::{BinRead, BinResult, BinWrite, Endian};
 use num::BigInt;
 
 impl BinWrite for Integer {
     type Args<'a> = ();
 
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        _endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, _endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
         let (sign, bytes) = self.0.to_bytes_be();
         let len = bytes.len() as u32;
         writer.write_all(&[sign as u8])?;
@@ -27,11 +21,7 @@ impl BinWrite for Integer {
 impl BinRead for Integer {
     type Args<'a> = ();
 
-    fn read_options<R: Read + Seek>(
-        reader: &mut R,
-        _endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<Self> {
+    fn read_options<R: Read + Seek>(reader: &mut R, _endian: Endian, _: Self::Args<'_>) -> BinResult<Self> {
         let sign = u8::read_le(reader)?;
         let len = u32::read_le(reader)? as usize;
         let mut bytes = vec![0; len];

@@ -1,38 +1,36 @@
-//! This module contains the implementation of the [Type] enum, which represents a type in the DATEX type system.
-//! A [Type] can either be an alias to a [TypeDefinitionWithMetadata] or a nominal type represented by a [EntityType].
+//! This module contains the implementation of the [Type] enum, which represents
+//! a type in the DATEX type system. A [Type] can either be an alias to a
+//! [TypeDefinitionWithMetadata] or a nominal type represented by a
+//! [EntityType].
 
 #[cfg(feature = "compiler")]
 use crate::ast::expressions::NormalExpressionData;
-use crate::{
-    libs::core::type_id::CoreLibTypeId,
-    prelude::*,
-    runtime::pointer_address_provider::SelfOwnedPointerAddressProvider,
-    shared_values::{
-        ReferenceMutability, SharedContainerMutability,
-        SharedContainerOwnership,
-    },
-    types::{
-        entities::entity_type_definition::EntityTypeDefinition,
-        entity_type::EntityType,
-        literal_type_definition::LiteralTypeDefinition,
-        type_definition::TypeDefinition,
-        type_definition_with_metadata::{
-            LocalMutability, LocalOwnership, TypeDefinitionWithMetadata,
-            TypeMetadata,
-        },
-    },
-    values::{core_value::CoreValue, value_container::ValueContainer},
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::prelude::*;
+use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+use crate::shared_values::{ReferenceMutability, SharedContainerMutability, SharedContainerOwnership};
+use crate::types::entities::entity_type_definition::EntityTypeDefinition;
+use crate::types::entity_type::EntityType;
+use crate::types::literal_type_definition::LiteralTypeDefinition;
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition_with_metadata::{
+    LocalMutability, LocalOwnership, TypeDefinitionWithMetadata, TypeMetadata,
 };
-use core::{fmt::Display, hash::Hash, ops::Deref};
+use crate::values::core_value::CoreValue;
+use crate::values::value_container::ValueContainer;
+use core::fmt::Display;
+use core::hash::Hash;
+use core::ops::Deref;
 mod to_instructions;
 pub mod type_match;
 
 /// Base enum for a type
-/// This is normally the base for types at compile time, in contrast to [TypeDefinition], which is the base for types
-/// at runtime.
+/// This is normally the base for types at compile time, in contrast to
+/// [TypeDefinition], which is the base for types at runtime.
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub enum Type {
-    /// A type definition with metadata, corresponding to `type x = X`. Treated as a structural type
+    /// A type definition with metadata, corresponding to `type x = X`. Treated
+    /// as a structural type
     Definition(TypeDefinitionWithMetadata),
     /// A nominal type, corresponding to `entity x = X`.
     Entity(EntityType),
@@ -47,9 +45,7 @@ impl Type {
             Type::Definition(alias) => {
                 alias.set_reference_name(name.into());
             }
-            _ => unimplemented!(
-                "Naming is only supported for alias types for now"
-            ),
+            _ => unimplemented!("Naming is only supported for alias types for now"),
         }
         self
     }
@@ -61,14 +57,8 @@ impl Type {
         }
     }
 
-    pub fn entity(
-        definition: EntityTypeDefinition,
-        address_provider: &mut SelfOwnedPointerAddressProvider,
-    ) -> Type {
-        Type::Entity(EntityType::new_from_definition(
-            definition,
-            address_provider,
-        ))
+    pub fn entity(definition: EntityTypeDefinition, address_provider: &mut SelfOwnedPointerAddressProvider) -> Type {
+        Type::Entity(EntityType::new_from_definition(definition, address_provider))
     }
 
     /// Creates a new core type
@@ -76,48 +66,44 @@ impl Type {
         Type::Definition(TypeDefinition::core(id).into())
     }
 
-    /// Checks if the type is a simple alias to a core library type with default local metadata
+    /// Checks if the type is a simple alias to a core library type with default
+    /// local metadata
     pub fn is_core_lib_type(&self) -> bool {
         self.try_as_core_lib_type().is_some()
     }
 
-    /// Collapses nominal type definitions to their underlying type definitions with metadata
-    pub fn as_definition_with_metadata<R>(
-        &self,
-        f: impl FnOnce(&TypeDefinitionWithMetadata) -> R,
-    ) -> R {
+    /// Collapses nominal type definitions to their underlying type definitions
+    /// with metadata
+    pub fn as_definition_with_metadata<R>(&self, f: impl FnOnce(&TypeDefinitionWithMetadata) -> R) -> R {
         match self {
             Type::Definition(type_def) => f(type_def),
-            Type::Entity(nominal_def) => {
-                f(&(nominal_def.entity_definition().definition.clone().into()))
-            }
+            Type::Entity(nominal_def) => f(&(nominal_def.entity_definition().definition.clone().into())),
         }
     }
 
-    /// Collapses nominal type definitions to their underlying structural type definitions
-    pub fn with_collapsed_type_definition<R>(
-        &self,
-        f: impl FnOnce(&TypeDefinition) -> R,
-    ) -> R {
+    /// Collapses nominal type definitions to their underlying structural type
+    /// definitions
+    pub fn with_collapsed_type_definition<R>(&self, f: impl FnOnce(&TypeDefinition) -> R) -> R {
         self.as_definition_with_metadata(|def| f(&def.definition))
     }
 
     pub fn base_core_lib_type(&self) -> CoreLibTypeId {
         match self {
-            Type::Definition(type_def) => {
-                type_def.definition.base_core_lib_type()
-            }
+            Type::Definition(type_def) => type_def.definition.base_core_lib_type(),
             Type::Entity(_nominal_def) => {
                 todo!()
             }
         }
     }
 
-    /// Boxes the type in a new [TypeDefinition::Container] with the provided metadata.
-    /// If the type is already a transparent wrapper (alias) with local metadata, it just updates the metadata without adding another nesting layer.
+    /// Boxes the type in a new [TypeDefinition::Container] with the provided
+    /// metadata. If the type is already a transparent wrapper (alias) with
+    /// local metadata, it just updates the metadata without adding another
+    /// nesting layer.
     pub fn box_with_metadata(self, metadata: TypeMetadata) -> Type {
         match self {
-            // if simple transparent with default local metadata, just update metadata without adding another nesting layer
+            // if simple transparent with default local metadata, just update
+            // metadata without adding another nesting layer
             Type::Definition(TypeDefinitionWithMetadata {
                 metadata:
                     TypeMetadata::Local {
@@ -126,9 +112,7 @@ impl Type {
                     },
                 definition,
                 ..
-            }) => Type::Definition(TypeDefinitionWithMetadata::new(
-                definition, metadata,
-            )),
+            }) => Type::Definition(TypeDefinitionWithMetadata::new(definition, metadata)),
             // box otherwise
             _ => Type::Definition(TypeDefinitionWithMetadata::new(
                 TypeDefinition::Box(Box::new(self)),
@@ -137,46 +121,37 @@ impl Type {
         }
     }
 
-    /// Tries to convert the type into a shared reference type with the provided reference mutability.
+    /// Tries to convert the type into a shared reference type with the provided
+    /// reference mutability.
     ///
-    /// This only succeeds if the type is a already a type with [TypeMetadata::Shared] and the provided reference mutability is compatible with the ownership and mutability of the shared container.
-    pub fn try_convert_to_shared_ref(
-        self,
-        reference_mutability: ReferenceMutability,
-    ) -> Result<Type, ()> {
+    /// This only succeeds if the type is a already a type with
+    /// [TypeMetadata::Shared] and the provided reference mutability is
+    /// compatible with the ownership and mutability of the shared container.
+    pub fn try_convert_to_shared_ref(self, reference_mutability: ReferenceMutability) -> Result<Type, ()> {
         match self {
-            // if simple transparent with default local metadata, just update metadata without adding another nesting layer
+            // if simple transparent with default local metadata, just update
+            // metadata without adding another nesting layer
             Type::Definition(TypeDefinitionWithMetadata {
-                metadata:
-                    TypeMetadata::Shared {
-                        ownership,
-                        mutability,
-                    },
+                metadata: TypeMetadata::Shared { ownership, mutability },
                 definition,
                 ..
             }) => {
-                // max mutability that is allowed for the reference is determined by ownership and mutability of the shared container
+                // max mutability that is allowed for the reference is
+                // determined by ownership and mutability of the shared
+                // container
                 let max_mutability = match &ownership {
                     SharedContainerOwnership::Owned => match mutability {
-                        SharedContainerMutability::Immutable => {
-                            ReferenceMutability::Immutable
-                        }
-                        SharedContainerMutability::Mutable => {
-                            ReferenceMutability::Mutable
-                        }
+                        SharedContainerMutability::Immutable => ReferenceMutability::Immutable,
+                        SharedContainerMutability::Mutable => ReferenceMutability::Mutable,
                     },
-                    SharedContainerOwnership::Referenced(
-                        reference_mutability,
-                    ) => *reference_mutability,
+                    SharedContainerOwnership::Referenced(reference_mutability) => *reference_mutability,
                 };
 
                 if reference_mutability <= max_mutability {
                     Ok(Type::Definition(TypeDefinitionWithMetadata::new(
                         definition,
                         TypeMetadata::Shared {
-                            ownership: SharedContainerOwnership::Referenced(
-                                reference_mutability,
-                            ),
+                            ownership: SharedContainerOwnership::Referenced(reference_mutability),
                             mutability,
                         },
                     )))
@@ -192,8 +167,7 @@ impl Type {
     /// Converts the given [Type] to an equivalent [TypeDefinition]
     pub fn convert_to_definition(self) -> TypeDefinition {
         // just collapse to definition
-        if let Type::Definition(TypeDefinitionWithMetadata { metadata, .. }) =
-            &self
+        if let Type::Definition(TypeDefinitionWithMetadata { metadata, .. }) = &self
             && metadata == &TypeMetadata::default()
         {
             match self {
@@ -211,16 +185,15 @@ impl Type {
         }
     }
 
-    /// Tries to extract the core library type id if the type is a simple alias to a core library type with default local metadata.
+    /// Tries to extract the core library type id if the type is a simple alias
+    /// to a core library type with default local metadata.
     pub fn try_as_core_lib_type(&self) -> Option<CoreLibTypeId> {
         match self {
             Type::Definition(TypeDefinitionWithMetadata {
                 definition: TypeDefinition::CoreType(core_lib_type_id),
                 metadata,
                 ..
-            }) if metadata == &TypeMetadata::default() => {
-                Some(*core_lib_type_id)
-            }
+            }) if metadata == &TypeMetadata::default() => Some(*core_lib_type_id),
             _ => None,
         }
     }
@@ -254,9 +227,9 @@ impl Type {
     // / Checks if an atomic type matches another type
     // / An atomic type can be any type variant besides union or intersection
     // pub fn atomic_matches_type(atomic_type: &Type, other: &Type) -> bool {
-    //     // FIXME #768: match rules for prefixes are more nuanced than just equality, e.g. &mut T should match &T, ...
-    //     if atomic_type.metadata != other.metadata {
-    //         return false;
+    //     // FIXME #768: match rules for prefixes are more nuanced than just
+    // equality, e.g. &mut T should match &T, ...     if atomic_type.metadata !=
+    // other.metadata {         return false;
     //     }
 
     //     match &other.type_definition {
@@ -265,8 +238,8 @@ impl Type {
     //             if let Some(atomic_base_type_reference) =
     //                 atomic_type.base_type_reference()
     //             {
-    //                 *atomic_base_type_reference.borrow() == *reference.borrow()
-    //             } else {
+    //                 *atomic_base_type_reference.borrow() ==
+    // *reference.borrow()             } else {
     //                 false
     //             }
     //         }
@@ -331,8 +304,8 @@ impl Type {
     //         TypeDefinition::Collection(_collection_type) => {
     //             core::todo!("#329 handle collection type matching");
     //         }
-    //         TypeDefinition::Unit => false, // unit type does not match any value
-    //         TypeDefinition::Never => false,
+    //         TypeDefinition::Unit => false, // unit type does not match any
+    // value         TypeDefinition::Never => false,
     //         TypeDefinition::Unknown => false,
     //         TypeDefinition::ImplType(ty, _) => {
     //             Type::value_matches_type(value, ty)
@@ -402,8 +375,8 @@ impl Display for Type {
 //                 let types = list
 //                     .iter()
 //                     .map(|v| {
-//                         Type::from(v.to_cloned_value().borrow().inner.clone())
-//                     })
+//
+// Type::from(v.to_cloned_value().borrow().inner.clone())                     })
 //                     .collect::<Vec<_>>();
 //                 Type::structural(
 //                     LiteralTypeDefinition::List(types),
@@ -423,9 +396,9 @@ impl Display for Type {
 //                                     .clone(),
 //                             ),
 //                             Type::from(
-//                                 value.to_cloned_value().borrow().inner.clone(),
-//                             ),
-//                         )
+//
+// value.to_cloned_value().borrow().inner.clone(),
+// ),                         )
 //                     })
 //                     .collect::<Vec<_>>();
 //                 Type::structural(
@@ -449,21 +422,11 @@ impl TryFrom<&NormalExpressionData> for LiteralTypeDefinition {
 
     fn try_from(expr: &NormalExpressionData) -> Result<Self, Self::Error> {
         Ok(match expr {
-            NormalExpressionData::Boolean(b) => {
-                LiteralTypeDefinition::Boolean(b.clone())
-            }
-            NormalExpressionData::Text(s) => {
-                LiteralTypeDefinition::Text(s.clone())
-            }
-            NormalExpressionData::Decimal(d) => {
-                LiteralTypeDefinition::Decimal(d.clone())
-            }
-            NormalExpressionData::Integer(i) => {
-                LiteralTypeDefinition::Integer(i.clone())
-            }
-            NormalExpressionData::Endpoint(e) => {
-                LiteralTypeDefinition::Endpoint(e.clone())
-            }
+            NormalExpressionData::Boolean(b) => LiteralTypeDefinition::Boolean(b.clone()),
+            NormalExpressionData::Text(s) => LiteralTypeDefinition::Text(s.clone()),
+            NormalExpressionData::Decimal(d) => LiteralTypeDefinition::Decimal(d.clone()),
+            NormalExpressionData::Integer(i) => LiteralTypeDefinition::Integer(i.clone()),
+            NormalExpressionData::Endpoint(e) => LiteralTypeDefinition::Endpoint(e.clone()),
             _ => return Err(()),
         })
     }
@@ -483,9 +446,7 @@ impl TryFrom<ValueContainer> for Type {
 
     fn try_from(value: ValueContainer) -> Result<Self, Self::Error> {
         match value {
-            ValueContainer::Shared(shared) => {
-                EntityType::try_from(shared).map(Type::Entity)
-            }
+            ValueContainer::Shared(shared) => EntityType::try_from(shared).map(Type::Entity),
             ValueContainer::Local(value) => match value.try_into_core_value() {
                 Ok(CoreValue::Type(ty)) => Ok(ty),
                 _ => Err(()),
@@ -504,19 +465,15 @@ impl From<LiteralTypeDefinition> for Type {
 mod tests {
     use crate::prelude::*;
 
-    use crate::{
-        libs::core::type_id::CoreLibBaseTypeId,
-        types::{
-            literal_type_definition::LiteralTypeDefinition,
-            traits::type_match::{TypeSatisfiesValueContainer, TypeSubset},
-            r#type::Type,
-            type_definition::{TypeDefinition, union::UnionTypeDefinition},
-        },
-        values::core_values::{
-            integer::{Integer, typed_integer::TypedInteger},
-            text::Text,
-        },
-    };
+    use crate::libs::core::type_id::CoreLibBaseTypeId;
+    use crate::types::literal_type_definition::LiteralTypeDefinition;
+    use crate::types::traits::type_match::{TypeSatisfiesValueContainer, TypeSubset};
+    use crate::types::r#type::Type;
+    use crate::types::type_definition::TypeDefinition;
+    use crate::types::type_definition::union::UnionTypeDefinition;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
+    use crate::values::core_values::text::Text;
 
     #[test]
     fn match_equal_values() {
@@ -534,8 +491,7 @@ mod tests {
 
         // 1 matches 1
         assert!(
-            Type::from(LiteralTypeDefinition::Integer(1.into()))
-                .satisfies_value_container(&Integer::from(1).into())
+            Type::from(LiteralTypeDefinition::Integer(1.into())).satisfies_value_container(&Integer::from(1).into())
         );
 
         // "test" matches "test"
@@ -564,25 +520,23 @@ mod tests {
     fn type_matches_union_type() {
         // 1 <= (1 | 2 | 3)
         assert!(
-            Type::from(LiteralTypeDefinition::Integer(Integer::from(1)))
-                .is_subset_of(&Type::from(TypeDefinition::Union(
-                    UnionTypeDefinition(vec![
-                        LiteralTypeDefinition::Integer(Integer::from(1)).into(),
-                        LiteralTypeDefinition::Integer(Integer::from(2)).into(),
-                        LiteralTypeDefinition::Integer(Integer::from(3)).into()
-                    ])
-                )))
+            Type::from(LiteralTypeDefinition::Integer(Integer::from(1))).is_subset_of(&Type::from(
+                TypeDefinition::Union(UnionTypeDefinition(vec![
+                    LiteralTypeDefinition::Integer(Integer::from(1)).into(),
+                    LiteralTypeDefinition::Integer(Integer::from(2)).into(),
+                    LiteralTypeDefinition::Integer(Integer::from(3)).into()
+                ]))
+            ))
         );
 
         // 1 <= integer | text
         assert!(
-            Type::from(LiteralTypeDefinition::Integer(Integer::from(1)))
-                .is_subset_of(&Type::from(TypeDefinition::Union(
-                    UnionTypeDefinition(vec![
-                        Type::core(CoreLibBaseTypeId::Integer),
-                        Type::core(CoreLibBaseTypeId::Text),
-                    ])
-                )))
+            Type::from(LiteralTypeDefinition::Integer(Integer::from(1))).is_subset_of(&Type::from(
+                TypeDefinition::Union(UnionTypeDefinition(vec![
+                    Type::core(CoreLibBaseTypeId::Integer),
+                    Type::core(CoreLibBaseTypeId::Text),
+                ]))
+            ))
         );
     }
 

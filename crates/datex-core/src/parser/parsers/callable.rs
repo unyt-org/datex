@@ -1,23 +1,15 @@
-use crate::{
-    ast::{
-        expressions::{
-            CallableDeclaration, NormalExpression, NormalExpressionData,
-            TypeExpression,
-        },
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, lexer::Token},
-};
+use crate::ast::expressions::{CallableDeclaration, NormalExpression, NormalExpressionData, TypeExpression};
+use crate::ast::spanned::Spanned;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 
-use crate::{
-    ast::expressions::CallableSignature, parser::lexer::SpannedToken,
-    prelude::*, types::type_definition::callable::CallableKind,
-};
+use crate::ast::expressions::CallableSignature;
+use crate::parser::lexer::SpannedToken;
+use crate::prelude::*;
+use crate::types::type_definition::callable::CallableKind;
 
 impl Parser {
-    pub(crate) fn parse_callable_definition(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_callable_definition(&mut self) -> Result<NormalExpression, SpannedParserError> {
         let start_pos = self.get_current_source_position();
 
         // first token must be Function or Procedure
@@ -54,27 +46,23 @@ impl Parser {
 
         // parse function body
         let body = self.parse_parenthesized_statements()?;
-        Ok(
-            NormalExpressionData::callable_declaration(CallableDeclaration {
-                signature: CallableSignature {
-                    name,
-                    kind,
-                    requires_async: false, // TODO
-                    parameters,
-                    rest_parameter: None, // TODO #662
-                    return_type,
-                    yeet_type: None, // TODO #663
-                },
-                body: (body),
-                injected_variable_count: None,
-            })
-            .with_span(start_pos..self.get_current_source_position()),
-        )
+        Ok(NormalExpressionData::callable_declaration(CallableDeclaration {
+            signature: CallableSignature {
+                name,
+                kind,
+                requires_async: false, // TODO
+                parameters,
+                rest_parameter: None, // TODO #662
+                return_type,
+                yeet_type: None, // TODO #663
+            },
+            body: (body),
+            injected_variable_count: None,
+        })
+        .with_span(start_pos..self.get_current_source_position()))
     }
 
-    fn parse_callable_parameters(
-        &mut self,
-    ) -> Result<Vec<(String, TypeExpression)>, SpannedParserError> {
+    fn parse_callable_parameters(&mut self) -> Result<Vec<(String, TypeExpression)>, SpannedParserError> {
         let mut parameters = Vec::new();
         self.expect(Token::LeftParen)?;
 
@@ -103,20 +91,16 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                BinaryOperation, CallableDeclaration, CallableSignature,
-                NormalExpressionData, Statements, TypeExpressionData,
-                expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        global::operators::{BinaryOperator, binary::ArithmeticOperator},
-        parser::tests::parse,
-        prelude::*,
-        types::type_definition::callable::CallableKind,
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{
+        BinaryOperation, CallableDeclaration, CallableSignature, NormalExpressionData, Statements, TypeExpressionData,
     };
+    use crate::ast::spanned::Spanned;
+    use crate::global::operators::BinaryOperator;
+    use crate::global::operators::binary::ArithmeticOperator;
+    use crate::parser::tests::parse;
+    use crate::prelude::*;
+    use crate::types::type_definition::callable::CallableKind;
 
     #[test]
     fn parse_empty_function() {
@@ -209,24 +193,15 @@ mod tests {
                     parameters: vec![
                         (
                             "a".to_string(),
-                            TypeExpressionData::Identifier(
-                                "integer".to_string()
-                            )
-                            .with_default_span()
+                            TypeExpressionData::Identifier("integer".to_string()).with_default_span()
                         ),
                         (
                             "b".to_string(),
-                            TypeExpressionData::Identifier(
-                                "integer".to_string()
-                            )
-                            .with_default_span()
+                            TypeExpressionData::Identifier("integer".to_string()).with_default_span()
                         ),
                     ],
                     rest_parameter: None,
-                    return_type: Some(
-                        TypeExpressionData::Identifier("integer".to_string())
-                            .with_default_span()
-                    ),
+                    return_type: Some(TypeExpressionData::Identifier("integer".to_string()).with_default_span()),
                     yeet_type: None,
                 },
                 body: (NormalExpressionData::Statements(Statements {
@@ -242,8 +217,7 @@ mod tests {
 
     #[test]
     fn parse_function_with_parameters_and_body() {
-        let expr =
-            parse("function greet(name: text) -> text ( \"Hello, \" + name )");
+        let expr = parse("function greet(name: text) -> text ( \"Hello, \" + name )");
         assert_eq!(
             expr.data(),
             &NormalExpressionData::callable_declaration(CallableDeclaration {
@@ -253,30 +227,18 @@ mod tests {
                     requires_async: false,
                     parameters: vec![(
                         "name".to_string(),
-                        TypeExpressionData::Identifier("text".to_string())
-                            .with_default_span()
+                        TypeExpressionData::Identifier("text".to_string()).with_default_span()
                     )],
                     rest_parameter: None,
-                    return_type: Some(
-                        TypeExpressionData::Identifier("text".to_string())
-                            .with_default_span()
-                    ),
+                    return_type: Some(TypeExpressionData::Identifier("text".to_string()).with_default_span()),
                     yeet_type: None,
                 },
-                body: (NormalExpressionData::BinaryOperation(
-                    BinaryOperation {
-                        left: (NormalExpressionData::Text("Hello, ".into())
-                            .with_default_span()),
-                        operator: BinaryOperator::Arithmetic(
-                            ArithmeticOperator::Add
-                        ),
-                        right: (NormalExpressionData::Identifier(
-                            "name".to_string()
-                        )
-                        .with_default_span()),
-                        ty: None,
-                    }
-                )
+                body: (NormalExpressionData::BinaryOperation(BinaryOperation {
+                    left: (NormalExpressionData::Text("Hello, ".into()).with_default_span()),
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                    right: (NormalExpressionData::Identifier("name".to_string()).with_default_span()),
+                    ty: None,
+                })
                 .with_default_span()),
                 injected_variable_count: None,
             })

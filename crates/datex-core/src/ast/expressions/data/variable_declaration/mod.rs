@@ -1,10 +1,7 @@
-//! This module defines the representation for variable declaration expressions in the AST.
-use crate::{
-    ast::expressions::{
-        NormalExpression, TypeExpression, VariableId, VariableKind,
-    },
-    prelude::*,
-};
+//! This module defines the representation for variable declaration expressions
+//! in the AST.
+use crate::ast::expressions::{NormalExpression, TypeExpression, VariableId, VariableKind};
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

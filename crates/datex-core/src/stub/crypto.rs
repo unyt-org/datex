@@ -18,40 +18,36 @@ impl Crypto for CryptoStub {
         generate_pseudo_uuid()
     }
 
-    /// Stub implementation of random byte generation always returns a vector of zeros.
+    /// Stub implementation of random byte generation always returns a vector of
+    /// zeros.
     fn random_bytes(length: usize) -> Vec<u8> {
         vec![0u8; length]
     }
 
-    // Stub implementation of SHA256 hashing always returns a fixed hash of zeros.
-    fn hash_sha256<'a>(
-        _to_digest: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 32], Self::Sha256Error> {
+    // Stub implementation of SHA256 hashing always returns a fixed hash of
+    // zeros.
+    fn hash_sha256<'a>(_to_digest: &'a [u8]) -> AsyncCryptoResult<'a, [u8; 32], Self::Sha256Error> {
         Box::pin(async { Ok([0u8; 32]) })
     }
 
-    fn hkdf_sha256<'a>(
-        _ikm: &'a [u8],
-        _salt: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 32], Self::HkdfError> {
+    fn hkdf_sha256<'a>(_ikm: &'a [u8], _salt: &'a [u8]) -> AsyncCryptoResult<'a, [u8; 32], Self::HkdfError> {
         Box::pin(async { Ok([0u8; 32]) })
     }
 
-    /// Stub implementation of Ed25519 key generation always generates a fixed key pair of zeros.
-    fn gen_ed25519<'a>()
-    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::Ed25519GenError> {
+    /// Stub implementation of Ed25519 key generation always generates a fixed
+    /// key pair of zeros.
+    fn gen_ed25519<'a>() -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::Ed25519GenError> {
         Box::pin(async { Ok(([0u8; 32], [0u8; 32])) })
     }
 
-    /// Stub implementation of Ed25519 signing always returns a fixed signature of zeros.
-    fn sig_ed25519<'a>(
-        _pri_key: &'a [u8],
-        _data: &'a [u8],
-    ) -> AsyncCryptoResult<'a, [u8; 64], Self::Ed25519SignError> {
+    /// Stub implementation of Ed25519 signing always returns a fixed signature
+    /// of zeros.
+    fn sig_ed25519<'a>(_pri_key: &'a [u8], _data: &'a [u8]) -> AsyncCryptoResult<'a, [u8; 64], Self::Ed25519SignError> {
         Box::pin(async { Ok([0u8; 64]) })
     }
 
-    /// Stub implementation of Ed25519 signature verification always returns true.
+    /// Stub implementation of Ed25519 signature verification always returns
+    /// true.
     fn ver_ed25519<'a>(
         _pub_key: &'a [u8],
         _sig: &'a [u8],
@@ -90,8 +86,7 @@ impl Crypto for CryptoStub {
         Box::pin(async { Ok([0u8; 32]) })
     }
 
-    fn gen_x25519<'a>()
-    -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::X25519GenError> {
+    fn gen_x25519<'a>() -> AsyncCryptoResult<'a, ([u8; 32], [u8; 32]), Self::X25519GenError> {
         Box::pin(async { Ok(([0u8; 32], [0u8; 32])) })
     }
 

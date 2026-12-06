@@ -1,10 +1,6 @@
-use crate::{
-    traits::{
-        convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-        convert_value_container::ConvertValueContainer,
-    },
-    values::core_values::receiver::Receiver,
-};
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::values::core_values::receiver::Receiver;
 
 impl<T> HasPartsKind for Receiver<T> {
     fn parts_kind(&self) -> PartsKind {

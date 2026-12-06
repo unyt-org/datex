@@ -1,23 +1,12 @@
-use crate::datex_proxy::{
-    data::{
-        CommonFieldAttributes, FieldIdent, FieldMapping, Fields, NamedField,
-        StructureData,
-    },
-    generator::helpers::{
-        SelfAccess, generate_struct_or_enum_variants_fields_mapping,
-    },
-};
+use crate::datex_proxy::data::{CommonFieldAttributes, FieldIdent, FieldMapping, Fields, NamedField, StructureData};
+use crate::datex_proxy::generator::helpers::{SelfAccess, generate_struct_or_enum_variants_fields_mapping};
 use proc_macro2::TokenStream;
 use quote::{ToTokens, quote};
 
-/// Creates the implementation of the [ToDatexExpressionData] trait for the given structure data.
-/// Returns a TokenStream of the implementation.
-pub fn generate_datex_expression_data(
-    structure_data: &StructureData,
-) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+/// Creates the implementation of the [ToDatexExpressionData] trait for the
+/// given structure data. Returns a TokenStream of the implementation.
+pub fn generate_datex_expression_data(structure_data: &StructureData) -> TokenStream {
+    let StructureData { ident, generics, .. } = structure_data;
 
     let datex_expression_data = generate_struct_or_enum_variants_fields_mapping(
         &structure_data.structure,
@@ -27,19 +16,18 @@ pub fn generate_datex_expression_data(
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     // add EntityName (...) for entity types
-    let datex_expression_data =
-        if structure_data.attributes.type_kind.is_entity() {
-            let entity_name = structure_data.ident.to_string();
-            quote! {
-                NormalExpressionData::EntityValue(EntityValueExpression {
-                    entity_name: #entity_name.to_string(),
-                    entity_address: None,
-                    value: #datex_expression_data.with_default_span()
-                })
-            }
-        } else {
-            datex_expression_data
-        };
+    let datex_expression_data = if structure_data.attributes.type_kind.is_entity() {
+        let entity_name = structure_data.ident.to_string();
+        quote! {
+            NormalExpressionData::EntityValue(EntityValueExpression {
+                entity_name: #entity_name.to_string(),
+                entity_address: None,
+                value: #datex_expression_data.with_default_span()
+            })
+        }
+    } else {
+        datex_expression_data
+    };
 
     quote! {
         impl #impl_generics ToDatexExpressionData for #ident #ty_generics #where_clause {
@@ -50,18 +38,13 @@ pub fn generate_datex_expression_data(
     }
 }
 
-/// Generates the datex expression data for the given fields. Returns a TokenStream of [NormalExpressionData].
-fn generate_datex_expression_data_fields(
-    fields: &Fields,
-    tag: Option<&String>,
-) -> TokenStream {
+/// Generates the datex expression data for the given fields. Returns a
+/// TokenStream of [NormalExpressionData].
+fn generate_datex_expression_data_fields(fields: &Fields, tag: Option<&String>) -> TokenStream {
     let inner = match fields {
         Fields::Unit => None,
         Fields::Named(fields) => {
-            let field_expressions = fields
-                .iter()
-                .map(named_field_to_expression_data)
-                .collect::<Vec<_>>();
+            let field_expressions = fields.iter().map(named_field_to_expression_data).collect::<Vec<_>>();
             Some(quote! {
                 NormalExpressionData::Map(ast::expressions::Map::new(
                     vec![
@@ -124,11 +107,9 @@ fn generate_datex_expression_data_fields(
     }
 }
 
-/// Generates a type definition for a single field. Returns a TokenStream of [TypeDefinition].
-fn field_to_expression_data(
-    accessor: TokenStream,
-    field_mapping: &FieldMapping,
-) -> TokenStream {
+/// Generates a type definition for a single field. Returns a TokenStream of
+/// [TypeDefinition].
+fn field_to_expression_data(accessor: TokenStream, field_mapping: &FieldMapping) -> TokenStream {
     match field_mapping {
         FieldMapping::Datex => {
             quote! {
@@ -143,11 +124,11 @@ fn field_to_expression_data(
     }
 }
 
-/// Generates a type definition for a named field. Returns a TokenStream with a tuple of name and [TypeDefinition].
+/// Generates a type definition for a named field. Returns a TokenStream with a
+/// tuple of name and [TypeDefinition].
 fn named_field_to_expression_data(field: &NamedField) -> TokenStream {
     let id = field.normalized_ident().into_token_stream();
-    let expression_data =
-        field_to_expression_data(id, &field.attributes().field_mapping);
+    let expression_data = field_to_expression_data(id, &field.attributes().field_mapping);
     let name = field.datex_field_name().to_string();
     quote! {
         (

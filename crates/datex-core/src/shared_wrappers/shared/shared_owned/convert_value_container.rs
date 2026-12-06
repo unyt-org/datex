@@ -1,17 +1,9 @@
-use crate::{
-    shared_values::SharedContainer,
-    shared_wrappers::shared::shared_owned::Shared,
-    traits::convert_value_container::ConvertValueContainer,
-    values::{
-        core_values::native::DatexNative,
-        value_container::{
-            ValueContainer,
-            borrowed_value_container::{
-                BorrowedValueContainer, BorrowedValueContainerMut,
-            },
-        },
-    },
-};
+use crate::shared_values::SharedContainer;
+use crate::shared_wrappers::shared::shared_owned::Shared;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::values::core_values::native::DatexNative;
+use crate::values::value_container::ValueContainer;
+use crate::values::value_container::borrowed_value_container::{BorrowedValueContainer, BorrowedValueContainerMut};
 
 impl<T> ConvertValueContainer for Shared<T>
 where
@@ -26,42 +18,31 @@ where
             self.container().derive_with_max_mutability(),
         ))
     }
-    fn as_borrowed_value_container_mut(
-        &mut self,
-    ) -> BorrowedValueContainerMut<'_> {
+    fn as_borrowed_value_container_mut(&mut self) -> BorrowedValueContainerMut<'_> {
         BorrowedValueContainerMut::Shared(SharedContainer::Referenced(
             self.container().derive_with_max_mutability(),
         ))
     }
 
-    fn try_from_value_container(
-        value_container: ValueContainer,
-    ) -> Result<Self, ValueContainer>
+    fn try_from_value_container(value_container: ValueContainer) -> Result<Self, ValueContainer>
     where
         Self: Sized,
     {
         match value_container {
-            ValueContainer::Shared(SharedContainer::Owned(container)) => {
-                Shared::try_from(container).map_err(|container| {
-                    ValueContainer::Shared(SharedContainer::Owned(container))
-                })
-            }
+            ValueContainer::Shared(SharedContainer::Owned(container)) => Shared::try_from(container)
+                .map_err(|container| ValueContainer::Shared(SharedContainer::Owned(container))),
             _ => Err(value_container),
         }
     }
 
-    fn try_borrow_from_value_container(
-        _value_container: &ValueContainer,
-    ) -> Result<&Self, ()>
+    fn try_borrow_from_value_container(_value_container: &ValueContainer) -> Result<&Self, ()>
     where
         Self: Sized,
     {
         Err(())
     }
 
-    fn try_borrow_mut_from_value_container(
-        _value_container: &mut ValueContainer,
-    ) -> Result<&mut Self, ()>
+    fn try_borrow_mut_from_value_container(_value_container: &mut ValueContainer) -> Result<&mut Self, ()>
     where
         Self: Sized,
     {

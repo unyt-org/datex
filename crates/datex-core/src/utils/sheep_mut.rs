@@ -1,8 +1,6 @@
-use core::{
-    cell::RefMut,
-    fmt::Debug,
-    ops::{Deref, DerefMut},
-};
+use core::cell::RefMut;
+use core::fmt::Debug;
+use core::ops::{Deref, DerefMut};
 
 /// A sheep can be a reference, a borrowed value, or an owned value.
 pub enum SheepMut<'a, T> {

@@ -1,15 +1,10 @@
-use crate::{
-    ast::{
-        expressions::{TypeExpression, TypeExpressionData},
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, lexer::Token},
-};
+use crate::ast::expressions::{TypeExpression, TypeExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 
 impl Parser {
-    pub(crate) fn parse_type_grouped(
-        &mut self,
-    ) -> Result<TypeExpression, SpannedParserError> {
+    pub(crate) fn parse_type_grouped(&mut self) -> Result<TypeExpression, SpannedParserError> {
         let start = self.expect(Token::LeftParen)?.span.start;
 
         // if right parenthesis follows immediately, it's a unit type

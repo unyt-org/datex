@@ -1,73 +1,47 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    libs::core::{core_lib_id::CoreLibIdIndex, type_id::CoreLibBaseTypeId},
-    prelude::*,
-    values::{core_values::range::Range, value_container::ValueContainer},
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::prelude::*;
+use crate::values::core_values::range::Range;
+use crate::values::value_container::ValueContainer;
 use core::fmt;
 use num_traits::ToPrimitive;
-use serde::{
-    Serializer,
-    de::{Error, IgnoredAny, MapAccess, Visitor},
-    ser::SerializeTuple,
-};
+use serde::Serializer;
+use serde::de::{Error, IgnoredAny, MapAccess, Visitor};
+use serde::ser::SerializeTuple;
 
 struct InnerRange<'a>(&'a Range);
 
 impl SerializeWithSerdeContext for InnerRange<'_> {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let mut state = serializer.serialize_tuple(2)?;
-        state.serialize_element(&ValueWithSerdeContext::new(
-            &*self.0.start,
-            ctx,
-        ))?;
-        state.serialize_element(&ValueWithSerdeContext::new(
-            &*self.0.end,
-            ctx,
-        ))?;
+        state.serialize_element(&ValueWithSerdeContext::new(&*self.0.start, ctx))?;
+        state.serialize_element(&ValueWithSerdeContext::new(&*self.0.end, ctx))?;
         state.end()
     }
 }
 
 impl SerializeWithSerdeContext for Range {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let mut tuple = serializer.serialize_tuple(2)?;
-        tuple.serialize_element(
-            &CoreLibIdIndex::from(CoreLibBaseTypeId::Range).to_u16(),
-        )?;
-        tuple.serialize_element(&ValueWithSerdeContext::new(
-            &InnerRange(self),
-            ctx,
-        ))?;
+        tuple.serialize_element(&CoreLibIdIndex::from(CoreLibBaseTypeId::Range).to_u16())?;
+        tuple.serialize_element(&ValueWithSerdeContext::new(&InnerRange(self), ctx))?;
         tuple.end()
     }
 }
 
 impl<'de> DeserializeWithSerdeContext<'de> for Range {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Range, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Range, D::Error>
     where
         D: serde::Deserializer<'de>,
     {
@@ -82,7 +56,8 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Range> {
         f.write_str("a range")
     }
 
-    /// We can have the range represented as a sequence of two elements (start and end)
+    /// We can have the range represented as a sequence of two elements (start
+    /// and end)
     fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
     where
         A: serde::de::SeqAccess<'de>,
@@ -100,8 +75,9 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Range> {
         })
     }
 
-    /// We expect the range to be represented as a map with "start" and "end" keys, each containing a ValueContainer.
-    /// TODO: Add inclusive / exclusive marker here
+    /// We expect the range to be represented as a map with "start" and "end"
+    /// keys, each containing a ValueContainer. TODO: Add inclusive / exclusive
+    /// marker here
     fn visit_map<A>(self, mut map: A) -> Result<Range, A::Error>
     where
         A: MapAccess<'de>,
@@ -111,15 +87,11 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Range> {
         while let Some(field) = map.next_key::<String>()? {
             match field.as_str() {
                 "start" => {
-                    start = Some(
-                        map.next_value_seed(self.cast::<ValueContainer>())?,
-                    );
+                    start = Some(map.next_value_seed(self.cast::<ValueContainer>())?);
                 }
 
                 "end" => {
-                    end = Some(
-                        map.next_value_seed(self.cast::<ValueContainer>())?,
-                    );
+                    end = Some(map.next_value_seed(self.cast::<ValueContainer>())?);
                 }
                 _ => {
                     let _: IgnoredAny = map.next_value()?;
@@ -127,8 +99,7 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Range> {
             }
         }
 
-        let start =
-            start.ok_or_else(|| A::Error::custom("missing start field"))?;
+        let start = start.ok_or_else(|| A::Error::custom("missing start field"))?;
         let end = end.ok_or_else(|| A::Error::custom("missing end field"))?;
 
         Ok(Range {

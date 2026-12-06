@@ -1,22 +1,16 @@
-use crate::{
-    instruction::{
-        NextExpectedInstructions,
-        instruction_data::{
-            CallableSignatureData, ImplMarkersData, IntersectionData, ListData,
-            ListSliceCollectionData, MapData, TaggedTypeData,
-            TypeReferenceData, UnionData,
-        },
-    },
-    libs::core::type_id::CoreLibTypeId,
-    prelude::*,
-    types::{
-        literal_type_definition::LiteralTypeDefinition,
-        type_definition_with_metadata::TypeMetadata,
-    },
+use crate::instruction::NextExpectedInstructions;
+use crate::instruction::instruction_data::{
+    CallableSignatureData, ImplMarkersData, IntersectionData, ListData, ListSliceCollectionData, MapData,
+    TaggedTypeData, TypeReferenceData, UnionData,
 };
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::prelude::*;
+use crate::types::literal_type_definition::LiteralTypeDefinition;
+use crate::types::type_definition_with_metadata::TypeMetadata;
 use binrw::{BinRead, BinWrite};
 use core::fmt::{Display, Write as FmtWrite};
-use serde::{Serialize, Serializer, ser::SerializeTuple};
+use serde::ser::SerializeTuple;
+use serde::{Serialize, Serializer};
 use strum::AsRefStr;
 
 #[derive(Clone, Debug, PartialEq, BinWrite, BinRead, AsRefStr)]
@@ -43,17 +37,17 @@ pub enum TypeInstruction {
     Map(MapData),
     #[brw(magic = 0x9u8)]
     Union(UnionData),
-    #[brw(magic = 0xAu8)]
+    #[brw(magic = 0xau8)]
     Intersection(IntersectionData),
-    #[brw(magic = 0xBu8)]
+    #[brw(magic = 0xbu8)]
     ListSliceCollection(ListSliceCollectionData),
-    #[brw(magic = 0xCu8)]
+    #[brw(magic = 0xcu8)]
     MapCollection,
-    #[brw(magic = 0xDu8)]
+    #[brw(magic = 0xdu8)]
     ListCollection,
-    #[brw(magic = 0xEu8)]
+    #[brw(magic = 0xeu8)]
     Boxed,
-    #[brw(magic = 0xFu8)]
+    #[brw(magic = 0xfu8)]
     Callable(CallableSignatureData),
     #[brw(magic = 0x11u8)]
     EntityType,
@@ -63,7 +57,8 @@ pub enum TypeInstruction {
     Receiver,
 }
 
-/// Serializes TypeInstruction to tuple (instruction code as string, optional metadata as string)
+/// Serializes TypeInstruction to tuple (instruction code as string, optional
+/// metadata as string)
 impl Serialize for TypeInstruction {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -84,32 +79,21 @@ impl Serialize for TypeInstruction {
 }
 
 impl TypeInstruction {
-    /// Returns how many (if any) regular or type instructions are expected as child instructions for a given instructions
+    /// Returns how many (if any) regular or type instructions are expected as
+    /// child instructions for a given instructions
     pub fn get_next_expected_instructions(&self) -> NextExpectedInstructions {
         match self {
-            TypeInstruction::List(list) => {
-                NextExpectedInstructions::Type(list.element_count)
-            }
+            TypeInstruction::List(list) => NextExpectedInstructions::Type(list.element_count),
             TypeInstruction::Boxed => NextExpectedInstructions::Type(1),
-            TypeInstruction::ListCollection => {
-                NextExpectedInstructions::Type(1)
-            }
+            TypeInstruction::ListCollection => NextExpectedInstructions::Type(1),
             TypeInstruction::MapCollection => NextExpectedInstructions::Type(2),
-            TypeInstruction::ListSliceCollection(data) => {
-                NextExpectedInstructions::Type(data.element_count)
-            }
-            TypeInstruction::Intersection(intersection) => {
-                NextExpectedInstructions::Type(intersection.element_count)
-            }
+            TypeInstruction::ListSliceCollection(data) => NextExpectedInstructions::Type(data.element_count),
+            TypeInstruction::Intersection(intersection) => NextExpectedInstructions::Type(intersection.element_count),
             TypeInstruction::Map(map) => {
                 NextExpectedInstructions::Type(map.element_count * 2) // map key-value pairs
             }
-            TypeInstruction::Union(union) => {
-                NextExpectedInstructions::Type(union.element_count)
-            }
-            TypeInstruction::Callable(callable) => {
-                NextExpectedInstructions::Type(callable.total_type_count())
-            }
+            TypeInstruction::Union(union) => NextExpectedInstructions::Type(union.element_count),
+            TypeInstruction::Callable(callable) => NextExpectedInstructions::Type(callable.total_type_count()),
             TypeInstruction::TaggedType(ty) => {
                 if ty.has_type {
                     NextExpectedInstructions::Type(1)
@@ -117,9 +101,7 @@ impl TypeInstruction {
                     NextExpectedInstructions::None
                 }
             }
-            TypeInstruction::DefinitionWithMetadata(_) => {
-                NextExpectedInstructions::Type(1)
-            }
+            TypeInstruction::DefinitionWithMetadata(_) => NextExpectedInstructions::Type(1),
             TypeInstruction::Range => NextExpectedInstructions::Type(2),
             TypeInstruction::EntityType => NextExpectedInstructions::Regular(1),
             TypeInstruction::Sender => NextExpectedInstructions::Type(1),

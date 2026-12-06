@@ -1,55 +1,37 @@
 use alloc::str::FromStr;
 use core::assert_matches;
-use datex_core::{
-    ast::expressions::{
-        CallableSignature, RemoteExecution, Statements, StructuralMap,
-        TypeDeclarationExpression, expression::Expression,
-    },
-    global::operators::{
-        ArithmeticUnaryOperator, BinaryOperator, ComparisonOperator,
-        LogicalUnaryOperator, ModificationOperator, UnaryOperator,
-        binary::{ArithmeticOperator, BitwiseOperator},
-    },
-    prelude::*,
-    random::RandomState,
-    values::{
-        core_values::{
-            decimal::Decimal,
-            endpoint::{Endpoint, InvalidEndpointError},
-            integer::{Integer, typed_integer::TypedInteger},
-        },
-        value_container::ValueContainer,
-    },
+use datex_core::ast::expressions::expression::Expression;
+use datex_core::ast::expressions::{
+    CallableSignature, RemoteExecution, Statements, StructuralMap, TypeDeclarationExpression,
 };
+use datex_core::global::operators::binary::{ArithmeticOperator, BitwiseOperator};
+use datex_core::global::operators::{
+    ArithmeticUnaryOperator, BinaryOperator, ComparisonOperator, LogicalUnaryOperator, ModificationOperator,
+    UnaryOperator,
+};
+use datex_core::prelude::*;
+use datex_core::random::RandomState;
+use datex_core::values::core_values::decimal::Decimal;
+use datex_core::values::core_values::endpoint::{Endpoint, InvalidEndpointError};
+use datex_core::values::core_values::integer::Integer;
+use datex_core::values::core_values::integer::typed_integer::TypedInteger;
+use datex_core::values::value_container::ValueContainer;
 use indexmap::IndexMap;
 
-use datex_core::{
-    ast::{
-        expressions::{
-            Apply, BinaryOperation, CallableDeclaration, ComparisonOperation,
-            Conditional, CreateShared, EntityDeclarationExpression,
-            GenericInstantiation, Intersection, List, Map, NormalExpression,
-            NormalExpressionData, PropertyAccess, PropertyAssignment,
-            RequestSharedRef, StructuralList, TypeExpressionData,
-            TypeVariantAccess, UnaryOperation, Unbox, Union, ValueAccessType,
-            VariableAssignment, VariableDeclaration, VariableKind,
-        },
-        spanned::Spanned,
-    },
-    parser::{
-        Parser,
-        errors::{ParserError, SpannedParserError},
-        lexer::Token,
-        parser_result::{
-            InvalidDatexParseResult, ParserResult, ValidDatexParseResult,
-        },
-    },
-    shared_values::{
-        PointerAddress, ReferenceMutability, SharedContainerMutability,
-    },
-    types::type_definition::callable::CallableKind,
-    values::core_values::error::NumberParseError,
+use datex_core::ast::expressions::{
+    Apply, BinaryOperation, CallableDeclaration, ComparisonOperation, Conditional, CreateShared,
+    EntityDeclarationExpression, GenericInstantiation, Intersection, List, Map, NormalExpression, NormalExpressionData,
+    PropertyAccess, PropertyAssignment, RequestSharedRef, StructuralList, TypeExpressionData, TypeVariantAccess,
+    UnaryOperation, Unbox, Union, ValueAccessType, VariableAssignment, VariableDeclaration, VariableKind,
 };
+use datex_core::ast::spanned::Spanned;
+use datex_core::parser::Parser;
+use datex_core::parser::errors::{ParserError, SpannedParserError};
+use datex_core::parser::lexer::Token;
+use datex_core::parser::parser_result::{InvalidDatexParseResult, ParserResult, ValidDatexParseResult};
+use datex_core::shared_values::{PointerAddress, ReferenceMutability, SharedContainerMutability};
+use datex_core::types::type_definition::callable::CallableKind;
+use datex_core::values::core_values::error::NumberParseError;
 
 /// Parse the given source code into a NormalExpression AST.
 fn parse_unwrap(src: &str) -> NormalExpression {
@@ -64,9 +46,7 @@ fn parse_unwrap_data(src: &str) -> NormalExpressionData {
 
 /// Parse the given source code into a NormalExpression AST.
 /// If there are any parse errors, they will be printed to stdout.
-fn parse_print_error(
-    src: &str,
-) -> Result<NormalExpression, Vec<SpannedParserError>> {
+fn parse_print_error(src: &str) -> Result<NormalExpression, Vec<SpannedParserError>> {
     let res = Parser::parse_collecting_with_default_options(src);
     match res {
         ParserResult::Invalid(InvalidDatexParseResult { errors, .. }) => {
@@ -84,9 +64,7 @@ fn parse_print_error(
 /// Panics if parsing or conversion fails.
 fn parse_to_value_container(src: &str) -> ValueContainer {
     let expr = parse_unwrap_data(src);
-    ValueContainer::try_from(&expr).unwrap_or_else(|_| {
-        panic!("Failed to convert expression to ValueContainer")
-    })
+    ValueContainer::try_from(&expr).unwrap_or_else(|_| panic!("Failed to convert expression to ValueContainer"))
 }
 
 #[test]
@@ -114,8 +92,7 @@ fn json() {
             ),
             (
                 NormalExpressionData::Text("value".into()).with_default_span(),
-                NormalExpressionData::Integer(Integer::from(42))
-                    .with_default_span()
+                NormalExpressionData::Integer(Integer::from(42)).with_default_span()
             ),
             (
                 NormalExpressionData::Text("active".into()).with_default_span(),
@@ -124,16 +101,10 @@ fn json() {
             (
                 NormalExpressionData::Text("items".into()).with_default_span(),
                 NormalExpressionData::List(List::new(vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(3))
-                        .with_default_span(),
-                    NormalExpressionData::Decimal(
-                        Decimal::try_from_string("0.5").unwrap()
-                    )
-                    .with_default_span()
+                    NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
+                    NormalExpressionData::Decimal(Decimal::try_from_string("0.5").unwrap()).with_default_span()
                 ]))
                 .with_default_span()
             ),
@@ -141,10 +112,8 @@ fn json() {
                 NormalExpressionData::Text("nested".into()).with_default_span(),
                 NormalExpressionData::Map(Map::new(
                     vec![(
-                        NormalExpressionData::Text("key".into())
-                            .with_default_span(),
-                        NormalExpressionData::Text("value".into())
-                            .with_default_span()
+                        NormalExpressionData::Text("key".into()).with_default_span(),
+                        NormalExpressionData::Text("value".into()).with_default_span()
                     )]
                     .into_iter()
                     .collect()
@@ -164,10 +133,8 @@ fn type_expression() {
         *expr,
         NormalExpressionData::TypeExpression(
             TypeExpressionData::Union(Union(vec![
-                TypeExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                TypeExpressionData::Integer(Integer::from(2))
-                    .with_default_span()
+                TypeExpressionData::Integer(Integer::from(1)).with_default_span(),
+                TypeExpressionData::Integer(Integer::from(2)).with_default_span()
             ]))
             .with_default_span()
         )
@@ -177,20 +144,16 @@ fn type_expression() {
     let result = parse_print_error(src);
     let expr = result.unwrap().data;
     if let NormalExpressionData::VariableDeclaration(VariableDeclaration {
-        init_expression: value,
-        ..
+        init_expression: value, ..
     }) = *expr
     {
         assert_eq!(
             value.data(),
             &NormalExpressionData::TypeExpression(
                 TypeExpressionData::StructuralList(StructuralList(vec![
-                    TypeExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    TypeExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    TypeExpressionData::Integer(Integer::from(3))
-                        .with_default_span()
+                    TypeExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    TypeExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    TypeExpressionData::Integer(Integer::from(3)).with_default_span()
                 ]))
                 .with_default_span()
             )
@@ -237,7 +200,8 @@ fn nominal_type_declaration() {
 }
 
 /// # WIP
-/// This test is a WIP item, that should allow us to provide context to the grammar error recovery.
+/// This test is a WIP item, that should allow us to provide context to the
+/// grammar error recovery.
 #[test]
 #[ignore = "WIP"]
 fn parse_error_unclosed_delimiter() {
@@ -387,26 +351,19 @@ fn parse_error_u8() {
     let errors = result.err().unwrap();
     assert_eq!(errors.len(), 1);
     let error = errors[0].clone();
-    assert_eq!(
-        error.error,
-        ParserError::NumberParseError(NumberParseError::OutOfRange)
-    );
+    assert_eq!(error.error, ParserError::NumberParseError(NumberParseError::OutOfRange));
     assert_eq!(error.span, 8..13);
 }
 
 #[test]
 fn parse_error_typed_decimal() {
-    let src: &'static str =
-        "var x = 10000000000000000000000000000000000000000000000000.3f32";
+    let src: &'static str = "var x = 10000000000000000000000000000000000000000000000000.3f32";
     let result = parse_print_error(src);
 
     let errors = result.err().unwrap();
     assert_eq!(errors.len(), 1);
     let error = errors[0].clone();
-    assert_eq!(
-        error.error,
-        ParserError::NumberParseError(NumberParseError::OutOfRange)
-    );
+    assert_eq!(error.error, ParserError::NumberParseError(NumberParseError::OutOfRange));
     // assert_eq!(error.span, 8..63);
 }
 
@@ -430,8 +387,7 @@ fn function_simple() {
                 return_type: None,
                 yeet_type: None,
             },
-            body: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
+            body: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
             injected_variable_count: None,
         })
     );
@@ -454,15 +410,13 @@ fn function_with_params() {
                 requires_async: false,
                 parameters: vec![(
                     "x".to_string(),
-                    TypeExpressionData::Identifier("integer".to_owned())
-                        .with_default_span()
+                    TypeExpressionData::Identifier("integer".to_owned()).with_default_span()
                 )],
                 rest_parameter: None,
                 return_type: None,
                 yeet_type: None,
             },
-            body: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
+            body: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
             injected_variable_count: None,
         })
     );
@@ -483,34 +437,26 @@ fn function_with_params() {
                 parameters: vec![
                     (
                         "x".to_string(),
-                        TypeExpressionData::Identifier("integer".to_owned())
-                            .with_default_span()
+                        TypeExpressionData::Identifier("integer".to_owned()).with_default_span()
                     ),
                     (
                         "y".into(),
-                        TypeExpressionData::Identifier("integer".to_owned())
-                            .with_default_span()
+                        TypeExpressionData::Identifier("integer".to_owned()).with_default_span()
                     )
                 ],
                 rest_parameter: None,
                 return_type: None,
                 yeet_type: None,
             },
-            body: NormalExpressionData::Statements(Statements::new_terminated(
-                vec![
-                    NormalExpressionData::BinaryOperation(BinaryOperation {
-                        operator: BinaryOperator::Arithmetic(
-                            ArithmeticOperator::Add
-                        ),
-                        left: NormalExpressionData::Integer(Integer::from(1))
-                            .with_default_span(),
-                        right: NormalExpressionData::Integer(Integer::from(2))
-                            .with_default_span(),
-                        ty: None
-                    })
-                    .with_default_span()
-                ]
-            ))
+            body: NormalExpressionData::Statements(Statements::new_terminated(vec![
+                NormalExpressionData::BinaryOperation(BinaryOperation {
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                    left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    ty: None
+                })
+                .with_default_span()
+            ]))
             .with_default_span(),
             injected_variable_count: None,
         })
@@ -534,23 +480,19 @@ fn function_with_return_type() {
                 requires_async: false,
                 parameters: vec![(
                     "x".into(),
-                    TypeExpressionData::Identifier("integer".to_owned())
-                        .with_default_span()
+                    TypeExpressionData::Identifier("integer".to_owned()).with_default_span()
                 )],
                 rest_parameter: None,
                 return_type: Some(
                     TypeExpressionData::Union(Union(vec![
-                        TypeExpressionData::Identifier("integer".to_owned())
-                            .with_default_span(),
-                        TypeExpressionData::Identifier("text".to_owned())
-                            .with_default_span()
+                        TypeExpressionData::Identifier("integer".to_owned()).with_default_span(),
+                        TypeExpressionData::Identifier("text".to_owned()).with_default_span()
                     ]))
                     .with_default_span()
                 ),
                 yeet_type: None,
             },
-            body: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
+            body: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
             injected_variable_count: None,
         })
     );
@@ -565,13 +507,9 @@ fn type_var_declaration() {
         NormalExpressionData::VariableDeclaration(VariableDeclaration {
             id: None,
             kind: VariableKind::Var,
-            type_annotation: Some(
-                TypeExpressionData::Integer(Integer::from(5))
-                    .with_default_span()
-            ),
+            type_annotation: Some(TypeExpressionData::Integer(Integer::from(5)).with_default_span()),
             name: "x".to_string(),
-            init_expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span()
+            init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span()
         })
     );
 
@@ -591,8 +529,7 @@ fn type_var_declaration() {
                 .with_default_span()
             ),
             name: "x".to_string(),
-            init_expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span()
+            init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span()
         })
     );
 }
@@ -605,16 +542,11 @@ fn binary_operator_precedence() {
         val,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
-                operator: BinaryOperator::Arithmetic(
-                    ArithmeticOperator::Multiply
-                ),
-                left: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(3))
-                    .with_default_span(),
+                operator: BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
+                left: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                 ty: None
             })
             .with_default_span(),
@@ -628,14 +560,11 @@ fn binary_operator_precedence() {
         val,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Bitwise(BitwiseOperator::And),
-                left: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(3))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                 ty: None
             })
             .with_default_span(),
@@ -649,14 +578,11 @@ fn binary_operator_precedence() {
         val,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Bitwise(BitwiseOperator::Or),
-                left: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(3))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                 ty: None
             })
             .with_default_span(),
@@ -667,24 +593,20 @@ fn binary_operator_precedence() {
 
 #[test]
 fn generic_accessor() {
-    let generic_instantiation =
-        NormalExpressionData::GenericInstantiation(GenericInstantiation {
-            base: NormalExpressionData::Identifier("User".to_string())
-                .with_default_span(),
-            generic_arguments: vec![
-                TypeExpressionData::VariantAccess(TypeVariantAccess {
-                    base: None,
-                    name: "integer".to_owned(),
-                    variant: "u8".to_owned(),
-                })
-                .with_default_span(),
-            ],
-        });
+    let generic_instantiation = NormalExpressionData::GenericInstantiation(GenericInstantiation {
+        base: NormalExpressionData::Identifier("User".to_string()).with_default_span(),
+        generic_arguments: vec![
+            TypeExpressionData::VariantAccess(TypeVariantAccess {
+                base: None,
+                name: "integer".to_owned(),
+                variant: "u8".to_owned(),
+            })
+            .with_default_span(),
+        ],
+    });
     let expected = NormalExpressionData::Apply(Apply {
         base: generic_instantiation.with_default_span(),
-        arguments: vec![
-            NormalExpressionData::Map(Map::new(vec![])).with_default_span(),
-        ],
+        arguments: vec![NormalExpressionData::Map(Map::new(vec![])).with_default_span()],
     });
     assert_eq!(parse_unwrap_data("User<integer/u8> {}"), expected);
     assert_eq!(parse_unwrap_data("User< integer/u8 > {}"), expected);
@@ -700,14 +622,9 @@ fn if_else() {
         assert_eq!(
             val,
             NormalExpressionData::Conditional(Conditional {
-                condition: NormalExpressionData::Boolean(true.into())
-                    .with_default_span(),
-                then_branch: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                else_branch: Some(
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span()
-                ),
+                condition: NormalExpressionData::Boolean(true.into()).with_default_span(),
+                then_branch: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                else_branch: Some(NormalExpressionData::Integer(Integer::from(2)).with_default_span()),
             })
         );
     }
@@ -718,37 +635,20 @@ fn if_else() {
         assert_eq!(
             val,
             NormalExpressionData::Conditional(Conditional {
-                condition: NormalExpressionData::ComparisonOperation(
-                    ComparisonOperation {
-                        operator: ComparisonOperator::StructuralEqual,
-                        left: NormalExpressionData::BinaryOperation(
-                            BinaryOperation {
-                                operator: BinaryOperator::Arithmetic(
-                                    ArithmeticOperator::Add
-                                ),
-                                left: NormalExpressionData::Boolean(
-                                    true.into()
-                                )
-                                .with_default_span(),
-                                right: NormalExpressionData::Integer(
-                                    Integer::from(1)
-                                )
-                                .with_default_span(),
-                                ty: None
-                            }
-                        )
-                        .with_default_span(),
-                        right: NormalExpressionData::Integer(Integer::from(2))
-                            .with_default_span()
-                    }
-                )
-                .with_default_span(),
-                then_branch: NormalExpressionData::Integer(Integer::from(4))
+                condition: NormalExpressionData::ComparisonOperation(ComparisonOperation {
+                    operator: ComparisonOperator::StructuralEqual,
+                    left: NormalExpressionData::BinaryOperation(BinaryOperation {
+                        operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                        left: NormalExpressionData::Boolean(true.into()).with_default_span(),
+                        right: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                        ty: None
+                    })
                     .with_default_span(),
-                else_branch: Some(
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span()
-                ),
+                    right: NormalExpressionData::Integer(Integer::from(2)).with_default_span()
+                })
+                .with_default_span(),
+                then_branch: NormalExpressionData::Integer(Integer::from(4)).with_default_span(),
+                else_branch: Some(NormalExpressionData::Integer(Integer::from(2)).with_default_span()),
             })
         );
     }
@@ -760,42 +660,25 @@ fn if_else() {
         assert_eq!(
             val,
             NormalExpressionData::Conditional(Conditional {
-                condition: NormalExpressionData::ComparisonOperation(
-                    ComparisonOperation {
-                        operator: ComparisonOperator::StructuralEqual,
-                        left: NormalExpressionData::BinaryOperation(
-                            BinaryOperation {
-                                operator: BinaryOperator::Arithmetic(
-                                    ArithmeticOperator::Add
-                                ),
-                                left: NormalExpressionData::Boolean(
-                                    true.into()
-                                )
-                                .with_default_span(),
-                                right: NormalExpressionData::Integer(
-                                    Integer::from(1)
-                                )
-                                .with_default_span(),
-                                ty: None
-                            }
-                        )
-                        .with_default_span(),
-                        right: NormalExpressionData::Integer(Integer::from(2))
-                            .with_default_span()
-                    }
-                )
+                condition: NormalExpressionData::ComparisonOperation(ComparisonOperation {
+                    operator: ComparisonOperator::StructuralEqual,
+                    left: NormalExpressionData::BinaryOperation(BinaryOperation {
+                        operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                        left: NormalExpressionData::Boolean(true.into()).with_default_span(),
+                        right: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                        ty: None
+                    })
+                    .with_default_span(),
+                    right: NormalExpressionData::Integer(Integer::from(2)).with_default_span()
+                })
                 .with_default_span(),
                 then_branch: NormalExpressionData::Apply(Apply {
-                    base: NormalExpressionData::Identifier("test".to_string())
-                        .with_default_span(),
+                    base: NormalExpressionData::Identifier("test".to_string()).with_default_span(),
                     arguments: vec![
                         NormalExpressionData::List(List::new(vec![
-                            NormalExpressionData::Integer(Integer::from(1))
-                                .with_default_span(),
-                            NormalExpressionData::Integer(Integer::from(2))
-                                .with_default_span(),
-                            NormalExpressionData::Integer(Integer::from(3))
-                                .with_default_span(),
+                            NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                            NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                            NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                         ]))
                         .with_default_span()
                     ]
@@ -821,37 +704,23 @@ fn if_else_if_else() {
     assert_eq!(
         val,
         NormalExpressionData::Conditional(Conditional {
-            condition: NormalExpressionData::ComparisonOperation(
-                ComparisonOperation {
-                    operator: ComparisonOperator::StructuralEqual,
-                    left: NormalExpressionData::Identifier("x".to_string())
-                        .with_default_span(),
-                    right: NormalExpressionData::Integer(Integer::from(4))
-                        .with_default_span()
-                }
-            )
+            condition: NormalExpressionData::ComparisonOperation(ComparisonOperation {
+                operator: ComparisonOperator::StructuralEqual,
+                left: NormalExpressionData::Identifier("x".to_string()).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(4)).with_default_span()
+            })
             .with_default_span(),
-            then_branch: NormalExpressionData::Text("4".into())
-                .with_default_span(),
+            then_branch: NormalExpressionData::Text("4".into()).with_default_span(),
             else_branch: Some(
                 NormalExpressionData::Conditional(Conditional {
-                    condition: NormalExpressionData::ComparisonOperation(
-                        ComparisonOperation {
-                            operator: ComparisonOperator::StructuralEqual,
-                            left: NormalExpressionData::Identifier(
-                                "x".to_string()
-                            )
-                            .with_default_span(),
-                            right: NormalExpressionData::Text("hello".into())
-                                .with_default_span()
-                        }
-                    )
+                    condition: NormalExpressionData::ComparisonOperation(ComparisonOperation {
+                        operator: ComparisonOperator::StructuralEqual,
+                        left: NormalExpressionData::Identifier("x".to_string()).with_default_span(),
+                        right: NormalExpressionData::Text("hello".into()).with_default_span()
+                    })
                     .with_default_span(),
-                    then_branch: NormalExpressionData::Text("42".into())
-                        .with_default_span(),
-                    else_branch: Some(
-                        NormalExpressionData::Null.with_default_span()
-                    )
+                    then_branch: NormalExpressionData::Text("42".into()).with_default_span(),
+                    else_branch: Some(NormalExpressionData::Null.with_default_span())
                 })
                 .with_default_span()
             ),
@@ -868,12 +737,8 @@ fn unary_operator() {
         NormalExpressionData::UnaryOperation(UnaryOperation {
             operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Plus),
             expression: NormalExpressionData::Apply(Apply {
-                base: NormalExpressionData::Identifier("User".to_string())
-                    .with_default_span(),
-                arguments: vec![
-                    NormalExpressionData::Map(Map::new(vec![]))
-                        .with_default_span()
-                ]
+                base: NormalExpressionData::Identifier("User".to_string()).with_default_span(),
+                arguments: vec![NormalExpressionData::Map(Map::new(vec![])).with_default_span()]
             })
             .with_default_span(),
         })
@@ -890,28 +755,15 @@ fn unary_operator() {
         NormalExpressionData::UnaryOperation(UnaryOperation {
             operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Plus),
             expression: NormalExpressionData::UnaryOperation(UnaryOperation {
-                operator: UnaryOperator::Arithmetic(
-                    ArithmeticUnaryOperator::Minus
-                ),
-                expression: NormalExpressionData::UnaryOperation(
-                    UnaryOperation {
-                        operator: UnaryOperator::Arithmetic(
-                            ArithmeticUnaryOperator::Plus
-                        ),
-                        expression: NormalExpressionData::UnaryOperation(
-                            UnaryOperation {
-                                operator: UnaryOperator::Arithmetic(
-                                    ArithmeticUnaryOperator::Minus
-                                ),
-                                expression: NormalExpressionData::Identifier(
-                                    "myVal".to_string()
-                                )
-                                .with_default_span()
-                            }
-                        )
-                        .with_default_span()
-                    }
-                )
+                operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus),
+                expression: NormalExpressionData::UnaryOperation(UnaryOperation {
+                    operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Plus),
+                    expression: NormalExpressionData::UnaryOperation(UnaryOperation {
+                        operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus),
+                        expression: NormalExpressionData::Identifier("myVal".to_string()).with_default_span()
+                    })
+                    .with_default_span()
+                })
                 .with_default_span()
             })
             .with_default_span()
@@ -928,13 +780,9 @@ fn var_declaration_with_type_simple() {
         NormalExpressionData::VariableDeclaration(VariableDeclaration {
             id: None,
             kind: VariableKind::Var,
-            type_annotation: Some(
-                TypeExpressionData::Identifier("integer".to_string())
-                    .with_default_span()
-            ),
+            type_annotation: Some(TypeExpressionData::Identifier("integer".to_string()).with_default_span()),
             name: "x".to_string(),
-            init_expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span()
+            init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span()
         })
     );
 
@@ -945,13 +793,9 @@ fn var_declaration_with_type_simple() {
         NormalExpressionData::VariableDeclaration(VariableDeclaration {
             id: None,
             kind: VariableKind::Var,
-            type_annotation: Some(
-                TypeExpressionData::Identifier("User".to_string())
-                    .with_default_span()
-            ),
+            type_annotation: Some(TypeExpressionData::Identifier("User".to_string()).with_default_span()),
             name: "x".to_string(),
-            init_expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span()
+            init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span()
         })
     );
 
@@ -971,8 +815,7 @@ fn var_declaration_with_type_simple() {
                 .with_default_span()
             ),
             name: "x".to_string(),
-            init_expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span()
+            init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span()
         })
     );
 }
@@ -994,14 +837,12 @@ fn var_declaration_with_type_union() {
                         variant: "u8".to_owned(),
                     })
                     .with_default_span(),
-                    TypeExpressionData::Identifier("text".to_owned())
-                        .with_default_span()
+                    TypeExpressionData::Identifier("text".to_owned()).with_default_span()
                 ]))
                 .with_default_span()
             ),
             name: "x".to_string(),
-            init_expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span()
+            init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span()
         })
     );
 }
@@ -1017,16 +858,13 @@ fn var_declaration_with_type_intersection() {
             kind: VariableKind::Var,
             type_annotation: Some(
                 TypeExpressionData::Intersection(Intersection(vec![
-                    TypeExpressionData::Integer(Integer::from(5))
-                        .with_default_span(),
-                    TypeExpressionData::Integer(Integer::from(6))
-                        .with_default_span()
+                    TypeExpressionData::Integer(Integer::from(5)).with_default_span(),
+                    TypeExpressionData::Integer(Integer::from(6)).with_default_span()
                 ]))
                 .with_default_span()
             ),
             name: "x".to_string(),
-            init_expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span()
+            init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span()
         })
     );
 }
@@ -1065,14 +903,11 @@ fn equal_operators() {
         val,
         NormalExpressionData::ComparisonOperation(ComparisonOperation {
             operator: ComparisonOperator::StructuralEqual,
-            left: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
                 ty: None
             })
             .with_default_span()
@@ -1085,14 +920,11 @@ fn equal_operators() {
         val,
         NormalExpressionData::ComparisonOperation(ComparisonOperation {
             operator: ComparisonOperator::Equal,
-            left: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
                 ty: None
             })
             .with_default_span()
@@ -1105,14 +937,11 @@ fn equal_operators() {
         val,
         NormalExpressionData::ComparisonOperation(ComparisonOperation {
             operator: ComparisonOperator::NotStructuralEqual,
-            left: NormalExpressionData::Integer(Integer::from(5))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(5)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
                 ty: None
             })
             .with_default_span(),
@@ -1124,14 +953,11 @@ fn equal_operators() {
         val,
         NormalExpressionData::ComparisonOperation(ComparisonOperation {
             operator: ComparisonOperator::NotEqual,
-            left: NormalExpressionData::Integer(Integer::from(5))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(5)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
                 ty: None
             })
             .with_default_span(),
@@ -1144,14 +970,11 @@ fn equal_operators() {
         val,
         NormalExpressionData::ComparisonOperation(ComparisonOperation {
             operator: ComparisonOperator::Is,
-            left: NormalExpressionData::Integer(Integer::from(5))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(5)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
                 ty: None
             })
             .with_default_span(),
@@ -1183,9 +1006,7 @@ fn integer() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Integer(
-            Integer::try_from_string("123456789123456789").unwrap()
-        )
+        NormalExpressionData::Integer(Integer::try_from_string("123456789123456789").unwrap())
     );
 }
 
@@ -1195,9 +1016,7 @@ fn negative_integer() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Integer(
-            Integer::try_from_string("-123456789123456789").unwrap()
-        )
+        NormalExpressionData::Integer(Integer::try_from_string("-123456789123456789").unwrap())
     );
 }
 
@@ -1207,9 +1026,7 @@ fn integer_with_underscores() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Integer(
-            Integer::try_from_string("123456").unwrap()
-        )
+        NormalExpressionData::Integer(Integer::try_from_string("123456").unwrap())
     );
 }
 
@@ -1219,9 +1036,7 @@ fn hex_integer() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Integer(
-            Integer::from_string_radix("1A2B3C4D5E6F", 16).unwrap()
-        )
+        NormalExpressionData::Integer(Integer::from_string_radix("1A2B3C4D5E6F", 16).unwrap())
     );
 }
 
@@ -1231,9 +1046,7 @@ fn octal_integer() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Integer(
-            Integer::from_string_radix("755", 8).unwrap()
-        )
+        NormalExpressionData::Integer(Integer::from_string_radix("755", 8).unwrap())
     );
 }
 
@@ -1243,9 +1056,7 @@ fn binary_integer() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Integer(
-            Integer::from_string_radix("101010", 2).unwrap()
-        )
+        NormalExpressionData::Integer(Integer::from_string_radix("101010", 2).unwrap())
     );
 }
 
@@ -1255,27 +1066,21 @@ fn decimal_with_exponent() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("20000000000").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("20000000000").unwrap())
     );
 
     let src = "0.2e2";
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("20.0").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("20.0").unwrap())
     );
 
     let src = "1.23456789123456e2";
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("123.456789123456").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("123.456789123456").unwrap())
     );
 }
 
@@ -1285,18 +1090,14 @@ fn decimal_with_negative_exponent() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("0.02").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("0.02").unwrap())
     );
 
     let src = "1.23456789123456e-2";
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("0.0123456789123456").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("0.0123456789123456").unwrap())
     );
 }
 
@@ -1306,9 +1107,7 @@ fn decimal() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("123.456789123456").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("123.456789123456").unwrap())
     );
 }
 
@@ -1327,9 +1126,7 @@ fn decimal_with_separator() {
         let num = parse_unwrap_data(src);
         assert_eq!(
             num,
-            NormalExpressionData::Decimal(
-                Decimal::try_from_string(expected_str).unwrap()
-            ),
+            NormalExpressionData::Decimal(Decimal::try_from_string(expected_str).unwrap()),
             "Failed to parse: {src}"
         );
     }
@@ -1341,9 +1138,7 @@ fn negative_decimal() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("-123.4").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("-123.4").unwrap())
     );
 }
 
@@ -1353,9 +1148,7 @@ fn decimal_with_positive_exponent() {
     let num = parse_unwrap_data(src);
     assert_eq!(
         num,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("123.456789123456").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("123.456789123456").unwrap())
     );
 }
 
@@ -1373,9 +1166,7 @@ fn text_escape_sequences() {
 
     assert_eq!(
         text,
-        NormalExpressionData::Text(
-            "Hello, \"world\"! \n New line \t tab 😀 ❤".into()
-        )
+        NormalExpressionData::Text("Hello, \"world\"! \n New line \t tab 😀 ❤".into())
     );
 }
 
@@ -1418,10 +1209,7 @@ fn list_with_values() {
             NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
             NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
-            NormalExpressionData::Decimal(
-                Decimal::try_from_string("4.5").unwrap()
-            )
-            .with_default_span(),
+            NormalExpressionData::Decimal(Decimal::try_from_string("4.5").unwrap()).with_default_span(),
             NormalExpressionData::Text("text".into()).with_default_span(),
         ]))
     );
@@ -1444,16 +1232,13 @@ fn list_of_lists() {
         arr,
         NormalExpressionData::List(List::new(vec![
             NormalExpressionData::List(List::new(vec![
-                NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ]))
             .with_default_span(),
             NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             NormalExpressionData::List(List::new(vec![
-                NormalExpressionData::Integer(Integer::from(4))
-                    .with_default_span()
+                NormalExpressionData::Integer(Integer::from(4)).with_default_span()
             ]))
             .with_default_span(),
         ]))
@@ -1509,8 +1294,7 @@ fn map_with_key_value_pairs() {
             ),
             (
                 NormalExpressionData::Text("key2".into()).with_default_span(),
-                NormalExpressionData::Integer(Integer::from(42))
-                    .with_default_span()
+                NormalExpressionData::Integer(Integer::from(42)).with_default_span()
             ),
             (
                 NormalExpressionData::Text("key3".into()).with_default_span(),
@@ -1528,19 +1312,15 @@ fn dynamic_map_keys() {
         obj,
         NormalExpressionData::Map(Map::new(vec![
             (
-                NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
+                NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
                 NormalExpressionData::Text("value1".into()).with_default_span()
             ),
             (
-                NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
-                NormalExpressionData::Integer(Integer::from(42))
-                    .with_default_span()
+                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(42)).with_default_span()
             ),
             (
-                NormalExpressionData::Integer(Integer::from(3))
-                    .with_default_span(),
+                NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                 NormalExpressionData::Boolean(true.into()).with_default_span()
             ),
         ]))
@@ -1556,10 +1336,8 @@ fn add() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -1576,19 +1354,15 @@ fn add_complex_values() {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
             left: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::List(List::new(vec![]))
-                    .with_default_span(),
-                right: NormalExpressionData::Identifier("x".to_string())
-                    .with_default_span(),
+                left: NormalExpressionData::List(List::new(vec![])).with_default_span(),
+                right: NormalExpressionData::Identifier("x".to_string()).with_default_span(),
                 ty: None
             })
             .with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
                 ty: None
             })
             .with_default_span(),
@@ -1605,10 +1379,8 @@ fn subtract() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Subtract),
-            left: NormalExpressionData::Integer(Integer::from(5))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(5)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ty: None
         })
     );
@@ -1619,10 +1391,8 @@ fn subtract() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Subtract),
-            left: NormalExpressionData::Integer(Integer::from(5))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(5)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ty: None
         })
     );
@@ -1633,10 +1403,8 @@ fn subtract() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Subtract),
-            left: NormalExpressionData::Integer(Integer::from(5))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(5)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ty: None
         })
     );
@@ -1647,10 +1415,8 @@ fn subtract() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Subtract),
-            left: NormalExpressionData::Integer(Integer::from(5))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(5)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ty: None
         })
     );
@@ -1664,10 +1430,8 @@ fn multiply() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
-            left: NormalExpressionData::Integer(Integer::from(4))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(4)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -1681,10 +1445,8 @@ fn divide() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
-            left: NormalExpressionData::Integer(Integer::from(8))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(8)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -1695,10 +1457,8 @@ fn divide() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
-            left: NormalExpressionData::Integer(Integer::from(8))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(8)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -1709,10 +1469,8 @@ fn divide() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
-            left: NormalExpressionData::TypedInteger(TypedInteger::from(8u8))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::TypedInteger(TypedInteger::from(8u8)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -1728,24 +1486,18 @@ fn complex_calculation() {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
             left: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
                 right: NormalExpressionData::BinaryOperation(BinaryOperation {
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Multiply
-                    ),
-                    left: NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    right: NormalExpressionData::Integer(Integer::from(3))
-                        .with_default_span(),
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
+                    left: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                     ty: None
                 })
                 .with_default_span(),
                 ty: None
             })
             .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(4))
-                .with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(4)).with_default_span(),
             ty: None
         })
     );
@@ -1759,14 +1511,11 @@ fn nested_addition() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(3))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                 ty: None
             })
             .with_default_span(),
@@ -1784,16 +1533,11 @@ fn add_statements_1() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
-            right: NormalExpressionData::Statements(
-                Statements::new_unterminated(vec![
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(3))
-                        .with_default_span(),
-                ])
-            )
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+            right: NormalExpressionData::Statements(Statements::new_unterminated(vec![
+                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
+            ]))
             .with_default_span(),
             ty: None
         })
@@ -1809,17 +1553,12 @@ fn add_statements_2() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Statements(
-                Statements::new_unterminated(vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                ])
-            )
+            left: NormalExpressionData::Statements(Statements::new_unterminated(vec![
+                NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+            ]))
             .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ty: None
         })
     );
@@ -1834,10 +1573,8 @@ fn nested_expressions() {
         NormalExpressionData::List(List::new(vec![
             NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                right: NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
                 ty: None
             })
             .with_default_span()
@@ -1893,16 +1630,11 @@ fn nested_statements_in_map() {
         expr,
         NormalExpressionData::Map(Map::new(vec![(
             NormalExpressionData::Text("key".into()).with_default_span(),
-            NormalExpressionData::Statements(Statements::new_unterminated(
-                vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(3))
-                        .with_default_span(),
-                ]
-            ))
+            NormalExpressionData::Statements(Statements::new_unterminated(vec![
+                NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
+            ]))
             .with_default_span()
         ),]))
     );
@@ -1949,10 +1681,8 @@ fn variable_expression_with_operations() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Identifier("myVar".to_string())
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
+            left: NormalExpressionData::Identifier("myVar".to_string()).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
             ty: None
         })
     );
@@ -1965,15 +1695,11 @@ fn apply_expression() {
     assert_eq!(
         expr,
         NormalExpressionData::Apply(Apply {
-            base: NormalExpressionData::Identifier("myFunc".to_string())
-                .with_default_span(),
+            base: NormalExpressionData::Identifier("myFunc".to_string()).with_default_span(),
             arguments: vec![
-                NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
-                NormalExpressionData::Integer(Integer::from(3))
-                    .with_default_span(),
+                NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ],
         })
     );
@@ -1986,8 +1712,7 @@ fn apply_empty() {
     assert_eq!(
         expr,
         NormalExpressionData::Apply(Apply {
-            base: NormalExpressionData::Identifier("myFunc".to_string())
-                .with_default_span(),
+            base: NormalExpressionData::Identifier("myFunc".to_string()).with_default_span(),
             arguments: vec![],
         })
     );
@@ -2001,19 +1726,13 @@ fn apply_multiple() {
         expr,
         NormalExpressionData::Apply(Apply {
             base: NormalExpressionData::Apply(Apply {
-                base: NormalExpressionData::Identifier("myFunc".to_string())
-                    .with_default_span(),
-                arguments: vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                ],
+                base: NormalExpressionData::Identifier("myFunc".to_string()).with_default_span(),
+                arguments: vec![NormalExpressionData::Integer(Integer::from(1)).with_default_span(),],
             })
             .with_default_span(),
             arguments: vec![
-                NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
-                NormalExpressionData::Integer(Integer::from(3))
-                    .with_default_span(),
+                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ]
         })
     );
@@ -2026,11 +1745,8 @@ fn apply_atom() {
     assert_eq!(
         expr,
         NormalExpressionData::Apply(Apply {
-            base: NormalExpressionData::Identifier("write_line".to_string())
-                .with_default_span(),
-            arguments: vec![
-                NormalExpressionData::Text("test".into()).with_default_span()
-            ]
+            base: NormalExpressionData::Identifier("write_line".to_string()).with_default_span(),
+            arguments: vec![NormalExpressionData::Text("test".into()).with_default_span()]
         })
     );
 }
@@ -2044,40 +1760,24 @@ fn property_access() {
         NormalExpressionData::PropertyAccess(PropertyAccess {
             base: NormalExpressionData::PropertyAccess(PropertyAccess {
                 base: NormalExpressionData::PropertyAccess(PropertyAccess {
-                    base: NormalExpressionData::PropertyAccess(
-                        PropertyAccess {
-                            base: NormalExpressionData::Identifier(
-                                "myObj".to_string()
-                            )
-                            .with_default_span(),
-                            property: NormalExpressionData::Text(
-                                "myProp".into()
-                            )
-                            .with_default_span(),
-                        }
-                    )
+                    base: NormalExpressionData::PropertyAccess(PropertyAccess {
+                        base: NormalExpressionData::Identifier("myObj".to_string()).with_default_span(),
+                        property: NormalExpressionData::Text("myProp".into()).with_default_span(),
+                    })
                     .with_default_span(),
-                    property: NormalExpressionData::Integer(Integer::from(0))
-                        .with_default_span(),
+                    property: NormalExpressionData::Integer(Integer::from(0)).with_default_span(),
                 })
                 .with_default_span(),
-                property: NormalExpressionData::BinaryOperation(
-                    BinaryOperation {
-                        operator: BinaryOperator::Arithmetic(
-                            ArithmeticOperator::Add
-                        ),
-                        left: NormalExpressionData::Integer(Integer::from(42))
-                            .with_default_span(),
-                        right: NormalExpressionData::Integer(Integer::from(2))
-                            .with_default_span(),
-                        ty: None
-                    }
-                )
+                property: NormalExpressionData::BinaryOperation(BinaryOperation {
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                    left: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
+                    right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    ty: None
+                })
                 .with_default_span(),
             })
             .with_default_span(),
-            property: NormalExpressionData::Text("test".into())
-                .with_default_span(),
+            property: NormalExpressionData::Text("test".into()).with_default_span(),
         })
     );
 }
@@ -2097,18 +1797,12 @@ fn property_access_assignment() {
         NormalExpressionData::PropertyAssignment(PropertyAssignment {
             operator: None,
             base: NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: NormalExpressionData::Identifier("user".to_string())
-                    .with_default_span(),
-                property: NormalExpressionData::Text("props".into())
-                    .with_default_span(),
+                base: NormalExpressionData::Identifier("user".to_string()).with_default_span(),
+                property: NormalExpressionData::Text("props".into()).with_default_span(),
             })
             .with_default_span(),
-            property: NormalExpressionData::Integer(Integer::from(0))
-                .with_default_span(),
-            assigned_expression: NormalExpressionData::Integer(Integer::from(
-                42
-            ))
-            .with_default_span(),
+            property: NormalExpressionData::Integer(Integer::from(0)).with_default_span(),
+            assigned_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
         })
     );
 }
@@ -2120,10 +1814,8 @@ fn property_access_getter() {
     assert_eq!(
         expr,
         NormalExpressionData::PropertyAccess(PropertyAccess {
-            base: NormalExpressionData::Identifier("myObj".to_string())
-                .with_default_span(),
-            property: NormalExpressionData::Text("myProp".into())
-                .with_default_span(),
+            base: NormalExpressionData::Identifier("myObj".to_string()).with_default_span(),
+            property: NormalExpressionData::Text("myProp".into()).with_default_span(),
         })
     );
 }
@@ -2135,10 +1827,8 @@ fn property_access_scoped() {
     assert_eq!(
         expr,
         NormalExpressionData::PropertyAccess(PropertyAccess {
-            base: NormalExpressionData::Identifier("myObj".to_string())
-                .with_default_span(),
-            property: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
+            base: NormalExpressionData::Identifier("myObj".to_string()).with_default_span(),
+            property: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
         })
     );
 }
@@ -2152,46 +1842,27 @@ fn property_access_multiple() {
         NormalExpressionData::PropertyAccess(PropertyAccess {
             base: NormalExpressionData::PropertyAccess(PropertyAccess {
                 base: NormalExpressionData::PropertyAccess(PropertyAccess {
-                    base: NormalExpressionData::PropertyAccess(
-                        PropertyAccess {
-                            base: NormalExpressionData::Identifier(
-                                "myObj".to_string()
-                            )
-                            .with_default_span(),
-                            property: NormalExpressionData::Text(
-                                "myProp".into()
-                            )
-                            .with_default_span(),
-                        }
-                    )
+                    base: NormalExpressionData::PropertyAccess(PropertyAccess {
+                        base: NormalExpressionData::Identifier("myObj".to_string()).with_default_span(),
+                        property: NormalExpressionData::Text("myProp".into()).with_default_span(),
+                    })
                     .with_default_span(),
-                    property: NormalExpressionData::Text("anotherProp".into())
-                        .with_default_span(),
+                    property: NormalExpressionData::Text("anotherProp".into()).with_default_span(),
                 })
                 .with_default_span(),
-                property: NormalExpressionData::BinaryOperation(
-                    BinaryOperation {
-                        operator: BinaryOperator::Arithmetic(
-                            ArithmeticOperator::Add
-                        ),
-                        left: NormalExpressionData::Integer(Integer::from(1))
-                            .with_default_span(),
-                        right: NormalExpressionData::Integer(Integer::from(2))
-                            .with_default_span(),
-                        ty: None
-                    }
-                )
+                property: NormalExpressionData::BinaryOperation(BinaryOperation {
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                    left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    ty: None
+                })
                 .with_default_span(),
             })
             .with_default_span(),
-            property: NormalExpressionData::Statements(
-                Statements::new_unterminated(vec![
-                    NormalExpressionData::Identifier("x".to_string())
-                        .with_default_span(),
-                    NormalExpressionData::Identifier("y".to_string())
-                        .with_default_span(),
-                ])
-            )
+            property: NormalExpressionData::Statements(Statements::new_unterminated(vec![
+                NormalExpressionData::Identifier("x".to_string()).with_default_span(),
+                NormalExpressionData::Identifier("y".to_string()).with_default_span(),
+            ]))
             .with_default_span(),
         })
     );
@@ -2205,17 +1876,13 @@ fn property_access_and_apply() {
         expr,
         NormalExpressionData::Apply(Apply {
             base: NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: NormalExpressionData::Identifier("myObj".to_string())
-                    .with_default_span(),
-                property: NormalExpressionData::Text("myProp".into())
-                    .with_default_span(),
+                base: NormalExpressionData::Identifier("myObj".to_string()).with_default_span(),
+                property: NormalExpressionData::Text("myProp".into()).with_default_span(),
             })
             .with_default_span(),
             arguments: vec![
-                NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
-                NormalExpressionData::Integer(Integer::from(2))
-                    .with_default_span(),
+                NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ],
         })
     );
@@ -2229,16 +1896,11 @@ fn apply_and_property_access() {
         expr,
         NormalExpressionData::PropertyAccess(PropertyAccess {
             base: NormalExpressionData::Apply(Apply {
-                base: NormalExpressionData::Identifier("myFunc".to_string())
-                    .with_default_span(),
-                arguments: vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span()
-                ],
+                base: NormalExpressionData::Identifier("myFunc".to_string()).with_default_span(),
+                arguments: vec![NormalExpressionData::Integer(Integer::from(1)).with_default_span()],
             })
             .with_default_span(),
-            property: NormalExpressionData::Text("myProp".into())
-                .with_default_span(),
+            property: NormalExpressionData::Text("myProp".into()).with_default_span(),
         })
     );
 }
@@ -2252,20 +1914,14 @@ fn nested_apply_and_property_access() {
         NormalExpressionData::PropertyAccess(PropertyAccess {
             base: NormalExpressionData::PropertyAccess(PropertyAccess {
                 base: NormalExpressionData::Apply(Apply {
-                    base: NormalExpressionData::Identifier("x".to_string())
-                        .with_default_span(),
-                    arguments: vec![
-                        NormalExpressionData::Integer(Integer::from(1))
-                            .with_default_span()
-                    ],
+                    base: NormalExpressionData::Identifier("x".to_string()).with_default_span(),
+                    arguments: vec![NormalExpressionData::Integer(Integer::from(1)).with_default_span()],
                 })
                 .with_default_span(),
-                property: NormalExpressionData::Text("y".into())
-                    .with_default_span(),
+                property: NormalExpressionData::Text("y".into()).with_default_span(),
             })
             .with_default_span(),
-            property: NormalExpressionData::Text("z".into())
-                .with_default_span(),
+            property: NormalExpressionData::Text("z".into()).with_default_span(),
         })
     );
 }
@@ -2277,30 +1933,22 @@ fn entity_declaration_statement() {
     assert_eq!(
         expr,
         NormalExpressionData::Statements(Statements::new_terminated(vec![
-            NormalExpressionData::EntityDeclaration(
-                EntityDeclarationExpression {
-                    id: None,
-                    name: "User".to_string(),
-                    definition: TypeExpressionData::StructuralMap(
-                        StructuralMap(vec![
-                            (
-                                TypeExpressionData::Text("age".into())
-                                    .with_default_span(),
-                                TypeExpressionData::Integer(Integer::from(42))
-                                    .with_default_span()
-                            ),
-                            (
-                                TypeExpressionData::Text("name".into())
-                                    .with_default_span(),
-                                TypeExpressionData::Text("John".into())
-                                    .with_default_span()
-                            ),
-                        ])
-                    )
-                    .with_default_span(),
-                    hoisted: false,
-                }
-            )
+            NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                id: None,
+                name: "User".to_string(),
+                definition: TypeExpressionData::StructuralMap(StructuralMap(vec![
+                    (
+                        TypeExpressionData::Text("age".into()).with_default_span(),
+                        TypeExpressionData::Integer(Integer::from(42)).with_default_span()
+                    ),
+                    (
+                        TypeExpressionData::Text("name".into()).with_default_span(),
+                        TypeExpressionData::Text("John".into()).with_default_span()
+                    ),
+                ]))
+                .with_default_span(),
+                hoisted: false,
+            })
             .with_default_span()
         ]))
     );
@@ -2313,16 +1961,12 @@ fn entity_declaration_statement() {
         NormalExpressionData::Statements(Statements::new_terminated(vec![
             NormalExpressionData::Map(Map::new(vec![
                 (
-                    NormalExpressionData::Text("type".into())
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(42))
-                        .with_default_span()
+                    NormalExpressionData::Text("type".into()).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(42)).with_default_span()
                 ),
                 (
-                    NormalExpressionData::Text("name".into())
-                        .with_default_span(),
-                    NormalExpressionData::Text("John".into())
-                        .with_default_span()
+                    NormalExpressionData::Text("name".into()).with_default_span(),
+                    NormalExpressionData::Text("John".into()).with_default_span()
                 ),
             ]))
             .with_default_span()
@@ -2342,10 +1986,7 @@ fn variable_declaration_statement() {
                 kind: VariableKind::Const,
                 type_annotation: None,
                 name: "x".to_string(),
-                init_expression: NormalExpressionData::Integer(Integer::from(
-                    42
-                ))
-                .with_default_span(),
+                init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
             })
             .with_default_span()
         ]))
@@ -2363,18 +2004,12 @@ fn variable_declaration_with_expression() {
             kind: VariableKind::Var,
             type_annotation: None,
             name: "x".to_string(),
-            init_expression: NormalExpressionData::BinaryOperation(
-                BinaryOperation {
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Add
-                    ),
-                    left: NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    right: NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    ty: None
-                }
-            )
+            init_expression: NormalExpressionData::BinaryOperation(BinaryOperation {
+                operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                ty: None
+            })
             .with_default_span()
         })
     );
@@ -2390,8 +2025,7 @@ fn variable_assignment() {
             id: None,
             operator: None,
             name: "x".to_string(),
-            expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
+            expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
         })
     );
 }
@@ -2406,15 +2040,12 @@ fn variable_assignment_expression() {
             id: None,
             operator: None,
             name: "x".to_string(),
-            expression: NormalExpressionData::VariableAssignment(
-                VariableAssignment {
-                    id: None,
-                    operator: None,
-                    name: "y".to_string(),
-                    expression: NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                }
-            )
+            expression: NormalExpressionData::VariableAssignment(VariableAssignment {
+                id: None,
+                operator: None,
+                name: "y".to_string(),
+                expression: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+            })
             .with_default_span(),
         })
     );
@@ -2431,8 +2062,7 @@ fn variable_assignment_expression_in_list() {
                 id: None,
                 operator: None,
                 name: "x".to_string(),
-                expression: NormalExpressionData::Integer(Integer::from(1))
-                    .with_default_span(),
+                expression: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
             })
             .with_default_span()
         ]))
@@ -2447,12 +2077,8 @@ fn apply_in_list() {
         expr,
         NormalExpressionData::List(List::new(vec![
             NormalExpressionData::Apply(Apply {
-                base: NormalExpressionData::Identifier("myFunc".to_string())
-                    .with_default_span(),
-                arguments: vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span()
-                ],
+                base: NormalExpressionData::Identifier("myFunc".to_string()).with_default_span(),
+                arguments: vec![NormalExpressionData::Integer(Integer::from(1)).with_default_span()],
             })
             .with_default_span()
         ]))
@@ -2465,17 +2091,12 @@ fn fraction() {
     let res = parse_unwrap_data("42/3");
     assert_eq!(
         res,
-        NormalExpressionData::Decimal(
-            Decimal::try_from_string("42/3").unwrap()
-        )
+        NormalExpressionData::Decimal(Decimal::try_from_string("42/3").unwrap())
     );
 
     let src = "1/3";
     let val = parse_to_value_container(src);
-    assert_eq!(
-        val,
-        ValueContainer::from(Decimal::try_from_string("1/3").unwrap())
-    );
+    assert_eq!(val, ValueContainer::from(Decimal::try_from_string("1/3").unwrap()));
 
     // divison
     let res = parse_unwrap_data("42.4/3");
@@ -2483,12 +2104,8 @@ fn fraction() {
         res,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
-            left: NormalExpressionData::Decimal(
-                Decimal::try_from_string("42.4").unwrap()
-            )
-            .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Decimal(Decimal::try_from_string("42.4").unwrap()).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ty: None
         })
     );
@@ -2498,10 +2115,8 @@ fn fraction() {
         res,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
-            left: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ty: None
         })
     );
@@ -2511,10 +2126,8 @@ fn fraction() {
         res,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
-            left: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(3))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
             ty: None
         })
     );
@@ -2524,10 +2137,7 @@ fn fraction() {
 fn endpoint() {
     let src = "@jonas";
     let val = parse_to_value_container(src);
-    assert_eq!(
-        val,
-        ValueContainer::from(Endpoint::from_str("@jonas").unwrap())
-    );
+    assert_eq!(val, ValueContainer::from(Endpoint::from_str("@jonas").unwrap()));
 }
 
 #[test]
@@ -2540,17 +2150,12 @@ fn variable_assignment_multiple() {
             id: None,
             operator: None,
             name: "x".to_string(),
-            expression: NormalExpressionData::VariableAssignment(
-                VariableAssignment {
-                    id: None,
-                    operator: None,
-                    name: "y".to_string(),
-                    expression: NormalExpressionData::Integer(Integer::from(
-                        42
-                    ))
-                    .with_default_span(),
-                }
-            )
+            expression: NormalExpressionData::VariableAssignment(VariableAssignment {
+                id: None,
+                operator: None,
+                name: "y".to_string(),
+                expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
+            })
             .with_default_span(),
         })
         .with_default_span()
@@ -2568,10 +2173,7 @@ fn variable_declaration_and_assignment() {
                 id: None,
                 kind: VariableKind::Var,
                 name: "x".to_string(),
-                init_expression: NormalExpressionData::Integer(Integer::from(
-                    42
-                ))
-                .with_default_span(),
+                init_expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
                 type_annotation: None
             })
             .with_default_span(),
@@ -2579,18 +2181,12 @@ fn variable_declaration_and_assignment() {
                 id: None,
                 operator: None,
                 name: "x".to_string(),
-                expression: NormalExpressionData::BinaryOperation(
-                    BinaryOperation {
-                        operator: BinaryOperator::Arithmetic(
-                            ArithmeticOperator::Multiply
-                        ),
-                        left: NormalExpressionData::Integer(Integer::from(100))
-                            .with_default_span(),
-                        right: NormalExpressionData::Integer(Integer::from(10))
-                            .with_default_span(),
-                        ty: None
-                    }
-                )
+                expression: NormalExpressionData::BinaryOperation(BinaryOperation {
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
+                    left: NormalExpressionData::Integer(Integer::from(100)).with_default_span(),
+                    right: NormalExpressionData::Integer(Integer::from(10)).with_default_span(),
+                    ty: None
+                })
                 .with_default_span(),
             })
             .with_default_span()
@@ -2602,10 +2198,7 @@ fn variable_declaration_and_assignment() {
 fn placeholder() {
     let src = "?";
     let expr = parse_unwrap_data(src);
-    assert_eq!(
-        expr,
-        NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy)
-    );
+    assert_eq!(expr, NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy));
 }
 
 #[test]
@@ -2614,9 +2207,7 @@ fn integer_to_value_container() {
     let val = parse_to_value_container(src);
     assert_eq!(
         val,
-        ValueContainer::from(
-            Integer::try_from_string("123456789123456789").unwrap()
-        )
+        ValueContainer::from(Integer::try_from_string("123456789123456789").unwrap())
     );
 }
 
@@ -2626,9 +2217,7 @@ fn decimal_to_value_container() {
     let val = parse_to_value_container(src);
     assert_eq!(
         val,
-        ValueContainer::from(
-            Decimal::try_from_string("123.456789123456").unwrap()
-        )
+        ValueContainer::from(Decimal::try_from_string("123.456789123456").unwrap())
     );
 }
 
@@ -2650,8 +2239,7 @@ fn list_to_value_container() {
         Decimal::try_from_string("4.5").unwrap().into(),
         "text".to_string().into(),
     ];
-    let value_container_list =
-        datex_core::values::core_values::list::List::new(value_container_vec);
+    let value_container_list = datex_core::values::core_values::list::List::new(value_container_vec);
     assert_eq!(val, ValueContainer::from(value_container_list));
 }
 
@@ -2676,26 +2264,24 @@ fn json_to_value_container() {
         Integer::from(3).into(),
         Decimal::try_from_string("0.5").unwrap().into(),
     ];
-    let value_container_list =
-        datex_core::values::core_values::list::List::new(value_container_vec);
+    let value_container_list = datex_core::values::core_values::list::List::new(value_container_vec);
     let value_container_inner_map: ValueContainer =
         ValueContainer::from(datex_core::values::core_values::map::Map::from(
             vec![("key".to_string(), "value".to_string().into())]
                 .into_iter()
                 .collect::<IndexMap<String, ValueContainer, RandomState>>(),
         ));
-    let value_container_map: ValueContainer =
-        ValueContainer::from(datex_core::values::core_values::map::Map::from(
-            vec![
-                ("name".to_string(), "Test".to_string().into()),
-                ("value".to_string(), Integer::from(42).into()),
-                ("active".to_string(), true.into()),
-                ("items".to_string(), value_container_list.into()),
-                ("nested".to_string(), value_container_inner_map),
-            ]
-            .into_iter()
-            .collect::<IndexMap<String, ValueContainer, RandomState>>(),
-        ));
+    let value_container_map: ValueContainer = ValueContainer::from(datex_core::values::core_values::map::Map::from(
+        vec![
+            ("name".to_string(), "Test".to_string().into()),
+            ("value".to_string(), Integer::from(42).into()),
+            ("active".to_string(), true.into()),
+            ("items".to_string(), value_container_list.into()),
+            ("nested".to_string(), value_container_inner_map),
+        ]
+        .into_iter()
+        .collect::<IndexMap<String, ValueContainer, RandomState>>(),
+    ));
     assert_eq!(val, value_container_map);
 }
 
@@ -2750,10 +2336,8 @@ fn comment() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -2764,10 +2348,8 @@ fn comment() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -2781,10 +2363,8 @@ fn multiline_comment() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -2795,10 +2375,8 @@ fn multiline_comment() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -2812,10 +2390,8 @@ fn shebang() {
         expr,
         NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
-            right: NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span(),
+            left: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+            right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
             ty: None
         })
     );
@@ -2823,10 +2399,7 @@ fn shebang() {
     let src = "1;\n#!/usr/bin/env datex\n2";
     // syntax error
     let res = Parser::parse_with_default_options(src);
-    assert!(
-        res.is_err(),
-        "Expected error when parsing expression with shebang"
-    );
+    assert!(res.is_err(), "Expected error when parsing expression with shebang");
 }
 
 #[test]
@@ -2836,10 +2409,8 @@ fn remote_execution() {
     assert_eq!(
         expr,
         NormalExpressionData::RemoteExecution(RemoteExecution {
-            left: NormalExpressionData::Identifier("a".to_string())
-                .with_default_span(),
-            right: NormalExpressionData::Identifier("b".to_string())
-                .with_default_span(),
+            left: NormalExpressionData::Identifier("a".to_string()).with_default_span(),
+            right: NormalExpressionData::Identifier("b".to_string()).with_default_span(),
             injected_variable_count: None,
         })
     );
@@ -2851,10 +2422,8 @@ fn remote_execution_no_space() {
     assert_eq!(
         expr,
         NormalExpressionData::RemoteExecution(RemoteExecution {
-            left: NormalExpressionData::Identifier("a".to_string())
-                .with_default_span(),
-            right: NormalExpressionData::Identifier("b".to_string())
-                .with_default_span(),
+            left: NormalExpressionData::Identifier("a".to_string()).with_default_span(),
+            right: NormalExpressionData::Identifier("b".to_string()).with_default_span(),
             injected_variable_count: None,
         })
     );
@@ -2867,20 +2436,14 @@ fn remote_execution_complex() {
     assert_eq!(
         expr,
         NormalExpressionData::RemoteExecution(RemoteExecution {
-            left: NormalExpressionData::Identifier("a".to_string())
-                .with_default_span(),
+            left: NormalExpressionData::Identifier("a".to_string()).with_default_span(),
             right: NormalExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                left: NormalExpressionData::Identifier("b".to_string())
-                    .with_default_span(),
+                left: NormalExpressionData::Identifier("b".to_string()).with_default_span(),
                 right: NormalExpressionData::BinaryOperation(BinaryOperation {
-                    operator: BinaryOperator::Arithmetic(
-                        ArithmeticOperator::Multiply
-                    ),
-                    left: NormalExpressionData::Identifier("c".to_string())
-                        .with_default_span(),
-                    right: NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
+                    left: NormalExpressionData::Identifier("c".to_string()).with_default_span(),
+                    right: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
                     ty: None
                 })
                 .with_default_span(),
@@ -2900,10 +2463,8 @@ fn remote_execution_statements() {
         expr,
         NormalExpressionData::Statements(Statements::new_unterminated(vec![
             NormalExpressionData::RemoteExecution(RemoteExecution {
-                left: NormalExpressionData::Identifier("a".to_string())
-                    .with_default_span(),
-                right: NormalExpressionData::Identifier("b".to_string())
-                    .with_default_span(),
+                left: NormalExpressionData::Identifier("a".to_string()).with_default_span(),
+                right: NormalExpressionData::Identifier("b".to_string()).with_default_span(),
                 injected_variable_count: None,
             })
             .with_default_span(),
@@ -2919,25 +2480,17 @@ fn remote_execution_inline_statements() {
     assert_eq!(
         expr,
         NormalExpressionData::RemoteExecution(RemoteExecution {
-            left: NormalExpressionData::Identifier("a".to_string())
+            left: NormalExpressionData::Identifier("a".to_string()).with_default_span(),
+            right: NormalExpressionData::Statements(Statements::new_unterminated(vec![
+                NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                NormalExpressionData::BinaryOperation(BinaryOperation {
+                    operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                    left: NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    right: NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
+                    ty: None
+                })
                 .with_default_span(),
-            right: NormalExpressionData::Statements(
-                Statements::new_unterminated(vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    NormalExpressionData::BinaryOperation(BinaryOperation {
-                        operator: BinaryOperator::Arithmetic(
-                            ArithmeticOperator::Add
-                        ),
-                        left: NormalExpressionData::Integer(Integer::from(2))
-                            .with_default_span(),
-                        right: NormalExpressionData::Integer(Integer::from(3))
-                            .with_default_span(),
-                        ty: None
-                    })
-                    .with_default_span(),
-                ])
-            )
+            ]))
             .with_default_span(),
             injected_variable_count: None,
         },)
@@ -2951,8 +2504,7 @@ fn unbox() {
     assert_eq!(
         expr,
         NormalExpressionData::Unbox(Unbox {
-            expression: NormalExpressionData::Identifier("x".to_string())
-                .with_default_span()
+            expression: NormalExpressionData::Identifier("x".to_string()).with_default_span()
         })
     );
 }
@@ -2965,8 +2517,7 @@ fn unbox_multiple() {
         expr,
         NormalExpressionData::Unbox(Unbox {
             expression: NormalExpressionData::Unbox(Unbox {
-                expression: NormalExpressionData::Identifier("x".to_string())
-                    .with_default_span()
+                expression: NormalExpressionData::Identifier("x".to_string()).with_default_span()
             })
             .with_default_span()
         })
@@ -2981,7 +2532,7 @@ fn pointer_address() {
     assert_eq!(
         expr,
         NormalExpressionData::RequestSharedRef(RequestSharedRef {
-            address: PointerAddress::self_owned([0x12, 0x34, 0x56, 0x78, 0x9A]),
+            address: PointerAddress::self_owned([0x12, 0x34, 0x56, 0x78, 0x9a]),
             mutability: ReferenceMutability::Immutable,
         })
     );
@@ -2993,9 +2544,8 @@ fn pointer_address() {
         expr,
         NormalExpressionData::RequestSharedRef(RequestSharedRef {
             address: PointerAddress::remote([
-                0x12, 0x34, 0x56, 0x78, 0x90, 0xAB, 0xCD, 0xEF, 0x12, 0x34,
-                0x56, 0x78, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                0x00, 0x00, 0x00, 0x00, 0x00, 0x42
+                0x12, 0x34, 0x56, 0x78, 0x90, 0xab, 0xcd, 0xef, 0x12, 0x34, 0x56, 0x78, 0x90, 0x00, 0x00, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x42
             ]),
             mutability: ReferenceMutability::Immutable,
         })
@@ -3017,8 +2567,7 @@ fn variable_add_assignment() {
             id: None,
             operator: Some(ModificationOperator::AddAssign),
             name: "x".to_string(),
-            expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
+            expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
         })
     );
 }
@@ -3033,8 +2582,7 @@ fn variable_sub_assignment() {
             id: None,
             operator: Some(ModificationOperator::SubtractAssign),
             name: "x".into(),
-            expression: NormalExpressionData::Integer(Integer::from(42))
-                .with_default_span(),
+            expression: NormalExpressionData::Integer(Integer::from(42)).with_default_span(),
         })
     );
 }
@@ -3053,12 +2601,9 @@ fn variable_declaration_shared_mut() {
             init_expression: NormalExpressionData::CreateShared(CreateShared {
                 mutability: SharedContainerMutability::Mutable,
                 expression: NormalExpressionData::List(List::new(vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(3))
-                        .with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                 ]))
                 .with_default_span()
             })
@@ -3081,12 +2626,9 @@ fn variable_declaration_shared() {
             init_expression: NormalExpressionData::CreateShared(CreateShared {
                 mutability: SharedContainerMutability::Immutable,
                 expression: NormalExpressionData::List(List::new(vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(3))
-                        .with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(3)).with_default_span(),
                 ]))
                 .with_default_span()
             })
@@ -3105,8 +2647,7 @@ fn variable_declaration() {
             kind: VariableKind::Const,
             name: "x".to_string(),
             type_annotation: None,
-            init_expression: NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span(),
+            init_expression: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
         })
     );
 }
@@ -3119,8 +2660,7 @@ fn negation() {
         expr,
         NormalExpressionData::UnaryOperation(UnaryOperation {
             operator: UnaryOperator::Logical(LogicalUnaryOperator::Not),
-            expression: NormalExpressionData::Identifier("x".to_string())
-                .with_default_span()
+            expression: NormalExpressionData::Identifier("x".to_string()).with_default_span()
         })
     );
 
@@ -3130,8 +2670,7 @@ fn negation() {
         expr,
         NormalExpressionData::UnaryOperation(UnaryOperation {
             operator: UnaryOperator::Logical(LogicalUnaryOperator::Not),
-            expression: NormalExpressionData::Boolean(true.into())
-                .with_default_span()
+            expression: NormalExpressionData::Boolean(true.into()).with_default_span()
         })
     );
 

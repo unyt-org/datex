@@ -3,25 +3,12 @@ use binrw::{BinRead, BinWrite};
 use core::fmt::Display;
 use serde_repr::*;
 
-use crate::shared_values::{
-    SharedContainerMutability, SharedContainerOwnership,
-};
+use crate::shared_values::{SharedContainerMutability, SharedContainerOwnership};
 use serde::{Deserialize, Serialize};
 pub mod to_instructions;
 pub mod type_match;
 
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize_repr,
-    Deserialize_repr,
-    Copy,
-    BinRead,
-    BinWrite,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr, Copy, BinRead, BinWrite)]
 #[brw(little, repr = u8)]
 #[repr(u8)]
 pub enum LocalReferenceMutability {
@@ -37,18 +24,7 @@ impl Display for LocalReferenceMutability {
     }
 }
 
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize_repr,
-    Deserialize_repr,
-    Copy,
-    BinRead,
-    BinWrite,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize_repr, Deserialize_repr, Copy, BinRead, BinWrite)]
 #[brw(little, repr = u8)]
 #[repr(u8)]
 pub enum LocalMutability {
@@ -65,18 +41,7 @@ impl Display for LocalMutability {
     }
 }
 
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-    Copy,
-    BinRead,
-    BinWrite,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Copy, BinRead, BinWrite)]
 #[serde(untagged)]
 #[brw(little)]
 pub enum LocalOwnership {
@@ -96,30 +61,21 @@ impl Display for LocalOwnership {
     }
 }
 
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-    Copy,
-    BinRead,
-    BinWrite,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, Copy, BinRead, BinWrite)]
 /// Combination of &/&mut, '/'mut shared and mut prefixes
 #[serde(tag = "kind")]
 #[brw(little)]
 pub enum TypeMetadata {
-    /// Local types can be mut or not, and can optionally be a reference type with an additional reference mutability (e.g. &mut User)
+    /// Local types can be mut or not, and can optionally be a reference type
+    /// with an additional reference mutability (e.g. &mut User)
     #[brw(magic = 0x0u8)]
     Local {
         mutability: LocalMutability,
         ownership: LocalOwnership,
     },
-    /// Shared types are always (shared or shared mut) and can optionally be a non-owned, reference type
-    /// with an additional reference mutability (e.g. 'mut shared mut User)
+    /// Shared types are always (shared or shared mut) and can optionally be a
+    /// non-owned, reference type with an additional reference mutability (e.g.
+    /// 'mut shared mut User)
     #[brw(magic = 0x1u8)]
     Shared {
         mutability: SharedContainerMutability,
@@ -130,28 +86,16 @@ pub enum TypeMetadata {
 impl Display for TypeMetadata {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            TypeMetadata::Local {
-                mutability,
-                ownership,
-            } => {
+            TypeMetadata::Local { mutability, ownership } => {
                 write!(f, "{}", ownership)?;
-                if let LocalOwnership::Referenced(
-                    LocalReferenceMutability::Mutable,
-                ) = ownership
-                {
+                if let LocalOwnership::Referenced(LocalReferenceMutability::Mutable) = ownership {
                     write!(f, " ")?
                 };
                 write!(f, "{}", mutability)
             }
-            TypeMetadata::Shared {
-                mutability,
-                ownership,
-            } => {
+            TypeMetadata::Shared { mutability, ownership } => {
                 write!(f, "{}", ownership)?;
-                if let SharedContainerOwnership::Referenced(
-                    ReferenceMutability::Mutable,
-                ) = ownership
-                {
+                if let SharedContainerOwnership::Referenced(ReferenceMutability::Mutable) = ownership {
                     write!(f, " ")?
                 };
                 write!(f, "{}", mutability)
@@ -162,16 +106,15 @@ impl Display for TypeMetadata {
 
 impl TypeMetadata {
     /// Ownership type for a shared container
-    pub fn shared_container_ownership(
-        &self,
-    ) -> Option<&SharedContainerOwnership> {
+    pub fn shared_container_ownership(&self) -> Option<&SharedContainerOwnership> {
         match self {
             TypeMetadata::Local { .. } => None,
             TypeMetadata::Shared { ownership, .. } => Some(ownership),
         }
     }
 
-    /// Mutability for a shared type (e.g. shared mut X / shared X), if applicable
+    /// Mutability for a shared type (e.g. shared mut X / shared X), if
+    /// applicable
     pub fn shared_mutability(&self) -> Option<SharedContainerMutability> {
         match self {
             TypeMetadata::Local { .. } => None,
@@ -179,7 +122,8 @@ impl TypeMetadata {
         }
     }
 
-    /// Whether this type is a shared type (e.g. shared X, shared mut X, &shared X, &mut shared X)
+    /// Whether this type is a shared type (e.g. shared X, shared mut X, &shared
+    /// X, &mut shared X)
     pub fn is_shared_type(&self) -> bool {
         match self {
             TypeMetadata::Shared { .. } => true,
@@ -211,8 +155,7 @@ mod tests {
     #[test_case(LocalMutability::Immutable; "immutable")]
     fn mutability(muty: LocalMutability) {
         let serialized = serde_json::to_value(&muty).unwrap();
-        let deserialized: LocalMutability =
-            serde_json::from_value(serialized).unwrap();
+        let deserialized: LocalMutability = serde_json::from_value(serialized).unwrap();
         assert_eq!(muty, deserialized);
     }
 }

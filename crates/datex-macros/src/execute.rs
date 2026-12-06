@@ -1,19 +1,15 @@
 use crate::utils::expr_to_value_container;
-use datex_core::{
-    self,
-    compiler::{CompileOptions, compile_template},
-    core_compiler::core_compilation_context::DXBWithSharedValues,
-    prelude::*,
-    runtime::Runtime,
-    values::value_container::ValueContainer,
-};
+use datex_core::compiler::{CompileOptions, compile_template};
+use datex_core::core_compiler::core_compilation_context::DXBWithSharedValues;
+use datex_core::prelude::*;
+use datex_core::runtime::Runtime;
+use datex_core::values::value_container::ValueContainer;
+use datex_core::{self};
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{
-    Expr, LitStr, Result, Token,
-    parse::{Parse, ParseStream},
-    punctuated::Punctuated,
-};
+use syn::parse::{Parse, ParseStream};
+use syn::punctuated::Punctuated;
+use syn::{Expr, LitStr, Result, Token};
 
 enum Placeholder {
     ValueContainer(ValueContainer),
@@ -97,29 +93,16 @@ fn prepare_setup(input: ExecuteMacroInput) -> TokenStream {
         })
         .collect::<Vec<_>>();
 
-    let dxb = compile_template(
-        &script,
-        placeholders,
-        CompileOptions::default(),
-        &runtime,
-    );
+    let dxb = compile_template(&script, placeholders, CompileOptions::default(), &runtime);
     if let Err(e) = dxb {
-        return syn::Error::new_spanned(
-            script,
-            format!("Failed to compile template: {}", e),
-        )
-        .to_compile_error();
+        return syn::Error::new_spanned(script, format!("Failed to compile template: {}", e)).to_compile_error();
     }
-    let DXBWithSharedValues { dxb, shared_values } =
-        dxb.unwrap().dxb_with_shared_values;
+    let DXBWithSharedValues { dxb, shared_values } = dxb.unwrap().dxb_with_shared_values;
 
     if dxb.is_empty() {
         return syn::Error::new(
             proc_macro2::Span::call_site(),
-            format!(
-                "execute!: compiled DXB body is empty for script `{}`",
-                script
-            ),
+            format!("execute!: compiled DXB body is empty for script `{}`", script),
         )
         .to_compile_error();
     }

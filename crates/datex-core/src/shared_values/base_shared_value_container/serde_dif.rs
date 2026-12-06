@@ -1,42 +1,26 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    prelude::*,
-    shared_values::base_shared_value_container::BaseSharedValueContainer,
-    types::type_definition::TypeDefinition,
-    values::value_container::ValueContainer,
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::prelude::*;
+use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
+use crate::types::type_definition::TypeDefinition;
+use crate::values::value_container::ValueContainer;
 use core::fmt;
-use serde::{
-    Serializer,
-    de::{SeqAccess, Visitor},
-    ser::SerializeSeq,
-};
+use serde::Serializer;
+use serde::de::{SeqAccess, Visitor};
+use serde::ser::SerializeSeq;
 
 impl SerializeWithSerdeContext for BaseSharedValueContainer {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         // serialize as struct
         let mut state = serializer.serialize_seq(Some(3))?;
 
-        state.serialize_element(&ValueWithSerdeContext::new(
-            &self.value_container,
-            ctx,
-        ))?;
+        state.serialize_element(&ValueWithSerdeContext::new(&self.value_container, ctx))?;
 
         state.serialize_element(&self.mutability)?;
-        state.serialize_element(&ValueWithSerdeContext::new(
-            &self.allowed_type,
-            ctx,
-        ))?;
+        state.serialize_element(&ValueWithSerdeContext::new(&self.allowed_type, ctx))?;
         state.end()
     }
 }
@@ -46,15 +30,11 @@ impl<'de> DeserializeWithSerdeContext<'de> for BaseSharedValueContainer {
         ctx: &SerdeContext<'_>,
         deserializer: D,
     ) -> Result<Self, D::Error> {
-        deserializer.deserialize_seq(DeserializeSerdeContext::<
-            BaseSharedValueContainer,
-        >::new(ctx))
+        deserializer.deserialize_seq(DeserializeSerdeContext::<BaseSharedValueContainer>::new(ctx))
     }
 }
 
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, BaseSharedValueContainer>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, BaseSharedValueContainer> {
     type Value = BaseSharedValueContainer;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -73,25 +53,13 @@ impl<'de, 'a, 'ctx> Visitor<'de>
             .next_element()?
             .ok_or_else(|| serde::de::Error::invalid_length(0, &self))?;
 
-        let allowed_type =
-            seq.next_element_seed(self.cast::<TypeDefinition>())?;
+        let allowed_type = seq.next_element_seed(self.cast::<TypeDefinition>())?;
 
         Ok(if let Some(allowed_type) = allowed_type {
-            BaseSharedValueContainer::try_new(
-                value_container,
-                allowed_type,
-                mutability,
-            )
-            .map_err(|err| {
-                serde::de::Error::custom(format!(
-                    "invalid BaseSharedValueContainer: {err}"
-                ))
-            })?
+            BaseSharedValueContainer::try_new(value_container, allowed_type, mutability)
+                .map_err(|err| serde::de::Error::custom(format!("invalid BaseSharedValueContainer: {err}")))?
         } else {
-            BaseSharedValueContainer::new_with_inferred_allowed_type(
-                value_container,
-                mutability,
-            )
+            BaseSharedValueContainer::new_with_inferred_allowed_type(value_container, mutability)
         })
     }
 }

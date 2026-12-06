@@ -1,19 +1,9 @@
-use crate::{
-    ast::{
-        expressions::{
-            CallableDeclaration, CallableSignature, NormalExpressionData,
-        },
-        spanned::Spanned,
-    },
-    prelude::*,
-    traits::{
-        to_datex_expression_data::ToDatexExpressionData,
-        to_type_expression_data::ToTypeExpressionData,
-    },
-    values::core_values::callable::{
-        Callable, CallableBody, DatexBytecodeCallable,
-    },
-};
+use crate::ast::expressions::{CallableDeclaration, CallableSignature, NormalExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::prelude::*;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
+use crate::traits::to_type_expression_data::ToTypeExpressionData;
+use crate::values::core_values::callable::{Callable, CallableBody, DatexBytecodeCallable};
 
 impl ToDatexExpressionData for Callable {
     fn to_datex_expression_data(&self) -> NormalExpressionData {
@@ -33,14 +23,12 @@ impl ToDatexExpressionData for Callable {
                         )
                     })
                     .collect(),
-                rest_parameter: self.signature.rest_parameter.as_ref().map(
-                    |(maybe_name, ty)| {
-                        (
-                            maybe_name.clone().unwrap_or("_".to_string()),
-                            ty.to_type_expression_data().with_default_span(),
-                        )
-                    },
-                ),
+                rest_parameter: self.signature.rest_parameter.as_ref().map(|(maybe_name, ty)| {
+                    (
+                        maybe_name.clone().unwrap_or("_".to_string()),
+                        ty.to_type_expression_data().with_default_span(),
+                    )
+                }),
                 return_type: self
                     .signature
                     .return_type
@@ -53,33 +41,18 @@ impl ToDatexExpressionData for Callable {
                     .map(|ty| ty.to_type_expression_data().with_default_span()),
             },
             body: match &self.body {
-                CallableBody::CoreStub(_) => {
-                    NormalExpressionData::NativeImplementationIndicator
-                        .with_default_span()
-                }
-                CallableBody::Native(_) => {
-                    NormalExpressionData::NativeImplementationIndicator
-                        .with_default_span()
-                }
-                CallableBody::Hidden => {
-                    NormalExpressionData::NativeImplementationIndicator
-                        .with_default_span()
-                }
+                CallableBody::CoreStub(_) => NormalExpressionData::NativeImplementationIndicator.with_default_span(),
+                CallableBody::Native(_) => NormalExpressionData::NativeImplementationIndicator.with_default_span(),
+                CallableBody::Hidden => NormalExpressionData::NativeImplementationIndicator.with_default_span(),
                 #[cfg(feature = "decompiler")]
-                CallableBody::DatexBytecode(DatexBytecodeCallable {
-                    body,
-                    ..
-                }) => {
+                CallableBody::DatexBytecode(DatexBytecodeCallable { body, .. }) => {
                     use crate::decompiler::dxb_to_source_code::ast_from_bytecode::ast_from_bytecode;
 
-                    ast_from_bytecode(body).unwrap_or_else(|_| {
-                        NormalExpressionData::Noop.with_default_span()
-                    })
+                    ast_from_bytecode(body).unwrap_or_else(|_| NormalExpressionData::Noop.with_default_span())
                 }
                 #[cfg(not(feature = "decompiler"))]
                 CallableBody::DatexBytecode(_) => {
-                    NormalExpressionData::NativeImplementationIndicator
-                        .with_default_span()
+                    NormalExpressionData::NativeImplementationIndicator.with_default_span()
                 }
             },
             injected_variable_count: None,

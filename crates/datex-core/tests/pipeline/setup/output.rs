@@ -2,11 +2,10 @@ use crate::pipeline::setup::{Defined, Undefined};
 use core::marker::PhantomData;
 #[cfg(feature = "ast")]
 use datex_core::ast::expressions::NormalExpression;
-use datex_core::{
-    disassembler::InstructionTree, dxb_parser::body::InstructionWithSpan,
-    traits::convert_value_container::ConvertValueContainer,
-    values::value_container::ValueContainer,
-};
+use datex_core::disassembler::InstructionTree;
+use datex_core::dxb_parser::body::InstructionWithSpan;
+use datex_core::traits::convert_value_container::ConvertValueContainer;
+use datex_core::values::value_container::ValueContainer;
 
 #[cfg(feature = "compiler")]
 use datex_core::compiler::precompiler::precompiled_ast::RichAst;
@@ -19,7 +18,8 @@ pub enum SameAsInputOrCustom<T> {
 }
 
 impl<T> SameAsInputOrCustom<T> {
-    /// Collapses the enum into a value, panicking if the value is `SameAsInput`.
+    /// Collapses the enum into a value, panicking if the value is
+    /// `SameAsInput`.
     pub fn no_input(self) -> T {
         match self {
             SameAsInputOrCustom::SameAsInput => {
@@ -29,7 +29,8 @@ impl<T> SameAsInputOrCustom<T> {
         }
     }
 
-    /// Collapses the enum into a value, returning either a custom value or the provided input value.
+    /// Collapses the enum into a value, returning either a custom value or the
+    /// provided input value.
     pub fn with_input<'a>(&'a self, input: &'a T) -> &'a T {
         match &self {
             SameAsInputOrCustom::SameAsInput => input,
@@ -54,9 +55,7 @@ impl<T> SameAsInputOrCustom<T> {
 
     pub fn with_option_input<'a>(&'a self, input: Option<&'a T>) -> &'a T {
         match self {
-            SameAsInputOrCustom::SameAsInput => {
-                input.expect("Input must be defined")
-            }
+            SameAsInputOrCustom::SameAsInput => input.expect("Input must be defined"),
             SameAsInputOrCustom::Custom(value) => value,
         }
     }
@@ -64,17 +63,7 @@ impl<T> SameAsInputOrCustom<T> {
 
 /// A builder for pipeline output assertion, allowing the user to specify
 /// the expected states for all stage (parser, compiler, execution, ...)
-pub struct PipelineOutput<
-    'a,
-    T,
-    InputSourceCode,
-    InputValue,
-    Tokens,
-    Ast,
-    Instructions,
-    SourceCode,
-    Value,
-> {
+pub struct PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, SourceCode, Value> {
     #[cfg(feature = "parser")]
     pub(crate) tokens: Option<&'a [Token]>,
     #[cfg(feature = "ast")]
@@ -99,32 +88,13 @@ pub struct PipelineOutput<
 }
 
 impl<'a, T, InputValue, Tokens, Ast, Instructions, Value>
-    PipelineOutput<
-        'a,
-        T,
-        Defined,
-        InputValue,
-        Tokens,
-        Ast,
-        Instructions,
-        Undefined,
-        Value,
-    >
+    PipelineOutput<'a, T, Defined, InputValue, Tokens, Ast, Instructions, Undefined, Value>
 {
-    /// Assert that the decompiled source code of the output is the exact same as the input source code.
+    /// Assert that the decompiled source code of the output is the exact same
+    /// as the input source code.
     pub fn source_code_same_as_input(
         self,
-    ) -> PipelineOutput<
-        'a,
-        T,
-        Defined,
-        InputValue,
-        Tokens,
-        Ast,
-        Instructions,
-        Defined,
-        Value,
-    > {
+    ) -> PipelineOutput<'a, T, Defined, InputValue, Tokens, Ast, Instructions, Defined, Value> {
         PipelineOutput {
             #[cfg(feature = "parser")]
             tokens: self.tokens,
@@ -142,32 +112,13 @@ impl<'a, T, InputValue, Tokens, Ast, Instructions, Value>
 }
 
 impl<'a, T, InputSourceCode, Tokens, Ast, Instructions, SourceCode>
-    PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        Defined,
-        Tokens,
-        Ast,
-        Instructions,
-        SourceCode,
-        Undefined,
-    >
+    PipelineOutput<'a, T, InputSourceCode, Defined, Tokens, Ast, Instructions, SourceCode, Undefined>
 {
-    /// Assert that the result rust value of the output is the exact same as the input rust value.
+    /// Assert that the result rust value of the output is the exact same as the
+    /// input rust value.
     pub fn value_same_as_input(
         self,
-    ) -> PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        Defined,
-        Tokens,
-        Ast,
-        Instructions,
-        SourceCode,
-        Defined,
-    > {
+    ) -> PipelineOutput<'a, T, InputSourceCode, Defined, Tokens, Ast, Instructions, SourceCode, Defined> {
         PipelineOutput {
             #[cfg(feature = "parser")]
             tokens: self.tokens,
@@ -186,34 +137,14 @@ impl<'a, T, InputSourceCode, Tokens, Ast, Instructions, SourceCode>
 
 #[cfg(feature = "decompiler")]
 impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, Value>
-    PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Tokens,
-        Ast,
-        Instructions,
-        Undefined,
-        Value,
-    >
+    PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, Undefined, Value>
 {
-    /// Define a decompiled source code that is expected as the output of the execution of
-    /// the pipeline for the given inputs.
+    /// Define a decompiled source code that is expected as the output of the
+    /// execution of the pipeline for the given inputs.
     pub fn source_code(
         self,
         source: impl Into<String>,
-    ) -> PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Tokens,
-        Ast,
-        Instructions,
-        Defined,
-        Value,
-    > {
+    ) -> PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, Defined, Value> {
         PipelineOutput {
             #[cfg(feature = "parser")]
             tokens: self.tokens,
@@ -231,34 +162,14 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, Value>
 }
 
 impl<'a, InputSourceCode, InputValue, Tokens, Ast, Instructions, SourceCode>
-    PipelineOutput<
-        'a,
-        (),
-        InputSourceCode,
-        InputValue,
-        Tokens,
-        Ast,
-        Instructions,
-        SourceCode,
-        Undefined,
-    >
+    PipelineOutput<'a, (), InputSourceCode, InputValue, Tokens, Ast, Instructions, SourceCode, Undefined>
 {
-    /// Define a result rust value that is expected as the output of the execution of
-    /// the pipeline for the given inputs.
+    /// Define a result rust value that is expected as the output of the
+    /// execution of the pipeline for the given inputs.
     pub fn value<T>(
         self,
         value: Option<&'a T>,
-    ) -> PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Tokens,
-        Ast,
-        Instructions,
-        SourceCode,
-        Defined,
-    > {
+    ) -> PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, SourceCode, Defined> {
         PipelineOutput {
             #[cfg(feature = "parser")]
             tokens: self.tokens,
@@ -277,33 +188,14 @@ impl<'a, InputSourceCode, InputValue, Tokens, Ast, Instructions, SourceCode>
 
 #[cfg(feature = "parser")]
 impl<'a, T, InputSourceCode, InputValue, Ast, Instructions, SourceCode, Value>
-    PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Undefined,
-        Ast,
-        Instructions,
-        SourceCode,
-        Value,
-    >
+    PipelineOutput<'a, T, InputSourceCode, InputValue, Undefined, Ast, Instructions, SourceCode, Value>
 {
-    /// Define the tokens generated by the lexer that are expected for the given inputs.
+    /// Define the tokens generated by the lexer that are expected for the given
+    /// inputs.
     pub fn tokens(
         self,
         tokens: &'a [Token],
-    ) -> PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Defined,
-        Ast,
-        Instructions,
-        SourceCode,
-        Value,
-    > {
+    ) -> PipelineOutput<'a, T, InputSourceCode, InputValue, Defined, Ast, Instructions, SourceCode, Value> {
         PipelineOutput {
             tokens: Some(tokens),
             #[cfg(feature = "ast")]
@@ -320,43 +212,15 @@ impl<'a, T, InputSourceCode, InputValue, Ast, Instructions, SourceCode, Value>
 }
 
 #[cfg(feature = "ast")]
-impl<
-    'a,
-    T,
-    InputSourceCode,
-    InputValue,
-    Tokens,
-    Instructions,
-    SourceCode,
-    Value,
->
-    PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Tokens,
-        Undefined,
-        Instructions,
-        SourceCode,
-        Value,
-    >
+impl<'a, T, InputSourceCode, InputValue, Tokens, Instructions, SourceCode, Value>
+    PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Undefined, Instructions, SourceCode, Value>
 {
-    /// Define the AST generated by the lexer that are expected for the given inputs.
+    /// Define the AST generated by the lexer that are expected for the given
+    /// inputs.
     pub fn ast(
         self,
         ast: impl Into<NormalExpression>,
-    ) -> PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Tokens,
-        Defined,
-        Instructions,
-        SourceCode,
-        Value,
-    > {
+    ) -> PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Defined, Instructions, SourceCode, Value> {
         PipelineOutput {
             #[cfg(feature = "parser")]
             tokens: self.tokens,
@@ -375,33 +239,14 @@ impl<
 
 #[cfg(feature = "ast")]
 impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, SourceCode, Value>
-    PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Tokens,
-        Ast,
-        Undefined,
-        SourceCode,
-        Value,
-    >
+    PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Undefined, SourceCode, Value>
 {
-    /// Define the instructions generated by the lexer that are expected for the given inputs.
+    /// Define the instructions generated by the lexer that are expected for the
+    /// given inputs.
     pub fn instructions(
         self,
         instructions: impl Into<InstructionTree<InstructionWithSpan>>,
-    ) -> PipelineOutput<
-        'a,
-        T,
-        InputSourceCode,
-        InputValue,
-        Tokens,
-        Ast,
-        Defined,
-        SourceCode,
-        Value,
-    > {
+    ) -> PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Defined, SourceCode, Value> {
         PipelineOutput {
             #[cfg(feature = "parser")]
             tokens: self.tokens,
@@ -418,17 +263,8 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, SourceCode, Value>
     }
 }
 
-pub fn output<'a, InputSourceCode, InputValue>() -> PipelineOutput<
-    'a,
-    (),
-    InputSourceCode,
-    InputValue,
-    Undefined,
-    Undefined,
-    Undefined,
-    Undefined,
-    Undefined,
-> {
+pub fn output<'a, InputSourceCode, InputValue>()
+-> PipelineOutput<'a, (), InputSourceCode, InputValue, Undefined, Undefined, Undefined, Undefined, Undefined> {
     PipelineOutput {
         #[cfg(feature = "parser")]
         tokens: None,

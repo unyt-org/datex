@@ -1,7 +1,7 @@
-//! This module defines the representation for stack-related expressions in the AST.
-use crate::{
-    ast::expressions::NormalExpression, global::stack_index::StackIndex,
-};
+//! This module defines the representation for stack-related expressions in the
+//! AST.
+use crate::ast::expressions::NormalExpression;
+use crate::global::stack_index::StackIndex;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

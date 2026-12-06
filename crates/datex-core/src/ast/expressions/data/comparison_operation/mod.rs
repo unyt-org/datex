@@ -1,7 +1,7 @@
-//! This module defines the representation for comparison operation expressions in the AST.
-use crate::{
-    ast::expressions::NormalExpression, global::operators::ComparisonOperator,
-};
+//! This module defines the representation for comparison operation expressions
+//! in the AST.
+use crate::ast::expressions::NormalExpression;
+use crate::global::operators::ComparisonOperator;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

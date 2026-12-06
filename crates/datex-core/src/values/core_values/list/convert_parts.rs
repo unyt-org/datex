@@ -1,8 +1,6 @@
-use crate::{
-    prelude::*,
-    traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-    values::core_values::list::List,
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::values::core_values::list::List;
 
 impl HasPartsKind for List {
     fn parts_kind(&self) -> PartsKind {
@@ -20,10 +18,7 @@ impl IntoParts for List {
 }
 
 impl FromParts for List {
-    fn try_from_list_parts_with_tag(
-        parts: List,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_list_parts_with_tag(parts: List, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {

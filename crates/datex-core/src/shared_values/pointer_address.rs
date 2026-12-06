@@ -1,18 +1,18 @@
-//! This module contains the definition of pointer addresses for shared containers.
+//! This module contains the definition of pointer addresses for shared
+//! containers.
 use crate::prelude::*;
 
 use crate::values::core_values::endpoint::Endpoint;
 use binrw::{BinRead, BinWrite};
-use core::{fmt::Display, result::Result};
+use core::fmt::Display;
+use core::result::Result;
 use serde::{Deserialize, Serialize};
 
 #[derive(BinWrite, BinRead, Debug, Clone, PartialEq, Eq, Hash)]
 #[brw(little)]
 pub struct SelfOwnedPointerAddress(pub [u8; 5]);
 
-#[derive(
-    BinWrite, BinRead, Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash,
-)]
+#[derive(BinWrite, BinRead, Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Hash)]
 #[brw(little)]
 pub struct RemotePointerAddress(pub [u8; 26]);
 
@@ -35,16 +35,13 @@ impl RemotePointerAddress {
         Self::builtin(address_array)
     }
 
-    /// Returns a [RemotePointerAddress] for the given endpoint and self-owned pointer address.
-    pub fn for_endpoint(
-        endpoint: &Endpoint,
-        self_owned_pointer_address: &SelfOwnedPointerAddress,
-    ) -> Self {
+    /// Returns a [RemotePointerAddress] for the given endpoint and self-owned
+    /// pointer address.
+    pub fn for_endpoint(endpoint: &Endpoint, self_owned_pointer_address: &SelfOwnedPointerAddress) -> Self {
         let endpoint_slice = endpoint.to_slice();
         let mut address = [0u8; 26];
         address[..endpoint_slice.len()].copy_from_slice(&endpoint_slice);
-        address[endpoint_slice.len()
-            ..endpoint_slice.len() + self_owned_pointer_address.0.len()]
+        address[endpoint_slice.len()..endpoint_slice.len() + self_owned_pointer_address.0.len()]
             .copy_from_slice(&self_owned_pointer_address.0);
         RemotePointerAddress(address)
     }
@@ -60,17 +57,15 @@ impl RemotePointerAddress {
         Endpoint::from_slice(endpoint).unwrap()
     }
 
-    /// Returns true if the remote pointer address is a builtin address (origin endpoint is @@any)
+    /// Returns true if the remote pointer address is a builtin address (origin
+    /// endpoint is @@any)
     pub fn is_builtin(&self) -> bool {
         self.endpoint() == Endpoint::ANY
     }
 
     /// Normalizes the pointer address to a self-owned address if it is a
     /// remote address with the same endpoint as the provided local endpoint.
-    pub fn normalize_for_local(
-        &self,
-        local_endpoint: &Endpoint,
-    ) -> PointerAddress {
+    pub fn normalize_for_local(&self, local_endpoint: &Endpoint) -> PointerAddress {
         if self.endpoint().is_local_or_equals_endpoint(local_endpoint) {
             let mut id = [0u8; 5];
             id.copy_from_slice(&self.0[21..26]);
@@ -100,24 +95,16 @@ impl SelfOwnedPointerAddress {
     pub unsafe fn new_static_from_name(name: &str) -> Self {
         let hash = twox_hash::XxHash32::oneshot(HASH_SEED, name.as_bytes());
         let hash_bytes = hash.to_le_bytes();
-        SelfOwnedPointerAddress([
-            hash_bytes[0],
-            hash_bytes[1],
-            hash_bytes[2],
-            hash_bytes[3],
-            255,
-        ])
+        SelfOwnedPointerAddress([hash_bytes[0], hash_bytes[1], hash_bytes[2], hash_bytes[3], 255])
     }
 
     pub fn to_address_string(&self) -> String {
         hex::encode(self.0)
     }
 
-    /// Returns a [RemotePointerAddress] for the given endpoint and his self-owned pointer address.
-    pub fn remote_for_endpoint(
-        &self,
-        endpoint: &Endpoint,
-    ) -> RemotePointerAddress {
+    /// Returns a [RemotePointerAddress] for the given endpoint and his
+    /// self-owned pointer address.
+    pub fn remote_for_endpoint(&self, endpoint: &Endpoint) -> RemotePointerAddress {
         RemotePointerAddress::for_endpoint(endpoint, self)
     }
 }
@@ -176,9 +163,7 @@ impl PointerAddress {
     /// remote address with the same endpoint as the provided local endpoint.
     pub fn normalize_for_local(self, local_endpoint: &Endpoint) -> Self {
         match self {
-            PointerAddress::Remote(remote_address) => {
-                remote_address.normalize_for_local(local_endpoint)
-            }
+            PointerAddress::Remote(remote_address) => remote_address.normalize_for_local(local_endpoint),
             _ => self,
         }
     }
@@ -208,8 +193,7 @@ impl TryFrom<&str> for PointerAddress {
             s
         };
 
-        let bytes = hex::decode(hex_str)
-            .map_err(|_| format!("Invalid hex string: {s}"))?;
+        let bytes = hex::decode(hex_str).map_err(|_| format!("Invalid hex string: {s}"))?;
         match bytes.len() {
             5 => {
                 let mut arr = [0u8; 5];
@@ -241,9 +225,7 @@ impl From<RemotePointerAddress> for PointerAddress {
 impl PointerAddress {
     pub fn to_address_string(&self) -> String {
         match self {
-            PointerAddress::SelfOwned(local_address) => {
-                local_address.to_address_string()
-            }
+            PointerAddress::SelfOwned(local_address) => local_address.to_address_string(),
             PointerAddress::Remote(address) => address.to_address_string(),
         }
     }
@@ -276,12 +258,8 @@ impl<'de> Deserialize<'de> for PointerAddress {
         D: serde::Deserializer<'de>,
     {
         let s = String::deserialize(deserializer)?;
-        PointerAddress::try_from(s.as_str()).map_err(|e| {
-            serde::de::Error::custom(format!(
-                "Failed to parse PointerAddress: {}",
-                e
-            ))
-        })
+        PointerAddress::try_from(s.as_str())
+            .map_err(|e| serde::de::Error::custom(format!("Failed to parse PointerAddress: {}", e)))
     }
 }
 

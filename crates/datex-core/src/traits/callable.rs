@@ -1,24 +1,18 @@
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    traits::{
-        convert_value_container::ConvertValueContainer,
-        get_datex_type::GetDatexType,
-    },
-    types::r#type::Type,
-    values::{
-        core_values::callable::error::CallableError,
-        value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::types::r#type::Type;
+use crate::values::core_values::callable::error::CallableError;
+use crate::values::value_container::ValueContainer;
 use seq_macro::seq;
 
 pub trait IntoDatexCallable<Args, R> {
-    /// Returns a vector of tuples containing the parameter names (if any) and their corresponding [Type]s.
-    fn parameters(
-        context: &mut SharedReferencesCache,
-    ) -> Vec<(Option<String>, Type)>;
-    /// Invokes the callable with the provided arguments and returns a [Result] containing either the return value or a [CallableError].
+    /// Returns a vector of tuples containing the parameter names (if any) and
+    /// their corresponding [Type]s.
+    fn parameters(context: &mut SharedReferencesCache) -> Vec<(Option<String>, Type)>;
+    /// Invokes the callable with the provided arguments and returns a [Result]
+    /// containing either the return value or a [CallableError].
     fn invoke(&self, args: Vec<ValueContainer>) -> Result<R, CallableError>;
 }
 

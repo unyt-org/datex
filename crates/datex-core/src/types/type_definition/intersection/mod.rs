@@ -1,6 +1,7 @@
 mod type_match;
 
-use crate::{prelude::*, types::r#type::Type};
+use crate::prelude::*;
+use crate::types::r#type::Type;
 use core::ops::Deref;
 pub mod equality;
 pub mod serde_dif;

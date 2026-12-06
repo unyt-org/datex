@@ -1,6 +1,7 @@
 use core::ops::Neg;
 
-use crate::values::{value::Value, value_container::error::ValueError};
+use crate::values::value::Value;
+use crate::values::value_container::error::ValueError;
 
 impl Neg for Value {
     type Output = Result<Value, ValueError>;

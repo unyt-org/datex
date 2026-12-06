@@ -1,22 +1,16 @@
-//! This module contains the implementation of the [Value] struct, which represents a value in the DATEX type system.
-//! A [Value] consists of a [CoreValue] representation and an optional custom type.
-use crate::{
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    traits::convert_value::ConvertValue,
-    types::type_definition::{
-        TypeDefinition, callable::CallableTypeDefinition,
-    },
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        core_values::{
-            callable::{Callable, CallableBody},
-            native::DatexNative,
-        },
-        value_container::ValueContainer,
-    },
-};
+//! This module contains the implementation of the [Value] struct, which
+//! represents a value in the DATEX type system. A [Value] consists of a
+//! [CoreValue] representation and an optional custom type.
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::traits::convert_value::ConvertValue;
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition::callable::CallableTypeDefinition;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_values::callable::{Callable, CallableBody};
+use crate::values::core_values::native::DatexNative;
+use crate::values::value_container::ValueContainer;
 mod apply;
 pub mod borrowed_value;
 mod classification;
@@ -38,28 +32,20 @@ mod update_handler;
 mod value_access;
 pub mod value_classification;
 
-use crate::{
-    shared_values::errors::AccessError,
-    traits::{
-        classification::Classification, convert_parts::FromParts,
-        value_access::ValueAccess,
-    },
-    utils::impl_display_for_datex_value::impl_display_for_datex_value,
-    value_updates::update_handler::InternalMutabilityUpdateHandler,
-    values::{
-        core_values::{
-            endpoint::Endpoint, native::NativeCoreValue, text::Text,
-        },
-        value::value_classification::{
-            ValueClassification,
-            unresolved_value_classification::UnresolvedValueClassification,
-        },
-        value_container::borrowed_value_container::{
-            BorrowedValueContainer, BorrowedValueContainerMut,
-        },
-    },
-};
-use core::{fmt::Debug, result::Result};
+use crate::shared_values::errors::AccessError;
+use crate::traits::classification::Classification;
+use crate::traits::convert_parts::FromParts;
+use crate::traits::value_access::ValueAccess;
+use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
+use crate::value_updates::update_handler::InternalMutabilityUpdateHandler;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::native::NativeCoreValue;
+use crate::values::core_values::text::Text;
+use crate::values::value::value_classification::ValueClassification;
+use crate::values::value::value_classification::unresolved_value_classification::UnresolvedValueClassification;
+use crate::values::value_container::borrowed_value_container::{BorrowedValueContainer, BorrowedValueContainerMut};
+use core::fmt::Debug;
+use core::result::Result;
 
 mod try_clone;
 
@@ -87,7 +73,8 @@ impl From<&'static str> for Value {
 }
 
 impl Value {
-    /// Creates a new [Value] from a native value that implements the [DatexNative] trait.
+    /// Creates a new [Value] from a native value that implements the
+    /// [DatexNative] trait.
     pub fn native(value: impl DatexNative) -> Value {
         Value::Native(NativeCoreValue::new(value))
     }
@@ -99,10 +86,7 @@ impl Value {
         Value::Core(inner.into())
     }
 
-    pub fn core_with_classification(
-        inner: impl Into<CoreValue>,
-        classification: ValueClassification,
-    ) -> Self {
+    pub fn core_with_classification(inner: impl Into<CoreValue>, classification: ValueClassification) -> Self {
         Value::Core(CoreValueWithClassification {
             inner: inner.into(),
             classification,
@@ -111,9 +95,7 @@ impl Value {
 
     pub fn is_collection_value(&self) -> bool {
         match self {
-            Value::Core(core_value_with_classification) => {
-                core_value_with_classification.is_collection_value()
-            }
+            Value::Core(core_value_with_classification) => core_value_with_classification.is_collection_value(),
             Value::Native(_) => false,
         }
     }
@@ -126,27 +108,23 @@ impl Value {
         CoreValue::Uninitialized.into()
     }
 
-    /// Returns the classification of the value, which includes its entity type, impls, and tag.
-    pub fn classification(
-        &self,
-        cache: &mut SharedReferencesCache,
-    ) -> ValueClassification {
+    /// Returns the classification of the value, which includes its entity type,
+    /// impls, and tag.
+    pub fn classification(&self, cache: &mut SharedReferencesCache) -> ValueClassification {
         match self {
-            Value::Core(core_value_with_classification) => {
-                core_value_with_classification.classification.clone()
-            }
+            Value::Core(core_value_with_classification) => core_value_with_classification.classification.clone(),
             Value::Native(native) => native.classification(cache),
         }
     }
 
-    /// Returns the unresolved classification of the value, which includes its entity type, impls, and tag.
-    /// In contrast to `classification`, this method does not require a mutable reference to a cache
-    /// and only returns an address for an entity type if it is present, without resolving it to a full type.
+    /// Returns the unresolved classification of the value, which includes its
+    /// entity type, impls, and tag. In contrast to `classification`, this
+    /// method does not require a mutable reference to a cache and only returns
+    /// an address for an entity type if it is present, without resolving it to
+    /// a full type.
     pub fn unresolved_classification(&self) -> UnresolvedValueClassification {
         match self {
-            Value::Core(core_value_with_classification) => {
-                core_value_with_classification.classification.clone().into()
-            }
+            Value::Core(core_value_with_classification) => core_value_with_classification.classification.clone().into(),
             Value::Native(native) => native.unresolved_classification(),
         }
     }
@@ -162,34 +140,31 @@ impl Value {
 
     pub fn is_uninitialized(&self) -> bool {
         match self {
-            Value::Core(core_value_with_classification) => {
-                core_value_with_classification.is_uninitialized()
-            }
+            Value::Core(core_value_with_classification) => core_value_with_classification.is_uninitialized(),
             Value::Native(_) => false,
         }
     }
 
     /// Strips any local observers from the given value container.
-    /// This method should be called when a value is moved from its [SharedContainer] parent.
+    /// This method should be called when a value is moved from its
+    /// [SharedContainer] parent.
     pub fn without_local_observers(mut self) -> Value {
         self.set_update_callback_data(None);
         self
     }
 
     /// Creates a new Value representing a boxed value.
-    /// This can be used to wrap a [ValueContainer] directly into a local [Value],
-    /// e.g. for #Tagged(shared X) or (X | null) | null
+    /// This can be used to wrap a [ValueContainer] directly into a local
+    /// [Value], e.g. for #Tagged(shared X) or (X | null) | null
     pub fn boxed(value: impl Into<ValueContainer>) -> Self {
         Value::from(CoreValue::Box(Box::new(value.into())))
     }
     pub fn unbox(self) -> Result<ValueContainer, Value> {
         match self {
-            Value::Core(core_value_with_classification) => {
-                match core_value_with_classification.inner {
-                    CoreValue::Box(boxed) => Ok(*boxed),
-                    _ => Err(Value::Core(core_value_with_classification)),
-                }
-            }
+            Value::Core(core_value_with_classification) => match core_value_with_classification.inner {
+                CoreValue::Box(boxed) => Ok(*boxed),
+                _ => Err(Value::Core(core_value_with_classification)),
+            },
             _ => Err(self),
         }
     }
@@ -212,7 +187,8 @@ impl Value {
 
     /// Tries to get an immutable reference to the value as a string slice.
     /// Does not perform any type conversion.
-    /// In contrast to [Value::try_as::<String>()], this method also works for [Text] values containing a static string slice.
+    /// In contrast to [Value::try_as::<String>()], this method also works for
+    /// [Text] values containing a static string slice.
     pub fn try_as_str(&self) -> Option<&str> {
         if let Some(string) = self.try_as::<String>() {
             Some(string.as_str())
@@ -235,7 +211,8 @@ impl Value {
     }
 
     /// Tries to convert the current value into the specific specified type.
-    /// Performs a cast between native and core values if necessary, e.g. converting a [CoreValue::Map] into a native rust struct.
+    /// Performs a cast between native and core values if necessary, e.g.
+    /// converting a [CoreValue::Map] into a native rust struct.
     pub fn try_convert_into_value<T>(self) -> Result<T, ()>
     where
         T: ConvertValue + FromParts,
@@ -243,32 +220,29 @@ impl Value {
         T::try_convert_from_value(self)
     }
 
-    /// Tries to get a reference to the inner [CoreValue] if the [Value] is a [Value::Core] variant.
+    /// Tries to get a reference to the inner [CoreValue] if the [Value] is a
+    /// [Value::Core] variant.
     pub fn try_as_core_value(&self) -> Option<&CoreValue> {
         match self {
-            Value::Core(core_value_with_classification) => {
-                Some(&core_value_with_classification.inner)
-            }
+            Value::Core(core_value_with_classification) => Some(&core_value_with_classification.inner),
             Value::Native(_native) => None,
         }
     }
 
-    /// Tries to get a mutable reference to the inner [CoreValue] if the [Value] is a [Value::Core] variant.
+    /// Tries to get a mutable reference to the inner [CoreValue] if the [Value]
+    /// is a [Value::Core] variant.
     pub fn try_as_core_value_mut(&mut self) -> Option<&mut CoreValue> {
         match self {
-            Value::Core(core_value_with_classification) => {
-                Some(&mut core_value_with_classification.inner)
-            }
+            Value::Core(core_value_with_classification) => Some(&mut core_value_with_classification.inner),
             Value::Native(_native) => None,
         }
     }
 
-    /// Tries to convert the current value into a [CoreValue] if the [Value] is a [Value::Core] variant.
+    /// Tries to convert the current value into a [CoreValue] if the [Value] is
+    /// a [Value::Core] variant.
     pub fn try_into_core_value(self) -> Result<CoreValue, Value> {
         match self {
-            Value::Core(core_value_with_classification) => {
-                Ok(core_value_with_classification.inner)
-            }
+            Value::Core(core_value_with_classification) => Ok(core_value_with_classification.inner),
             Value::Native(native) => Err(Value::Native(native)),
         }
     }
@@ -292,15 +266,14 @@ impl Value {
 
     pub fn is_null(&self) -> bool {
         match self {
-            Value::Core(core_value_with_classification) => {
-                core_value_with_classification.is_null()
-            }
+            Value::Core(core_value_with_classification) => core_value_with_classification.is_null(),
             Value::Native(_native_core_value) => false, // TODO: handle native null values
         }
     }
 
     /// Tries to downcast the CoreValue to a native value of type T.
-    /// This method will return Some(Box<T>) if the CoreValue is a Native variant and the underlying value can be downcast to T.
+    /// This method will return Some(Box<T>) if the CoreValue is a Native
+    /// variant and the underlying value can be downcast to T.
     pub fn downcast_native<T: DatexNative>(self) -> Option<Box<T>> {
         if let Value::Native(native_value) = self {
             native_value.into_any().downcast::<T>().ok()
@@ -309,8 +282,9 @@ impl Value {
         }
     }
 
-    /// Tries to downcast the CoreValue to a reference of a native value of type T.
-    /// This method will return Some(&T) if the CoreValue is a Native variant and the underlying value can be downcast to T.
+    /// Tries to downcast the CoreValue to a reference of a native value of type
+    /// T. This method will return Some(&T) if the CoreValue is a Native variant
+    /// and the underlying value can be downcast to T.
     pub fn downcast_native_ref<T: DatexNative>(&self) -> Option<&T> {
         if let Value::Native(native_value) = self {
             native_value.as_any().downcast_ref::<T>()
@@ -319,8 +293,9 @@ impl Value {
         }
     }
 
-    /// Tries to downcast the CoreValue to a mutable reference of a native value of type T.
-    /// This method will return Some(&mut T) if the CoreValue is a Native variant and the underlying value can be downcast to T.
+    /// Tries to downcast the CoreValue to a mutable reference of a native value
+    /// of type T. This method will return Some(&mut T) if the CoreValue is a
+    /// Native variant and the underlying value can be downcast to T.
     pub fn downcast_native_mut<T: DatexNative>(&mut self) -> Option<&mut T> {
         if let Value::Native(native_value) = self {
             native_value.as_any_mut().downcast_mut::<T>()
@@ -330,26 +305,18 @@ impl Value {
     }
 
     /// Gets a property on the value if applicable (e.g. for map and structs)
-    pub fn try_get_property(
-        &self,
-        key: &ValueContainer,
-    ) -> Result<BorrowedValueContainer<'_>, AccessError> {
+    pub fn try_get_property(&self, key: &ValueContainer) -> Result<BorrowedValueContainer<'_>, AccessError> {
         <Self as ValueAccess>::try_get_property(self, key)
     }
 
-    pub fn try_get_property_mut(
-        &mut self,
-        key: &ValueContainer,
-    ) -> Result<BorrowedValueContainerMut<'_>, AccessError> {
+    pub fn try_get_property_mut(&mut self, key: &ValueContainer) -> Result<BorrowedValueContainerMut<'_>, AccessError> {
         <Self as ValueAccess>::try_get_property_mut(self, key)
     }
 
     /// Returns the actual current [TypeDefinition] of the value
     pub fn actual_type(&self) -> TypeDefinition {
         match self {
-            Value::Core(core_value_with_classification) => {
-                core_value_with_classification.actual_type()
-            }
+            Value::Core(core_value_with_classification) => core_value_with_classification.actual_type(),
             Value::Native(_native) => todo!(),
         }
     }
@@ -373,18 +340,16 @@ impl_display_for_datex_value!(
 
 #[cfg(test)]
 /// Tests for the Value struct and its methods.
-/// This module contains unit tests for the Value struct, including its methods and operations.
-/// The value is a holder for a combination of a CoreValue representation and its actual type.
+/// This module contains unit tests for the Value struct, including its methods
+/// and operations. The value is a holder for a combination of a CoreValue
+/// representation and its actual type.
 mod tests {
     use super::*;
-    use crate::{
-        traits::structural_eq::assert_structural_eq,
-        values::core_values::{
-            endpoint::Endpoint,
-            integer::{Integer, typed_integer::TypedInteger},
-            list::{List, datex_list},
-        },
-    };
+    use crate::traits::structural_eq::assert_structural_eq;
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::integer::typed_integer::TypedInteger;
+    use crate::values::core_values::list::{List, datex_list};
     use core::assert_matches;
     use log::info;
 
@@ -398,10 +363,7 @@ mod tests {
 
         let endpoint = Value::from(CoreValue::Endpoint(Endpoint::new("@test")));
         assert!(!endpoint.is_native());
-        assert_eq!(
-            endpoint.try_into_value::<Endpoint>().unwrap().to_string(),
-            "@test"
-        );
+        assert_eq!(endpoint.try_into_value::<Endpoint>().unwrap().to_string(), "@test");
     }
 
     #[test]
@@ -424,11 +386,7 @@ mod tests {
 
     #[test]
     fn list() {
-        let mut a = List::from(vec![
-            Value::from("42".to_string()),
-            Value::from(42),
-            Value::from(true),
-        ]);
+        let mut a = List::from(vec![Value::from("42".to_string()), Value::from(42), Value::from(true)]);
 
         a.push(Value::from(42));
         a.push(4);
@@ -493,10 +451,7 @@ mod tests {
         let maybe_value: Option<i8> = None;
         let null_value = Value::from(maybe_value);
         // can only get None via cast
-        assert_eq!(
-            null_value.try_convert_into_value::<Option<i8>>().unwrap(),
-            None
-        );
+        assert_eq!(null_value.try_convert_into_value::<Option<i8>>().unwrap(), None);
     }
 
     #[test]
@@ -514,22 +469,13 @@ mod tests {
         let a = Value::from("Hello ".to_string());
         let b = Value::from(TypedInteger::I8(42i8));
         assert!(matches!(a.try_as_core_value().unwrap(), CoreValue::Text(_)));
-        assert!(matches!(
-            b.try_as::<TypedInteger>().unwrap(),
-            TypedInteger::I8(_)
-        ));
+        assert!(matches!(b.try_as::<TypedInteger>().unwrap(), TypedInteger::I8(_)));
 
         let a_plus_b = (&a + &b).unwrap();
         let b_plus_a = (&b + &a).unwrap();
 
-        assert!(matches!(
-            a_plus_b.try_as_core_value().unwrap(),
-            CoreValue::Text(_)
-        ));
-        assert!(matches!(
-            b_plus_a.try_as_core_value().unwrap(),
-            CoreValue::Text(_)
-        ));
+        assert!(matches!(a_plus_b.try_as_core_value().unwrap(), CoreValue::Text(_)));
+        assert!(matches!(b_plus_a.try_as_core_value().unwrap(), CoreValue::Text(_)));
 
         assert_eq!(a_plus_b, Value::from("Hello 42".to_string()));
         assert_eq!(b_plus_a, Value::from("42Hello ".to_string()));
@@ -554,14 +500,8 @@ mod tests {
 
         assert_structural_eq!(a, b);
 
-        assert_structural_eq!(
-            Value::from(TypedInteger::I8(42)),
-            Value::from(TypedInteger::U32(42)),
-        );
+        assert_structural_eq!(Value::from(TypedInteger::I8(42)), Value::from(TypedInteger::U32(42)),);
 
-        assert_structural_eq!(
-            Value::from(42_i8),
-            Value::from(Integer::from(42_i8))
-        );
+        assert_structural_eq!(Value::from(42_i8), Value::from(Integer::from(42_i8)));
     }
 }

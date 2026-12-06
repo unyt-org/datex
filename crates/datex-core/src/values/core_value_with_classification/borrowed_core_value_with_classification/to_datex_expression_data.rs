@@ -1,16 +1,10 @@
-use crate::{
-    ast::{
-        expressions::{
-            NormalExpressionData, EntityValueExpression, Tagged,
-        },
-        spanned::Spanned,
-    },
-    traits::to_datex_expression_data::ToDatexExpressionData,
-    values::value::{
-        value_classification::{ValueClassification, ValueTag},
-    },
+use crate::ast::expressions::{EntityValueExpression, NormalExpressionData, Tagged};
+use crate::ast::spanned::Spanned;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
+use crate::values::core_value_with_classification::borrowed_core_value_with_classification::{
+    BorrowedCoreValueWithClassification, BorrowedCoreValueWithClassificationMut,
 };
-use crate::values::core_value_with_classification::borrowed_core_value_with_classification::{BorrowedCoreValueWithClassification, BorrowedCoreValueWithClassificationMut};
+use crate::values::value::value_classification::{ValueClassification, ValueTag};
 
 impl<'a> ToDatexExpressionData for BorrowedCoreValueWithClassification<'a> {
     fn to_datex_expression_data(&self) -> NormalExpressionData {
@@ -38,11 +32,7 @@ fn classification_expression(
         todo!()
     }
 
-    if let Some(ValueTag {
-        name: tag,
-        is_empty,
-    }) = &classification.tag
-    {
+    if let Some(ValueTag { name: tag, is_empty }) = &classification.tag {
         expression = NormalExpressionData::Tag(Tagged {
             tag: tag.clone(),
             expression: if !is_empty {

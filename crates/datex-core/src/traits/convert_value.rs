@@ -1,8 +1,6 @@
-use crate::{
-    prelude::*,
-    traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-    values::value::Value,
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::values::value::Value;
 
 pub trait ConvertValue {
     fn to_value(self) -> Value;
@@ -16,17 +14,20 @@ pub trait ConvertValue {
     fn try_borrow_mut_from_value(value: &mut Value) -> Result<&mut Self, ()>;
 
     /// Tries to convert a [Value] into the specified type [T].
-    /// First, it attempts a direct conversion (downcast) of the [Value] into the type [T].
-    /// If that fails, it tries to convert the [Value] into map or list parts and then into the type [T].
+    /// First, it attempts a direct conversion (downcast) of the [Value] into
+    /// the type [T]. If that fails, it tries to convert the [Value] into map or
+    /// list parts and then into the type [T].
     fn try_convert_from_value(value: Value) -> Result<Self, ()>
     where
         Self: FromParts + Sized,
     {
-        // first try to convert (downcast) the value container directly into the type T
+        // first try to convert (downcast) the value container directly into the
+        // type T
         let val = Self::try_from_value(value);
         match val {
             Ok(value) => Ok(value),
-            // otherwise, try to convert the value container into map or list parts and then into the type T
+            // otherwise, try to convert the value container into map or list
+            // parts and then into the type T
             Err(value) => {
                 let classification = value.unresolved_classification();
                 let tag = classification.tag_str();
@@ -49,13 +50,9 @@ pub trait ConvertValue {
                         }
                     }
                     PartsKind::SingleValue => {
-                        let single_value_parts =
-                            Box::new(value).try_into_single_value();
+                        let single_value_parts = Box::new(value).try_into_single_value();
                         if let Ok(single_value) = single_value_parts {
-                            Self::try_from_single_value_with_tag(
-                                single_value,
-                                tag,
-                            )
+                            Self::try_from_single_value_with_tag(single_value, tag)
                         } else {
                             Err(())
                         }

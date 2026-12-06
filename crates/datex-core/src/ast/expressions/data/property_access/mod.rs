@@ -1,4 +1,5 @@
-//! This module defines the representation for property access expressions in the AST.
+//! This module defines the representation for property access expressions in
+//! the AST.
 use crate::ast::expressions::NormalExpression;
 
 #[cfg(feature = "compiler")]

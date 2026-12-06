@@ -1,91 +1,64 @@
-//! This module contains the implementation of the type inference system based on a [RichAst].
-use crate::{
-    ast::expressions::{ResolvedVariable, expression::Expression},
-    global::operators::{BinaryOperator, LogicalUnaryOperator, UnaryOperator},
-    type_inference::options::ErrorHandling,
-    types::{
-        type_definition::{
-            TypeDefinition, callable::CallableTypeDefinition,
-            list::ListTypeDefinition,
-        },
-        type_definition_with_metadata::LocalOwnership,
-    },
-    values::core_values::{boolean::Boolean, text::Text},
-};
+//! This module contains the implementation of the type inference system based
+//! on a [RichAst].
+use crate::ast::expressions::ResolvedVariable;
+use crate::ast::expressions::expression::Expression;
+use crate::global::operators::{BinaryOperator, LogicalUnaryOperator, UnaryOperator};
+use crate::type_inference::options::ErrorHandling;
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition::callable::CallableTypeDefinition;
+use crate::types::type_definition::list::ListTypeDefinition;
+use crate::types::type_definition_with_metadata::LocalOwnership;
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::text::Text;
 
-use crate::{
-    ast::expressions::{
-        Apply, BinaryOperation, CallableDeclaration, CallableTypeExpression,
-        ComparisonOperation, Conditional, CreateShared, DeriveRef,
-        DeriveSharedRef, EntityDeclarationExpression, FixedSizeList,
-        GenericAccess, GenericInstantiation, Intersection, List, Map,
-        NormalExpression, NormalExpressionData, PropertyAccess,
-        PropertyAssignment, RangeDeclaration, RemoteExecution,
-        RequestSharedRef, SliceList, StackAssignment, Statements,
-        StructuralList, StructuralMap, TypeDeclarationExpression,
-        TypeExpression, TypeVariantAccess, UnaryOperation, Unbox,
-        UnboxAssignment, Union, ValueAccessType, VariableAccess,
-        VariableAssignment, VariableDeclaration, VariantAccess,
-    },
-    compiler::precompiler::precompiled_ast::{AstMetadata, RichAst},
-    global::stack_index::StackIndex,
-    libs::core::{
-        core_lib_id::CoreLibId,
-        type_id::{CoreLibBaseTypeId, CoreLibTypeId},
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::{
-        PointerAddress, ReferenceMutability, SharedContainer,
-        SharedContainerOwnership,
-    },
-    type_inference::{
-        error::{
-            DetailedTypeErrors, SimpleOrDetailedTypeError, SpannedTypeError,
-        },
-        options::InferExpressionTypeOptions,
-    },
-    types::{
-        error::TypeError,
-        literal_type_definition::LiteralTypeDefinition,
-        traits::type_match::{TypeSubset, TypeSuperset},
-        r#type::Type,
-        type_definition::{
-            range::RangeTypeDefinition, union::UnionTypeDefinition,
-        },
-        type_definition_with_metadata::{
-            LocalMutability, TypeDefinitionWithMetadata, TypeMetadata,
-        },
-    },
-    values::{
-        core_value::CoreValue,
-        core_values::{
-            decimal::{Decimal, typed_decimal::TypedDecimal},
-            endpoint::Endpoint,
-            integer::{Integer, typed_integer::TypedInteger},
-        },
-    },
-    visitor::{
-        VisitAction,
-        expression::{ExpressionVisitor, visitable::ExpressionVisitResult},
-        type_expression::{
-            TypeExpressionVisitor, visitable::TypeExpressionVisitResult,
-        },
-    },
+use crate::ast::expressions::{
+    Apply, BinaryOperation, CallableDeclaration, CallableTypeExpression, ComparisonOperation, Conditional,
+    CreateShared, DeriveRef, DeriveSharedRef, EntityDeclarationExpression, FixedSizeList, GenericAccess,
+    GenericInstantiation, Intersection, List, Map, NormalExpression, NormalExpressionData, PropertyAccess,
+    PropertyAssignment, RangeDeclaration, RemoteExecution, RequestSharedRef, SliceList, StackAssignment, Statements,
+    StructuralList, StructuralMap, TypeDeclarationExpression, TypeExpression, TypeVariantAccess, UnaryOperation, Unbox,
+    UnboxAssignment, Union, ValueAccessType, VariableAccess, VariableAssignment, VariableDeclaration, VariantAccess,
 };
-use core::{cell::RefCell, ops::Range, panic};
+use crate::compiler::precompiler::precompiled_ast::{AstMetadata, RichAst};
+use crate::global::stack_index::StackIndex;
+use crate::libs::core::core_lib_id::CoreLibId;
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::{PointerAddress, ReferenceMutability, SharedContainer, SharedContainerOwnership};
+use crate::type_inference::error::{DetailedTypeErrors, SimpleOrDetailedTypeError, SpannedTypeError};
+use crate::type_inference::options::InferExpressionTypeOptions;
+use crate::types::error::TypeError;
+use crate::types::literal_type_definition::LiteralTypeDefinition;
+use crate::types::traits::type_match::{TypeSubset, TypeSuperset};
+use crate::types::r#type::Type;
+use crate::types::type_definition::range::RangeTypeDefinition;
+use crate::types::type_definition::union::UnionTypeDefinition;
+use crate::types::type_definition_with_metadata::{LocalMutability, TypeDefinitionWithMetadata, TypeMetadata};
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::visitor::VisitAction;
+use crate::visitor::expression::ExpressionVisitor;
+use crate::visitor::expression::visitable::ExpressionVisitResult;
+use crate::visitor::type_expression::TypeExpressionVisitor;
+use crate::visitor::type_expression::visitable::TypeExpressionVisitResult;
+use core::cell::RefCell;
+use core::ops::Range;
+use core::panic;
 
 pub mod error;
 pub mod options;
 
-// TODO #617: refactor InferOutcome to a struct containing type, errors and warnings
+// TODO #617: refactor InferOutcome to a struct containing type, errors and
+// warnings
 #[derive(Debug)]
 pub enum InferOutcome {
     Ok(Type),
-    OkWithErrors {
-        ty: Type,
-        errors: DetailedTypeErrors,
-    },
+    OkWithErrors { ty: Type, errors: DetailedTypeErrors },
 }
 impl From<InferOutcome> for Type {
     fn from(outcome: InferOutcome) -> Self {
@@ -151,10 +124,7 @@ pub fn infer_expression_type_detailed_errors(
     }
 }
 
-pub fn infer_expression_type_with_errors(
-    rich_ast: &mut RichAst,
-    memory: &SharedReferencesCache,
-) -> InferOutcome {
+pub fn infer_expression_type_with_errors(rich_ast: &mut RichAst, memory: &SharedReferencesCache) -> InferOutcome {
     infer_expression_type(
         rich_ast,
         InferExpressionTypeOptions {
@@ -173,8 +143,7 @@ fn infer_expression_type(
     options: InferExpressionTypeOptions,
     memory: &SharedReferencesCache,
 ) -> Result<InferOutcome, SimpleOrDetailedTypeError> {
-    TypeInference::new(rich_ast.metadata.clone(), memory)
-        .infer(&mut rich_ast.ast, options)
+    TypeInference::new(rich_ast.metadata.clone(), memory).infer(&mut rich_ast.ast, options)
 }
 pub struct TypeInference<'a> {
     errors: Option<DetailedTypeErrors>,
@@ -183,10 +152,7 @@ pub struct TypeInference<'a> {
 }
 
 impl<'a> TypeInference<'a> {
-    pub fn new(
-        metadata: Rc<RefCell<AstMetadata>>,
-        memory: &'a SharedReferencesCache,
-    ) -> Self {
+    pub fn new(metadata: Rc<RefCell<AstMetadata>>, memory: &'a SharedReferencesCache) -> Self {
         TypeInference {
             metadata,
             errors: None,
@@ -208,31 +174,21 @@ impl<'a> TypeInference<'a> {
 
         let result = self.infer_expression(ast);
         let collected_errors = self.errors.take();
-        let has_errors = collected_errors
-            .as_ref()
-            .map(|e| e.has_errors())
-            .unwrap_or(false);
+        let has_errors = collected_errors.as_ref().map(|e| e.has_errors()).unwrap_or(false);
 
         match options.error_handling {
-            ErrorHandling::FailFast => result
-                .map(InferOutcome::Ok)
-                .map_err(SimpleOrDetailedTypeError::from),
+            ErrorHandling::FailFast => result.map(InferOutcome::Ok).map_err(SimpleOrDetailedTypeError::from),
 
             ErrorHandling::Collect => {
                 if has_errors {
-                    Err(SimpleOrDetailedTypeError::Detailed(
-                        collected_errors.unwrap(),
-                    ))
+                    Err(SimpleOrDetailedTypeError::Detailed(collected_errors.unwrap()))
                 } else {
-                    result
-                        .map(InferOutcome::Ok)
-                        .map_err(SimpleOrDetailedTypeError::from)
+                    result.map(InferOutcome::Ok).map_err(SimpleOrDetailedTypeError::from)
                 }
             }
 
             ErrorHandling::CollectAndReturnType => {
-                let ty = result
-                    .unwrap_or_else(|_| Type::core(CoreLibBaseTypeId::Never));
+                let ty = result.unwrap_or_else(|_| Type::core(CoreLibBaseTypeId::Never));
                 if has_errors {
                     Ok(InferOutcome::OkWithErrors {
                         ty,
@@ -245,21 +201,12 @@ impl<'a> TypeInference<'a> {
         }
     }
 
-    fn infer_expression(
-        &mut self,
-        expr: &mut NormalExpression,
-    ) -> Result<Type, SpannedTypeError> {
+    fn infer_expression(&mut self, expr: &mut NormalExpression) -> Result<Type, SpannedTypeError> {
         self.visit_datex_expression(expr)?;
-        Ok(expr
-            .ty
-            .clone()
-            .unwrap_or_else(|| Type::core(CoreLibBaseTypeId::Never)))
+        Ok(expr.ty.clone().unwrap_or_else(|| Type::core(CoreLibBaseTypeId::Never)))
     }
 
-    fn infer_type_expression(
-        &mut self,
-        type_expr: &mut TypeExpression,
-    ) -> Result<Type, SpannedTypeError> {
+    fn infer_type_expression(&mut self, type_expr: &mut TypeExpression) -> Result<Type, SpannedTypeError> {
         self.visit_type_expression(type_expr)?;
         Ok(type_expr
             .ty
@@ -274,28 +221,19 @@ impl<'a> TypeInference<'a> {
             .and_then(|meta| meta.var_type.clone())
     }
     fn update_variable_type(&mut self, id: usize, var_type: Type) {
-        if let Some(var_meta) =
-            self.metadata.borrow_mut().variable_metadata_mut(id)
-        {
+        if let Some(var_meta) = self.metadata.borrow_mut().variable_metadata_mut(id) {
             var_meta.var_type = Some(var_type);
         } else {
             panic!("Variable metadata not found for id {}", id);
         }
     }
-    fn record_error(
-        &mut self,
-        error: SpannedTypeError,
-    ) -> Result<VisitAction<NormalExpression>, SpannedTypeError> {
+    fn record_error(&mut self, error: SpannedTypeError) -> Result<VisitAction<NormalExpression>, SpannedTypeError> {
         if let Some(collected_errors) = &mut self.errors {
             let action = match *error.error {
                 TypeError::Unimplemented(_) => {
-                    VisitAction::SetTypeRecurseChildNodes(Type::core(
-                        CoreLibBaseTypeId::Never,
-                    ))
+                    VisitAction::SetTypeRecurseChildNodes(Type::core(CoreLibBaseTypeId::Never))
                 }
-                _ => VisitAction::SetTypeSkipChildren(Type::core(
-                    CoreLibBaseTypeId::Never,
-                )),
+                _ => VisitAction::SetTypeSkipChildren(Type::core(CoreLibBaseTypeId::Never)),
             };
             collected_errors.errors.push(error);
             Ok(action)
@@ -305,15 +243,11 @@ impl<'a> TypeInference<'a> {
     }
 }
 
-fn mark_type_definition<E>(
-    definition: TypeDefinition,
-) -> Result<VisitAction<E>, SpannedTypeError> {
+fn mark_type_definition<E>(definition: TypeDefinition) -> Result<VisitAction<E>, SpannedTypeError> {
     mark_type(Type::Definition(definition.into()))
 }
 
-fn mark_literal_type<E>(
-    definition: LiteralTypeDefinition,
-) -> Result<VisitAction<E>, SpannedTypeError> {
+fn mark_literal_type<E>(definition: LiteralTypeDefinition) -> Result<VisitAction<E>, SpannedTypeError> {
     mark_type(Type::Definition(definition.into()))
 }
 fn mark_type<E>(ty: Type) -> Result<VisitAction<E>, SpannedTypeError> {
@@ -324,12 +258,8 @@ fn mark_never<E>() -> Result<VisitAction<E>, SpannedTypeError> {
     mark_type(Type::core(CoreLibBaseTypeId::Never))
 }
 
-fn mark_type_or_never<E>(
-    maybe_type: Option<Type>,
-) -> Result<VisitAction<E>, SpannedTypeError> {
-    mark_type(
-        maybe_type.unwrap_or_else(|| Type::core(CoreLibBaseTypeId::Never)),
-    )
+fn mark_type_or_never<E>(maybe_type: Option<Type>) -> Result<VisitAction<E>, SpannedTypeError> {
+    mark_type(maybe_type.unwrap_or_else(|| Type::core(CoreLibBaseTypeId::Never)))
 }
 
 impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
@@ -345,9 +275,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         typed_integer: &mut TypedInteger,
         _: &Range<usize>,
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
-        mark_literal_type(LiteralTypeDefinition::TypedInteger(
-            typed_integer.clone(),
-        ))
+        mark_literal_type(LiteralTypeDefinition::TypedInteger(typed_integer.clone()))
     }
     fn visit_decimal_type(
         &mut self,
@@ -370,11 +298,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::Boolean(boolean.clone()))
     }
-    fn visit_text_type(
-        &mut self,
-        text: &mut Text,
-        _: &Range<usize>,
-    ) -> TypeExpressionVisitResult<SpannedTypeError> {
+    fn visit_text_type(&mut self, text: &mut Text, _: &Range<usize>) -> TypeExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::Text(text.clone()))
     }
     fn visit_endpoint_type(
@@ -384,19 +308,13 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::Endpoint(endpoint.clone()))
     }
-    fn visit_union_type(
-        &mut self,
-        union: &mut Union,
-        _: &Range<usize>,
-    ) -> TypeExpressionVisitResult<SpannedTypeError> {
+    fn visit_union_type(&mut self, union: &mut Union, _: &Range<usize>) -> TypeExpressionVisitResult<SpannedTypeError> {
         let members = union
             .0
             .iter_mut()
             .map(|member| self.infer_type_expression(member))
             .collect::<Result<Vec<_>, _>>()?;
-        mark_type(Type::from(TypeDefinition::Union(UnionTypeDefinition(
-            members,
-        ))))
+        mark_type(Type::from(TypeDefinition::Union(UnionTypeDefinition(members))))
     }
     fn visit_intersection_type(
         &mut self,
@@ -432,9 +350,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             structural_list
                 .0
                 .iter_mut()
-                .map(|elem_type_expr| {
-                    self.infer_type_expression(elem_type_expr)
-                })
+                .map(|elem_type_expr| self.infer_type_expression(elem_type_expr))
                 .collect::<Result<ListTypeDefinition, SpannedTypeError>>()?,
         ))
     }
@@ -444,10 +360,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         pointer_address: &mut PointerAddress,
         span: &Range<usize>,
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
-        mark_type(self.infer_type_from_pointer_address(
-            pointer_address,
-            Some(span.clone()),
-        )?)
+        mark_type(self.infer_type_from_pointer_address(pointer_address, Some(span.clone()))?)
     }
     fn visit_variable_access_type(
         &mut self,
@@ -462,9 +375,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
         Err(SpannedTypeError::new_with_span(
-            TypeError::Unimplemented(
-                "FixedSizeList type inference not implemented".into(),
-            ),
+            TypeError::Unimplemented("FixedSizeList type inference not implemented".into()),
             span.clone(),
         ))
     }
@@ -495,23 +406,20 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
 
         let rest_parameter_type = match &mut callable_type.rest_parameter_type {
             Some((key, rest_param_type_expr)) => {
-                let rest_param_type =
-                    self.infer_type_expression(rest_param_type_expr)?;
+                let rest_param_type = self.infer_type_expression(rest_param_type_expr)?;
                 Some((key.clone(), Box::new(rest_param_type)))
             }
             None => None,
         };
 
-        mark_type(Type::from(TypeDefinition::Callable(
-            CallableTypeDefinition {
-                kind: callable_type.kind,
-                requires_async: false, // TODO
-                parameters: parameter_types,
-                rest_parameter: rest_parameter_type,
-                return_type: return_type.map(Box::new),
-                yeet_type: yeet_type.map(Box::new),
-            },
-        )))
+        mark_type(Type::from(TypeDefinition::Callable(CallableTypeDefinition {
+            kind: callable_type.kind,
+            requires_async: false, // TODO
+            parameters: parameter_types,
+            rest_parameter: rest_parameter_type,
+            return_type: return_type.map(Box::new),
+            yeet_type: yeet_type.map(Box::new),
+        })))
     }
     fn visit_generic_access_type(
         &mut self,
@@ -519,9 +427,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
         Err(SpannedTypeError::new_with_span(
-            TypeError::Unimplemented(
-                "GenericAccess type inference not implemented".into(),
-            ),
+            TypeError::Unimplemented("GenericAccess type inference not implemented".into()),
             span.clone(),
         ))
     }
@@ -530,9 +436,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         _literal: &mut String,
         _span: &Range<usize>,
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
-        unreachable!(
-            "Literal type expressions should have been resolved during precompilation"
-        );
+        unreachable!("Literal type expressions should have been resolved during precompilation");
     }
     fn visit_ref_mut_type(
         &mut self,
@@ -564,9 +468,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
         Err(SpannedTypeError::new_with_span(
-            TypeError::Unimplemented(
-                "SliceList type inference not implemented".into(),
-            ),
+            TypeError::Unimplemented("SliceList type inference not implemented".into()),
             span.clone(),
         ))
     }
@@ -576,9 +478,7 @@ impl<'a> TypeExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> TypeExpressionVisitResult<SpannedTypeError> {
         Err(SpannedTypeError::new_with_span(
-            TypeError::Unimplemented(
-                "VariantAccess type inference not implemented".into(),
-            ),
+            TypeError::Unimplemented("VariantAccess type inference not implemented".into()),
             span.clone(),
         ))
     }
@@ -598,15 +498,11 @@ impl<'a> TypeInference<'a> {
         pointer_address: &PointerAddress,
         span: Option<Range<usize>>,
     ) -> Result<Type, SpannedTypeError> {
-        let ty = if let Some(container) =
-            self.memory.get_reference(pointer_address)
-        {
+        let ty = if let Some(container) = self.memory.get_reference(pointer_address) {
             let container = SharedContainer::Referenced(container);
             let value = container.collapsed_value();
 
-            if let Some(CoreValue::Type(ty)) =
-                &value.borrow().try_as_core_value()
-            {
+            if let Some(CoreValue::Type(ty)) = &value.borrow().try_as_core_value() {
                 Some(ty.clone())
             } else {
                 None
@@ -615,10 +511,7 @@ impl<'a> TypeInference<'a> {
             None
         };
 
-        ty.ok_or(SpannedTypeError::new(
-            TypeError::ReferenceToNonTypeValue,
-            span,
-        ))
+        ty.ok_or(SpannedTypeError::new(TypeError::ReferenceToNonTypeValue, span))
     }
 }
 
@@ -641,8 +534,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         create_shared: &mut CreateShared,
         _: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
-        let inner_type =
-            self.infer_expression(&mut create_shared.expression)?;
+        let inner_type = self.infer_expression(&mut create_shared.expression)?;
 
         mark_type(inner_type.box_with_metadata(TypeMetadata::Shared {
             mutability: create_shared.mutability,
@@ -655,18 +547,12 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         get_shared_ref: &mut DeriveSharedRef,
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
-        let inner_type =
-            self.infer_expression(&mut get_shared_ref.expression)?;
+        let inner_type = self.infer_expression(&mut get_shared_ref.expression)?;
 
         mark_type(
             inner_type
                 .try_convert_to_shared_ref(get_shared_ref.mutability)
-                .map_err(|_| {
-                    SpannedTypeError::new_with_span(
-                        TypeError::InvalidSharedReference,
-                        span.clone(),
-                    )
-                })?,
+                .map_err(|_| SpannedTypeError::new_with_span(TypeError::InvalidSharedReference, span.clone()))?,
         )
     }
 
@@ -691,7 +577,8 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         }
 
         // If the statements block ends with a terminator (semicolon, etc.),
-        // it returns the unit type, otherwise, it returns the last inferred type.
+        // it returns the unit type, otherwise, it returns the last inferred
+        // type.
         if statements.is_terminated {
             inferred_type = Type::core(CoreLibBaseTypeId::Unit);
         }
@@ -712,8 +599,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         property_assignment: &mut PropertyAssignment,
         _span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
-        let assigned_type = self
-            .infer_expression(&mut property_assignment.assigned_expression)?;
+        let assigned_type = self.infer_expression(&mut property_assignment.assigned_expression)?;
 
         match property_assignment.operator {
             None => {}
@@ -730,15 +616,12 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
         let Some(id) = variable_assignment.id else {
-            panic!(
-                "VariableAssignment should have an id assigned during precompilation"
-            );
+            panic!("VariableAssignment should have an id assigned during precompilation");
         };
 
         let _var = self.variable_type(id).expect("Variable must be present");
 
-        let assigned_type =
-            self.infer_expression(&mut variable_assignment.expression)?;
+        let assigned_type = self.infer_expression(&mut variable_assignment.expression)?;
         let annotated_type = self
             .variable_type(id)
             .unwrap_or_else(|| Type::core(CoreLibBaseTypeId::Never));
@@ -747,10 +630,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             None => {
                 if !annotated_type.is_superset_of(&assigned_type) {
                     return Err(SpannedTypeError::new_with_span(
-                        TypeError::assignment_type_mismatch(
-                            annotated_type,
-                            assigned_type,
-                        ),
+                        TypeError::assignment_type_mismatch(annotated_type, assigned_type),
                         span.clone(),
                     ));
                 }
@@ -762,11 +642,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         mark_type(annotated_type)
     }
 
-    fn visit_integer(
-        &mut self,
-        integer: &mut Integer,
-        _: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_integer(&mut self, integer: &mut Integer, _: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::Integer(integer.clone()))
     }
     fn visit_typed_integer(
@@ -774,15 +650,9 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         typed_integer: &mut TypedInteger,
         _: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
-        mark_literal_type(LiteralTypeDefinition::TypedInteger(
-            typed_integer.clone(),
-        ))
+        mark_literal_type(LiteralTypeDefinition::TypedInteger(typed_integer.clone()))
     }
-    fn visit_decimal(
-        &mut self,
-        decimal: &mut Decimal,
-        _: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_decimal(&mut self, decimal: &mut Decimal, _: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::Decimal(decimal.clone()))
     }
     fn visit_typed_decimal(
@@ -792,31 +662,16 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
     ) -> ExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::TypedDecimal(decimal.clone()))
     }
-    fn visit_boolean(
-        &mut self,
-        boolean: &mut Boolean,
-        _: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_boolean(&mut self, boolean: &mut Boolean, _: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::Boolean(boolean.clone()))
     }
-    fn visit_text(
-        &mut self,
-        text: &mut Text,
-        _: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_text(&mut self, text: &mut Text, _: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::Text(text.clone()))
     }
-    fn visit_null(
-        &mut self,
-        _: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_null(&mut self, _: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         mark_type(Type::core(CoreLibBaseTypeId::Null))
     }
-    fn visit_endpoint(
-        &mut self,
-        endpoint: &mut Endpoint,
-        _: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_endpoint(&mut self, endpoint: &mut Endpoint, _: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         mark_literal_type(LiteralTypeDefinition::Endpoint(endpoint.clone()))
     }
     fn visit_variable_declaration(
@@ -824,29 +679,21 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         variable_declaration: &mut VariableDeclaration,
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
-        let init_type =
-            self.infer_expression(&mut variable_declaration.init_expression)?;
-        let actual_type =
-            if let Some(specific) = &mut variable_declaration.type_annotation {
-                // FIXME #619 check if matches
-                let annotated_type = self.infer_type_expression(specific)?;
-                if !init_type.is_subset_of(&annotated_type) {
-                    self.record_error(SpannedTypeError::new_with_span(
-                        TypeError::assignment_type_mismatch(
-                            annotated_type.clone(),
-                            init_type,
-                        ),
-                        span.clone(),
-                    ))?;
-                }
-                annotated_type
-            } else {
-                init_type
-            };
-        self.update_variable_type(
-            variable_declaration.id.unwrap(),
-            actual_type.clone(),
-        );
+        let init_type = self.infer_expression(&mut variable_declaration.init_expression)?;
+        let actual_type = if let Some(specific) = &mut variable_declaration.type_annotation {
+            // FIXME #619 check if matches
+            let annotated_type = self.infer_type_expression(specific)?;
+            if !init_type.is_subset_of(&annotated_type) {
+                self.record_error(SpannedTypeError::new_with_span(
+                    TypeError::assignment_type_mismatch(annotated_type.clone(), init_type),
+                    span.clone(),
+                ))?;
+            }
+            annotated_type
+        } else {
+            init_type
+        };
+        self.update_variable_type(variable_declaration.id.unwrap(), actual_type.clone());
         mark_type(actual_type)
     }
 
@@ -862,34 +709,23 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             BinaryOperator::Arithmetic(op) => {
                 // if base types are the same, use that as result type
                 let ty = left_type.with_collapsed_type_definition(|left_def| {
-                    right_type.with_collapsed_type_definition(
-                        |right_def| match (left_def, right_def) {
-                            (
-                                TypeDefinition::Literal(_),
-                                TypeDefinition::Literal(_),
-                            ) => {
-                                if left_def.base_core_lib_type()
-                                    == right_def.base_core_lib_type()
-                                {
-                                    Some(Type::core(
-                                        left_type.base_core_lib_type(),
-                                    ))
-                                } else {
-                                    None
-                                }
+                    right_type.with_collapsed_type_definition(|right_def| match (left_def, right_def) {
+                        (TypeDefinition::Literal(_), TypeDefinition::Literal(_)) => {
+                            if left_def.base_core_lib_type() == right_def.base_core_lib_type() {
+                                Some(Type::core(left_type.base_core_lib_type()))
+                            } else {
+                                None
                             }
-                            _ => None,
-                        },
-                    )
+                        }
+                        _ => None,
+                    })
                 });
 
                 if let Some(ty) = ty {
                     mark_type(ty)
                 } else {
                     Err(SpannedTypeError::new_with_span(
-                        TypeError::mismatched_operands(
-                            op, left_type, right_type,
-                        ),
+                        TypeError::mismatched_operands(op, left_type, right_type),
                         span.clone(),
                     ))
                 }
@@ -897,9 +733,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             _ => {
                 //  otherwise, use never type
                 self.record_error(SpannedTypeError::new_with_span(
-                    TypeError::Unimplemented(
-                        "Binary operation not implemented".into(),
-                    ),
+                    TypeError::Unimplemented("Binary operation not implemented".into()),
                     span.clone(),
                 ))?;
                 mark_never()
@@ -912,15 +746,14 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         type_declaration: &mut TypeDeclarationExpression,
         _: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
-        let type_id = type_declaration.id.expect(
-            "TypeDeclarationExpression should have an id assigned during precompilation",
-        );
+        let type_id = type_declaration
+            .id
+            .expect("TypeDeclarationExpression should have an id assigned during precompilation");
         let var_type = self.variable_type(type_id);
-        let _type_def = var_type.as_ref().expect(
-            "TypeDeclarationExpression type should have been inferred already",
-        );
-        let inferred_type_def =
-            self.infer_type_expression(&mut type_declaration.definition)?;
+        let _type_def = var_type
+            .as_ref()
+            .expect("TypeDeclarationExpression type should have been inferred already");
+        let inferred_type_def = self.infer_type_expression(&mut type_declaration.definition)?;
 
         self.update_variable_type(type_id, inferred_type_def.clone());
         mark_type(inferred_type_def.clone())
@@ -931,29 +764,24 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         entity_declaration: &mut EntityDeclarationExpression,
         _span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
-        let type_id = entity_declaration.id.expect(
-            "EntityDeclarationExpression should have an id assigned during precompilation",
-        );
+        let type_id = entity_declaration
+            .id
+            .expect("EntityDeclarationExpression should have an id assigned during precompilation");
         let var_type = self.variable_type(type_id);
         let type_def = var_type
             .as_ref()
             .expect("EntityDeclarationExpression type should have been inferred already");
-        let inferred_type_def =
-            self.infer_type_expression(&mut entity_declaration.definition)?;
+        let inferred_type_def = self.infer_type_expression(&mut entity_declaration.definition)?;
 
         match &type_def {
             Type::Entity(definition) => {
                 let mut val = definition.collapsed_value_mut();
                 match &mut val.borrow_mut().try_as_core_value_mut() {
                     Some(CoreValue::EntityTypeDefinition(nominal_def)) => {
-                        nominal_def.replace_definition(
-                            inferred_type_def.convert_to_definition(),
-                        );
+                        nominal_def.replace_definition(inferred_type_def.convert_to_definition());
                     }
                     _ => {
-                        panic!(
-                            "Expected nominal type to be an alias during type declaration inference"
-                        )
+                        panic!("Expected nominal type to be an alias during type declaration inference")
                     }
                 }
             }
@@ -963,10 +791,9 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
                 //     TypeDefinition::Shared(r.clone()),
                 //     TypeMetadata::default(),
                 // );
-                unreachable!(
-                    "Type aliases should have been resolved during precompilation"
-                );
-                // r.definition = TypeDefinition::Shared(SharedContainerContainingType::new_unchecked(
+                unreachable!("Type aliases should have been resolved during precompilation");
+                // r.definition =
+                // TypeDefinition::Shared(SharedContainerContainingType::new_unchecked(
                 //     SharedContainer::
                 // ));
             }
@@ -974,11 +801,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         mark_type(type_def.clone())
     }
 
-    fn visit_list(
-        &mut self,
-        list: &mut List,
-        _: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_list(&mut self, list: &mut List, _: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         mark_type_definition(TypeDefinition::List(
             list.items
                 .iter_mut()
@@ -1001,11 +824,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         mark_type_definition(z)
     }
 
-    fn visit_map(
-        &mut self,
-        map: &mut Map,
-        _: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_map(&mut self, map: &mut Map, _: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         let mut fields = vec![];
         for (key_expr, value_expr) in map.entries.iter_mut() {
             let key_type = self.infer_expression(key_expr)?;
@@ -1015,20 +834,15 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         mark_type_definition(TypeDefinition::Map(fields.into_iter().collect()))
     }
 
-    fn visit_apply(
-        &mut self,
-        apply: &mut Apply,
-        span: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_apply(&mut self, apply: &mut Apply, span: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         let caller = self.infer_expression(&mut apply.base)?;
         caller.with_collapsed_type_definition(|ty| {
             match ty {
                 TypeDefinition::Callable(callable_signature) => {
                     // FIXME handle signature mismatch errors
-                    // FIXME handle yeet type and mark error type in returned type
-                    if let Some(return_type) =
-                        callable_signature.return_type.as_ref()
-                    {
+                    // FIXME handle yeet type and mark error type in returned
+                    // type
+                    if let Some(return_type) = callable_signature.return_type.as_ref() {
                         mark_type(*return_type.clone())
                     } else {
                         mark_type(Type::core(CoreLibBaseTypeId::Never))
@@ -1052,41 +866,28 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         base.with_collapsed_type_definition(|d| match d {
             // TODO handle structural access, add null to union for dynamic maps
             TypeDefinition::Map(map) => mark_type(Type::Definition(
-                TypeDefinition::union(
-                    map.iter().map(|(_, v)| v.clone()).collect::<Vec<_>>(),
-                )
-                .into(),
+                TypeDefinition::union(map.iter().map(|(_, v)| v.clone()).collect::<Vec<_>>()).into(),
             )),
             TypeDefinition::List(members) => {
                 if !property.with_collapsed_type_definition(|d| {
                     matches!(
                         d,
-                        TypeDefinition::Literal(
-                            LiteralTypeDefinition::Integer(_)
-                        ) | TypeDefinition::Literal(
-                            LiteralTypeDefinition::TypedInteger(_)
-                        )
+                        TypeDefinition::Literal(LiteralTypeDefinition::Integer(_))
+                            | TypeDefinition::Literal(LiteralTypeDefinition::TypedInteger(_))
                     )
                 }) {
                     return Err(SpannedTypeError::new_with_span(
-                        TypeError::unsupported_property_access(
-                            base.clone(),
-                            property.clone(),
-                        ),
+                        TypeError::unsupported_property_access(base.clone(), property.clone()),
                         span.clone(),
                     ));
                 }
-                // FIXME handle out of bounds access for structural lists and infer correct type at index
-                // handle union null case for non-structural lists
-                mark_type(Type::Definition(
-                    TypeDefinition::union(members.to_vec()).into(),
-                ))
+                // FIXME handle out of bounds access for structural lists and
+                // infer correct type at index handle union null case for
+                // non-structural lists
+                mark_type(Type::Definition(TypeDefinition::union(members.to_vec()).into()))
             }
             _ => Err(SpannedTypeError::new_with_span(
-                TypeError::unsupported_property_access(
-                    base.clone(),
-                    property.clone(),
-                ),
+                TypeError::unsupported_property_access(base.clone(), property.clone()),
                 span.clone(),
             )),
         })
@@ -1098,9 +899,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
         Err(SpannedTypeError::new_with_span(
-            TypeError::Unimplemented(
-                "GenericInstantiation type inference not implemented".into(),
-            ),
+            TypeError::Unimplemented("GenericInstantiation type inference not implemented".into()),
             span.clone(),
         ))
     }
@@ -1125,11 +924,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         mark_type(then_type)
     }
 
-    fn visit_unbox(
-        &mut self,
-        unbox: &mut Unbox,
-        span: &Range<usize>,
-    ) -> ExpressionVisitResult<SpannedTypeError> {
+    fn visit_unbox(&mut self, unbox: &mut Unbox, span: &Range<usize>) -> ExpressionVisitResult<SpannedTypeError> {
         let inner_type = self.infer_expression(&mut unbox.expression)?;
         // remove most outer &/' if applicable
         let unbox_type = if let Type::Definition(definition) = inner_type {
@@ -1137,9 +932,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
                 // non-unboxable local value
                 TypeMetadata::Local { .. } => {
                     self.record_error(SpannedTypeError::new_with_span(
-                        TypeError::invalid_unbox_type(Type::Definition(
-                            definition,
-                        )),
+                        TypeError::invalid_unbox_type(Type::Definition(definition)),
                         span.clone(),
                     ))?;
                     Type::core(CoreLibBaseTypeId::Never)
@@ -1151,12 +944,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
                         // if nested type, collapse
                         TypeDefinition::Box(ty) => *ty,
                         // else, just remove ref
-                        def => {
-                            Type::Definition(TypeDefinitionWithMetadata::new(
-                                def,
-                                TypeMetadata::default(),
-                            ))
-                        }
+                        def => Type::Definition(TypeDefinitionWithMetadata::new(def, TypeMetadata::default())),
                     }
                 }
             }
@@ -1168,7 +956,8 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             Type::core(CoreLibBaseTypeId::Never)
         };
 
-        // check if type is actually unboxable (must be a shared container, TODO: maybe also copyable values)
+        // check if type is actually unboxable (must be a shared container,
+        // TODO: maybe also copyable values)
         match unbox_type {
             Type::Definition(TypeDefinitionWithMetadata {
                 metadata: TypeMetadata::Shared { .. },
@@ -1189,17 +978,13 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         callable_declaration: &mut CallableDeclaration,
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
-        let annotated_return_type = if let Some(return_type) =
-            &mut callable_declaration.signature.return_type
-        {
+        let annotated_return_type = if let Some(return_type) = &mut callable_declaration.signature.return_type {
             Some(Box::new(self.infer_type_expression(return_type)?))
         } else {
             None
         };
 
-        let annotated_yeet_type = if let Some(yeet_type) =
-            &mut callable_declaration.signature.yeet_type
-        {
+        let annotated_yeet_type = if let Some(yeet_type) = &mut callable_declaration.signature.yeet_type {
             Some(Box::new(self.infer_type_expression(yeet_type)?))
         } else {
             None
@@ -1209,13 +994,8 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             .infer_expression(&mut callable_declaration.body)
             .unwrap_or_else(|_| Type::core(CoreLibBaseTypeId::Never));
 
-        let rest_parameter_type = if let Some((name, rest_param)) =
-            &mut callable_declaration.signature.rest_parameter
-        {
-            Some((
-                Some(name.clone()),
-                Box::new(self.infer_type_expression(rest_param)?),
-            ))
+        let rest_parameter_type = if let Some((name, rest_param)) = &mut callable_declaration.signature.rest_parameter {
+            Some((Some(name.clone()), Box::new(self.infer_type_expression(rest_param)?)))
         } else {
             None
         };
@@ -1246,14 +1026,10 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         // If they don't match, record an error
         // TODO #622: improve
         if let Some(annotated_return_type) = &signature.return_type
-            && !inferred_return_type
-                .is_subset_of(annotated_return_type.as_ref())
+            && !inferred_return_type.is_subset_of(annotated_return_type.as_ref())
         {
             self.record_error(SpannedTypeError::new_with_span(
-                TypeError::assignment_type_mismatch(
-                    *annotated_return_type.clone(),
-                    inferred_return_type,
-                ),
+                TypeError::assignment_type_mismatch(*annotated_return_type.clone(), inferred_return_type),
                 span.clone(),
             ))?;
         }
@@ -1271,18 +1047,14 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         let inner = self.infer_expression(&mut unary_operation.expression)?;
         mark_type(match op {
             UnaryOperator::Logical(op) => match op {
-                LogicalUnaryOperator::Not => {
-                    Type::core(CoreLibBaseTypeId::Boolean)
-                }
+                LogicalUnaryOperator::Not => Type::core(CoreLibBaseTypeId::Boolean),
             },
-            UnaryOperator::Arithmetic(_) | UnaryOperator::Bitwise(_) => inner
-                .with_collapsed_type_definition(|ty| Type::from(ty.clone())),
+            UnaryOperator::Arithmetic(_) | UnaryOperator::Bitwise(_) => {
+                inner.with_collapsed_type_definition(|ty| Type::from(ty.clone()))
+            }
             UnaryOperator::Reference(_) => {
                 return Err(SpannedTypeError::new_with_span(
-                    TypeError::Unimplemented(
-                        "Unary reference operator type inference not implemented"
-                            .into(),
-                    ),
+                    TypeError::Unimplemented("Unary reference operator type inference not implemented".into()),
                     span.clone(),
                 ));
             }
@@ -1308,9 +1080,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             //     )))
 
             Err(SpannedTypeError::new_with_span(
-                TypeError::Unimplemented(
-                    "VariantAccess is not implemented yet".into(),
-                ),
+                TypeError::Unimplemented("VariantAccess is not implemented yet".into()),
                 span.clone(),
             ))
         }
@@ -1321,32 +1091,23 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             span: &Range<usize>,
         ) -> ExpressionVisitResult<SpannedTypeError> {
             let variant_id = match core_lib_id {
-                CoreLibId::Type(CoreLibTypeId::Base(base_id)) => {
-                    base_id.variant(&variant_access.variant)
-                }
+                CoreLibId::Type(CoreLibTypeId::Base(base_id)) => base_id.variant(&variant_access.variant),
                 _ => {
                     return Err(SpannedTypeError::new_with_span(
-                        TypeError::Unimplemented(
-                            "Invalid core base type".into(),
-                        ),
+                        TypeError::Unimplemented("Invalid core base type".into()),
                         span.clone(),
                     ));
                 }
             }
             .map_err(|_| {
                 SpannedTypeError::new_with_span(
-                    TypeError::subvariant_not_found(
-                        variant_access.name.clone(),
-                        variant_access.variant.clone(),
-                    ),
+                    TypeError::subvariant_not_found(variant_access.name.clone(), variant_access.variant.clone()),
                     span.clone(),
                 )
             })?;
 
             Ok(VisitAction::ReplaceRecurse(NormalExpression::new(
-                NormalExpressionData::ResolveCoreLibId(CoreLibId::Type(
-                    variant_id.into(),
-                )),
+                NormalExpressionData::ResolveCoreLibId(CoreLibId::Type(variant_id.into())),
                 span.clone(),
             )))
         }
@@ -1355,49 +1116,31 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             // Handle variant access on a variable
             ResolvedVariable::VariableId(id) => {
                 // we expect the variable to be of TypeReference type
-                let base_type = self.variable_type(*id).ok_or(
-                    SpannedTypeError::new_with_span(
-                        TypeError::Unimplemented(
-                            "VariantAccess base variable type not found".into(),
-                        ),
-                        span.clone(),
-                    ),
-                )?;
+                let base_type = self.variable_type(*id).ok_or(SpannedTypeError::new_with_span(
+                    TypeError::Unimplemented("VariantAccess base variable type not found".into()),
+                    span.clone(),
+                ))?;
 
-                // if it's a Type::Nominal, and it has the pointer address set, we can
-                // remap the expression to a GetReference
+                // if it's a Type::Nominal, and it has the pointer address set,
+                // we can remap the expression to a GetReference
                 match base_type {
                     Type::Entity(reference) => {
-                        variant_type_id_from_pointer_address(
-                            &reference.pointer_address(),
-                            variant_access,
-                            span,
-                        )
+                        variant_type_id_from_pointer_address(&reference.pointer_address(), variant_access, span)
                     }
-                    Type::Definition(alias) => {
-                        match &alias.definition {
-                            TypeDefinition::CoreType(core_lib_id) => {
-                                variant_type_id(CoreLibId::Type(*core_lib_id), variant_access, span)
-                            }
-                            _ => {
-                                Err(SpannedTypeError::new_with_span(
-                                    TypeError::Unimplemented(
-                                        "VariantAccess on non-nominal type alias not implemented".into(),
-                                    ),
-                                    span.clone(),
-                                ))
-                            }
+                    Type::Definition(alias) => match &alias.definition {
+                        TypeDefinition::CoreType(core_lib_id) => {
+                            variant_type_id(CoreLibId::Type(*core_lib_id), variant_access, span)
                         }
-                    }
+                        _ => Err(SpannedTypeError::new_with_span(
+                            TypeError::Unimplemented("VariantAccess on non-nominal type alias not implemented".into()),
+                            span.clone(),
+                        )),
+                    },
                 }
             }
 
-            ResolvedVariable::PointerAddress(addr) => {
-                variant_type_id_from_pointer_address(addr, variant_access, span)
-            }
-            ResolvedVariable::CoreLibId(core_lib_id) => {
-                variant_type_id(*core_lib_id, variant_access, span)
-            }
+            ResolvedVariable::PointerAddress(addr) => variant_type_id_from_pointer_address(addr, variant_access, span),
+            ResolvedVariable::CoreLibId(core_lib_id) => variant_type_id(*core_lib_id, variant_access, span),
         }
     }
 
@@ -1407,10 +1150,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
         match core_lib_id {
-            CoreLibId::Type(type_id) => mark_type(TypeDefinition::CoreType(
-                *type_id
-            )
-            .into()),
+            CoreLibId::Type(type_id) => mark_type(TypeDefinition::CoreType(*type_id).into()),
             _ => Err(SpannedTypeError::new_with_span(
                 TypeError::Unimplemented(
                     "Only CoreLibId::Type is supported in get_core_lib_id expressions for now".into(),
@@ -1426,9 +1166,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
         Err(SpannedTypeError::new_with_span(
-            TypeError::Unimplemented(
-                "Stack index inference not implemented".into(),
-            ),
+            TypeError::Unimplemented("Stack index inference not implemented".into()),
             span.clone(),
         ))
     }
@@ -1452,17 +1190,13 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
         // FIXME #623: handle type checking and if unbox assignment is valid
-        let expression_type =
-            self.infer_expression(&mut unbox_assignment.unbox_expression)?;
+        let expression_type = self.infer_expression(&mut unbox_assignment.unbox_expression)?;
 
         let inner_type = expression_type.as_definition_with_metadata(|e| {
             let ownership = e.metadata.shared_container_ownership();
             let _mutability = e.metadata.shared_mutability();
 
-            if ownership
-                != Some(&SharedContainerOwnership::Referenced(
-                    ReferenceMutability::Mutable,
-                ))
+            if ownership != Some(&SharedContainerOwnership::Referenced(ReferenceMutability::Mutable))
                 && ownership != Some(&SharedContainerOwnership::Owned)
             {
                 return Err(SpannedTypeError::new_with_span(
@@ -1472,9 +1206,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             }
             match &e.definition {
                 TypeDefinition::Box(ty) => Ok(*ty.clone()),
-                TypeDefinition::Shared(sh) => {
-                    Ok(sh.with_collapsed_type_value(|ty| ty.clone()))
-                }
+                TypeDefinition::Shared(sh) => Ok(sh.with_collapsed_type_value(|ty| ty.clone())),
                 _ => Err(SpannedTypeError::new_with_span(
                     TypeError::invalid_unbox_type(expression_type.clone()),
                     span.clone(),
@@ -1482,8 +1214,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             }
         })?;
 
-        let assigned_type =
-            self.infer_expression(&mut unbox_assignment.assigned_expression)?;
+        let assigned_type = self.infer_expression(&mut unbox_assignment.assigned_expression)?;
 
         // FIXME #624 implement proper type matching
         if !assigned_type.is_subset_of(&inner_type) {
@@ -1502,10 +1233,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
         // FIXME handle mutability
-        mark_type(self.infer_type_from_pointer_address(
-            &shared_ref.address,
-            Some(span.clone()),
-        )?)
+        mark_type(self.infer_type_from_pointer_address(&shared_ref.address, Some(span.clone()))?)
     }
 
     fn visit_stack_assignment(
@@ -1514,9 +1242,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
         Err(SpannedTypeError::new_with_span(
-            TypeError::Unimplemented(
-                "SlotAssignment type inference not implemented".into(),
-            ),
+            TypeError::Unimplemented("SlotAssignment type inference not implemented".into()),
             span.clone(),
         ))
     }
@@ -1526,9 +1252,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedTypeError> {
         Err(SpannedTypeError::new_with_span(
-            TypeError::Unimplemented(
-                "RemoteExecution type inference not implemented".into(),
-            ),
+            TypeError::Unimplemented("RemoteExecution type inference not implemented".into()),
             span.clone(),
         ))
     }
@@ -1537,61 +1261,43 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
 #[cfg(test)]
 #[allow(clippy::std_instead_of_core, clippy::std_instead_of_alloc)]
 mod tests {
-    use crate::{
-        ast::{
-            expressions::{
-                BinaryOperation, List, Map, NormalExpression,
-                NormalExpressionData, VariableDeclaration, VariableKind,
-            },
-            spanned::Spanned,
-        },
-        compiler::precompiler::{
-            precompile_ast_simple_error,
-            precompiled_ast::{AstMetadata, RichAst},
-            scope_stack::PrecompilerScopeStack,
-        },
-        global::operators::{BinaryOperator, binary::ArithmeticOperator},
-        libs::core::type_id::{
-            CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId,
-        },
-        parser::Parser,
-        prelude::*,
-        runtime::Runtime,
-        shared_values::{
-            ReferenceMutability, SharedContainerMutability,
-            SharedContainerOwnership,
-        },
-        type_inference::{
-            InferOutcome, error::SpannedTypeError,
-            infer_expression_type_detailed_errors,
-            infer_expression_type_simple_error,
-            infer_expression_type_with_errors,
-        },
-        types::{
-            entities::entity_type_definition::EntityTypeDefinition,
-            error::TypeError,
-            literal_type_definition::LiteralTypeDefinition,
-            r#type::Type,
-            type_definition::{
-                TypeDefinition,
-                callable::{CallableKind, CallableTypeDefinition},
-                intersection::IntersectionTypeDefinition,
-                union::UnionTypeDefinition,
-            },
-            type_definition_with_metadata::{
-                TypeDefinitionWithMetadata, TypeMetadata,
-            },
-        },
-        values::core_values::{
-            decimal::{Decimal, typed_decimal::TypedDecimal},
-            endpoint::Endpoint,
-            integer::{
-                Integer,
-                typed_integer::{IntegerTypeVariant, TypedInteger},
-            },
-        },
+    use crate::ast::expressions::{
+        BinaryOperation, List, Map, NormalExpression, NormalExpressionData, VariableDeclaration, VariableKind,
     };
-    use core::{assert_matches, cell::RefCell, ops::Deref, str::FromStr};
+    use crate::ast::spanned::Spanned;
+    use crate::compiler::precompiler::precompile_ast_simple_error;
+    use crate::compiler::precompiler::precompiled_ast::{AstMetadata, RichAst};
+    use crate::compiler::precompiler::scope_stack::PrecompilerScopeStack;
+    use crate::global::operators::BinaryOperator;
+    use crate::global::operators::binary::ArithmeticOperator;
+    use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId};
+    use crate::parser::Parser;
+    use crate::prelude::*;
+    use crate::runtime::Runtime;
+    use crate::shared_values::{ReferenceMutability, SharedContainerMutability, SharedContainerOwnership};
+    use crate::type_inference::error::SpannedTypeError;
+    use crate::type_inference::{
+        InferOutcome, infer_expression_type_detailed_errors, infer_expression_type_simple_error,
+        infer_expression_type_with_errors,
+    };
+    use crate::types::entities::entity_type_definition::EntityTypeDefinition;
+    use crate::types::error::TypeError;
+    use crate::types::literal_type_definition::LiteralTypeDefinition;
+    use crate::types::r#type::Type;
+    use crate::types::type_definition::TypeDefinition;
+    use crate::types::type_definition::callable::{CallableKind, CallableTypeDefinition};
+    use crate::types::type_definition::intersection::IntersectionTypeDefinition;
+    use crate::types::type_definition::union::UnionTypeDefinition;
+    use crate::types::type_definition_with_metadata::{TypeDefinitionWithMetadata, TypeMetadata};
+    use crate::values::core_values::decimal::Decimal;
+    use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::integer::typed_integer::{IntegerTypeVariant, TypedInteger};
+    use core::assert_matches;
+    use core::cell::RefCell;
+    use core::ops::Deref;
+    use core::str::FromStr;
 
     /// Infers type errors for the given source code.
     /// Panics if parsing or precompilation succeeds.
@@ -1600,42 +1306,24 @@ mod tests {
         let ast = Parser::parse_with_default_options(src).unwrap();
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
-        let mut res = precompile_ast_simple_error(
-            ast,
-            &mut scope_stack,
-            ast_metadata,
-            runtime.clone(),
-        )
-        .expect("Precompilation failed");
-        infer_expression_type_detailed_errors(
-            &mut res,
-            &runtime.shared_references_cache_refcell().borrow(),
-        )
-        .expect_err("Expected type errors")
-        .errors
+        let mut res = precompile_ast_simple_error(ast, &mut scope_stack, ast_metadata, runtime.clone())
+            .expect("Precompilation failed");
+        infer_expression_type_detailed_errors(&mut res, &runtime.shared_references_cache_refcell().borrow())
+            .expect_err("Expected type errors")
+            .errors
     }
 
     /// Infers type errors for the given expression.
     /// Panics if precompilation succeeds.
-    fn errors_for_expression(
-        expr: &mut NormalExpression,
-    ) -> Vec<SpannedTypeError> {
+    fn errors_for_expression(expr: &mut NormalExpression) -> Vec<SpannedTypeError> {
         let runtime = Runtime::stub();
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
-        let mut rich_ast = precompile_ast_simple_error(
-            expr.clone(),
-            &mut scope_stack,
-            ast_metadata,
-            runtime.clone(),
-        )
-        .expect("Precompilation failed");
-        infer_expression_type_detailed_errors(
-            &mut rich_ast,
-            &runtime.shared_references_cache_refcell().borrow(),
-        )
-        .expect_err("Expected type errors")
-        .errors
+        let mut rich_ast = precompile_ast_simple_error(expr.clone(), &mut scope_stack, ast_metadata, runtime.clone())
+            .expect("Precompilation failed");
+        infer_expression_type_detailed_errors(&mut rich_ast, &runtime.shared_references_cache_refcell().borrow())
+            .expect_err("Expected type errors")
+            .errors
     }
 
     /// Infers the AST of the given source code.
@@ -1646,18 +1334,12 @@ mod tests {
         let ast = Parser::parse_with_default_options(src).unwrap();
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
-        let mut res = precompile_ast_simple_error(
-            ast,
-            &mut scope_stack,
-            ast_metadata,
-            runtime.clone(),
-        )
-        .expect("Precompilation failed");
+        let mut res = precompile_ast_simple_error(ast, &mut scope_stack, ast_metadata, runtime.clone())
+            .expect("Precompilation failed");
 
-        if let Err(err) = infer_expression_type_simple_error(
-            &mut res,
-            &runtime.shared_references_cache_refcell().borrow(),
-        ) {
+        if let Err(err) =
+            infer_expression_type_simple_error(&mut res, &runtime.shared_references_cache_refcell().borrow())
+        {
             panic!("Type inference failed: {:#?}", err);
         } else {
             res
@@ -1670,27 +1352,20 @@ mod tests {
         let runtime = Runtime::stub();
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
-        let mut rich_ast = precompile_ast_simple_error(
-            expr.clone(),
-            &mut scope_stack,
-            ast_metadata,
-            runtime.clone(),
-        )
-        .expect("Precompilation failed");
-        infer_expression_type_simple_error(
-            &mut rich_ast,
-            &runtime.shared_references_cache_refcell().borrow(),
-        )
-        .expect("Type inference failed");
+        let mut rich_ast = precompile_ast_simple_error(expr.clone(), &mut scope_stack, ast_metadata, runtime.clone())
+            .expect("Precompilation failed");
+        infer_expression_type_simple_error(&mut rich_ast, &runtime.shared_references_cache_refcell().borrow())
+            .expect("Type inference failed");
         rich_ast
     }
 
     /// Infers the type of the given source code.
-    /// Panics if parsing, precompilation. Type errors are collected and ignored.
-    /// Returns the inferred type of the full script expression. For example,
-    /// for "var x = 42; x", it returns the type of "x", as this is the last expression of the statements.
-    /// For "var x = 42;", it returns the never type, as the statement is terminated.
-    /// For "10 + 32", it returns the type of the binary operation.
+    /// Panics if parsing, precompilation. Type errors are collected and
+    /// ignored. Returns the inferred type of the full script expression. For
+    /// example, for "var x = 42; x", it returns the type of "x", as this is the
+    /// last expression of the statements. For "var x = 42;", it returns the
+    /// never type, as the statement is terminated. For "10 + 32", it returns
+    /// the type of the binary operation.
     fn infer_type_from_script_ignore_errors(src: &str) -> Type {
         infer_from_script(src).to_type()
     }
@@ -1700,17 +1375,9 @@ mod tests {
         let ast = Parser::parse_with_default_options(src).unwrap();
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
-        let mut res = precompile_ast_simple_error(
-            ast,
-            &mut scope_stack,
-            ast_metadata,
-            runtime.clone(),
-        )
-        .expect("Precompilation failed");
-        infer_expression_type_with_errors(
-            &mut res,
-            &runtime.shared_references_cache_refcell().borrow(),
-        )
+        let mut res = precompile_ast_simple_error(ast, &mut scope_stack, ast_metadata, runtime.clone())
+            .expect("Precompilation failed");
+        infer_expression_type_with_errors(&mut res, &runtime.shared_references_cache_refcell().borrow())
     }
 
     /// Infers the type of the given expression.
@@ -1720,18 +1387,10 @@ mod tests {
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
 
-        let mut rich_ast = precompile_ast_simple_error(
-            expr.clone(),
-            &mut scope_stack,
-            ast_metadata,
-            runtime.clone(),
-        )
-        .expect("Precompilation failed");
-        infer_expression_type_simple_error(
-            &mut rich_ast,
-            &runtime.shared_references_cache_refcell().borrow(),
-        )
-        .expect("Type inference failed")
+        let mut rich_ast = precompile_ast_simple_error(expr.clone(), &mut scope_stack, ast_metadata, runtime.clone())
+            .expect("Precompilation failed");
+        infer_expression_type_simple_error(&mut rich_ast, &runtime.shared_references_cache_refcell().borrow())
+            .expect("Type inference failed")
     }
 
     #[test]
@@ -1741,10 +1400,7 @@ mod tests {
         var x = integer/u8
         "#;
         let res = infer_type_from_script_ignore_errors(src);
-        assert_eq!(
-            res,
-            Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
-        );
+        assert_eq!(res, Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)));
 
         // variant access on type (separate)
         let src = r#"
@@ -1752,20 +1408,14 @@ mod tests {
         x/u8
         "#;
         let res = infer_type_from_script_ignore_errors(src);
-        assert_eq!(
-            res,
-            Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
-        );
+        assert_eq!(res, Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)));
 
         // variant access on type alias (inline)
         let src = r#"
         type x = integer/u8
         "#;
         let res = infer_type_from_script_ignore_errors(src);
-        assert_eq!(
-            res,
-            Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
-        );
+        assert_eq!(res, Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)));
 
         // variant access on type alias (separate)
         let src = r#"
@@ -1773,10 +1423,7 @@ mod tests {
         x/u8
         "#;
         let res = infer_type_from_script_ignore_errors(src);
-        assert_eq!(
-            res,
-            Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
-        );
+        assert_eq!(res, Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)));
 
         // invalid variant access on type alias
         let src = r#"
@@ -1805,19 +1452,11 @@ mod tests {
                 kind: CallableKind::Function,
                 requires_async: false,
                 parameters: vec![
-                    (
-                        Some("a".to_string()),
-                        Type::core(CoreLibBaseTypeId::Integer),
-                    ),
-                    (
-                        Some("b".to_string()),
-                        Type::core(CoreLibBaseTypeId::Integer)
-                    ),
+                    (Some("a".to_string()), Type::core(CoreLibBaseTypeId::Integer),),
+                    (Some("b".to_string()), Type::core(CoreLibBaseTypeId::Integer)),
                 ],
                 rest_parameter: None,
-                return_type: Some(Box::new(Type::core(
-                    CoreLibBaseTypeId::Integer
-                ))),
+                return_type: Some(Box::new(Type::core(CoreLibBaseTypeId::Integer))),
                 yeet_type: None,
             },))
         );
@@ -1835,14 +1474,8 @@ mod tests {
                 kind: CallableKind::Function,
                 requires_async: false,
                 parameters: vec![
-                    (
-                        Some("a".to_string()),
-                        Type::core(CoreLibBaseTypeId::Integer)
-                    ),
-                    (
-                        Some("b".to_string()),
-                        Type::core(CoreLibBaseTypeId::Integer)
-                    ),
+                    (Some("a".to_string()), Type::core(CoreLibBaseTypeId::Integer)),
+                    (Some("b".to_string()), Type::core(CoreLibBaseTypeId::Integer)),
                 ],
                 rest_parameter: None,
                 return_type: None,
@@ -1854,60 +1487,39 @@ mod tests {
     #[test]
     fn infer_literal_types() {
         assert_eq!(
-            infer_from_expression(
-                &mut NormalExpressionData::Boolean(true.into())
-                    .with_default_span()
-            ),
+            infer_from_expression(&mut NormalExpressionData::Boolean(true.into()).with_default_span()),
             Type::from(LiteralTypeDefinition::Boolean(true.into()),)
         );
 
         assert_eq!(
-            infer_from_expression(
-                &mut NormalExpressionData::Boolean(false.into())
-                    .with_default_span()
-            ),
+            infer_from_expression(&mut NormalExpressionData::Boolean(false.into()).with_default_span()),
             Type::from(LiteralTypeDefinition::Boolean(false.into()),)
         );
 
         assert_eq!(
-            infer_from_expression(
-                &mut NormalExpressionData::Decimal(Decimal::from(1.23))
-                    .with_default_span()
-            ),
+            infer_from_expression(&mut NormalExpressionData::Decimal(Decimal::from(1.23)).with_default_span()),
             Type::from(LiteralTypeDefinition::Decimal(Decimal::from(1.23)),)
         );
 
         assert_eq!(
-            infer_from_expression(
-                &mut NormalExpressionData::Integer(Integer::from(42))
-                    .with_default_span()
-            ),
+            infer_from_expression(&mut NormalExpressionData::Integer(Integer::from(42)).with_default_span()),
             Type::from(LiteralTypeDefinition::Integer(Integer::from(42)),)
         );
         assert_eq!(
             infer_from_expression(
                 &mut NormalExpressionData::List(List::new(vec![
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(2))
-                        .with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(3))
-                        .with_default_span()
+                    NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    NormalExpressionData::Integer(Integer::from(3)).with_default_span()
                 ]))
                 .with_default_span()
             ),
             Type::Definition(
                 TypeDefinition::List(
                     vec![
-                        Type::from(LiteralTypeDefinition::Integer(
-                            Integer::from(1)
-                        )),
-                        Type::from(LiteralTypeDefinition::Integer(
-                            Integer::from(2)
-                        )),
-                        Type::from(LiteralTypeDefinition::Integer(
-                            Integer::from(3)
-                        ))
+                        Type::from(LiteralTypeDefinition::Integer(Integer::from(1))),
+                        Type::from(LiteralTypeDefinition::Integer(Integer::from(2))),
+                        Type::from(LiteralTypeDefinition::Integer(Integer::from(3)))
                     ]
                     .into_iter()
                     .collect()
@@ -1920,21 +1532,15 @@ mod tests {
             infer_from_expression(
                 &mut NormalExpressionData::Map(Map::new(vec![(
                     NormalExpressionData::Text("a".into()).with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(1))
-                        .with_default_span()
+                    NormalExpressionData::Integer(Integer::from(1)).with_default_span()
                 )]))
                 .with_default_span()
             ),
             Type::Definition(
                 TypeDefinition::Map(
                     vec![(
-                        Type::Definition(
-                            LiteralTypeDefinition::Text("a".into()).into()
-                        ),
-                        Type::Definition(
-                            LiteralTypeDefinition::Integer(Integer::from(1))
-                                .into()
-                        )
+                        Type::Definition(LiteralTypeDefinition::Text("a".into()).into()),
+                        Type::Definition(LiteralTypeDefinition::Integer(Integer::from(1)).into())
                     )]
                     .into_iter()
                     .collect()
@@ -1956,10 +1562,7 @@ mod tests {
         if let Some(Type::Entity(container)) = &var_a.var_type {
             let def = container.entity_definition();
             assert_eq!(&def.name, "A");
-            assert_eq!(
-                &def.definition,
-                &TypeDefinition::core(CoreLibBaseTypeId::Integer)
-            );
+            assert_eq!(&def.definition, &TypeDefinition::core(CoreLibBaseTypeId::Integer));
         } else {
             panic!("expected nominal type");
         }
@@ -1978,30 +1581,24 @@ mod tests {
         assert_matches!(
             var_type,
             Type::Definition(TypeDefinitionWithMetadata {
-                definition: TypeDefinition::CoreType(CoreLibTypeId::Base(
-                    CoreLibBaseTypeId::Integer
-                )),
+                definition: TypeDefinition::CoreType(CoreLibTypeId::Base(CoreLibBaseTypeId::Integer)),
                 ..
             })
         );
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("type X = integer/u8");
+        let inferred_type = infer_type_from_script_ignore_errors("type X = integer/u8");
         assert_eq!(
             inferred_type,
             Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
         );
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("type X = decimal");
+        let inferred_type = infer_type_from_script_ignore_errors("type X = decimal");
         assert_eq!(inferred_type, Type::core(CoreLibBaseTypeId::Decimal));
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("type X = boolean");
+        let inferred_type = infer_type_from_script_ignore_errors("type X = boolean");
         assert_eq!(inferred_type, Type::core(CoreLibBaseTypeId::Boolean));
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("type X = text");
+        let inferred_type = infer_type_from_script_ignore_errors("type X = text");
         assert_eq!(inferred_type, Type::core(CoreLibBaseTypeId::Text));
     }
 
@@ -2016,7 +1613,8 @@ mod tests {
         // let metadata = metadata.borrow();
         // let var = metadata.variable_metadata(0).unwrap();
         // let var_type = var.var_type.as_ref().unwrap();
-        // assert_matches!(var_type.definition().structural_definition, TypeDefinition::Shared(_));
+        // assert_matches!(var_type.definition().structural_definition,
+        // TypeDefinition::Shared(_));
     }
 
     #[test]
@@ -2036,15 +1634,13 @@ mod tests {
         // get next field, as wrapped in union
         assert_eq!(
             var_type.with_collapsed_type_definition(|d| match d {
-                TypeDefinition::Map(fields) => fields[1]
-                    .1
-                    .with_collapsed_type_definition(|inner| match inner {
-                        TypeDefinition::Union(members) => {
-                            assert_eq!(members.len(), 2);
-                            members[0].clone()
-                        }
-                        _ => unreachable!(),
-                    }),
+                TypeDefinition::Map(fields) => fields[1].1.with_collapsed_type_definition(|inner| match inner {
+                    TypeDefinition::Union(members) => {
+                        assert_eq!(members.len(), 2);
+                        members[0].clone()
+                    }
+                    _ => unreachable!(),
+                }),
                 _ => unreachable!(),
             }),
             *var_type
@@ -2054,10 +1650,7 @@ mod tests {
     #[test]
     fn infer_structural() {
         let inferred = infer_type_from_script_ignore_errors("42");
-        assert_eq!(
-            inferred,
-            Type::from(LiteralTypeDefinition::Integer(42.into()),)
-        );
+        assert_eq!(inferred, Type::from(LiteralTypeDefinition::Integer(42.into()),));
 
         let inferred = infer_type_from_script_ignore_errors("@endpoint");
         assert_eq!(
@@ -2068,25 +1661,16 @@ mod tests {
         );
 
         let inferred = infer_type_from_script_ignore_errors(r#""hello world""#);
-        assert_eq!(
-            inferred,
-            Type::from(LiteralTypeDefinition::Text("hello world".into()),)
-        );
+        assert_eq!(inferred, Type::from(LiteralTypeDefinition::Text("hello world".into()),));
 
         let inferred = infer_type_from_script_ignore_errors("true");
-        assert_eq!(
-            inferred,
-            Type::from(LiteralTypeDefinition::Boolean(true.into()),)
-        );
+        assert_eq!(inferred, Type::from(LiteralTypeDefinition::Boolean(true.into()),));
     }
 
     #[test]
     fn statements_expression() {
         let inferred = infer_type_from_script_ignore_errors("10; 20; 30");
-        assert_eq!(
-            inferred,
-            Type::from(LiteralTypeDefinition::Integer(30.into()),)
-        );
+        assert_eq!(inferred, Type::from(LiteralTypeDefinition::Integer(30.into()),));
 
         let inferred = infer_type_from_script_ignore_errors("10; 20; 30;");
         assert_eq!(inferred, Type::core(CoreLibBaseTypeId::Unit));
@@ -2095,10 +1679,7 @@ mod tests {
     #[test]
     fn var_declaration() {
         let inferred = infer_type_from_script_ignore_errors("var x = 42");
-        assert_eq!(
-            inferred,
-            Type::from(LiteralTypeDefinition::Integer(42.into()),)
-        );
+        assert_eq!(inferred, Type::from(LiteralTypeDefinition::Integer(42.into()),));
     }
 
     #[test]
@@ -2137,9 +1718,7 @@ mod tests {
                 LiteralTypeDefinition::Integer(42.into()).into(),
                 TypeMetadata::Shared {
                     mutability: SharedContainerMutability::Immutable,
-                    ownership: SharedContainerOwnership::Referenced(
-                        ReferenceMutability::Immutable
-                    )
+                    ownership: SharedContainerOwnership::Referenced(ReferenceMutability::Immutable)
                 }
             ))
         );
@@ -2151,24 +1730,19 @@ mod tests {
                 LiteralTypeDefinition::Integer(42.into()).into(),
                 TypeMetadata::Shared {
                     mutability: SharedContainerMutability::Mutable,
-                    ownership: SharedContainerOwnership::Referenced(
-                        ReferenceMutability::Immutable
-                    )
+                    ownership: SharedContainerOwnership::Referenced(ReferenceMutability::Immutable)
                 },
             ))
         );
 
-        let inferred =
-            infer_type_from_script_ignore_errors("'mut shared mut 42");
+        let inferred = infer_type_from_script_ignore_errors("'mut shared mut 42");
         assert_eq!(
             inferred,
             Type::from(TypeDefinitionWithMetadata::new(
                 LiteralTypeDefinition::Integer(42.into()).into(),
                 TypeMetadata::Shared {
                     mutability: SharedContainerMutability::Mutable,
-                    ownership: SharedContainerOwnership::Referenced(
-                        ReferenceMutability::Mutable
-                    )
+                    ownership: SharedContainerOwnership::Referenced(ReferenceMutability::Mutable)
                 },
             ))
         );
@@ -2228,37 +1802,28 @@ mod tests {
     #[test]
     fn var_declaration_and_access() {
         let inferred = infer_type_from_script_ignore_errors("var x = 42; x");
-        assert_eq!(
-            inferred,
-            Type::from(LiteralTypeDefinition::Integer(42.into()),)
-        );
+        assert_eq!(inferred, Type::from(LiteralTypeDefinition::Integer(42.into()),));
 
-        let inferred =
-            infer_type_from_script_ignore_errors("var y: integer = 100u8; y");
+        let inferred = infer_type_from_script_ignore_errors("var y: integer = 100u8; y");
         assert_eq!(inferred, Type::core(CoreLibBaseTypeId::Integer));
     }
 
     #[test]
     fn var_declaration_with_type_annotation() {
-        let inferred =
-            infer_type_from_script_ignore_errors("var x: integer = 42");
+        let inferred = infer_type_from_script_ignore_errors("var x: integer = 42");
         assert_eq!(inferred, Type::core(CoreLibBaseTypeId::Integer));
-        let inferred =
-            infer_type_from_script_ignore_errors("var x: integer/u8 = 42");
+        let inferred = infer_type_from_script_ignore_errors("var x: integer/u8 = 42");
         assert_eq!(
             inferred,
             Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
         );
-        let inferred =
-            infer_type_from_script_ignore_errors("var x: decimal = 42");
+        let inferred = infer_type_from_script_ignore_errors("var x: decimal = 42");
         assert_eq!(inferred, Type::core(CoreLibBaseTypeId::Decimal));
 
-        let inferred =
-            infer_type_from_script_ignore_errors("var x: boolean = true");
+        let inferred = infer_type_from_script_ignore_errors("var x: boolean = true");
         assert_eq!(inferred, Type::core(CoreLibBaseTypeId::Boolean));
 
-        let inferred =
-            infer_type_from_script_ignore_errors(r#"var x: text = "hello""#);
+        let inferred = infer_type_from_script_ignore_errors(r#"var x: text = "hello""#);
         assert_eq!(inferred, Type::core(CoreLibBaseTypeId::Text));
     }
 
@@ -2310,9 +1875,10 @@ mod tests {
         //     TypeError::AssignmentTypeMismatch {
         //         expected,
         //         found
-        //     } if *annotated_type == core_lib_type(CoreLibTypeId::Integer(None))
-        //       && assigned_type == &Type::structural(LiteralTypeDefinition::Text("hello".to_string().into()), TypeMetadata::default())
-        // );
+        //     } if *annotated_type ==
+        // core_lib_type(CoreLibTypeId::Integer(None))       && assigned_type ==
+        // &Type::structural(LiteralTypeDefinition::Text("hello".to_string().
+        // into()), TypeMetadata::default()) );
     }
 
     #[test]
@@ -2326,14 +1892,12 @@ mod tests {
 
     #[test]
     fn infer_suffix_typed_literal() {
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = 42u8");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = 42u8");
         assert!(
             has_entity_type_definition(
                 &inferred_type,
                 EntityTypeDefinition::new(
-                    LiteralTypeDefinition::TypedInteger(TypedInteger::U8(42))
-                        .into(),
+                    LiteralTypeDefinition::TypedInteger(TypedInteger::U8(42)).into(),
                     "X".to_string()
                 )
             ),
@@ -2341,14 +1905,12 @@ mod tests {
             inferred_type
         );
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = 42i32");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = 42i32");
         assert!(
             has_entity_type_definition(
                 &inferred_type,
                 EntityTypeDefinition::new(
-                    LiteralTypeDefinition::TypedInteger(TypedInteger::I32(42))
-                        .into(),
+                    LiteralTypeDefinition::TypedInteger(TypedInteger::I32(42)).into(),
                     "X".to_string()
                 )
             ),
@@ -2356,16 +1918,12 @@ mod tests {
             inferred_type
         );
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = 42.69f32");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = 42.69f32");
         assert!(
             has_entity_type_definition(
                 &inferred_type,
                 EntityTypeDefinition::new(
-                    LiteralTypeDefinition::TypedDecimal(TypedDecimal::from(
-                        42.69_f32
-                    ))
-                    .into(),
+                    LiteralTypeDefinition::TypedDecimal(TypedDecimal::from(42.69_f32)).into(),
                     "X".to_string()
                 )
             ),
@@ -2374,10 +1932,7 @@ mod tests {
         );
     }
 
-    fn has_entity_type_definition(
-        ty: &Type,
-        expected_definition: EntityTypeDefinition,
-    ) -> bool {
+    fn has_entity_type_definition(ty: &Type, expected_definition: EntityTypeDefinition) -> bool {
         if let Type::Entity(container) = ty {
             container.entity_definition().deref() == &expected_definition
         } else {
@@ -2387,8 +1942,7 @@ mod tests {
 
     #[test]
     fn infer_type_simple_literal() {
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = 42");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = 42");
 
         assert!(
             has_entity_type_definition(
@@ -2402,16 +1956,12 @@ mod tests {
             inferred_type
         );
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = 3/4");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = 3/4");
         assert!(
             has_entity_type_definition(
                 &inferred_type,
                 EntityTypeDefinition::new(
-                    LiteralTypeDefinition::Decimal(
-                        Decimal::try_from_string("3/4").unwrap()
-                    )
-                    .into(),
+                    LiteralTypeDefinition::Decimal(Decimal::try_from_string("3/4").unwrap()).into(),
                     "X".to_string()
                 )
             ),
@@ -2419,42 +1969,32 @@ mod tests {
             inferred_type
         );
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = true");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = true");
         assert!(
             has_entity_type_definition(
                 &inferred_type,
-                EntityTypeDefinition::new(
-                    LiteralTypeDefinition::Boolean(true.into()).into(),
-                    "X".to_string()
-                )
+                EntityTypeDefinition::new(LiteralTypeDefinition::Boolean(true.into()).into(), "X".to_string())
             ),
             "Expected nominal type definition with boolean literal, got {:?}",
             inferred_type
         );
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = false");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = false");
         assert!(
             has_entity_type_definition(
                 &inferred_type,
-                EntityTypeDefinition::new(
-                    LiteralTypeDefinition::Boolean(false.into()).into(),
-                    "X".to_string(),
-                ),
+                EntityTypeDefinition::new(LiteralTypeDefinition::Boolean(false.into()).into(), "X".to_string(),),
             ),
             "Expected nominal type definition with boolean literal, got {:?}",
             inferred_type,
         );
 
-        let inferred_type =
-            infer_type_from_script_ignore_errors(r#"entity X = "hello""#);
+        let inferred_type = infer_type_from_script_ignore_errors(r#"entity X = "hello""#);
         assert!(
             has_entity_type_definition(
                 &inferred_type,
                 EntityTypeDefinition::new(
-                    LiteralTypeDefinition::Text("hello".to_string().into())
-                        .into(),
+                    LiteralTypeDefinition::Text("hello".to_string().into()).into(),
                     "X".to_string()
                 )
             ),
@@ -2465,24 +2005,18 @@ mod tests {
 
     #[test]
     // TODO #451 resolve intersection and union types properly
-    // by merging the member types if one is base (one level higher) than the other
+    // by merging the member types if one is base (one level higher) than the
+    // other
     fn infer_intersection_type_expression() {
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = integer/u8 & 42");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = integer/u8 & 42");
         assert!(
             has_entity_type_definition(
                 &inferred_type,
                 EntityTypeDefinition::new(
-                    TypeDefinition::Intersection(IntersectionTypeDefinition(
-                        vec![
-                            Type::core(CoreLibVariantTypeId::Integer(
-                                IntegerTypeVariant::U8
-                            )),
-                            Type::from(LiteralTypeDefinition::Integer(
-                                Integer::from(42)
-                            ),)
-                        ]
-                    ))
+                    TypeDefinition::Intersection(IntersectionTypeDefinition(vec![
+                        Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)),
+                        Type::from(LiteralTypeDefinition::Integer(Integer::from(42)),)
+                    ]))
                     .into(),
                     "X".to_string()
                 )
@@ -2494,16 +2028,12 @@ mod tests {
 
     #[test]
     fn infer_union_type_expression() {
-        let inferred_type = infer_type_from_script_ignore_errors(
-            "entity X = integer/u8 | decimal",
-        );
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = integer/u8 | decimal");
         assert!(has_entity_type_definition(
             &inferred_type,
             EntityTypeDefinition::new(
                 TypeDefinition::Union(UnionTypeDefinition(vec![
-                    Type::core(CoreLibVariantTypeId::Integer(
-                        IntegerTypeVariant::U8
-                    )),
+                    Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)),
                     Type::core(CoreLibBaseTypeId::Decimal)
                 ]))
                 .into(),
@@ -2514,8 +2044,7 @@ mod tests {
 
     #[test]
     fn infer_empty_struct_type_expression() {
-        let inferred_type =
-            infer_type_from_script_ignore_errors("entity X = {}");
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = {}");
         assert!(has_entity_type_definition(
             &inferred_type,
             EntityTypeDefinition::new(
@@ -2527,37 +2056,27 @@ mod tests {
 
     #[test]
     fn infer_struct_type_expression() {
-        let inferred_type = infer_type_from_script_ignore_errors(
-            "entity X = { a: integer/u8, b: decimal }",
-        );
-        assert!(
-            has_entity_type_definition(
-                &inferred_type,
-                EntityTypeDefinition::new(
-                    TypeDefinition::Map(
-                        vec![
-                            (
-                                Type::from(LiteralTypeDefinition::Text(
-                                    "a".into()
-                                ),),
-                                Type::core(CoreLibVariantTypeId::Integer(
-                                    IntegerTypeVariant::U8
-                                )),
-                            ),
-                            (
-                                Type::from(LiteralTypeDefinition::Text(
-                                    "b".into()
-                                ),),
-                                Type::core(CoreLibBaseTypeId::Decimal)
-                            )
-                        ]
-                        .into_iter()
-                        .collect()
-                    ),
-                    "X".to_string()
-                )
+        let inferred_type = infer_type_from_script_ignore_errors("entity X = { a: integer/u8, b: decimal }");
+        assert!(has_entity_type_definition(
+            &inferred_type,
+            EntityTypeDefinition::new(
+                TypeDefinition::Map(
+                    vec![
+                        (
+                            Type::from(LiteralTypeDefinition::Text("a".into()),),
+                            Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)),
+                        ),
+                        (
+                            Type::from(LiteralTypeDefinition::Text("b".into()),),
+                            Type::core(CoreLibBaseTypeId::Decimal)
+                        )
+                    ]
+                    .into_iter()
+                    .collect()
+                ),
+                "X".to_string()
             )
-        );
+        ));
     }
 
     #[test]
@@ -2565,18 +2084,14 @@ mod tests {
         /*
         const x = 10
         */
-        let mut expr =
-            NormalExpressionData::VariableDeclaration(VariableDeclaration {
-                id: None,
-                kind: VariableKind::Const,
-                name: "x".to_string(),
-                type_annotation: None,
-                init_expression: (NormalExpressionData::Integer(
-                    Integer::from(10),
-                )
-                .with_default_span()),
-            })
-            .with_default_span();
+        let mut expr = NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            id: None,
+            kind: VariableKind::Const,
+            name: "x".to_string(),
+            type_annotation: None,
+            init_expression: (NormalExpressionData::Integer(Integer::from(10)).with_default_span()),
+        })
+        .with_default_span();
 
         let infer = ast_for_expression(&mut expr);
 
@@ -2585,9 +2100,7 @@ mod tests {
         let var_metadata = metadata.variable_metadata(0).unwrap();
         assert_eq!(
             var_metadata.var_type,
-            Some(Type::from(LiteralTypeDefinition::Integer(Integer::from(
-                10
-            )),)),
+            Some(Type::from(LiteralTypeDefinition::Integer(Integer::from(10)),)),
         );
     }
 
@@ -2599,10 +2112,8 @@ mod tests {
         // integer - integer = integer
         let mut expr = NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Subtract),
-            left: (NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span()),
-            right: (NormalExpressionData::Integer(Integer::from(2))
-                .with_default_span()),
+            left: (NormalExpressionData::Integer(Integer::from(1)).with_default_span()),
+            right: (NormalExpressionData::Integer(Integer::from(2)).with_default_span()),
             ty: None,
         })
         .with_default_span();
@@ -2612,10 +2123,8 @@ mod tests {
         // decimal + decimal = decimal
         let mut expr = NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: (NormalExpressionData::Decimal(Decimal::from(1.0))
-                .with_default_span()),
-            right: (NormalExpressionData::Decimal(Decimal::from(2.0))
-                .with_default_span()),
+            left: (NormalExpressionData::Decimal(Decimal::from(1.0)).with_default_span()),
+            right: (NormalExpressionData::Decimal(Decimal::from(2.0)).with_default_span()),
             ty: None,
         })
         .with_default_span();
@@ -2624,10 +2133,8 @@ mod tests {
         // integer + decimal = type error
         let mut expr = NormalExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: (NormalExpressionData::Integer(Integer::from(1))
-                .with_default_span()),
-            right: (NormalExpressionData::Decimal(Decimal::from(2.0))
-                .with_default_span()),
+            left: (NormalExpressionData::Integer(Integer::from(1)).with_default_span()),
+            right: (NormalExpressionData::Decimal(Decimal::from(2.0)).with_default_span()),
             ty: None,
         })
         .with_default_span();

@@ -1,28 +1,23 @@
 use core::ops::Deref;
 
-use crate::{
-    collections::HashMap,
-    core_compiler::{
-        core_compilation_context::ByteCursor,
-        shared_value_tracking::{TrackedValueCollection, TrackedValueMetadata},
-        to_instructions::{ToInstructions, yield_all, yield_all_collected},
-        value_visitor::ValueVisitor,
-    },
-    global::stack_index::StackIndex,
-    instruction::{
-        instruction_data::{MoveWithValue, SharedRef, SharedRefWithValue},
-        regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::{
-        PointerAddress, ReferenceMutability, ReferencedSharedContainer,
-        SelfOwnedPointerAddress, SharedContainer, SharedContainerMutability,
-        SharedContainerOwnership, traits::SharedContainerCommon,
-    },
-    values::value_container::ValueContainer,
+use crate::collections::HashMap;
+use crate::core_compiler::core_compilation_context::ByteCursor;
+use crate::core_compiler::shared_value_tracking::{TrackedValueCollection, TrackedValueMetadata};
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all, yield_all_collected};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::global::stack_index::StackIndex;
+use crate::instruction::instruction_data::{MoveWithValue, SharedRef, SharedRefWithValue};
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::{
+    PointerAddress, ReferenceMutability, ReferencedSharedContainer, SelfOwnedPointerAddress, SharedContainer,
+    SharedContainerMutability, SharedContainerOwnership,
 };
-use binrw::{BinWrite, io::Write};
+use crate::values::value_container::ValueContainer;
+use binrw::BinWrite;
+use binrw::io::Write;
 
 #[derive(Debug)]
 struct PreambleContext {
@@ -65,19 +60,13 @@ impl ValueVisitor for PreambleContext {
                         SharedContainerOwnership::Owned => {
                             unreachable!("Owned shared container")
                         }
-                        SharedContainerOwnership::Referenced(
-                            reference_mut,
-                        ) => match reference_mut {
-                            ReferenceMutability::Immutable => {
-                                Box::new(core::iter::once(
-                                    RegularInstruction::get_stack_value_shared_ref(*stack_index).into()
-                                ))
-                            }
-                            ReferenceMutability::Mutable => {
-                                Box::new(core::iter::once(
-                                    RegularInstruction::get_stack_value_shared_ref_mut(*stack_index).into()
-                                ))
-                            }
+                        SharedContainerOwnership::Referenced(reference_mut) => match reference_mut {
+                            ReferenceMutability::Immutable => Box::new(core::iter::once(
+                                RegularInstruction::get_stack_value_shared_ref(*stack_index).into(),
+                            )),
+                            ReferenceMutability::Mutable => Box::new(core::iter::once(
+                                RegularInstruction::get_stack_value_shared_ref_mut(*stack_index).into(),
+                            )),
                         },
                     }
                 }
@@ -107,12 +96,11 @@ pub(super) fn append_injected_values_preamble(
     let tracked_values = collection.tracked_values;
     let mut cursor = ByteCursor::new(vec![]);
 
-    let mut root_containers =
-        Vec::<SharedContainer>::with_capacity(collection.root_count);
-    let mut root_container_stack_indices: Vec<Option<StackIndex>> =
-        vec![None; collection.root_count];
+    let mut root_containers = Vec::<SharedContainer>::with_capacity(collection.root_count);
+    let mut root_container_stack_indices: Vec<Option<StackIndex>> = vec![None; collection.root_count];
     // This keeps track of the number of inner statements of the preamble.
-    // The count is the number of all stack values, plus the number of patches per stack value applied, plus one for the list return
+    // The count is the number of all stack values, plus the number of patches
+    // per stack value applied, plus one for the list return
     let inner_statement_count = &mut 0u32;
 
     {
@@ -153,16 +141,18 @@ pub(super) fn append_injected_values_preamble(
             } = metadata
             {
                 let new_index = if is_self_referencing {
-                    let uninitialized_index = *context.self_referencing_containers.get(&tracked_value).expect("Self referencing container should have been inserted");
-                    for instruction in
-                        append_self_referencing_shared_container_to_stack(
-                            context,
-                            cache,
-                            &tracked_value,
-                            inner_statement_count,
-                            uninitialized_index,
-                        )
-                        .collect::<Vec<crate::instruction::Instruction>>()
+                    let uninitialized_index = *context
+                        .self_referencing_containers
+                        .get(&tracked_value)
+                        .expect("Self referencing container should have been inserted");
+                    for instruction in append_self_referencing_shared_container_to_stack(
+                        context,
+                        cache,
+                        &tracked_value,
+                        inner_statement_count,
+                        uninitialized_index,
+                    )
+                    .collect::<Vec<crate::instruction::Instruction>>()
                     {
                         instruction.write(&mut cursor).unwrap();
                     }
@@ -183,28 +173,24 @@ pub(super) fn append_injected_values_preamble(
                     index
                 };
                 root_containers.push(tracked_value);
-                root_container_stack_indices[index.0 as usize] =
-                    Some(new_index);
+                root_container_stack_indices[index.0 as usize] = Some(new_index);
             }
         }
 
-        // asserting that root stack index keys are a contiguous list of 0-n -> inner stack indices
+        // asserting that root stack index keys are a contiguous list of 0-n ->
+        // inner stack indices
         let root_container_stack_indices_sorted = root_container_stack_indices
             .iter()
-            .map(|index| {
-                index.expect("Root stack index should have been registered")
-            })
+            .map(|index| index.expect("Root stack index should have been registered"))
             .collect::<Vec<_>>();
 
         // Final root list
-        RegularInstruction::list(
-            root_container_stack_indices_sorted.len() as u32
-        )
-        .write(&mut cursor)
-        .unwrap();
+        RegularInstruction::list(root_container_stack_indices_sorted.len() as u32)
+            .write(&mut cursor)
+            .unwrap();
 
-        // insert all root stack values into the list, which is the final value of the preamble
-        // append [#0,...#x]
+        // insert all root stack values into the list, which is the final value
+        // of the preamble append [#0,...#x]
         for stack_index in root_container_stack_indices_sorted {
             RegularInstruction::take_stack_value(stack_index)
                 .write(&mut cursor)
@@ -226,12 +212,13 @@ pub(super) fn append_injected_values_preamble(
         .write(&mut byte_cursor)
         .unwrap();
 
-    // the inner preamble statements, which push the shared containers to the stack
-    // and apply the patches
+    // the inner preamble statements, which push the shared containers to the
+    // stack and apply the patches
     RegularInstruction::statements(*inner_statement_count, false)
         .write(&mut byte_cursor)
         .unwrap();
-    // the inner preamble content, which pushes the shared containers to the stack and applies the patches
+    // the inner preamble content, which pushes the shared containers to the
+    // stack and applies the patches
     byte_cursor.write_all(&cursor.into_inner()).unwrap();
 
     // append body
@@ -270,27 +257,20 @@ gen fn append_uninitialized_shared_container(
                     referenced_container.container_mutability(),
                     match referenced_container.pointer_address() {
                         PointerAddress::SelfOwned(address) => address.clone(),
-                        _ => unreachable!(
-                            "Referenced shared container should not have a remote pointer address"
-                        ),
+                        _ => unreachable!("Referenced shared container should not have a remote pointer address"),
                     },
                     None,
                 ) {
                     yield instruction;
                 }
             } else if !metadata.is_known() {
-                for instruction in append_referenced_shared_container_with_value(
-                    context,
-                    cache,
-                    referenced_container,
-                    true,
-                ) {
+                for instruction in
+                    append_referenced_shared_container_with_value(context, cache, referenced_container, true)
+                {
                     yield instruction;
                 }
             } else {
-                for instruction in
-                    append_referenced_shared_container(referenced_container)
-                {
+                for instruction in append_referenced_shared_container(referenced_container) {
                     yield instruction;
                 }
             }
@@ -307,12 +287,7 @@ gen fn append_self_referencing_shared_container_to_stack(
 ) -> crate::instruction::Instruction {
     *statements_count += 1;
     yield RegularInstruction::set_shared_container_value().into();
-    yield_all_collected!(
-        container
-            .value_container()
-            .deref()
-            .to_instructions(context, cache)
-    );
+    yield_all_collected!(container.value_container().deref().to_instructions(context, cache));
     yield RegularInstruction::borrow_stack_value(uninitialized_index).into();
 }
 
@@ -327,9 +302,7 @@ gen fn append_shared_container_to_stack(
 
     // append push to stack
     yield RegularInstruction::push_to_stack().into();
-    for instruction in
-        append_shared_container(context, cache, container, is_known)
-    {
+    for instruction in append_shared_container(context, cache, container, is_known) {
         yield instruction;
     }
 }
@@ -364,27 +337,22 @@ gen fn append_shared_container(
                     referenced_container.container_mutability(),
                     match referenced_container.pointer_address() {
                         PointerAddress::SelfOwned(address) => address.clone(),
-                        _ => unreachable!(
-                            "Referenced shared container should not have a remote pointer address"
-                        ),
+                        _ => unreachable!("Referenced shared container should not have a remote pointer address"),
                     },
                     Some(value_container.deref()),
-                ).collect::<Vec<_>>() {
+                )
+                .collect::<Vec<_>>()
+                {
                     yield instruction;
                 }
             } else if !is_known {
-                for instruction in append_referenced_shared_container_with_value(
-                    context,
-                    cache,
-                    referenced_container,
-                    false,
-                ) {
+                for instruction in
+                    append_referenced_shared_container_with_value(context, cache, referenced_container, false)
+                {
                     yield instruction;
                 }
             } else {
-                for instruction in
-                    append_referenced_shared_container(referenced_container)
-                {
+                for instruction in append_referenced_shared_container(referenced_container) {
                     yield instruction;
                 }
             }
@@ -392,7 +360,8 @@ gen fn append_shared_container(
     }
 }
 
-/// Appends a move instruction to the preamble to move an owned shared containers
+/// Appends a move instruction to the preamble to move an owned shared
+/// containers
 gen fn append_move_with_value(
     context: &mut PreambleContext,
     cache: &mut SharedReferencesCache,
@@ -421,8 +390,7 @@ gen fn append_referenced_shared_container(
             yield RegularInstruction::shared_ref(SharedRef {
                 address: PointerAddress::SelfOwned(pointer_address),
                 ref_mutability: referenced_container.reference_mutability(),
-                container_mutability: referenced_container
-                    .container_mutability(),
+                container_mutability: referenced_container.container_mutability(),
                 is_debug: referenced_container.is_debug(),
             })
             .into();
@@ -431,8 +399,7 @@ gen fn append_referenced_shared_container(
             yield RegularInstruction::shared_ref(SharedRef {
                 address: PointerAddress::Remote(pointer_address),
                 ref_mutability: referenced_container.reference_mutability(),
-                container_mutability: referenced_container
-                    .container_mutability(),
+                container_mutability: referenced_container.container_mutability(),
                 is_debug: referenced_container.is_debug(),
             })
             .into();
@@ -449,15 +416,12 @@ gen fn append_referenced_shared_container_with_value(
     match referenced_container.pointer_address() {
         // insert with value for self owned references
         PointerAddress::SelfOwned(pointer_address) => {
-            yield RegularInstruction::shared_ref_with_value(
-                SharedRefWithValue {
-                    address: pointer_address,
-                    ref_mutability: referenced_container.reference_mutability(),
-                    container_mutability: referenced_container
-                        .container_mutability(),
-                    is_debug: referenced_container.is_debug(),
-                },
-            )
+            yield RegularInstruction::shared_ref_with_value(SharedRefWithValue {
+                address: pointer_address,
+                ref_mutability: referenced_container.reference_mutability(),
+                container_mutability: referenced_container.container_mutability(),
+                is_debug: referenced_container.is_debug(),
+            })
             .into();
             if uninitialized {
                 yield RegularInstruction::Uninitialized.into();
@@ -476,8 +440,7 @@ gen fn append_referenced_shared_container_with_value(
             yield RegularInstruction::shared_ref(SharedRef {
                 address: PointerAddress::Remote(pointer_address),
                 ref_mutability: referenced_container.reference_mutability(),
-                container_mutability: referenced_container
-                    .container_mutability(),
+                container_mutability: referenced_container.container_mutability(),
                 is_debug: referenced_container.is_debug(),
             })
             .into();
@@ -490,43 +453,28 @@ gen fn append_referenced_shared_container_with_value(
 mod tests {
     use binrw::BinWrite;
 
-    use crate::{
-        core_compiler::{
-            core_compilation_context::ByteCursor,
-            preamble::append_injected_values_preamble,
-            shared_value_tracking::{
-                TrackedValueCollection, TrackedValueMetadata,
-            },
-        },
-        disassembler::{
-            InstructionTree,
-            assertions::{assert_instructions_equal, instructions},
-        },
-        global::stack_index::StackIndex,
-        instruction::{
-            Instruction,
-            instruction_data::{
-                Int32Data, MoveWithValue, SharedRefWithValue, ShortListData,
-                ShortMapData, ShortTextData,
-            },
-            regular_instruction::RegularInstruction,
-        },
-        prelude::*,
-        runtime::{
-            cache::shared_references_cache::SharedReferencesCache,
-            pointer_address_provider::SelfOwnedPointerAddressProvider,
-        },
-        shared_values::{
-            OwnedSharedContainer, ReferenceMutability,
-            ReferencedSharedContainer, SelfOwnedPointerAddress,
-            SharedContainer, SharedContainerMutability,
-            SharedContainerOwnership, traits::SharedContainerCommon,
-        },
-        values::{
-            core_values::{list::List, map::Map},
-            value_container::ValueContainer,
-        },
+    use crate::core_compiler::core_compilation_context::ByteCursor;
+    use crate::core_compiler::preamble::append_injected_values_preamble;
+    use crate::core_compiler::shared_value_tracking::{TrackedValueCollection, TrackedValueMetadata};
+    use crate::disassembler::InstructionTree;
+    use crate::disassembler::assertions::{assert_instructions_equal, instructions};
+    use crate::global::stack_index::StackIndex;
+    use crate::instruction::Instruction;
+    use crate::instruction::instruction_data::{
+        Int32Data, MoveWithValue, SharedRefWithValue, ShortListData, ShortMapData, ShortTextData,
     };
+    use crate::instruction::regular_instruction::RegularInstruction;
+    use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+    use crate::shared_values::traits::SharedContainerCommon;
+    use crate::shared_values::{
+        OwnedSharedContainer, ReferenceMutability, ReferencedSharedContainer, SelfOwnedPointerAddress, SharedContainer,
+        SharedContainerMutability, SharedContainerOwnership,
+    };
+    use crate::values::core_values::list::List;
+    use crate::values::core_values::map::Map;
+    use crate::values::value_container::ValueContainer;
 
     fn assert_preamble_instructions(
         tracked_values: Vec<(SharedContainer, TrackedValueMetadata)>,
@@ -539,20 +487,14 @@ mod tests {
 
         let root_count = tracked_values
             .iter()
-            .filter(|(_, metadata)| {
-                matches!(metadata, TrackedValueMetadata::Root { .. })
-            })
+            .filter(|(_, metadata)| matches!(metadata, TrackedValueMetadata::Root { .. }))
             .count();
 
         let collection = TrackedValueCollection {
             root_count,
             tracked_values,
         };
-        let (bytes, _) = append_injected_values_preamble(
-            collection,
-            cursor.into_inner(),
-            cache,
-        );
+        let (bytes, _) = append_injected_values_preamble(collection, cursor.into_inner(), cache);
 
         assert_instructions_equal!(&bytes, instructions);
     }
@@ -562,15 +504,8 @@ mod tests {
         value: impl Into<ValueContainer>,
         mutability: SharedContainerMutability,
     ) -> (OwnedSharedContainer, SelfOwnedPointerAddress) {
-        match generate_shared_value(
-            address_provider,
-            value,
-            SharedContainerOwnership::Owned,
-            mutability,
-        ) {
-            (SharedContainer::Owned(owned_container), address) => {
-                (owned_container, address)
-            }
+        match generate_shared_value(address_provider, value, SharedContainerOwnership::Owned, mutability) {
+            (SharedContainer::Owned(owned_container), address) => (owned_container, address),
             _ => unreachable!(),
         }
     }
@@ -587,9 +522,7 @@ mod tests {
             SharedContainerOwnership::Referenced(reference_mutability),
             mutability,
         ) {
-            (SharedContainer::Referenced(referenced_container), address) => {
-                (referenced_container, address)
-            }
+            (SharedContainer::Referenced(referenced_container), address) => (referenced_container, address),
             _ => unreachable!(),
         }
     }
@@ -602,15 +535,9 @@ mod tests {
     ) -> (SharedContainer, SelfOwnedPointerAddress) {
         let value_container = value.into();
         let mut shared_container =
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                value_container,
-                mutability,
-                address_provider,
-            );
+            SharedContainer::new_owned_with_inferred_allowed_type(value_container, mutability, address_provider);
         let address = match &shared_container {
-            SharedContainer::Owned(owned_container) => {
-                owned_container.pointer_address().clone()
-            }
+            SharedContainer::Owned(owned_container) => owned_container.pointer_address().clone(),
             _ => unreachable!(),
         };
 
@@ -658,24 +585,16 @@ mod tests {
                         false,
                         instructions!(
                             RegularInstruction::PushToStack,
-                            RegularInstruction::SharedRefWithValue(
-                                SharedRefWithValue {
-                                    address,
-                                    ref_mutability:
-                                        ReferenceMutability::Immutable,
-                                    container_mutability:
-                                        SharedContainerMutability::Immutable,
-                                    is_debug: false,
-                                }
-                            ),
+                            RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                address,
+                                ref_mutability: ReferenceMutability::Immutable,
+                                container_mutability: SharedContainerMutability::Immutable,
+                                is_debug: false,
+                            }),
                             RegularInstruction::Int32(Int32Data(42)),
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(0)
-                                    )
-                                )
-                            ),
+                            RegularInstruction::list_with_children(instructions!(RegularInstruction::TakeStackValue(
+                                StackIndex(0)
+                            ))),
                         )
                     ),
                     // body
@@ -700,9 +619,7 @@ mod tests {
 
         // self referencing list
         {
-            let container_ref = SharedContainer::Referenced(
-                owned_container.derive_reference_with_max_mutability(),
-            );
+            let container_ref = SharedContainer::Referenced(owned_container.derive_reference_with_max_mutability());
             let mut container_mut = owned_container.value_container_mut();
             let list = container_mut.try_as_mut::<List>().unwrap();
             list.push(ValueContainer::Shared(container_ref));
@@ -732,29 +649,16 @@ mod tests {
                                 previous_address: address.clone(),
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
-
                             // *a = ['mut a];
-                            RegularInstruction::SetSharedContainerValue.with_children(
-                                instructions!(
-                                    RegularInstruction::ShortList(
-                                        ShortListData { element_count: 1 }
-                                    )
-                                    .with_children(instructions!(
-                                        RegularInstruction::GetStackValueSharedRefMut(
-                                            StackIndex(0)
-                                        )
-                                    )),
-                                    RegularInstruction::BorrowStackValue(StackIndex(0))
-                                )
-                            ),
-
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(0)
-                                    )
-                                )
-                            ),
+                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                                RegularInstruction::ShortList(ShortListData { element_count: 1 }).with_children(
+                                    instructions!(RegularInstruction::GetStackValueSharedRefMut(StackIndex(0)))
+                                ),
+                                RegularInstruction::BorrowStackValue(StackIndex(0))
+                            )),
+                            RegularInstruction::list_with_children(instructions!(RegularInstruction::TakeStackValue(
+                                StackIndex(0)
+                            ))),
                         )
                     ),
                     // body
@@ -779,17 +683,12 @@ mod tests {
 
         // self referencing map
         {
-            let container_ref = SharedContainer::Referenced(
-                owned_container.derive_reference_with_max_mutability(),
-            );
+            let container_ref = SharedContainer::Referenced(owned_container.derive_reference_with_max_mutability());
             let mut container_mut = owned_container.value_container_mut();
             let map = container_mut.try_as_mut::<Map>().unwrap();
             map.set_unchecked(
                 "a",
-                Map::from(vec![(
-                    ValueContainer::from("b"),
-                    ValueContainer::Shared(container_ref),
-                )]),
+                Map::from(vec![(ValueContainer::from("b"), ValueContainer::Shared(container_ref))]),
             );
         }
 
@@ -815,42 +714,32 @@ mod tests {
                                 mutability: SharedContainerMutability::Mutable,
                                 previous_address: address.clone(),
                             })
-                            .with_children(
-                                instructions!(
-                                    RegularInstruction::Uninitialized
-                                )
-                            ),
+                            .with_children(instructions!(RegularInstruction::Uninitialized)),
                             RegularInstruction::SetSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortMap(ShortMapData {
                                     element_count: 1,
                                     allow_only_text_keys: false,
                                 })
                                 .with_children(instructions!(
-                                    RegularInstruction::KeyValueShortText(
-                                        ShortTextData("a".to_string())
-                                    )
-                                    .with_children(instructions!(
-                                        RegularInstruction::ShortMap(
-                                            ShortMapData { element_count: 1, allow_only_text_keys: false, }
-                                        )
+                                    RegularInstruction::KeyValueShortText(ShortTextData("a".to_string()))
                                         .with_children(instructions!(
-                                            RegularInstruction::KeyValueShortText(
-                                                ShortTextData("b".to_string())
-                                            )
+                                            RegularInstruction::ShortMap(ShortMapData {
+                                                element_count: 1,
+                                                allow_only_text_keys: false,
+                                            })
                                             .with_children(instructions!(
-                                                RegularInstruction::GetStackValueSharedRefMut(StackIndex(0))
+                                                RegularInstruction::KeyValueShortText(ShortTextData("b".to_string()))
+                                                    .with_children(instructions!(
+                                                        RegularInstruction::GetStackValueSharedRefMut(StackIndex(0))
+                                                    ))
                                             ))
                                         ))
-                                    )))),
+                                )),
                                 RegularInstruction::BorrowStackValue(StackIndex(0))
                             )),
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(0)
-                                    )
-                                )
-                            )
+                            RegularInstruction::list_with_children(instructions!(RegularInstruction::TakeStackValue(
+                                StackIndex(0)
+                            )))
                         )
                     ),
                     // body
@@ -918,18 +807,14 @@ mod tests {
         assert_preamble_instructions(
             vec![
                 (
-                    SharedContainer::Referenced(
-                        owned_container_c.derive_with_max_mutability(),
-                    ),
+                    SharedContainer::Referenced(owned_container_c.derive_with_max_mutability()),
                     TrackedValueMetadata::Child {
                         is_known: false,
                         is_self_referencing: true,
                     },
                 ),
                 (
-                    SharedContainer::Referenced(
-                        owned_container_b.derive_with_max_mutability(),
-                    ),
+                    SharedContainer::Referenced(owned_container_b.derive_with_max_mutability()),
                     TrackedValueMetadata::Child {
                         is_known: false,
                         is_self_referencing: true,
@@ -954,74 +839,45 @@ mod tests {
                         instructions!(
                             // push 1
                             RegularInstruction::PushToStack,
-                            RegularInstruction::SharedRefWithValue(
-                                SharedRefWithValue {
-                                    ref_mutability:
-                                        ReferenceMutability::Mutable,
-                                    address: address_c.clone(),
-                                    container_mutability:
-                                        SharedContainerMutability::Mutable,
-                                    is_debug: false,
-                                }
-                            )
-                            .with_children(
-                                instructions!(
-                                    RegularInstruction::Uninitialized
-                                )
-                            ),
+                            RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                ref_mutability: ReferenceMutability::Mutable,
+                                address: address_c.clone(),
+                                container_mutability: SharedContainerMutability::Mutable,
+                                is_debug: false,
+                            })
+                            .with_children(instructions!(RegularInstruction::Uninitialized)),
                             // push 2
                             RegularInstruction::PushToStack,
-                            RegularInstruction::SharedRefWithValue(
-                                SharedRefWithValue {
-                                    ref_mutability:
-                                        ReferenceMutability::Mutable,
-                                    address: address_b.clone(),
-                                    container_mutability:
-                                        SharedContainerMutability::Mutable,
-                                    is_debug: false,
-                                }
-                            )
-                            .with_children(
-                                instructions!(
-                                    RegularInstruction::Uninitialized
-                                )
-                            ),
+                            RegularInstruction::SharedRefWithValue(SharedRefWithValue {
+                                ref_mutability: ReferenceMutability::Mutable,
+                                address: address_b.clone(),
+                                container_mutability: SharedContainerMutability::Mutable,
+                                is_debug: false,
+                            })
+                            .with_children(instructions!(RegularInstruction::Uninitialized)),
                             // push 3
                             RegularInstruction::PushToStack,
                             RegularInstruction::MoveWithValue(MoveWithValue {
                                 mutability: SharedContainerMutability::Mutable,
                                 previous_address: address_a.clone(),
                             })
-                            .with_children(
-                                instructions!(
-                                    RegularInstruction::Uninitialized
-                                )
-                            ),
-                            RegularInstruction::SetSharedContainerValue.with_children(
-                                instructions!(
-                                    RegularInstruction::ShortMap(
-                                        ShortMapData { element_count: 1, allow_only_text_keys: false }
-                                    )
-                                    .with_children(instructions!(
-                                        RegularInstruction::KeyValueShortText(
-                                            ShortTextData("b".to_string())
-                                        )
-                                        .with_children(instructions!(
-                                            RegularInstruction::GetStackValueSharedRefMut(
-                                                StackIndex(1)
-                                            )
-                                        ))
-                                    )),
-                                    RegularInstruction::BorrowStackValue(StackIndex(2))
-                                )
-                            ),
-                            RegularInstruction::list_with_children(
-                                instructions!(
-                                    RegularInstruction::TakeStackValue(
-                                        StackIndex(2)
-                                    )
-                                )
-                            )
+                            .with_children(instructions!(RegularInstruction::Uninitialized)),
+                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                                RegularInstruction::ShortMap(ShortMapData {
+                                    element_count: 1,
+                                    allow_only_text_keys: false
+                                })
+                                .with_children(instructions!(
+                                    RegularInstruction::KeyValueShortText(ShortTextData("b".to_string()))
+                                        .with_children(instructions!(RegularInstruction::GetStackValueSharedRefMut(
+                                            StackIndex(1)
+                                        )))
+                                )),
+                                RegularInstruction::BorrowStackValue(StackIndex(2))
+                            )),
+                            RegularInstruction::list_with_children(instructions!(RegularInstruction::TakeStackValue(
+                                StackIndex(2)
+                            )))
                         )
                     ),
                     // body

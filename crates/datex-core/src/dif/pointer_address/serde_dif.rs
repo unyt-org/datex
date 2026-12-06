@@ -1,9 +1,9 @@
-use crate::{
-    alloc::string::ToString, dif::pointer_address::PointerAddressWithOwnership,
-};
+use crate::alloc::string::ToString;
+use crate::dif::pointer_address::PointerAddressWithOwnership;
 
 use alloc::string::String;
-use serde::{Deserialize, Serialize, de::Error};
+use serde::de::Error;
+use serde::{Deserialize, Serialize};
 impl Serialize for PointerAddressWithOwnership {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
@@ -25,34 +25,26 @@ impl<'de> Deserialize<'de> for PointerAddressWithOwnership {
 
 #[cfg(test)]
 mod test {
-    use crate::{
-        alloc::format,
-        dif::pointer_address::PointerAddressWithOwnership,
-        runtime::pointer_address_provider::SelfOwnedPointerAddressProvider,
-        shared_values::{
-            PointerAddress, ReferenceMutability, SharedContainerOwnership,
-        },
-    };
+    use crate::alloc::format;
+    use crate::dif::pointer_address::PointerAddressWithOwnership;
+    use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+    use crate::shared_values::{PointerAddress, ReferenceMutability, SharedContainerOwnership};
     use test_case::test_case;
 
     #[test_case(SharedContainerOwnership::Referenced(ReferenceMutability::Mutable), "'mut" ; "mutable")]
     #[test_case(SharedContainerOwnership::Referenced(ReferenceMutability::Immutable), "'" ; "immutable")]
     #[test_case(SharedContainerOwnership::Owned, "" ; "owned")]
     fn serde(ownership: SharedContainerOwnership, expected_prefix: &str) {
-        let mut pointer_address_provider =
-            SelfOwnedPointerAddressProvider::default();
-        let pointer_address =
-            pointer_address_provider.get_new_self_owned_address();
+        let mut pointer_address_provider = SelfOwnedPointerAddressProvider::default();
+        let pointer_address = pointer_address_provider.get_new_self_owned_address();
         let address = PointerAddress::SelfOwned(pointer_address);
         let pointer_with_ownership = PointerAddressWithOwnership {
             address: address.clone(),
             ownership,
         };
-        let serialized =
-            serde_json::to_string(&pointer_with_ownership).unwrap();
+        let serialized = serde_json::to_string(&pointer_with_ownership).unwrap();
         assert_eq!(serialized, format!("\"{expected_prefix}{address}\""));
-        let deserialized: PointerAddressWithOwnership =
-            serde_json::from_str(&serialized).unwrap();
+        let deserialized: PointerAddressWithOwnership = serde_json::from_str(&serialized).unwrap();
         assert_eq!(deserialized, pointer_with_ownership);
     }
 }

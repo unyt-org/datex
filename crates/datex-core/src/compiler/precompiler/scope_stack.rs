@@ -1,13 +1,7 @@
-use crate::{
-    compiler::{
-        error::CompilerError,
-        precompiler::{
-            precompiled_ast::{AstMetadata, VariableMetadata, VariableShape},
-            scope::{ExternalVariable, PrecompilerScope},
-        },
-    },
-    prelude::*,
-};
+use crate::compiler::error::CompilerError;
+use crate::compiler::precompiler::precompiled_ast::{AstMetadata, VariableMetadata, VariableShape};
+use crate::compiler::precompiler::scope::{ExternalVariable, PrecompilerScope};
+use crate::prelude::*;
 
 #[derive(Debug, Clone)]
 pub struct PrecompilerScopeStack {
@@ -30,21 +24,17 @@ impl PrecompilerScopeStack {
     }
 
     pub fn pop_scope(&mut self) -> PrecompilerScope {
-        let scope = self
-            .scopes
-            .pop()
-            .expect("Cannot pop scope from an empty scope stack");
+        let scope = self.scopes.pop().expect("Cannot pop scope from an empty scope stack");
         // inherit child external variables
         if let Some(parent_scope) = self.scopes.last_mut() {
-            parent_scope
-                .external_variables
-                .extend(scope.external_variables.clone());
+            parent_scope.external_variables.extend(scope.external_variables.clone());
         }
 
         scope
     }
 
-    /// increment the current scope's realm index (e.g. inside a remote execution call or function body)
+    /// increment the current scope's realm index (e.g. inside a remote
+    /// execution call or function body)
     pub fn increment_realm_index(&mut self) {
         if let Some(scope) = self.scopes.last_mut() {
             scope.realm_index += 1;
@@ -57,14 +47,8 @@ impl PrecompilerScopeStack {
         self.scopes.last().map_or(0, |s| s.realm_index)
     }
 
-    pub fn add_new_variable(
-        &mut self,
-        name: String,
-        id: usize,
-        kind: VariableShape,
-    ) -> VariableMetadata {
-        let current_realm_index =
-            self.scopes.last().map_or(0, |s| s.realm_index);
+    pub fn add_new_variable(&mut self, name: String, id: usize, kind: VariableShape) -> VariableMetadata {
+        let current_realm_index = self.scopes.last().map_or(0, |s| s.realm_index);
         let var_metadata = VariableMetadata {
             is_cross_realm: false,
             original_realm_index: current_realm_index,
@@ -84,12 +68,12 @@ impl PrecompilerScopeStack {
         // try to resolve variable
         if let Some(var_id) = self.get_variable(name) {
             let var_metadata = metadata.variable_metadata_mut(var_id).unwrap();
-            // if the original realm index is not the current realm index, mark it as cross-realm
+            // if the original realm index is not the current realm index, mark
+            // it as cross-realm
             if var_metadata.original_realm_index != self.current_realm_index() {
                 var_metadata.is_cross_realm = true;
-                self.get_active_scope_mut().register_external_variable(
-                    ExternalVariable::Registered(var_id),
-                );
+                self.get_active_scope_mut()
+                    .register_external_variable(ExternalVariable::Registered(var_id));
             }
             Ok(var_id)
         } else {
@@ -98,9 +82,7 @@ impl PrecompilerScopeStack {
     }
 
     pub fn set_variable(&mut self, name: String, id: usize) {
-        self.get_active_scope_mut()
-            .variable_ids_by_name
-            .insert(name, id);
+        self.get_active_scope_mut().variable_ids_by_name.insert(name, id);
     }
 
     fn get_active_scope_index(&self) -> usize {
@@ -133,22 +115,14 @@ impl PrecompilerScopeStack {
         self.get_variable(name).is_some()
     }
 
-    pub fn metadata<'a>(
-        &self,
-        name: &str,
-        metadata: &'a AstMetadata,
-    ) -> Option<&'a VariableMetadata> {
+    pub fn metadata<'a>(&self, name: &str, metadata: &'a AstMetadata) -> Option<&'a VariableMetadata> {
         if let Some(var_id) = self.get_variable(name) {
             metadata.variable_metadata(var_id)
         } else {
             None
         }
     }
-    pub fn variable_kind(
-        &self,
-        name: &str,
-        metadata: &AstMetadata,
-    ) -> Option<VariableShape> {
+    pub fn variable_kind(&self, name: &str, metadata: &AstMetadata) -> Option<VariableShape> {
         if let Some(var_id) = self.get_variable(name) {
             metadata.variable_metadata(var_id).map(|v| v.shape)
         } else {

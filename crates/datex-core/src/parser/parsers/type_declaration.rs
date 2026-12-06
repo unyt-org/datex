@@ -1,18 +1,13 @@
-use crate::{
-    ast::{
-        expressions::{
-            EntityDeclarationExpression, NormalExpression,
-            NormalExpressionData, TypeDeclarationExpression,
-        },
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, errors::ParserError, lexer::Token},
-    prelude::*,
+use crate::ast::expressions::{
+    EntityDeclarationExpression, NormalExpression, NormalExpressionData, TypeDeclarationExpression,
 };
+use crate::ast::spanned::Spanned;
+use crate::parser::errors::ParserError;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
+use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_entity_declaration(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_entity_declaration(&mut self) -> Result<NormalExpression, SpannedParserError> {
         Ok(match self.advance()?.token {
             // handle var and const declarations
             Token::EntityTypeDeclaration => {
@@ -20,8 +15,7 @@ impl Parser {
 
                 // optional generic parameters
                 // TODO #664: use generic parameters
-                let _generic_params = if self.peek()?.token == Token::LeftAngle
-                {
+                let _generic_params = if self.peek()?.token == Token::LeftAngle {
                     Some(self.parse_generic_parameters()?)
                 } else {
                     None
@@ -33,14 +27,12 @@ impl Parser {
                 // initializer expression
                 let definition = self.parse_type_expression(0)?;
 
-                NormalExpressionData::EntityDeclaration(
-                    EntityDeclarationExpression {
-                        id: None,
-                        name,
-                        definition,
-                        hoisted: false,
-                    },
-                )
+                NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                    id: None,
+                    name,
+                    definition,
+                    hoisted: false,
+                })
                 .with_default_span()
             }
 
@@ -56,9 +48,7 @@ impl Parser {
         })
     }
 
-    pub(crate) fn parse_type_declaration(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_type_declaration(&mut self) -> Result<NormalExpression, SpannedParserError> {
         Ok(match self.advance()?.token {
             // handle var and const declarations
             Token::TypeAlias => {
@@ -66,8 +56,7 @@ impl Parser {
 
                 // optional generic parameters
                 // TODO #664: use generic parameters
-                let _generic_params = if self.peek()?.token == Token::LeftAngle
-                {
+                let _generic_params = if self.peek()?.token == Token::LeftAngle {
                     Some(self.parse_generic_parameters()?)
                 } else {
                     None
@@ -79,14 +68,12 @@ impl Parser {
                 // initializer expression
                 let definition = self.parse_type_expression(0)?;
 
-                NormalExpressionData::TypeDeclaration(
-                    TypeDeclarationExpression {
-                        id: None,
-                        name,
-                        definition,
-                        hoisted: false,
-                    },
-                )
+                NormalExpressionData::TypeDeclaration(TypeDeclarationExpression {
+                    id: None,
+                    name,
+                    definition,
+                    hoisted: false,
+                })
                 .with_default_span()
             }
 
@@ -105,33 +92,25 @@ impl Parser {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        ast::{
-            expressions::{
-                EntityDeclarationExpression, NormalExpressionData,
-                TypeDeclarationExpression, TypeExpressionData,
-                expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        parser::tests::parse,
-        prelude::*,
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{
+        EntityDeclarationExpression, NormalExpressionData, TypeDeclarationExpression, TypeExpressionData,
     };
+    use crate::ast::spanned::Spanned;
+    use crate::parser::tests::parse;
+    use crate::prelude::*;
 
     #[test]
     fn parse_entity_type_declaration() {
         let expr = parse("entity myType = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::EntityDeclaration(
-                EntityDeclarationExpression {
-                    id: None,
-                    name: "myType".to_string(),
-                    definition: TypeExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    hoisted: false,
-                }
-            )
+            &NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                id: None,
+                name: "myType".to_string(),
+                definition: TypeExpressionData::Boolean(true.into()).with_default_span(),
+                hoisted: false,
+            })
         );
     }
 
@@ -143,8 +122,7 @@ mod tests {
             &NormalExpressionData::TypeDeclaration(TypeDeclarationExpression {
                 id: None,
                 name: "myAlias".to_string(),
-                definition: TypeExpressionData::Boolean(false.into())
-                    .with_default_span(),
+                definition: TypeExpressionData::Boolean(false.into()).with_default_span(),
                 hoisted: false,
             })
         );
@@ -156,15 +134,12 @@ mod tests {
         let expr = parse("entity myType<T, U> = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::EntityDeclaration(
-                EntityDeclarationExpression {
-                    id: None,
-                    name: "myType".to_string(),
-                    definition: TypeExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    hoisted: false,
-                }
-            )
+            &NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                id: None,
+                name: "myType".to_string(),
+                definition: TypeExpressionData::Boolean(true.into()).with_default_span(),
+                hoisted: false,
+            })
         );
     }
 }

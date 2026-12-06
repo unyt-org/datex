@@ -1,19 +1,18 @@
-use crate::{
-    prelude::*,
-    runtime::{Runtime, cache::shared_references_cache::SharedReferencesCache},
-    traits::{
-        apply::ApplyArgument, callable::IntoDatexCallable,
-        convert_value_container::ConvertValueContainer,
-        get_datex_type::GetDatexType,
-    },
-    types::type_definition::callable::{CallableKind, CallableTypeDefinition},
-    utils::impl_display_for_datex_value::impl_display_for_datex_value,
-    values::{
-        core_values::{callable::error::CallableError, endpoint::Endpoint},
-        value_container::ValueContainer,
-    },
-};
-use core::{fmt::Debug, hash::Hash, pin::Pin};
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::traits::apply::ApplyArgument;
+use crate::traits::callable::IntoDatexCallable;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::types::type_definition::callable::{CallableKind, CallableTypeDefinition};
+use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
+use crate::values::core_values::callable::error::CallableError;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value_container::ValueContainer;
+use core::fmt::Debug;
+use core::hash::Hash;
+use core::pin::Pin;
 
 pub mod apply;
 mod classification;
@@ -38,20 +37,11 @@ type AsyncCallable = Rc<
     dyn Fn(
         Vec<ApplyArgument>,
         &Runtime,
-    ) -> BoxFuture<
-        Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>,
-    >,
+    ) -> BoxFuture<Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>>,
 >;
 
-type SyncCallable = Rc<
-    dyn Fn(
-        Vec<ApplyArgument>,
-        &Runtime,
-    ) -> Result<
-        (Option<ValueContainer>, Vec<ValueContainer>),
-        CallableError,
-    >,
->;
+type SyncCallable =
+    Rc<dyn Fn(Vec<ApplyArgument>, &Runtime) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>>;
 
 #[derive(Clone)]
 pub enum NativeCallable {
@@ -70,12 +60,8 @@ impl Debug for NativeCallable {
 impl PartialEq for NativeCallable {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (NativeCallable::Sync(f1), NativeCallable::Sync(f2)) => {
-                core::ptr::addr_eq(f1, f2)
-            }
-            (NativeCallable::Async(f1), NativeCallable::Async(f2)) => {
-                core::ptr::addr_eq(f1, f2)
-            }
+            (NativeCallable::Sync(f1), NativeCallable::Sync(f2)) => core::ptr::addr_eq(f1, f2),
+            (NativeCallable::Async(f1), NativeCallable::Async(f2)) => core::ptr::addr_eq(f1, f2),
             _ => false,
         }
     }
@@ -102,10 +88,8 @@ impl NativeCallable {
         function: impl Fn(
             Vec<ApplyArgument>,
             &Runtime,
-        ) -> Result<
-            (Option<ValueContainer>, Vec<ValueContainer>),
-            CallableError,
-        > + 'static,
+        ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>
+        + 'static,
     ) -> Self {
         NativeCallable::Sync(Rc::new(function))
     }
@@ -114,12 +98,8 @@ impl NativeCallable {
         function: impl Fn(
             Vec<ApplyArgument>,
             &Runtime,
-        ) -> BoxFuture<
-            Result<
-                (Option<ValueContainer>, Vec<ValueContainer>),
-                CallableError,
-            >,
-        > + 'static,
+        ) -> BoxFuture<Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>>
+        + 'static,
     ) -> Self {
         NativeCallable::Async(Rc::new(function))
     }
@@ -138,9 +118,11 @@ pub enum CallableBody {
     Native(NativeCallable),
     /// A callable implemented in Datex bytecode.
     DatexBytecode(DatexBytecodeCallable),
-    /// A callable that is a stub for core library functions that are implemented in the runtime.
+    /// A callable that is a stub for core library functions that are
+    /// implemented in the runtime.
     CoreStub(CoreStub),
-    /// A callable that is hidden and cannot be called directly (normally a callable that exists on a remote endpoint behind a shared value)
+    /// A callable that is hidden and cannot be called directly (normally a
+    /// callable that exists on a remote endpoint behind a shared value)
     Hidden,
 }
 
@@ -149,10 +131,8 @@ impl CallableBody {
         native_callable: impl Fn(
             Vec<ApplyArgument>,
             &Runtime,
-        ) -> Result<
-            (Option<ValueContainer>, Vec<ValueContainer>),
-            CallableError,
-        > + 'static,
+        ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>
+        + 'static,
     ) -> Self {
         CallableBody::Native(NativeCallable::new_sync(native_callable))
     }
@@ -160,12 +140,8 @@ impl CallableBody {
         native_callable: impl Fn(
             Vec<ApplyArgument>,
             &Runtime,
-        ) -> BoxFuture<
-            Result<
-                (Option<ValueContainer>, Vec<ValueContainer>),
-                CallableError,
-            >,
-        > + 'static,
+        ) -> BoxFuture<Result<(Option<ValueContainer>, Vec<ValueContainer>), CallableError>>
+        + 'static,
     ) -> Self {
         CallableBody::Native(NativeCallable::new_async(native_callable))
     }
@@ -174,9 +150,7 @@ impl CallableBody {
         match self {
             CallableBody::Native(NativeCallable::Sync(_)) => false,
             CallableBody::Native(NativeCallable::Async(_)) => true,
-            CallableBody::DatexBytecode(bytecode_callable) => {
-                bytecode_callable.requires_async
-            }
+            CallableBody::DatexBytecode(bytecode_callable) => bytecode_callable.requires_async,
             CallableBody::CoreStub(_) => false,
             CallableBody::Hidden => false,
         }
@@ -230,8 +204,7 @@ where
             yeet_type: None,
         },
         body: CallableBody::Native(NativeCallable::new_sync(move |args, _| {
-            let result =
-                func.invoke(args.into_iter().map(|v| v.value).collect())?;
+            let result = func.invoke(args.into_iter().map(|v| v.value).collect())?;
             Ok((Some(result.to_value_container()), vec![]))
         })),
         creator: Default::default(),
@@ -262,17 +235,14 @@ where
             return_type: Some(Box::new(return_type)),
             yeet_type: None,
         },
-        body: CallableBody::Native(NativeCallable::new_async(
-            move |args, _| {
-                // TODO: async invoke
-                let result =
-                    func.invoke(args.into_iter().map(|v| v.value).collect());
-                Box::pin(async move {
-                    let result = result?;
-                    Ok((Some(result.to_value_container()), vec![]))
-                })
-            },
-        )),
+        body: CallableBody::Native(NativeCallable::new_async(move |args, _| {
+            // TODO: async invoke
+            let result = func.invoke(args.into_iter().map(|v| v.value).collect());
+            Box::pin(async move {
+                let result = result?;
+                Ok((Some(result.to_value_container()), vec![]))
+            })
+        })),
         creator: Default::default(),
         docs: None,
     }

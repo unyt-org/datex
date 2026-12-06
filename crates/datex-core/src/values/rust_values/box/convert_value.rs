@@ -1,8 +1,7 @@
-use crate::{
-    prelude::*,
-    traits::convert_value::ConvertValue,
-    values::{core_values::native::DatexNative, value::Value},
-};
+use crate::prelude::*;
+use crate::traits::convert_value::ConvertValue;
+use crate::values::core_values::native::DatexNative;
+use crate::values::value::Value;
 
 impl<T> ConvertValue for Box<T>
 where
@@ -13,9 +12,7 @@ where
     }
     fn try_from_value(value: Value) -> Result<Self, Value> {
         match value {
-            Value::Native(native) => {
-                native.try_into_value::<Box<T>>().map_err(Value::Native)
-            }
+            Value::Native(native) => native.try_into_value::<Box<T>>().map_err(Value::Native),
             _ => Err(value),
         }
     }
