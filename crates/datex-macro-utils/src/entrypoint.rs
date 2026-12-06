@@ -292,7 +292,7 @@ fn compile_datex_config(config: RuntimeConfig) -> Vec<u8> {
         vec![Some(ValueContainer::from(config))],
         CompileOptions::default(),
         // FIXME: stub runtime for now
-        Runtime::stub(),
+        &Runtime::stub(),
     )
     .expect("failed to compile DATEX config file");
     dxb_with_shared_values.dxb

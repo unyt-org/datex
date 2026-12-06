@@ -14,9 +14,9 @@ pub struct Loc {
     pub span: Range<usize>,
 }
 use crate::values::core_values::{
-        decimal::typed_decimal::DecimalTypeVariant,
-        integer::typed_integer::IntegerTypeVariant,
-    };
+    decimal::typed_decimal::DecimalTypeVariant,
+    integer::typed_integer::IntegerTypeVariant,
+};
 use strum::IntoEnumIterator;
 
 impl Loc {

@@ -41,7 +41,7 @@ pub fn precompile(input: PrecompileInput) -> TokenStream {
         &script,
         args.iter().cloned().map(Some).collect::<Vec<_>>(),
         CompileOptions::default(),
-        runtime,
+        &runtime,
     )
     .unwrap()
     .dxb_with_shared_values

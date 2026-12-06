@@ -101,7 +101,7 @@ fn prepare_setup(input: ExecuteMacroInput) -> TokenStream {
         &script,
         placeholders,
         CompileOptions::default(),
-        runtime,
+        &runtime,
     );
     if let Err(e) = dxb {
         return syn::Error::new_spanned(
