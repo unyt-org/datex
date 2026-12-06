@@ -116,7 +116,6 @@ pub fn validate_value_input<
             .map(|v| v.with_option_input(input_source_code)),
     )
     .expect("Execution stage failed");
-
     // TODO: additional end-to-end check: source code to final value
 }
 
