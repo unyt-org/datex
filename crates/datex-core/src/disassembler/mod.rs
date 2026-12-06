@@ -1,5 +1,6 @@
-//! This module contains the disassembler for DATEX, which converts DXB bytecode into a human-readable assembly-like string representation e.g.
-//! from `24, 73, 1, 73, 2`(1+2) to
+//! This module contains the disassembler for DATEX, which converts DXB bytecode
+//! into a human-readable assembly-like string representation e.g. from `24, 73,
+//! 1, 73, 2`(1+2) to
 //! ```asm
 //! ADD
 //!   UINT_8 1
@@ -12,22 +13,22 @@ pub mod assertions;
 mod disassembler;
 pub mod options;
 
-use crate::{disassembler::options::DisassemblerOptions, prelude::*};
+use crate::disassembler::options::DisassemblerOptions;
+use crate::prelude::*;
 use cfg_if::cfg_if;
 #[cfg(feature = "disassembler")]
 pub use disassembler::*;
 use log::info;
 
-/// Converts a DXB block to a human-readable assembly string representation and prints it to stdout
+/// Converts a DXB block to a human-readable assembly string representation and
+/// prints it to stdout
 pub fn print_disassembled(dxb: &[u8]) {
     print_disassembled_with_options(dxb, DisassemblerOptions::default());
 }
 
-/// Converts a DXB block to a human-readable assembly string representation and prints it to stdout
-pub fn print_disassembled_with_options(
-    dxb: &[u8],
-    options: DisassemblerOptions,
-) {
+/// Converts a DXB block to a human-readable assembly string representation and
+/// prints it to stdout
+pub fn print_disassembled_with_options(dxb: &[u8], options: DisassemblerOptions) {
     info!(
         "\n\n=== Disassembled DXB Body ===\n{}==== END ===\n",
         get_disassembled_with_options(dxb, options)

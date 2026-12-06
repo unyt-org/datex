@@ -1,22 +1,13 @@
-use crate::{
-    channel::mpsc::create_unbounded_channel,
-    network::{
-        com_hub::errors::ComInterfaceCreateError,
-        com_interfaces::com_interface::properties::{
-            ComInterfaceProperties, InterfaceDirection,
-        },
-    },
-    values::core_values::endpoint::Endpoint,
-};
+use crate::channel::mpsc::create_unbounded_channel;
+use crate::network::com_hub::errors::ComInterfaceCreateError;
+use crate::network::com_interfaces::com_interface::properties::{ComInterfaceProperties, InterfaceDirection};
+use crate::values::core_values::endpoint::Endpoint;
 
-pub use crate::std_sync::Mutex;
-use crate::{
-    network::com_interfaces::com_interface::factory::{
-        ComInterfaceConfiguration, SendCallback, SendSuccess,
-        SocketConfiguration, SocketProperties,
-    },
-    prelude::*,
+use crate::network::com_interfaces::com_interface::factory::{
+    ComInterfaceConfiguration, SendCallback, SendSuccess, SocketConfiguration, SocketProperties,
 };
+use crate::prelude::*;
+pub use crate::std_sync::Mutex;
 
 /// A simple local loopback interface that puts outgoing data
 /// back into the incoming queue.
@@ -24,19 +15,13 @@ use crate::{
 pub struct LocalLoopbackInterfaceSetupData;
 
 impl LocalLoopbackInterfaceSetupData {
-    pub(crate) fn create_interface(
-        self,
-    ) -> Result<ComInterfaceConfiguration, ComInterfaceCreateError> {
+    pub(crate) fn create_interface(self) -> Result<ComInterfaceConfiguration, ComInterfaceCreateError> {
         let (tx, mut rx) = create_unbounded_channel::<Vec<u8>>();
         let tx = Arc::new(Mutex::new(tx));
         Ok(ComInterfaceConfiguration::new_single_socket(
             Self::get_default_properties(),
             SocketConfiguration::new_in_out(
-                SocketProperties::new_with_direct_endpoint(
-                    InterfaceDirection::InOut,
-                    1,
-                    Endpoint::LOCAL.clone(),
-                ),
+                SocketProperties::new_with_direct_endpoint(InterfaceDirection::InOut, 1, Endpoint::LOCAL.clone()),
                 async gen move {
                     loop {
                         let data = rx.next().await;
@@ -48,9 +33,10 @@ impl LocalLoopbackInterfaceSetupData {
                     }
                 },
                 SendCallback::new_sync(move |block: Vec<u8>| {
-                    tx.try_lock().unwrap().start_send(block).expect(
-                        "Failed to send data to local loopback interface",
-                    );
+                    tx.try_lock()
+                        .unwrap()
+                        .start_send(block)
+                        .expect("Failed to send data to local loopback interface");
                     Ok(SendSuccess::Sent)
                 }),
             ),
@@ -71,27 +57,20 @@ impl LocalLoopbackInterfaceSetupData {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        network::com_interfaces::{
-            com_interface::factory::SendCallback,
-            local_loopback_interface::LocalLoopbackInterfaceSetupData,
-        },
-        prelude::*,
-        utils::async_iterators::async_next_pin_box,
-    };
+    use crate::network::com_interfaces::com_interface::factory::SendCallback;
+    use crate::network::com_interfaces::local_loopback_interface::LocalLoopbackInterfaceSetupData;
+    use crate::prelude::*;
+    use crate::utils::async_iterators::async_next_pin_box;
 
     #[tokio::test]
     async fn local_loopback_interface() {
-        let mut interface_configuration =
-            LocalLoopbackInterfaceSetupData.create_interface().unwrap();
+        let mut interface_configuration = LocalLoopbackInterfaceSetupData.create_interface().unwrap();
         assert_eq!(interface_configuration.properties.interface_type, "local");
 
-        let socket = async_next_pin_box(
-            &mut interface_configuration.new_sockets_iterator,
-        )
-        .await
-        .unwrap()
-        .unwrap();
+        let socket = async_next_pin_box(&mut interface_configuration.new_sockets_iterator)
+            .await
+            .unwrap()
+            .unwrap();
 
         let block = vec![1, 2, 3];
         let block_bytes = block.clone();

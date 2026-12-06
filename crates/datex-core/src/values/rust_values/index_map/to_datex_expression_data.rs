@@ -1,8 +1,7 @@
-use crate::{
-    ast::{expressions::NormalExpressionData, spanned::Spanned},
-    random::RandomState,
-    traits::to_datex_expression_data::ToDatexExpressionData,
-};
+use crate::ast::expressions::NormalExpressionData;
+use crate::ast::spanned::Spanned;
+use crate::random::RandomState;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
 use core::hash::Hash;
 use indexmap::IndexMap;
 

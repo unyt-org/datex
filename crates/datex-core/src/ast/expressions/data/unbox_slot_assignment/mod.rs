@@ -1,7 +1,6 @@
-use crate::{
-    ast::expressions::NormalExpression,
-    global::{operators::ModificationOperator, stack_index::StackIndex},
-};
+use crate::ast::expressions::NormalExpression;
+use crate::global::operators::ModificationOperator;
+use crate::global::stack_index::StackIndex;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

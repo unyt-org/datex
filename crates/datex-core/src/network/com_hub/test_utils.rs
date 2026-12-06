@@ -1,30 +1,20 @@
-use crate::{
-    channel::mpsc::{UnboundedReceiver, create_unbounded_channel},
-    network::{
-        block_handler::{
-            BlockHandler, IncomingSectionReceiver,
-            create_incoming_sections_channel,
-        },
-        com_hub::{
-            ComHub, ComInterfaceReconnectRequest, InterfacePriority,
-            key_manager::own_endpoint_keys::OwnEndpointKeys,
-            metadata::ComHubMetadata,
-        },
-        com_interfaces::com_interface::{
-            ComInterfaceUUID,
-            factory::{
-                ComInterfaceConfiguration, SendCallback, SendSuccess,
-                SocketConfiguration, SocketProperties,
-            },
-            properties::{ComInterfaceProperties, InterfaceDirection},
-        },
-    },
-    prelude::*,
-    std_sync::Mutex,
-    values::core_values::endpoint::Endpoint,
+use crate::channel::mpsc::{UnboundedReceiver, create_unbounded_channel};
+use crate::network::block_handler::{BlockHandler, IncomingSectionReceiver, create_incoming_sections_channel};
+use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
+use crate::network::com_hub::metadata::ComHubMetadata;
+use crate::network::com_hub::{ComHub, ComInterfaceReconnectRequest, InterfacePriority};
+use crate::network::com_interfaces::com_interface::ComInterfaceUUID;
+use crate::network::com_interfaces::com_interface::factory::{
+    ComInterfaceConfiguration, SendCallback, SendSuccess, SocketConfiguration, SocketProperties,
 };
-use alloc::{rc::Rc, sync::Arc};
-use core::{pin::Pin, str::FromStr};
+use crate::network::com_interfaces::com_interface::properties::{ComInterfaceProperties, InterfaceDirection};
+use crate::prelude::*;
+use crate::std_sync::Mutex;
+use crate::values::core_values::endpoint::Endpoint;
+use alloc::rc::Rc;
+use alloc::sync::Arc;
+use core::pin::Pin;
+use core::str::FromStr;
 use futures_util::future::join;
 use tokio::task::{LocalSet, spawn_local, yield_now};
 
@@ -39,8 +29,7 @@ pub struct ComHubPeerWithFuture {
     pub com_hub: Rc<ComHub>,
     pub task_future: Pin<Box<dyn Future<Output = ()>>>,
     pub incoming_sections_receiver: IncomingSectionReceiver,
-    pub com_interface_reconnect_request_receiver:
-        UnboundedReceiver<ComInterfaceReconnectRequest>,
+    pub com_interface_reconnect_request_receiver: UnboundedReceiver<ComInterfaceReconnectRequest>,
     pub com_interface_uuid: ComInterfaceUUID,
     pub com_interface_properties: Rc<ComInterfaceProperties>,
 }
@@ -48,8 +37,7 @@ pub struct ComHubPeerWithFuture {
 pub struct ComHubPeer {
     pub com_hub: Rc<ComHub>,
     pub incoming_sections_receiver: IncomingSectionReceiver,
-    pub com_interface_reconnect_request_receiver:
-        UnboundedReceiver<ComInterfaceReconnectRequest>,
+    pub com_interface_reconnect_request_receiver: UnboundedReceiver<ComInterfaceReconnectRequest>,
     pub com_interface_uuid: ComInterfaceUUID,
     pub com_interface_properties: Rc<ComInterfaceProperties>,
 }
@@ -60,8 +48,7 @@ impl ComHubPeerWithFuture {
             ComHubPeer {
                 com_hub: self.com_hub,
                 incoming_sections_receiver: self.incoming_sections_receiver,
-                com_interface_reconnect_request_receiver: self
-                    .com_interface_reconnect_request_receiver,
+                com_interface_reconnect_request_receiver: self.com_interface_reconnect_request_receiver,
                 com_interface_uuid: self.com_interface_uuid,
                 com_interface_properties: self.com_interface_properties,
             },
@@ -70,18 +57,12 @@ impl ComHubPeerWithFuture {
     }
 }
 
-/// Creates two bidirectionally coupled ComInterfaceConfigurations for testing purposes.
-pub async fn get_coupled_com_hubs() -> (
-    ComHubPeerWithFuture,
-    ComHubPeerWithFuture,
-    impl Future<Output = ()>,
-) {
-    let (incoming_sections_sender_a, incoming_sections_receiver_a) =
-        create_incoming_sections_channel();
-    let (
-        com_interface_reconnect_request_sender_a,
-        com_interface_reconnect_request_receiver_a,
-    ) = create_unbounded_channel::<ComInterfaceReconnectRequest>();
+/// Creates two bidirectionally coupled ComInterfaceConfigurations for testing
+/// purposes.
+pub async fn get_coupled_com_hubs() -> (ComHubPeerWithFuture, ComHubPeerWithFuture, impl Future<Output = ()>) {
+    let (incoming_sections_sender_a, incoming_sections_receiver_a) = create_incoming_sections_channel();
+    let (com_interface_reconnect_request_sender_a, com_interface_reconnect_request_receiver_a) =
+        create_unbounded_channel::<ComInterfaceReconnectRequest>();
     let (com_hub_a, task_future_a) = ComHub::create(
         TEST_ENDPOINT_A.clone(),
         OwnEndpointKeys::new().await,
@@ -90,12 +71,9 @@ pub async fn get_coupled_com_hubs() -> (
         BlockHandler::DEFAULT_HISTORY_CAPACITY,
     );
 
-    let (incoming_sections_sender_b, incoming_sections_receiver_b) =
-        create_incoming_sections_channel();
-    let (
-        com_interface_reconnect_request_sender_b,
-        com_interface_reconnect_request_receiver_b,
-    ) = create_unbounded_channel::<ComInterfaceReconnectRequest>();
+    let (incoming_sections_sender_b, incoming_sections_receiver_b) = create_incoming_sections_channel();
+    let (com_interface_reconnect_request_sender_b, com_interface_reconnect_request_receiver_b) =
+        create_unbounded_channel::<ComInterfaceReconnectRequest>();
     let (com_hub_b, task_future_b) = ComHub::create(
         TEST_ENDPOINT_B.clone(),
         OwnEndpointKeys::new().await,
@@ -117,8 +95,7 @@ pub async fn get_coupled_com_hubs() -> (
             com_hub: com_hub_a,
             task_future: Box::pin(task_future_a),
             incoming_sections_receiver: incoming_sections_receiver_a,
-            com_interface_reconnect_request_receiver:
-                com_interface_reconnect_request_receiver_a,
+            com_interface_reconnect_request_receiver: com_interface_reconnect_request_receiver_a,
             com_interface_uuid: com_interface_uuid_a,
             com_interface_properties: com_interface_properties_a,
         },
@@ -126,8 +103,7 @@ pub async fn get_coupled_com_hubs() -> (
             com_hub: com_hub_b,
             task_future: Box::pin(task_future_b),
             incoming_sections_receiver: incoming_sections_receiver_b,
-            com_interface_reconnect_request_receiver:
-                com_interface_reconnect_request_receiver_b,
+            com_interface_reconnect_request_receiver: com_interface_reconnect_request_receiver_b,
             com_interface_uuid: com_interface_uuid_b,
             com_interface_properties: com_interface_properties_b,
         },
@@ -149,7 +125,9 @@ pub async fn couple_com_hubs(
 }
 
 /// Couples to existing ComHubs by adding bidirectional interfaces.
-/// Returns the interface UUIDs and properties of the added interfaces, as well as a future that completes when the interfaces are fully connected and ready to use.
+/// Returns the interface UUIDs and properties of the added interfaces, as well
+/// as a future that completes when the interfaces are fully connected and ready
+/// to use.
 fn couple_com_hubs_internal(
     com_hub_a: Rc<ComHub>,
     com_hub_b: Rc<ComHub>,
@@ -158,11 +136,9 @@ fn couple_com_hubs_internal(
     (ComInterfaceUUID, Rc<ComInterfaceProperties>),
     impl Future<Output = ()>,
 ) {
-    let (send_a_to_b, mut receive_a_to_b) =
-        create_unbounded_channel::<Vec<u8>>();
+    let (send_a_to_b, mut receive_a_to_b) = create_unbounded_channel::<Vec<u8>>();
     let send_a_to_b = Arc::new(Mutex::new(send_a_to_b));
-    let (send_b_to_a, mut receive_b_to_a) =
-        create_unbounded_channel::<Vec<u8>>();
+    let (send_b_to_a, mut receive_b_to_a) = create_unbounded_channel::<Vec<u8>>();
     let send_b_to_a = Arc::new(Mutex::new(send_b_to_a));
 
     let config_b = ComInterfaceConfiguration::new_single_socket(
@@ -219,17 +195,11 @@ fn couple_com_hubs_internal(
     // add and connect interfaces
     let res_a = com_hub_a
         .clone()
-        .add_interface_from_configuration(
-            config_a,
-            InterfacePriority::default(),
-        )
+        .add_interface_from_configuration(config_a, InterfacePriority::default())
         .unwrap();
     let res_b = com_hub_b
         .clone()
-        .add_interface_from_configuration(
-            config_b,
-            InterfacePriority::default(),
-        )
+        .add_interface_from_configuration(config_b, InterfacePriority::default())
         .unwrap();
 
     (
@@ -261,8 +231,7 @@ where
     let local = LocalSet::new();
     local
         .run_until(async {
-            let (peer_a_with_future, peer_b_with_future, init_future) =
-                get_coupled_com_hubs().await;
+            let (peer_a_with_future, peer_b_with_future, init_future) = get_coupled_com_hubs().await;
 
             let (peer_a, peer_a_future) = peer_a_with_future.split();
             let (peer_b, peer_b_future) = peer_b_with_future.split();
@@ -280,9 +249,7 @@ where
         .await
 }
 
-pub fn get_endpoints_from_com_hub_metadata(
-    com_hub_metadata: ComHubMetadata,
-) -> Vec<(Option<Endpoint>, Option<i8>)> {
+pub fn get_endpoints_from_com_hub_metadata(com_hub_metadata: ComHubMetadata) -> Vec<(Option<Endpoint>, Option<i8>)> {
     com_hub_metadata
         .interfaces
         .into_iter()

@@ -1,12 +1,9 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::integer::Integer,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::integer::Integer;
 
 impl ToInstructions for Integer {
     fn to_instructions<'a>(
@@ -14,8 +11,6 @@ impl ToInstructions for Integer {
         _ctx: &'a mut dyn ValueVisitor,
         _cache: &'a mut SharedReferencesCache,
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
-        Box::new(core::iter::once(
-            RegularInstruction::integer(self.clone()).into(),
-        ))
+        Box::new(core::iter::once(RegularInstruction::integer(self.clone()).into()))
     }
 }

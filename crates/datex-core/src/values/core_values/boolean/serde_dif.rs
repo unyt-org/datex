@@ -1,35 +1,19 @@
-use crate::{
-    dif::{
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-    },
-    libs::core::type_id::CoreLibBaseTypeId,
-    values::core_values::boolean::Boolean,
-};
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::values::core_values::boolean::Boolean;
 use serde::{Deserialize, Serialize, Serializer};
 
 impl Serialize for Boolean {
-    fn serialize<S: Serializer>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_bool(self.0)
     }
 }
 
 impl SerializeWithSerdeContext for Boolean {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        ctx.serialize_core_value(
-            self,
-            CoreLibBaseTypeId::Boolean.into(),
-            serializer,
-            true,
-        )
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
+        ctx.serialize_core_value(self, CoreLibBaseTypeId::Boolean.into(), serializer, true)
     }
 }
 

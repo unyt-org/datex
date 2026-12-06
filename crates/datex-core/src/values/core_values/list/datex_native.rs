@@ -1,7 +1,5 @@
-use crate::values::core_values::{
-    list::List,
-    native::{DatexNative, DatexNativeOps},
-};
+use crate::values::core_values::list::List;
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
 use core::any::Any;
 
 impl DatexNative for List {

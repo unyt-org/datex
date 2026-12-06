@@ -1,48 +1,39 @@
-use core::{fmt, ops::Deref, str::FromStr};
+use core::fmt;
+use core::ops::Deref;
+use core::str::FromStr;
 
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    libs::core::core_lib_id::{CoreLibId, CoreLibIdIndex},
-    prelude::*,
-    shared_values::SharedContainer,
-    types::{
-        shared_container_containing_type::SharedContainerContainingType,
-        r#type::Type,
-        type_definition::{
-            TypeDefinition, TypeDefinitionKind,
-            callable::CallableTypeDefinition,
-            collection::CollectionTypeDefinition, impl_type::ImplMarkers,
-            intersection::IntersectionTypeDefinition, list::ListTypeDefinition,
-            map::MapTypeDefinition, range::RangeTypeDefinition,
-            tagged_type::TaggedTypeDefinition, union::UnionTypeDefinition,
-        },
-    },
-};
-use serde::{
-    Deserializer, Serializer,
-    de::{self, Visitor},
-    ser::SerializeMap,
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::libs::core::core_lib_id::{CoreLibId, CoreLibIdIndex};
+use crate::prelude::*;
+use crate::shared_values::SharedContainer;
+use crate::types::shared_container_containing_type::SharedContainerContainingType;
+use crate::types::r#type::Type;
+use crate::types::type_definition::callable::CallableTypeDefinition;
+use crate::types::type_definition::collection::CollectionTypeDefinition;
+use crate::types::type_definition::impl_type::ImplMarkers;
+use crate::types::type_definition::intersection::IntersectionTypeDefinition;
+use crate::types::type_definition::list::ListTypeDefinition;
+use crate::types::type_definition::map::MapTypeDefinition;
+use crate::types::type_definition::range::RangeTypeDefinition;
+use crate::types::type_definition::tagged_type::TaggedTypeDefinition;
+use crate::types::type_definition::union::UnionTypeDefinition;
+use crate::types::type_definition::{TypeDefinition, TypeDefinitionKind};
+use serde::de::{self, Visitor};
+use serde::ser::SerializeMap;
+use serde::{Deserializer, Serializer};
 use strum::VariantNames;
 
 impl SerializeWithSerdeContext for TypeDefinition {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         match self {
-            TypeDefinition::CoreType(core) => serializer
-                .serialize_u16(CoreLibIdIndex::from(CoreLibId::Type(*core)).0),
+            TypeDefinition::CoreType(core) => serializer.serialize_u16(CoreLibIdIndex::from(CoreLibId::Type(*core)).0),
             _ => {
                 let mut outer = serializer.serialize_map(Some(1))?;
                 outer.serialize_key(self.as_ref())?;
@@ -50,52 +41,33 @@ impl SerializeWithSerdeContext for TypeDefinition {
                     TypeDefinition::Literal(literal) => {
                         outer.serialize_value(&literal)?;
                     }
-                    TypeDefinition::List(list_def) => outer.serialize_value(
-                        &ValueWithSerdeContext::new(list_def, ctx),
-                    )?,
-                    TypeDefinition::Map(map_def) => outer.serialize_value(
-                        &ValueWithSerdeContext::new(map_def, ctx),
-                    )?,
-                    TypeDefinition::Range(range) => outer.serialize_value(
-                        &ValueWithSerdeContext::new(range, ctx),
-                    )?,
-                    TypeDefinition::Collection(collection_type_definition) => {
-                        outer.serialize_value(&ValueWithSerdeContext::new(
-                            collection_type_definition,
-                            ctx,
-                        ))?
+                    TypeDefinition::List(list_def) => {
+                        outer.serialize_value(&ValueWithSerdeContext::new(list_def, ctx))?
                     }
-                    TypeDefinition::Shared(
-                        shared_container_containing_type,
-                    ) => outer.serialize_value(&ValueWithSerdeContext::new(
-                        shared_container_containing_type.deref(),
-                        ctx,
-                    ))?,
-                    TypeDefinition::Box(nested) => outer.serialize_value(
-                        &ValueWithSerdeContext::new(&**nested, ctx),
+                    TypeDefinition::Map(map_def) => outer.serialize_value(&ValueWithSerdeContext::new(map_def, ctx))?,
+                    TypeDefinition::Range(range) => outer.serialize_value(&ValueWithSerdeContext::new(range, ctx))?,
+                    TypeDefinition::Collection(collection_type_definition) => {
+                        outer.serialize_value(&ValueWithSerdeContext::new(collection_type_definition, ctx))?
+                    }
+                    TypeDefinition::Shared(shared_container_containing_type) => outer.serialize_value(
+                        &ValueWithSerdeContext::new(shared_container_containing_type.deref(), ctx),
                     )?,
-                    TypeDefinition::Callable(callable_signature) => outer
-                        .serialize_value(&ValueWithSerdeContext::new(
-                            callable_signature,
-                            ctx,
-                        ))?,
-                    TypeDefinition::ImplMarkers(def) => outer.serialize_value(
-                        &ValueWithSerdeContext::new(def, ctx),
-                    )?,
-                    TypeDefinition::Intersection(type_intersection) => outer
-                        .serialize_value(&ValueWithSerdeContext::new(
-                            type_intersection,
-                            ctx,
-                        ))?,
-                    TypeDefinition::Union(type_union) => outer
-                        .serialize_value(&ValueWithSerdeContext::new(
-                            type_union, ctx,
-                        ))?,
-                    TypeDefinition::TaggedType(tagged_type) => outer
-                        .serialize_value(&ValueWithSerdeContext::new(
-                            tagged_type,
-                            ctx,
-                        ))?,
+                    TypeDefinition::Box(nested) => {
+                        outer.serialize_value(&ValueWithSerdeContext::new(&**nested, ctx))?
+                    }
+                    TypeDefinition::Callable(callable_signature) => {
+                        outer.serialize_value(&ValueWithSerdeContext::new(callable_signature, ctx))?
+                    }
+                    TypeDefinition::ImplMarkers(def) => outer.serialize_value(&ValueWithSerdeContext::new(def, ctx))?,
+                    TypeDefinition::Intersection(type_intersection) => {
+                        outer.serialize_value(&ValueWithSerdeContext::new(type_intersection, ctx))?
+                    }
+                    TypeDefinition::Union(type_union) => {
+                        outer.serialize_value(&ValueWithSerdeContext::new(type_union, ctx))?
+                    }
+                    TypeDefinition::TaggedType(tagged_type) => {
+                        outer.serialize_value(&ValueWithSerdeContext::new(tagged_type, ctx))?
+                    }
                     TypeDefinition::CoreType(_) => unreachable!(), // already handled above
                 }
                 outer.end()
@@ -106,39 +78,22 @@ impl SerializeWithSerdeContext for TypeDefinition {
 
 /// Deserialization for [TypeDefinition]
 impl<'de> DeserializeWithSerdeContext<'de> for TypeDefinition {
-    fn deserialize_with_ctx<D: Deserializer<'de>>(
-        ctx: &SerdeContext<'_>,
-        d: D,
-    ) -> Result<TypeDefinition, D::Error> {
+    fn deserialize_with_ctx<D: Deserializer<'de>>(ctx: &SerdeContext<'_>, d: D) -> Result<TypeDefinition, D::Error> {
         d.deserialize_any(DeserializeSerdeContext::<TypeDefinition>::new(ctx))
     }
 }
 impl<'de, 'ctx> DeserializeSerdeContext<'de, 'ctx, TypeDefinition> {
-    fn deserialize_core_lib_id(
-        &self,
-        value: u64,
-    ) -> Result<TypeDefinition, String> {
-        let index = u16::try_from(value).map_err(|_| {
-            format!(
-                "CoreLibId index out of range for TypeDefinition: {}",
-                value
-            )
-        })?;
+    fn deserialize_core_lib_id(&self, value: u64) -> Result<TypeDefinition, String> {
+        let index =
+            u16::try_from(value).map_err(|_| format!("CoreLibId index out of range for TypeDefinition: {}", value))?;
 
         match CoreLibId::try_from(CoreLibIdIndex(index)) {
-            Ok(CoreLibId::Type(core_type_id)) => {
-                Ok(TypeDefinition::CoreType(core_type_id))
-            }
-            _ => Err(format!(
-                "Invalid CoreLibId for TypeDefinition: {:?}",
-                value
-            )),
+            Ok(CoreLibId::Type(core_type_id)) => Ok(TypeDefinition::CoreType(core_type_id)),
+            _ => Err(format!("Invalid CoreLibId for TypeDefinition: {:?}", value)),
         }
     }
 }
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, TypeDefinition>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, TypeDefinition> {
     type Value = TypeDefinition;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -149,44 +104,35 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     where
         A: de::MapAccess<'de>,
     {
-        let kind: String = map.next_key()?.ok_or_else(|| {
-            de::Error::custom("expected TypeDefinition map with one key")
-        })?;
+        let kind: String = map
+            .next_key()?
+            .ok_or_else(|| de::Error::custom("expected TypeDefinition map with one key"))?;
 
-        let value = match TypeDefinitionKind::from_str(kind.as_str()).map_err(
-            |_| {
-                de::Error::unknown_variant(
-                    kind.as_str(),
-                    TypeDefinitionKind::VARIANTS,
-                )
-            },
-        )? {
+        let value = match TypeDefinitionKind::from_str(kind.as_str())
+            .map_err(|_| de::Error::unknown_variant(kind.as_str(), TypeDefinitionKind::VARIANTS))?
+        {
             TypeDefinitionKind::Literal => {
                 let literal = map.next_value()?;
                 TypeDefinition::Literal(literal)
             }
 
             TypeDefinitionKind::List => {
-                let list =
-                    map.next_value_seed(self.cast::<ListTypeDefinition>())?;
+                let list = map.next_value_seed(self.cast::<ListTypeDefinition>())?;
                 TypeDefinition::List(list)
             }
 
             TypeDefinitionKind::Map => {
-                let map_def =
-                    map.next_value_seed(self.cast::<MapTypeDefinition>())?;
+                let map_def = map.next_value_seed(self.cast::<MapTypeDefinition>())?;
                 TypeDefinition::Map(map_def)
             }
 
             TypeDefinitionKind::Range => {
-                let range =
-                    map.next_value_seed(self.cast::<RangeTypeDefinition>())?;
+                let range = map.next_value_seed(self.cast::<RangeTypeDefinition>())?;
                 TypeDefinition::Range(range)
             }
 
             TypeDefinitionKind::Collection => {
-                let collection = map
-                    .next_value_seed(self.cast::<CollectionTypeDefinition>())?;
+                let collection = map.next_value_seed(self.cast::<CollectionTypeDefinition>())?;
                 TypeDefinition::Collection(collection)
             }
 
@@ -196,8 +142,7 @@ impl<'de, 'a, 'ctx> Visitor<'de>
             }
 
             TypeDefinitionKind::Callable => {
-                let callable =
-                    map.next_value_seed(self.cast::<CallableTypeDefinition>())?;
+                let callable = map.next_value_seed(self.cast::<CallableTypeDefinition>())?;
                 TypeDefinition::Callable(callable)
             }
 
@@ -207,36 +152,31 @@ impl<'de, 'a, 'ctx> Visitor<'de>
             }
 
             TypeDefinitionKind::Intersection => {
-                let intersection = map.next_value_seed(
-                    self.cast::<IntersectionTypeDefinition>(),
-                )?;
+                let intersection = map.next_value_seed(self.cast::<IntersectionTypeDefinition>())?;
                 TypeDefinition::Intersection(intersection)
             }
 
             TypeDefinitionKind::Union => {
-                let union =
-                    map.next_value_seed(self.cast::<UnionTypeDefinition>())?;
+                let union = map.next_value_seed(self.cast::<UnionTypeDefinition>())?;
                 TypeDefinition::Union(union)
             }
 
             TypeDefinitionKind::TaggedType => {
-                let tagged =
-                    map.next_value_seed(self.cast::<TaggedTypeDefinition>())?;
+                let tagged = map.next_value_seed(self.cast::<TaggedTypeDefinition>())?;
                 TypeDefinition::TaggedType(tagged)
             }
 
             TypeDefinitionKind::Shared => {
-                let shared_container =
-                    map.next_value_seed(self.cast::<SharedContainer>())?;
+                let shared_container = map.next_value_seed(self.cast::<SharedContainer>())?;
                 SharedContainerContainingType::try_from(shared_container)
                     .map(TypeDefinition::Shared)
                     .map_err(|_| {
-                        de::Error::custom("Failed to convert shared container to SharedContainerContainingType".to_string())
+                        de::Error::custom(
+                            "Failed to convert shared container to SharedContainerContainingType".to_string(),
+                        )
                     })?
             }
-            TypeDefinitionKind::CoreType => Err(de::Error::custom(
-                "CoreType should not appear in this context",
-            ))?,
+            TypeDefinitionKind::CoreType => Err(de::Error::custom("CoreType should not appear in this context"))?,
         };
 
         if let Some(extra_key) = map.next_key::<String>()? {
@@ -253,8 +193,7 @@ impl<'de, 'a, 'ctx> Visitor<'de>
     where
         E: de::Error,
     {
-        self.deserialize_core_lib_id(value as u64)
-            .map_err(E::custom)
+        self.deserialize_core_lib_id(value as u64).map_err(E::custom)
     }
 
     fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E>
@@ -275,23 +214,18 @@ impl<'de, 'a, 'ctx> Visitor<'de>
             )));
         }
 
-        self.deserialize_core_lib_id(value as u64)
-            .map_err(E::custom)
+        self.deserialize_core_lib_id(value as u64).map_err(E::custom)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        dif::serde_context::SerdeContext,
-        libs::core::{
-            core_lib_id::CoreLibIdIndex,
-            type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId},
-        },
-        prelude::*,
-        types::type_definition::TypeDefinition,
-        values::core_values::integer::typed_integer::IntegerTypeVariant,
-    };
+    use crate::dif::serde_context::SerdeContext;
+    use crate::libs::core::core_lib_id::CoreLibIdIndex;
+    use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId};
+    use crate::prelude::*;
+    use crate::types::type_definition::TypeDefinition;
+    use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
     use core::cell::RefCell;
 
     fn to_json(value: &TypeDefinition) -> String {
@@ -301,10 +235,8 @@ mod tests {
         )
         .serialize_to_json(value)
     }
-    use crate::runtime::cache::{
-        shared_references_cache::SharedReferencesCache,
-        shared_values_cache::SharedValuesCache,
-    };
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::runtime::cache::shared_values_cache::SharedValuesCache;
     use test_case::test_case;
 
     #[test_case(CoreLibTypeId::Base(CoreLibBaseTypeId::Text) ; "Text")]
@@ -314,7 +246,8 @@ mod tests {
         // Serialize the TypeDefinition to JSON
         let serialized = to_json(&type_def);
 
-        // Assert that the serialized JSON is just the CoreLibId index as a number
+        // Assert that the serialized JSON is just the CoreLibId index as a
+        // number
         assert_eq!(serialized, format!(r#"{}"#, CoreLibIdIndex::from(id)));
 
         // Deserialize the JSON back to a TypeDefinition

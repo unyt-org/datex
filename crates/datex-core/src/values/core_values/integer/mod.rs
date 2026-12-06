@@ -1,19 +1,21 @@
-//! This module contains the implementation of the [Integer] struct, which represents an arbitrary precision integer value in type system.
+//! This module contains the implementation of the [Integer] struct, which
+//! represents an arbitrary precision integer value in type system.
 
 use core::result::Result;
 pub mod typed_integer;
 pub mod utils;
 use crate::prelude::*;
 
-use crate::values::core_values::{
-    error::NumberParseError, integer::typed_integer::TypedInteger,
-};
+use crate::values::core_values::error::NumberParseError;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
 pub mod equality;
 pub mod ops;
 pub mod serde_dif;
 use num::{BigInt, Num, ToPrimitive};
 mod to_instructions;
-use core::{fmt::Display, hash::Hash, str::FromStr};
+use core::fmt::Display;
+use core::hash::Hash;
+use core::str::FromStr;
 use num_integer::Integer as NumInteger;
 use serde::Deserialize;
 pub mod binrw;
@@ -108,11 +110,9 @@ impl Integer {
     }
 
     /// Parse an integer from a string in the given radix (base).
-    /// Returns an error if the string is not a valid integer in the given radix.
-    pub fn from_string_radix(
-        s: &str,
-        radix: u32,
-    ) -> Result<Self, NumberParseError> {
+    /// Returns an error if the string is not a valid integer in the given
+    /// radix.
+    pub fn from_string_radix(s: &str, radix: u32) -> Result<Self, NumberParseError> {
         BigInt::from_str_radix(s, radix)
             .map(Integer)
             .map_err(|_| NumberParseError::InvalidFormat)
@@ -202,70 +202,42 @@ impl Integer {
     pub fn as_wrapped_i8(&self) -> i8 {
         const MAX: i16 = u8::MAX as i16 + 1;
         let i16 = self.0.mod_floor(&BigInt::from(MAX)).to_i16().unwrap();
-        if i16 > MAX {
-            (i16 - MAX) as i8
-        } else {
-            i16 as i8
-        }
+        if i16 > MAX { (i16 - MAX) as i8 } else { i16 as i8 }
     }
 
     /// Converts the integer to a u8, wrapping on overflow.
     pub fn as_wrapped_u8(&self) -> u8 {
-        self.0
-            .mod_floor(&(BigInt::from(u8::MAX as u16 + 1)))
-            .to_u8()
-            .unwrap()
+        self.0.mod_floor(&(BigInt::from(u8::MAX as u16 + 1))).to_u8().unwrap()
     }
 
     pub fn as_wrapped_i16(&self) -> i16 {
         const MAX: i32 = u16::MAX as i32 + 1;
         let i32 = self.0.mod_floor(&BigInt::from(MAX)).to_i32().unwrap();
-        if i32 > MAX {
-            (i32 - MAX) as i16
-        } else {
-            i32 as i16
-        }
+        if i32 > MAX { (i32 - MAX) as i16 } else { i32 as i16 }
     }
 
     pub fn as_wrapped_u16(&self) -> u16 {
-        self.0
-            .mod_floor(&BigInt::from(u16::MAX as u32 + 1))
-            .to_u16()
-            .unwrap()
+        self.0.mod_floor(&BigInt::from(u16::MAX as u32 + 1)).to_u16().unwrap()
     }
 
     pub fn as_wrapped_i32(&self) -> i32 {
         const MAX: i64 = u32::MAX as i64 + 1;
         let i64 = self.0.mod_floor(&BigInt::from(MAX)).to_i64().unwrap();
-        if i64 > MAX {
-            (i64 - MAX) as i32
-        } else {
-            i64 as i32
-        }
+        if i64 > MAX { (i64 - MAX) as i32 } else { i64 as i32 }
     }
 
     pub fn as_wrapped_u32(&self) -> u32 {
-        self.0
-            .mod_floor(&BigInt::from(u32::MAX as u64 + 1))
-            .to_u32()
-            .unwrap()
+        self.0.mod_floor(&BigInt::from(u32::MAX as u64 + 1)).to_u32().unwrap()
     }
 
     pub fn as_wrapped_i64(&self) -> i64 {
         const MAX: i128 = u64::MAX as i128 + 1;
         let i128 = self.0.mod_floor(&BigInt::from(MAX)).to_i128().unwrap();
-        if i128 > MAX {
-            (i128 - MAX) as i64
-        } else {
-            i128 as i64
-        }
+        if i128 > MAX { (i128 - MAX) as i64 } else { i128 as i64 }
     }
 
     pub fn as_wrapped_u64(&self) -> u64 {
-        self.0
-            .mod_floor(&BigInt::from(u64::MAX as u128 + 1))
-            .to_u64()
-            .unwrap()
+        self.0.mod_floor(&BigInt::from(u64::MAX as u128 + 1)).to_u64().unwrap()
     }
 
     pub fn as_wrapped_i128(&self) -> i128 {
@@ -431,12 +403,10 @@ mod tests {
         let int3 = Integer::try_from_string("0").unwrap();
         assert_eq!(int3.to_string(), "0");
 
-        let int4 =
-            Integer::try_from_string("123456789012345678901234567890").unwrap();
+        let int4 = Integer::try_from_string("123456789012345678901234567890").unwrap();
         assert_eq!(int4.to_string(), "123456789012345678901234567890");
 
-        let int5 = Integer::try_from_string("-123456789012345678901234567890")
-            .unwrap();
+        let int5 = Integer::try_from_string("-123456789012345678901234567890").unwrap();
         assert_eq!(int5.to_string(), "-123456789012345678901234567890");
     }
 }

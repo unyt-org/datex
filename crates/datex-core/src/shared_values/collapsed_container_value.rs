@@ -1,8 +1,8 @@
-use crate::{
-    shared_values::SharedContainerInner,
-    utils::{sheep::Sheep, sheep_mut::SheepMut},
-    values::{value::Value, value_container::ValueContainer},
-};
+use crate::shared_values::SharedContainerInner;
+use crate::utils::sheep::Sheep;
+use crate::utils::sheep_mut::SheepMut;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 use alloc::rc::Rc;
 use core::cell::{Ref, RefCell, RefMut};
 
@@ -25,18 +25,18 @@ impl<'a> CollapsedContainerValue<'a> {
     }
 
     /// Returns a [Sheep] containing the value of the [CollapsedContainerValue].
-    /// Note: The caller must ensure that between acquiring the [CollapsedContainerValue] and calling this method,
-    /// the most inner value of the parent has not been changed to another value.
+    /// Note: The caller must ensure that between acquiring the
+    /// [CollapsedContainerValue] and calling this method, the most inner value
+    /// of the parent has not been changed to another value.
     pub fn borrow(&'a self) -> Sheep<'a, Value> {
         match self {
-            CollapsedContainerValue::Shared(
-                CollapsedContainerValueShared { rc },
-            ) => {
+            CollapsedContainerValue::Shared(CollapsedContainerValueShared { rc }) => {
                 Sheep::Ref(Ref::map(rc.borrow(), |v| {
                     match v.base_shared_container().value_container() {
                         ValueContainer::Local(local_value) => local_value,
                         ValueContainer::Shared(_) => {
-                            // This should be reached because we have already collapsed all nested shared values
+                            // This should be reached because we have already
+                            // collapsed all nested shared values
                             panic!(
                                 "CollapsedContainerValue changed a local value to a shared value, which should not happen."
                             )
@@ -44,9 +44,7 @@ impl<'a> CollapsedContainerValue<'a> {
                     }
                 }))
             }
-            CollapsedContainerValue::Local(local_value) => {
-                Sheep::Borrowed(local_value)
-            }
+            CollapsedContainerValue::Local(local_value) => Sheep::Borrowed(local_value),
         }
     }
 }
@@ -65,19 +63,20 @@ impl<'a> CollapsedContainerValueMut<'a> {
         CollapsedContainerValueMut::Local(value)
     }
 
-    /// Returns a [SheepMut] containing the value of the [CollapsedContainerValue].
-    /// Note: The caller must ensure that between acquiring the [CollapsedContainerValue] and calling this method,
-    /// the most inner value of the parent has not been changed to another value.
+    /// Returns a [SheepMut] containing the value of the
+    /// [CollapsedContainerValue]. Note: The caller must ensure that between
+    /// acquiring the [CollapsedContainerValue] and calling this method,
+    /// the most inner value of the parent has not been changed to another
+    /// value.
     pub fn borrow_mut(&'a mut self) -> SheepMut<'a, Value> {
         match self {
-            CollapsedContainerValueMut::Shared(
-                CollapsedContainerValueShared { rc },
-            ) => {
+            CollapsedContainerValueMut::Shared(CollapsedContainerValueShared { rc }) => {
                 SheepMut::Ref(RefMut::map(rc.borrow_mut(), |v| {
                     match v.base_shared_container_mut().value_container_mut() {
                         ValueContainer::Local(local_value) => local_value,
                         ValueContainer::Shared(_) => {
-                            // This should be reached because we have already collapsed all nested shared values
+                            // This should be reached because we have already
+                            // collapsed all nested shared values
                             panic!(
                                 "CollapsedContainerValue changed a local value to a shared value, which should not happen."
                             )
@@ -85,9 +84,7 @@ impl<'a> CollapsedContainerValueMut<'a> {
                     }
                 }))
             }
-            CollapsedContainerValueMut::Local(local_value) => {
-                SheepMut::Borrowed(local_value)
-            }
+            CollapsedContainerValueMut::Local(local_value) => SheepMut::Borrowed(local_value),
         }
     }
 }

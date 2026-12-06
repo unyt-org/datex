@@ -1,27 +1,19 @@
-use crate::{
-    random::RandomState,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::errors::{AccessError, KeyNotFoundError},
-    traits::{
-        convert_value::ConvertValue,
-        convert_value_container::ConvertValueContainer,
-    },
-    values::{
-        core_values::map::MapAccessError, value_container::ValueContainer,
-    },
-};
-use core::{cell::RefCell, hash::Hash};
+use crate::random::RandomState;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::errors::{AccessError, KeyNotFoundError};
+use crate::traits::convert_value::ConvertValue;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::values::core_values::map::MapAccessError;
+use crate::values::value_container::ValueContainer;
+use core::cell::RefCell;
+use core::hash::Hash;
 use indexmap::IndexMap;
 
-use crate::{
-    types::error::TypeError,
-    value_updates::{
-        errors::UpdateError,
-        update_data::{DeleteEntryUpdateData, SetEntryUpdateData},
-        update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl},
-    },
-    values::core_values::native::DatexNativeBase,
-};
+use crate::types::error::TypeError;
+use crate::value_updates::errors::UpdateError;
+use crate::value_updates::update_data::{DeleteEntryUpdateData, SetEntryUpdateData};
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
+use crate::values::core_values::native::DatexNativeBase;
 impl<K, V> UpdateCallbackDataAccess for IndexMap<K, V, RandomState>
 where
     K: ConvertValueContainer + Eq + Hash,
@@ -47,9 +39,7 @@ where
             .value
             .try_into_value()
             .map_err(|_| UpdateError::type_error(TypeError::Invalid))?;
-        Ok(self
-            .insert(key, value)
-            .map(|previous| previous.to_value_container()))
+        Ok(self.insert(key, value).map(|previous| previous.to_value_container()))
     }
 
     fn try_delete_entry(
@@ -65,17 +55,14 @@ where
         self.shift_remove(&key)
             .map(|previous| previous.to_value_container())
             .ok_or_else(|| {
-                AccessError::MapAccessError(MapAccessError::KeyNotFound(
-                    KeyNotFoundError::new(key.to_value_container()),
-                ))
+                AccessError::MapAccessError(MapAccessError::KeyNotFound(KeyNotFoundError::new(
+                    key.to_value_container(),
+                )))
                 .into()
             })
     }
 
-    fn try_clear(
-        &mut self,
-        _cache: &RefCell<SharedReferencesCache>,
-    ) -> Result<ValueContainer, UpdateError> {
+    fn try_clear(&mut self, _cache: &RefCell<SharedReferencesCache>) -> Result<ValueContainer, UpdateError> {
         let previous = core::mem::take(self);
         Ok(ValueContainer::Local(previous.to_value()))
     }

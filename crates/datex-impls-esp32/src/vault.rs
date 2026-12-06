@@ -1,6 +1,7 @@
 //! `Vault` implementation for ESP32 using the existing `nvs` partition.
 
-use alloc::{format, string::String};
+use alloc::format;
+use alloc::string::String;
 use core::cell::RefCell;
 
 use critical_section::Mutex;
@@ -17,13 +18,11 @@ const NVS_SIZE: usize = 0x6000;
 /// NVS namespace for DATEX vault
 const NAMESPACE: Key = Key::from_str("datex-vault");
 
-static NVS: Mutex<RefCell<Option<Nvs<FlashStorage<'static>>>>> =
-    Mutex::new(RefCell::new(None));
+static NVS: Mutex<RefCell<Option<Nvs<FlashStorage<'static>>>>> = Mutex::new(RefCell::new(None));
 
 /// Must be called once before starting the main DATEX runtime loop
 pub fn init_flash(flash: FLASH<'static>) {
-    let nvs = Nvs::new(NVS_OFFSET, NVS_SIZE, FlashStorage::new(flash))
-        .expect("failed to open nvs partition");
+    let nvs = Nvs::new(NVS_OFFSET, NVS_SIZE, FlashStorage::new(flash)).expect("failed to open nvs partition");
     critical_section::with(|cs| *NVS.borrow_ref_mut(cs) = Some(nvs));
 }
 
@@ -38,11 +37,7 @@ fn with_nvs<R>(f: impl FnOnce(&mut Nvs<FlashStorage<'static>>) -> R) -> R {
 fn nvs_key(endpoint: &str, key: &str) -> Key {
     // FNV-1a, 64-bit
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    for byte in endpoint
-        .bytes()
-        .chain(core::iter::once(b'/'))
-        .chain(key.bytes())
-    {
+    for byte in endpoint.bytes().chain(core::iter::once(b'/')).chain(key.bytes()) {
         hash ^= byte as u64;
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
@@ -56,10 +51,7 @@ impl Vault for VaultEsp32 {
     fn new(location: &str) -> Self {
         // FIXME: location must be set to "nvs" for now
         if location != "nvs" {
-            panic!(
-                "VaultEsp32 only supports 'nvs' location, got: {}",
-                location
-            );
+            panic!("VaultEsp32 only supports 'nvs' location, got: {}", location);
         }
         VaultEsp32
     }

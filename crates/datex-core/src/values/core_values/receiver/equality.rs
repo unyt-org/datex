@@ -1,7 +1,5 @@
-use crate::{
-    traits::structural_eq::StructuralEq,
-    values::core_values::receiver::Receiver,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::values::core_values::receiver::Receiver;
 
 impl<T> PartialEq for Receiver<T> {
     fn eq(&self, _other: &Self) -> bool {

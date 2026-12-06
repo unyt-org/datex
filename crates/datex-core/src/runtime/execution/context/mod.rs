@@ -1,24 +1,14 @@
-//! This module contains the implementation of the execution context, which holds the state of an active execution.
+//! This module contains the implementation of the execution context, which
+//! holds the state of an active execution.
 #[cfg(feature = "compiler")]
-use crate::compiler::{
-    CompileOptions, compile_template, error::SpannedCompilerError,
-    scope::CompilationScope,
-};
-use crate::{
-    core_compiler::core_compilation_context::DXBWithSharedValues,
-    runtime::execution::{
-        ExecutionError, ExecutionInput, MemoryDump, execute_dxb,
-        execute_dxb_sync,
-    },
-    values::{
-        core_values::endpoint::Endpoint, value_container::ValueContainer,
-    },
-};
+use crate::compiler::{CompileOptions, compile_template, error::SpannedCompilerError, scope::CompilationScope};
+use crate::core_compiler::core_compilation_context::DXBWithSharedValues;
+use crate::runtime::execution::{ExecutionError, ExecutionInput, MemoryDump, execute_dxb, execute_dxb_sync};
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value_container::ValueContainer;
 
-use crate::{
-    prelude::*,
-    runtime::execution::execution_loop::state::RuntimeExecutionStack,
-};
+use crate::prelude::*;
+use crate::runtime::execution::execution_loop::state::RuntimeExecutionStack;
 pub use local::*;
 use log::info;
 pub use remote::*;
@@ -28,18 +18,22 @@ mod local;
 mod remote;
 mod script;
 
-/// Represents an execution context that can be either final (dropped after execution) or persisted (kept for future executions).
-/// Depending on this, the [is_end_of_context] flag is set to true or false on the DXB block
+/// Represents an execution context that can be either final (dropped after
+/// execution) or persisted (kept for future executions). Depending on this, the
+/// [is_end_of_context] flag is set to true or false on the DXB block
 pub enum FinalOrPersistedExecutionContext<'a> {
-    /// The execution is no longer used afterwards and will be dropped after the execution is finished
+    /// The execution is no longer used afterwards and will be dropped after the
+    /// execution is finished
     Final(ExecutionContext),
-    /// The execution context is only given as a reference and will be persisted after the execution is finished.
-    /// This allows reusing the same execution context for multiple executions.
+    /// The execution context is only given as a reference and will be persisted
+    /// after the execution is finished. This allows reusing the same execution
+    /// context for multiple executions.
     Ongoing(&'a mut ExecutionContext),
 }
 
 impl FinalOrPersistedExecutionContext<'_> {
-    /// Returns true if the execution context is final and will be dropped after the execution is finished.
+    /// Returns true if the execution context is final and will be dropped after
+    /// the execution is finished.
     pub fn is_end_of_context(&self) -> bool {
         matches!(self, FinalOrPersistedExecutionContext::Final(_))
     }
@@ -69,17 +63,16 @@ impl From<ExecutionContext> for FinalOrPersistedExecutionContext<'_> {
     }
 }
 
-impl<'a> From<&'a mut ExecutionContext>
-    for FinalOrPersistedExecutionContext<'a>
-{
+impl<'a> From<&'a mut ExecutionContext> for FinalOrPersistedExecutionContext<'a> {
     fn from(context: &'a mut ExecutionContext) -> Self {
         FinalOrPersistedExecutionContext::Ongoing(context)
     }
 }
 
-/// An execution context holds the persistent state for executing multiple scripts sequentially within the same context.
-/// This can be either a local context, which is used for executing scripts in the same process, or a remote context,
-/// which is used for executing scripts on a remote endpoint.
+/// An execution context holds the persistent state for executing multiple
+/// scripts sequentially within the same context. This can be either a local
+/// context, which is used for executing scripts in the same process, or a
+/// remote context, which is used for executing scripts on a remote endpoint.
 #[derive(Debug)]
 pub enum ExecutionContext {
     Local(LocalExecutionContext),
@@ -91,9 +84,7 @@ impl ExecutionContext {
             ExecutionContext::Local(_) => {
                 vec![Endpoint::LOCAL]
             }
-            ExecutionContext::Remote(remote_context) => {
-                remote_context.endpoints().to_vec()
-            }
+            ExecutionContext::Remote(remote_context) => remote_context.endpoints().to_vec(),
         }
     }
 }
@@ -102,39 +93,24 @@ impl ExecutionContext {
 impl ExecutionContext {
     fn compile_scope(&self) -> &CompilationScope {
         match self {
-            ExecutionContext::Local(LocalExecutionContext {
-                compile_scope,
-                ..
-            }) => compile_scope,
-            ExecutionContext::Remote(RemoteExecutionContext {
-                compile_scope,
-                ..
-            }) => compile_scope,
+            ExecutionContext::Local(LocalExecutionContext { compile_scope, .. }) => compile_scope,
+            ExecutionContext::Remote(RemoteExecutionContext { compile_scope, .. }) => compile_scope,
         }
     }
 
     fn set_compile_scope(&mut self, new_compile_scope: CompilationScope) {
         match self {
-            ExecutionContext::Local(LocalExecutionContext {
-                compile_scope,
-                ..
-            }) => *compile_scope = new_compile_scope,
-            ExecutionContext::Remote(RemoteExecutionContext {
-                compile_scope,
-                ..
-            }) => *compile_scope = new_compile_scope,
+            ExecutionContext::Local(LocalExecutionContext { compile_scope, .. }) => *compile_scope = new_compile_scope,
+            ExecutionContext::Remote(RemoteExecutionContext { compile_scope, .. }) => {
+                *compile_scope = new_compile_scope
+            }
         }
     }
 
     fn runtime(&self) -> &crate::runtime::Runtime {
         match self {
-            ExecutionContext::Local(LocalExecutionContext {
-                runtime, ..
-            }) => runtime,
-            ExecutionContext::Remote(RemoteExecutionContext {
-                runtime,
-                ..
-            }) => runtime,
+            ExecutionContext::Local(LocalExecutionContext { runtime, .. }) => runtime,
+            ExecutionContext::Remote(RemoteExecutionContext { runtime, .. }) => runtime,
         }
     }
 
@@ -150,13 +126,9 @@ impl ExecutionContext {
         // TODO #107: don't clone compile_scope if possible
         let res = compile_template(
             script,
-            inserted_values
-                .iter()
-                .cloned()
-                .map(Some)
-                .collect::<Vec<_>>(),
+            inserted_values.iter().cloned().map(Some).collect::<Vec<_>>(),
             CompileOptions::new(compile_scope.clone(), receivers),
-            self.runtime().clone(),
+            self.runtime(),
         );
         match res {
             Ok(CompilationResult {
@@ -178,10 +150,8 @@ impl ExecutionContext {
         inserted_values: &[ValueContainer],
     ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
         // TODO: insert values as stack values, don't compile?
-        let dxb =
-            self.compile(script, inserted_values, vec![Endpoint::LOCAL])?;
-        self.execute_dxb_sync(dxb, None)
-            .map_err(ScriptExecutionError::from)
+        let dxb = self.compile(script, inserted_values, vec![Endpoint::LOCAL])?;
+        self.execute_dxb_sync(dxb, None).map_err(ScriptExecutionError::from)
     }
 
     pub async fn execute(
@@ -190,32 +160,26 @@ impl ExecutionContext {
         inserted_values: &[ValueContainer],
     ) -> Result<Option<ValueContainer>, ScriptExecutionError> {
         // TODO: insert values as stack values, don't compile?
-        let dxb =
-            self.compile(script, inserted_values, vec![Endpoint::LOCAL])?;
-        self.execute_dxb(dxb, None)
-            .await
-            .map_err(ScriptExecutionError::from)
+        let dxb = self.compile(script, inserted_values, vec![Endpoint::LOCAL])?;
+        self.execute_dxb(dxb, None).await.map_err(ScriptExecutionError::from)
     }
 }
 
 impl ExecutionContext {
-    /// Prints the DXB block in a human-readable format, including the disassembled code if the "decompiler" feature is enabled.
+    /// Prints the DXB block in a human-readable format, including the
+    /// disassembled code if the "decompiler" feature is enabled.
     fn print_dxb_debug(&self, dxb: &[u8]) -> Result<(), ExecutionError> {
         info!(
             "\x1b[32m[Compiled Bytecode] {}",
-            dxb.iter()
-                .map(|b| format!("{b:02x}"))
-                .collect::<Vec<_>>()
-                .join(" ")
+            dxb.iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(" ")
         );
 
         #[cfg(feature = "decompiler")]
         {
-            let decompiled =
-                crate::decompiler::dxb_to_source_code::dxb_to_source_code(
-                    dxb,
-                    crate::decompiler::DecompileOptions::colorized(),
-                );
+            let decompiled = crate::decompiler::dxb_to_source_code::dxb_to_source_code(
+                dxb,
+                crate::decompiler::DecompileOptions::colorized(),
+            );
             if let Err(e) = decompiled {
                 info!("\x1b[31m[Decompiler Error] {e}\x1b[0m");
             } else {
@@ -227,18 +191,15 @@ impl ExecutionContext {
         Ok(())
     }
 
-    /// Returns the execution input for a local execution context, including the DXB block, initial stack values, and other metadata.
+    /// Returns the execution input for a local execution context, including the
+    /// DXB block, initial stack values, and other metadata.
     fn get_local_execution_input(
         &mut self,
         input: DXBWithSharedValues,
         initial_stack_values: Option<Vec<ValueContainer>>,
     ) -> Result<ExecutionInput, ExecutionError> {
         // show DXB and decompiled code if verbose is enabled
-        if let ExecutionContext::Local(LocalExecutionContext {
-            verbose: true,
-            ..
-        }) = &self
-        {
+        if let ExecutionContext::Local(LocalExecutionContext { verbose: true, .. }) = &self {
             self.print_dxb_debug(&input.dxb)?;
         };
 
@@ -254,28 +215,28 @@ impl ExecutionContext {
                 caller_metadata,
                 ..
             }) => {
-                let input =
-                    if let Some(initial_stack_values) = initial_stack_values {
-                        // if we already have a loop state but also provided new initial stack values, this is an invalid state
-                        if loop_state.is_some() {
-                            return Err(ExecutionError::InvalidExecutionState);
-                        }
-                        ExecutionInput::new_with_stack(
-                            input,
-                            caller_metadata.clone(),
-                            (*execution_options).clone(),
-                            runtime.clone(),
-                            RuntimeExecutionStack::new(initial_stack_values),
-                        )
-                    } else {
-                        ExecutionInput::new_with_loop_state(
-                            input,
-                            caller_metadata.clone(),
-                            (*execution_options).clone(),
-                            runtime.clone(),
-                            loop_state.take(),
-                        )
-                    };
+                let input = if let Some(initial_stack_values) = initial_stack_values {
+                    // if we already have a loop state but also provided new
+                    // initial stack values, this is an invalid state
+                    if loop_state.is_some() {
+                        return Err(ExecutionError::InvalidExecutionState);
+                    }
+                    ExecutionInput::new_with_stack(
+                        input,
+                        caller_metadata.clone(),
+                        (*execution_options).clone(),
+                        runtime.clone(),
+                        RuntimeExecutionStack::new(initial_stack_values),
+                    )
+                } else {
+                    ExecutionInput::new_with_loop_state(
+                        input,
+                        caller_metadata.clone(),
+                        (*execution_options).clone(),
+                        runtime.clone(),
+                        loop_state.take(),
+                    )
+                };
 
                 Ok(input)
             }
@@ -288,8 +249,7 @@ impl ExecutionContext {
         dxb: DXBWithSharedValues,
         initial_stack_values: Option<Vec<ValueContainer>>,
     ) -> Result<Option<ValueContainer>, ExecutionError> {
-        let execution_input =
-            self.get_local_execution_input(dxb, initial_stack_values)?;
+        let execution_input = self.get_local_execution_input(dxb, initial_stack_values)?;
         let res = execute_dxb_sync(execution_input);
         self.intercept_intermediate_result(res)
     }
@@ -302,10 +262,7 @@ impl ExecutionContext {
         match self {
             ExecutionContext::Local(..) => {
                 let res = {
-                    let execution_input = self.get_local_execution_input(
-                        input,
-                        initial_stack_values,
-                    )?;
+                    let execution_input = self.get_local_execution_input(input, initial_stack_values)?;
                     execute_dxb(execution_input).await
                 };
                 self.intercept_intermediate_result(res)
@@ -318,22 +275,17 @@ impl ExecutionContext {
     }
 
     /// Intercepts an intermediate execution result,
-    /// storing the loop state if present in the execution context and returning the intermediate result as an Ok value.
-    /// Note: this function assumes that self is a Local execution context
+    /// storing the loop state if present in the execution context and returning
+    /// the intermediate result as an Ok value. Note: this function assumes that
+    /// self is a Local execution context
     fn intercept_intermediate_result(
         &mut self,
         execution_result: Result<Option<ValueContainer>, ExecutionError>,
     ) -> Result<Option<ValueContainer>, ExecutionError> {
         match execution_result {
-            Err(ExecutionError::IntermediateResultWithState(
-                intermediate_result,
-                Some(state),
-            )) => {
+            Err(ExecutionError::IntermediateResultWithState(intermediate_result, Some(state))) => {
                 match self {
-                    ExecutionContext::Local(LocalExecutionContext {
-                        loop_state,
-                        ..
-                    }) => {
+                    ExecutionContext::Local(LocalExecutionContext { loop_state, .. }) => {
                         loop_state.replace(state);
                         Ok(*intermediate_result)
                     }
@@ -344,7 +296,8 @@ impl ExecutionContext {
         }
     }
 
-    /// Returns a memory dump of the current state of the execution context if available.
+    /// Returns a memory dump of the current state of the execution context if
+    /// available.
     pub fn memory_dump(&self) -> Option<MemoryDump> {
         match self {
             ExecutionContext::Local(_local_context) => {

@@ -1,16 +1,13 @@
-use crate::{
-    ast::expressions::RootPropertyAccess,
-    compiler::{
-        ast_node_to_instructions::AstNodeToInstructions,
-        context::CompilationContext, error::CompilerError,
-        metadata::CompileContextMetadata,
-        precompiler::precompiled_ast::AstMetadata,
-    },
-    global::root_properties::RootProperty,
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::ast::expressions::RootPropertyAccess;
+use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::CompilerError;
+use crate::compiler::metadata::CompileContextMetadata;
+use crate::compiler::precompiler::precompiled_ast::AstMetadata;
+use crate::global::root_properties::RootProperty;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use core::str::FromStr;
 
 impl AstNodeToInstructions for RootPropertyAccess {
@@ -20,22 +17,14 @@ impl AstNodeToInstructions for RootPropertyAccess {
         _cache: &'a mut SharedReferencesCache,
         _ast_metadata: &'a mut AstMetadata,
         _ctx_metadata: CompileContextMetadata,
-    ) -> Box<
-        dyn Iterator<
-                Item = Result<crate::instruction::BytecodeItem, CompilerError>,
-            > + 'a,
-    > {
+    ) -> Box<dyn Iterator<Item = Result<crate::instruction::BytecodeItem, CompilerError>> + 'a> {
         Box::new(gen move {
             let root_property = RootProperty::from_str(&self.property_name);
 
             if let Ok(root_property) = root_property {
-                yield Ok(
-                    RegularInstruction::get_root_property(root_property).into()
-                );
+                yield Ok(RegularInstruction::get_root_property(root_property).into());
             } else {
-                yield Err(CompilerError::InvalidRootPropertyName(
-                    self.property_name.clone(),
-                ))
+                yield Err(CompilerError::InvalidRootPropertyName(self.property_name.clone()))
             }
         })
     }

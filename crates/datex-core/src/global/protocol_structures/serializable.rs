@@ -1,5 +1,6 @@
 use crate::prelude::*;
-use binrw::{BinWrite, io::Cursor};
+use binrw::BinWrite;
+use binrw::io::Cursor;
 pub trait Serializable {
     fn to_bytes(&self) -> Vec<u8>;
 }
@@ -10,8 +11,7 @@ where
 {
     fn to_bytes(&self) -> Vec<u8> {
         let mut writer = Cursor::new(Vec::new());
-        self.write_le(&mut writer)
-            .expect("Failed to write to buffer");
+        self.write_le(&mut writer).expect("Failed to write to buffer");
         writer.into_inner()
     }
 }

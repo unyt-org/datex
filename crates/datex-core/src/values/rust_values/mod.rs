@@ -1,5 +1,7 @@
-//! Implements [TryFrom] and [TryInto] for Rust native types to and from DATEX [CoreValue], [Value] and [ValueContainer] types.
-//! This allows to convert [u8] into DATEX [Value] and [ValueContainer] and allows to convert [CoreValue], [Value] and [ValueContainer] into [u8].
+//! Implements [TryFrom] and [TryInto] for Rust native types to and from DATEX
+//! [CoreValue], [Value] and [ValueContainer] types. This allows to convert [u8]
+//! into DATEX [Value] and [ValueContainer] and allows to convert [CoreValue],
+//! [Value] and [ValueContainer] into [u8].
 mod bool;
 mod r#box;
 mod duration;
@@ -8,49 +10,39 @@ mod index_map;
 mod integers;
 mod option;
 mod string;
+mod unit;
 mod vec;
 
-use crate::{
-    libs::core::type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId},
-    prelude::*,
-    traits::{
-        convert_parts::HasPartsKind,
-        convert_value_container::ConvertValueContainer, iter_parts::IterParts,
-        local_child_path_resolver::LocalChildPathResolver,
-    },
-    types::r#type::Type,
-    values::{
-        core_value::CoreValue,
-        core_values::{native::DatexNative, text::Text},
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId};
+use crate::prelude::*;
+use crate::traits::convert_parts::HasPartsKind;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::traits::iter_parts::IterParts;
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::types::r#type::Type;
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::native::DatexNative;
+use crate::values::core_values::text::Text;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 use core::any::Any;
 
-use crate::{
-    libs::core::type_id::CoreLibTypeId,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    traits::{
-        classification::Classification,
-        convert_parts::{FromParts, IntoParts},
-        datex_native_only_structural::DatexNativeOnlyStructural,
-        datex_native_structural::DatexNativeStructural,
-        get_core_lib_type_id::GetCoreLibTypeId,
-        get_datex_type::GetDatexType,
-    },
-    types::type_definition::TypeDefinition,
-    value_updates::update_handler::{
-        UpdateCallbackDataAccess, UpdateHandlerImpl,
-    },
-    values::core_values::{
-        decimal::typed_decimal::DecimalTypeVariant,
-        integer::typed_integer::IntegerTypeVariant, native::DatexNativeOps,
-    },
-};
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::traits::classification::Classification;
+use crate::traits::convert_parts::{FromParts, IntoParts};
+use crate::traits::datex_native_only_structural::DatexNativeOnlyStructural;
+use crate::traits::datex_native_structural::DatexNativeStructural;
+use crate::traits::get_core_lib_type_id::GetCoreLibTypeId;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::types::type_definition::TypeDefinition;
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
+use crate::values::core_values::decimal::typed_decimal::DecimalTypeVariant;
+use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
+use crate::values::core_values::native::DatexNativeOps;
 /// Implements [DatexNative] and associated traits for Rust core types.
 macro_rules! implement_rust_native_traits {
-    ($type:ty, $dx_type:expr, {$($core_match:tt)*}, {$($core_ref_match:tt)*}) => {
+    ($type:ty, $dx_type:expr, { $($core_match:tt)* }, { $($core_ref_match:tt)* }) => {
         impl DatexNative for $type {
             fn as_any(&self) -> &dyn Any {
                 self
@@ -69,10 +61,7 @@ macro_rules! implement_rust_native_traits {
         impl IterParts for $type {}
 
         impl FromParts for $type {
-            fn try_from_single_value_with_tag(
-                value: ValueContainer,
-                _tag: Option<&str>,
-            ) -> Result<Self, ()>
+            fn try_from_single_value_with_tag(value: ValueContainer, _tag: Option<&str>) -> Result<Self, ()>
             where
                 Self: Sized,
             {
@@ -80,9 +69,7 @@ macro_rules! implement_rust_native_traits {
             }
         }
         impl IntoParts for $type {
-            fn try_into_single_value<'a>(
-                self: Box<Self>,
-            ) -> Result<ValueContainer, ()>
+            fn try_into_single_value<'a>(self: Box<Self>) -> Result<ValueContainer, ()>
             where
                 Self: 'a,
             {
@@ -102,9 +89,7 @@ macro_rules! implement_rust_native_traits {
 
         impl GetDatexType for $type {
             fn datex_type(_cache: &mut SharedReferencesCache) -> Type {
-                Type::Definition(
-                    TypeDefinition::CoreType($dx_type.into()).into(),
-                )
+                Type::Definition(TypeDefinition::CoreType($dx_type.into()).into())
             }
         }
     };
@@ -344,9 +329,7 @@ macro_rules! impl_native_add {
     };
 }
 
-impl_native_add!(
-    i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64
-);
+impl_native_add!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize, f32, f64);
 
 // &str
 impl<'a> TryFrom<&'a CoreValue> for &'a str {
@@ -379,35 +362,29 @@ impl<'a> TryFrom<&'a ValueContainer> for &'a str {
 }
 impl GetDatexType for &str {
     fn datex_type(_context: &mut SharedReferencesCache) -> Type {
-        Type::Definition(
-            TypeDefinition::CoreType(CoreLibBaseTypeId::Text.into()).into(),
-        )
+        Type::Definition(TypeDefinition::CoreType(CoreLibBaseTypeId::Text.into()).into())
     }
 }
 
 impl GetDatexType for str {
     fn datex_type(_context: &mut SharedReferencesCache) -> Type {
-        Type::Definition(
-            TypeDefinition::CoreType(CoreLibBaseTypeId::Text.into()).into(),
-        )
+        Type::Definition(TypeDefinition::CoreType(CoreLibBaseTypeId::Text.into()).into())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        traits::convert_value::ConvertValue,
-        values::{
-            core_value::CoreValue,
-            core_values::{boolean::Boolean, text::Text},
-            value::Value,
-        },
-    };
+    use crate::traits::convert_value::ConvertValue;
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_values::boolean::Boolean;
+    use crate::values::core_values::text::Text;
+    use crate::values::value::Value;
 
     #[test]
     fn try_without_context() {
-        // core rust types like String should be convertible to value without cache
+        // core rust types like String should be convertible to value without
+        // cache
         let _ = Value::native("test".to_string());
         let _ = "test".to_string().to_value();
         let _ = Value::from("test".to_string());
@@ -415,8 +392,7 @@ mod tests {
 
     #[test]
     fn try_from_static_str_value() {
-        let value =
-            Value::from(CoreValue::Text(Text::StaticStr("Hello, World!")));
+        let value = Value::from(CoreValue::Text(Text::StaticStr("Hello, World!")));
         let result = value.try_as_str();
         assert_eq!(result.unwrap(), "Hello, World!");
     }

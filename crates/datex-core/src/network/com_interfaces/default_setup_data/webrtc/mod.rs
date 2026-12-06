@@ -1,8 +1,6 @@
-use crate::{
-    macros::Datex,
-    network::com_interfaces::com_interface::properties::ComInterfaceProperties,
-    prelude::*,
-};
+use crate::macros::Datex;
+use crate::network::com_interfaces::com_interface::properties::ComInterfaceProperties;
+use crate::prelude::*;
 
 /// Represents an ICE candidate initialization message in WebRTC.
 #[derive(Datex, Default, Debug)]
@@ -60,13 +58,16 @@ pub struct WebRTCInterfaceSetupData {
     // FIXME: must implement Clone
     /// The role of the WebRTC participant (Offerer or Answerer).
     pub role: WebRTCRoleDX,
-    /// The label for the data channel to be used in the WebRTC connection (default is datex)
+    /// The label for the data channel to be used in the WebRTC connection
+    /// (default is datex)
     pub data_channel_label: String,
     /// A list of ICE servers to be used for establishing the WebRTC connection.
     pub ice_servers: Vec<RTCIceServerDX>,
-    /// The negotiated data channel ID, if any. If None, a new data channel will be created.
+    /// The negotiated data channel ID, if any. If None, a new data channel will
+    /// be created.
     pub negotiated_data_channel_id: Option<u16>,
-    /// If true, the data channel will be ordered. If false, the data channel will be unordered.
+    /// If true, the data channel will be ordered. If false, the data channel
+    /// will be unordered.
     pub ordered: bool,
 }
 
@@ -111,11 +112,6 @@ pub type WebRTCSignalResult<T> = Result<T, String>;
 
 /// FIXME: Replace with pointer callable once functions work
 pub trait WebRTCSignaling: Send + Sync + 'static {
-    fn send(
-        &self,
-        signal: WebRTCSignalDX,
-    ) -> Pin<Box<dyn Future<Output = WebRTCSignalResult<()>> + Send>>;
-    fn receive(
-        &self,
-    ) -> Pin<Box<dyn Future<Output = WebRTCSignalResult<WebRTCSignalDX>> + Send>>;
+    fn send(&self, signal: WebRTCSignalDX) -> Pin<Box<dyn Future<Output = WebRTCSignalResult<()>> + Send>>;
+    fn receive(&self) -> Pin<Box<dyn Future<Output = WebRTCSignalResult<WebRTCSignalDX>> + Send>>;
 }

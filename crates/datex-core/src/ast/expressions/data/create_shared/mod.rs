@@ -1,7 +1,5 @@
-use crate::{
-    ast::expressions::NormalExpression,
-    shared_values::SharedContainerMutability,
-};
+use crate::ast::expressions::NormalExpression;
+use crate::shared_values::SharedContainerMutability;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

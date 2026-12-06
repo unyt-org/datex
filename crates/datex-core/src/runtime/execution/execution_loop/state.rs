@@ -1,45 +1,31 @@
-use crate::{
-    global::{
-        protocol_structures::injected_values::{
-            InjectedValueDeclaration, InjectedValueType,
-            SharedInjectedValueType,
-        },
-        stack_index::StackIndex,
-    },
-    prelude::*,
-    runtime::{
-        Runtime,
-        cache::shared_values_cache::SharedValuesCache,
-        execution::{
-            ExecutionError,
-            execution_input::ExecutionCallerMetadata,
-            execution_loop::{
-                ExternalExecutionInterrupt, execution_loop,
-                interrupts::InterruptProvider, runtime_value::RuntimeValue,
-            },
-        },
-    },
-    shared_values::{
-        PointerAddress, SharedContainer,
-        base_shared_value_container::observers::TransceiverId,
-    },
-    values::value_container::ValueContainer,
+use crate::global::protocol_structures::injected_values::{
+    InjectedValueDeclaration, InjectedValueType, SharedInjectedValueType,
 };
-use core::{cell::RefCell, fmt::Debug};
+use crate::global::stack_index::StackIndex;
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::runtime::cache::shared_values_cache::SharedValuesCache;
+use crate::runtime::execution::ExecutionError;
+use crate::runtime::execution::execution_input::ExecutionCallerMetadata;
+use crate::runtime::execution::execution_loop::interrupts::InterruptProvider;
+use crate::runtime::execution::execution_loop::runtime_value::RuntimeValue;
+use crate::runtime::execution::execution_loop::{ExternalExecutionInterrupt, execution_loop};
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::shared_values::{PointerAddress, SharedContainer};
+use crate::values::value_container::ValueContainer;
+use core::cell::RefCell;
+use core::fmt::Debug;
 use itertools::{EitherOrBoth, Itertools};
 
 pub struct ExecutionLoopState {
-    pub iterator: Box<
-        dyn Iterator<Item = Result<ExternalExecutionInterrupt, ExecutionError>>,
-    >,
+    pub iterator: Box<dyn Iterator<Item = Result<ExternalExecutionInterrupt, ExecutionError>>>,
     pub dxb_body: Rc<RefCell<Vec<u8>>>,
     pub(crate) interrupt_provider: InterruptProvider,
 }
 
 impl PartialEq for ExecutionLoopState {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.dxb_body, &other.dxb_body)
-            && self.interrupt_provider == other.interrupt_provider
+        Rc::ptr_eq(&self.dxb_body, &other.dxb_body) && self.interrupt_provider == other.interrupt_provider
     }
 }
 
@@ -55,11 +41,7 @@ impl ExecutionLoopState {
     ) -> Self {
         let state = RuntimeExecutionState {
             runtime: runtime.clone(),
-            source_id: TransceiverId::from(
-                &caller_metadata
-                    .endpoint
-                    .as_local_if_endpoint(runtime.endpoint()),
-            ),
+            source_id: TransceiverId::from(&caller_metadata.endpoint.as_local_if_endpoint(runtime.endpoint())),
             stack,
             caller_metadata,
             shared_value_cache: SharedValuesCache::new(shared_values),
@@ -69,11 +51,7 @@ impl ExecutionLoopState {
         let interrupt_provider = InterruptProvider::new();
         ExecutionLoopState {
             dxb_body: dxb_rc.clone(),
-            iterator: Box::new(execution_loop(
-                state,
-                dxb_rc,
-                interrupt_provider.clone(),
-            )),
+            iterator: Box::new(execution_loop(state, dxb_rc, interrupt_provider.clone())),
             interrupt_provider,
         }
     }
@@ -102,26 +80,22 @@ impl RuntimeExecutionState {
         self.source_id.clone()
     }
 
-    /// Normalizes a pointer address to ensure it is in the correct form for the current execution context.
-    /// For self-owned addresses, it converts them to remote addresses owned by the caller's endpoint.
-    /// For remote addresses, it ensures that if the address is local to the current runtime, it is normalized to a @@local address.
-    pub fn normalize_pointer_address(
-        &self,
-        address: &PointerAddress,
-    ) -> PointerAddress {
+    /// Normalizes a pointer address to ensure it is in the correct form for the
+    /// current execution context. For self-owned addresses, it converts them to
+    /// remote addresses owned by the caller's endpoint. For remote addresses,
+    /// it ensures that if the address is local to the current runtime, it is
+    /// normalized to a @@local address.
+    pub fn normalize_pointer_address(&self, address: &PointerAddress) -> PointerAddress {
         let local_endpoint = self.runtime.endpoint().clone();
         let owner_endpoint = &self.caller_metadata.endpoint;
 
         match address {
             // convert self owned to caller owned
-            PointerAddress::SelfOwned(address) => PointerAddress::Remote(
-                address.remote_for_endpoint(owner_endpoint),
-            )
-            .normalize_for_local(&local_endpoint),
-            // make sure remote with local endpoint is normalized to @@local
-            PointerAddress::Remote(address) => {
-                address.normalize_for_local(&local_endpoint)
+            PointerAddress::SelfOwned(address) => {
+                PointerAddress::Remote(address.remote_for_endpoint(owner_endpoint)).normalize_for_local(&local_endpoint)
             }
+            // make sure remote with local endpoint is normalized to @@local
+            PointerAddress::Remote(address) => address.normalize_for_local(&local_endpoint),
         }
     }
 }
@@ -144,12 +118,14 @@ impl RuntimeExecutionStack {
         self.values.push(Some(value));
     }
 
-    /// Returns the current index for the next value to be pushed to the stack, which is the length of the current stack values.
+    /// Returns the current index for the next value to be pushed to the stack,
+    /// which is the length of the current stack values.
     pub(crate) fn current_index(&self) -> StackIndex {
         StackIndex(self.values.len() as u32)
     }
 
-    /// Frees the stack to the given index, removing all values above that index. If the index is out of bounds, it panics.
+    /// Frees the stack to the given index, removing all values above that
+    /// index. If the index is out of bounds, it panics.
     pub(crate) fn truncate(&mut self, index: StackIndex) {
         if index.0 as usize > self.values.len() {
             panic!(
@@ -162,11 +138,9 @@ impl RuntimeExecutionStack {
     }
 
     /// Takes a stack value by its index and returns its value.
-    /// If the stack value is not allocated or the index is out of bounds, it returns an error.
-    pub(crate) fn take_stack_value(
-        &mut self,
-        index: StackIndex,
-    ) -> Result<ValueContainer, ExecutionError> {
+    /// If the stack value is not allocated or the index is out of bounds, it
+    /// returns an error.
+    pub(crate) fn take_stack_value(&mut self, index: StackIndex) -> Result<ValueContainer, ExecutionError> {
         if let Some(stack_value) = self.values.get_mut(index.0 as usize) {
             stack_value
                 .take()
@@ -176,8 +150,8 @@ impl RuntimeExecutionStack {
         }
     }
 
-    /// Sets the value of a stack index, returning the previous value if it existed.
-    /// If the stack value is not allocated, it returns an error.
+    /// Sets the value of a stack index, returning the previous value if it
+    /// existed. If the stack value is not allocated, it returns an error.
     pub(crate) fn set_stack_value(
         &mut self,
         index: StackIndex,
@@ -192,10 +166,7 @@ impl RuntimeExecutionStack {
 
     /// Retrieves a reference to the value of a stack value by its address.
     /// If the stack value is not allocated, it returns an error.
-    pub(crate) fn get_stack_value(
-        &self,
-        index: StackIndex,
-    ) -> Result<&ValueContainer, ExecutionError> {
+    pub(crate) fn get_stack_value(&self, index: StackIndex) -> Result<&ValueContainer, ExecutionError> {
         if let Some(stack_value) = self.values.get(index.0 as usize) {
             stack_value
                 .as_ref()
@@ -207,10 +178,7 @@ impl RuntimeExecutionStack {
 
     /// Retrieves a mutable reference to the stack value by its index.
     /// If the stack value is not allocated, it returns an error.
-    pub(crate) fn get_stack_value_mut(
-        &mut self,
-        index: StackIndex,
-    ) -> Result<&mut ValueContainer, ExecutionError> {
+    pub(crate) fn get_stack_value_mut(&mut self, index: StackIndex) -> Result<&mut ValueContainer, ExecutionError> {
         if let Some(stack_value) = self.values.get_mut(index.0 as usize) {
             stack_value
                 .as_mut()
@@ -228,29 +196,24 @@ impl RuntimeExecutionStack {
         let mut moved: Vec<Option<_>> = vec![None; injected_values.len()];
 
         // perform all mutable operations (removing moved shared values)
-        for (i, InjectedValueDeclaration { index, ty }) in
-            injected_values.iter().enumerate()
-        {
-            if matches!(
-                ty,
-                InjectedValueType::Shared(SharedInjectedValueType::Move)
-            ) {
+        for (i, InjectedValueDeclaration { index, ty }) in injected_values.iter().enumerate() {
+            if matches!(ty, InjectedValueType::Shared(SharedInjectedValueType::Move)) {
                 moved[i] = Some(self.take_stack_value(*index)?);
             }
         }
 
         // collect all values
         let mut resolved_values = Vec::with_capacity(injected_values.len());
-        for (i, InjectedValueDeclaration { index, ty }) in
-            injected_values.iter().enumerate()
-        {
+        for (i, InjectedValueDeclaration { index, ty }) in injected_values.iter().enumerate() {
             resolved_values.push(match ty {
                 InjectedValueType::Shared(SharedInjectedValueType::Move) => {
                     match moved[i].take().unwrap() {
                         shared @ ValueContainer::Shared(_) => shared,
                         local @ ValueContainer::Local(_) => {
                             local
-                            // FIXME: should return this error, but since compiler currently also marks local values as shared, this is disabled for now
+                            // FIXME: should return this error, but since
+                            // compiler currently also marks local values as
+                            // shared, this is disabled for now
                             // return Err(ExecutionError::ExpectedSharedValue);
                         }
                     }
@@ -263,12 +226,12 @@ impl RuntimeExecutionStack {
     }
 
     /// Resolves a list of runtime values to actual values on the stack,
-    /// returning both the resolved values and their corresponding stack indices (for values stored on the stack)
+    /// returning both the resolved values and their corresponding stack indices
+    /// (for values stored on the stack)
     pub fn take_runtime_values_with_stack_indices(
         &mut self,
         values: Vec<RuntimeValue>,
-    ) -> Result<(Vec<ValueContainer>, Vec<Option<StackIndex>>), ExecutionError>
-    {
+    ) -> Result<(Vec<ValueContainer>, Vec<Option<StackIndex>>), ExecutionError> {
         let mut stack_indices = Vec::new();
         let mut resolved_values = Vec::new();
 
@@ -288,7 +251,8 @@ impl RuntimeExecutionStack {
         Ok((resolved_values, stack_indices))
     }
 
-    /// Restores values to the stack at the given indices, if both the index and value are available.
+    /// Restores values to the stack at the given indices, if both the index and
+    /// value are available.
     pub fn restore_stack_values(
         &mut self,
         values: Vec<ValueContainer>,
@@ -297,11 +261,14 @@ impl RuntimeExecutionStack {
         for x in stack_indices.into_iter().flatten().zip_longest(values) {
             match x {
                 EitherOrBoth::Both(previous, next) => {
-                    // If a stack index is available, and the value for the reserved stack index is available, restore the value to the stack at the given index.
+                    // If a stack index is available, and the value for the
+                    // reserved stack index is available, restore the value to
+                    // the stack at the given index.
                     self.set_stack_value(previous, next)?;
                 }
                 _ => {
-                    // error if the number of stack indices does not match the number of values
+                    // error if the number of stack indices does not match the
+                    // number of values
                     return Err(ExecutionError::StackRestoreMismatch);
                 }
             }

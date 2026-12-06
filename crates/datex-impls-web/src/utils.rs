@@ -1,8 +1,6 @@
 use wasm_bindgen::{JsError, JsValue};
-use web_sys::{
-    js_sys,
-    js_sys::{Array, ArrayBuffer, Object, Reflect},
-};
+use web_sys::js_sys;
+use web_sys::js_sys::{Array, ArrayBuffer, Object, Reflect};
 
 pub fn js_object<T: Into<JsValue>>(values: Vec<(&str, T)>) -> Object {
     let obj = Object::new();
@@ -36,9 +34,10 @@ pub trait AsByteSlice {
 
 impl TryAsByteSlice for JsValue {
     fn try_as_u8_slice(&self) -> Result<Vec<u8>, JsError> {
-        let buffer: ArrayBuffer = self.clone().try_into().map_err(|_| {
-            JsError::new("Failed to convert JsValue to ArrayBuffer")
-        })?;
+        let buffer: ArrayBuffer = self
+            .clone()
+            .try_into()
+            .map_err(|_| JsError::new("Failed to convert JsValue to ArrayBuffer"))?;
 
         Ok(buffer.as_u8_slice())
     }

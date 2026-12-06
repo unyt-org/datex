@@ -1,21 +1,19 @@
 pub mod own_endpoint_keys;
 
-use crate::{
-    collections::HashMap,
-    global::dxb_block::keys::{
-        OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey,
-        PeerPublicSignatureKey,
-    },
-    network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys,
-    values::core_values::endpoint::Endpoint,
+use crate::collections::HashMap;
+use crate::global::dxb_block::keys::{
+    OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey, PeerPublicSignatureKey,
 };
+use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
+use crate::values::core_values::endpoint::Endpoint;
 use core::cell::{Ref, RefCell};
 use log::{error, info};
 
 pub struct KeyManager {
     /// The endpoint's own keys
     own_keys: RefCell<OwnEndpointKeys>,
-    /// A map of peer endpoints to their public keys, used for signature validation of incoming blocks.
+    /// A map of peer endpoints to their public keys, used for signature
+    /// validation of incoming blocks.
     endpoint_keys: RefCell<HashMap<Endpoint, PeerPublicSignatureKey>>,
 }
 
@@ -44,26 +42,18 @@ impl KeyManager {
         Ref::map(self.own_keys(), |vault| &vault.pub_sig_key)
     }
 
-    pub fn endpoint_keys(
-        &self,
-    ) -> Ref<'_, HashMap<Endpoint, PeerPublicSignatureKey>> {
+    pub fn endpoint_keys(&self) -> Ref<'_, HashMap<Endpoint, PeerPublicSignatureKey>> {
         self.endpoint_keys.borrow()
     }
 
-    pub fn get_endpoint_pub_sig_key(
-        &self,
-        endpoint: &Endpoint,
-    ) -> Option<PeerPublicSignatureKey> {
+    pub fn get_endpoint_pub_sig_key(&self, endpoint: &Endpoint) -> Option<PeerPublicSignatureKey> {
         self.endpoint_keys.borrow().get(endpoint).cloned()
     }
 
-    /// Registers the public key of a peer endpoint in the peer vault for signature validation of incoming blocks.
-    /// If the endpoint is already registered, returns an error.
-    pub fn register_endpoint_key(
-        &self,
-        endpoint: Endpoint,
-        pub_key: PeerPublicSignatureKey,
-    ) -> Result<(), ()> {
+    /// Registers the public key of a peer endpoint in the peer vault for
+    /// signature validation of incoming blocks. If the endpoint is already
+    /// registered, returns an error.
+    pub fn register_endpoint_key(&self, endpoint: Endpoint, pub_key: PeerPublicSignatureKey) -> Result<(), ()> {
         let mut peer_vault = self.endpoint_keys.borrow_mut();
         match peer_vault.get(&endpoint) {
             Some(existing_key) if existing_key != &pub_key => {

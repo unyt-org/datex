@@ -1,12 +1,10 @@
-use crate::values::{
-    core_value::CoreValue,
-    core_values::{
-        decimal::{Decimal, typed_decimal::TypedDecimal},
-        integer::typed_integer::TypedInteger,
-    },
-    value_container::error::ValueError,
-};
-use core::{ops::Sub, result::Result};
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::value_container::error::ValueError;
+use core::ops::Sub;
+use core::result::Result;
 
 impl Sub for &CoreValue {
     type Output = Result<CoreValue, ValueError>;
@@ -14,9 +12,7 @@ impl Sub for &CoreValue {
         // same type subtractions
         match (&self, &rhs) {
             (CoreValue::TypedInteger(lhs), CoreValue::TypedInteger(rhs)) => {
-                return Ok(CoreValue::TypedInteger(
-                    (lhs - rhs).ok_or(ValueError::IntegerOverflow)?,
-                ));
+                return Ok(CoreValue::TypedInteger((lhs - rhs).ok_or(ValueError::IntegerOverflow)?));
             }
             (CoreValue::Integer(lhs), CoreValue::Integer(rhs)) => {
                 return Ok(CoreValue::Integer(lhs - rhs));
@@ -35,13 +31,9 @@ impl Sub for &CoreValue {
         match &self {
             // integer
             CoreValue::Integer(lhs) => match &rhs {
-                CoreValue::TypedInteger(rhs) => {
-                    Ok(CoreValue::Integer(lhs - &rhs.as_integer()))
-                }
+                CoreValue::TypedInteger(rhs) => Ok(CoreValue::Integer(lhs - &rhs.as_integer())),
                 CoreValue::Decimal(_) => {
-                    let integer = rhs
-                        ._cast_to_integer_internal()
-                        .ok_or(ValueError::InvalidOperation)?;
+                    let integer = rhs._cast_to_integer_internal().ok_or(ValueError::InvalidOperation)?;
                     Ok(CoreValue::Integer(lhs - &integer.as_integer()))
                 }
                 CoreValue::TypedDecimal(rhs) => {
@@ -55,18 +47,15 @@ impl Sub for &CoreValue {
             // typed integer
             CoreValue::TypedInteger(lhs) => match &rhs {
                 CoreValue::Integer(_rhs) => {
-                    core::todo!(
-                        "#318 TypedInteger - Integer not implemented yet"
-                    );
-                    //Ok(CoreValue::TypedInteger(lhs.as_integer() - rhs.clone()))
+                    core::todo!("#318 TypedInteger - Integer not implemented yet");
+                    //Ok(CoreValue::TypedInteger(lhs.as_integer() -
+                    // rhs.clone()))
                 }
                 //     Ok(CoreValue::TypedInteger(
                 //     (lhs - &rhs.0).ok_or(ValueError::IntegerOverflow)?,
                 // ))
                 CoreValue::Decimal(_) => {
-                    let integer = rhs
-                        ._cast_to_integer_internal()
-                        .ok_or(ValueError::InvalidOperation)?;
+                    let integer = rhs._cast_to_integer_internal().ok_or(ValueError::InvalidOperation)?;
                     Ok(CoreValue::TypedInteger(
                         (lhs - &integer).ok_or(ValueError::IntegerOverflow)?,
                     ))
@@ -83,21 +72,13 @@ impl Sub for &CoreValue {
 
             // decimal
             CoreValue::Decimal(lhs) => match rhs {
-                CoreValue::TypedDecimal(rhs) => {
-                    Ok(CoreValue::Decimal(lhs - &Decimal::from(rhs)))
-                }
+                CoreValue::TypedDecimal(rhs) => Ok(CoreValue::Decimal(lhs - &Decimal::from(rhs))),
                 CoreValue::TypedInteger(rhs) => {
-                    let decimal = Decimal::from(
-                        rhs.as_i128().ok_or(ValueError::IntegerOverflow)?
-                            as f64,
-                    );
+                    let decimal = Decimal::from(rhs.as_i128().ok_or(ValueError::IntegerOverflow)? as f64);
                     Ok(CoreValue::Decimal(lhs - &decimal))
                 }
                 CoreValue::Integer(rhs) => {
-                    let decimal = Decimal::from(
-                        rhs.as_i128().ok_or(ValueError::IntegerOverflow)?
-                            as f64,
-                    );
+                    let decimal = Decimal::from(rhs.as_i128().ok_or(ValueError::IntegerOverflow)? as f64);
                     Ok(CoreValue::Decimal(lhs - &decimal))
                 }
                 _ => Err(ValueError::InvalidOperation),
@@ -105,21 +86,13 @@ impl Sub for &CoreValue {
 
             // typed decimal
             CoreValue::TypedDecimal(lhs) => match rhs {
-                CoreValue::Decimal(rhs) => Ok(CoreValue::TypedDecimal(
-                    lhs - &TypedDecimal::Decimal(rhs.clone()),
-                )),
+                CoreValue::Decimal(rhs) => Ok(CoreValue::TypedDecimal(lhs - &TypedDecimal::Decimal(rhs.clone()))),
                 CoreValue::TypedInteger(rhs) => {
-                    let decimal = TypedDecimal::from(
-                        rhs.as_i128().ok_or(ValueError::IntegerOverflow)?
-                            as f64,
-                    );
+                    let decimal = TypedDecimal::from(rhs.as_i128().ok_or(ValueError::IntegerOverflow)? as f64);
                     Ok(CoreValue::TypedDecimal(lhs - &decimal))
                 }
                 CoreValue::Integer(rhs) => {
-                    let decimal = TypedDecimal::from(
-                        rhs.as_i128().ok_or(ValueError::IntegerOverflow)?
-                            as f64,
-                    );
+                    let decimal = TypedDecimal::from(rhs.as_i128().ok_or(ValueError::IntegerOverflow)? as f64);
                     Ok(CoreValue::TypedDecimal(lhs - &decimal))
                 }
                 _ => Err(ValueError::InvalidOperation),

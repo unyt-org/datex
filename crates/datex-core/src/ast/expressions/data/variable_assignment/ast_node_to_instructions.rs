@@ -1,18 +1,15 @@
-use crate::{
-    ast::expressions::{VariableAssignment, VariableKind},
-    compiler::{
-        ast_node_to_instructions::AstNodeToInstructions,
-        context::CompilationContext, error::CompilerError,
-        metadata::CompileContextMetadata,
-        precompiler::precompiled_ast::AstMetadata,
-    },
-    core_compiler::to_instructions::yield_all,
-    global::operators::ModificationOperator,
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    utils::yield_unwrap::yield_unwrap,
-};
+use crate::ast::expressions::{VariableAssignment, VariableKind};
+use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::CompilerError;
+use crate::compiler::metadata::CompileContextMetadata;
+use crate::compiler::precompiler::precompiled_ast::AstMetadata;
+use crate::core_compiler::to_instructions::yield_all;
+use crate::global::operators::ModificationOperator;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::utils::yield_unwrap::yield_unwrap;
 use log::info;
 
 impl AstNodeToInstructions for VariableAssignment {
@@ -22,11 +19,7 @@ impl AstNodeToInstructions for VariableAssignment {
         cache: &'a mut SharedReferencesCache,
         ast_metadata: &'a mut AstMetadata,
         ctx_metadata: CompileContextMetadata,
-    ) -> Box<
-        dyn Iterator<
-                Item = Result<crate::instruction::BytecodeItem, CompilerError>,
-            > + 'a,
-    > {
+    ) -> Box<dyn Iterator<Item = Result<crate::instruction::BytecodeItem, CompilerError>> + 'a> {
         Box::new(gen move {
             let VariableAssignment {
                 operator,
@@ -42,42 +35,25 @@ impl AstNodeToInstructions for VariableAssignment {
                     compilation_context
                         .scope
                         .resolve_variable_name(name, None)
-                        .map_err(|_| {
-                            CompilerError::AssignmentToExternalVariable(
-                                name.clone(),
-                            )
-                        })
+                        .map_err(|_| { CompilerError::AssignmentToExternalVariable(name.clone(),) })
                 )
-                .ok_or_else(|| {
-                    CompilerError::UndeclaredVariable(name.clone())
-                })
+                .ok_or_else(|| { CompilerError::UndeclaredVariable(name.clone()) })
             );
 
-            // TODO #484: check not needed, is already handled in precompiler - can we guarantee this?
-            // if const, return error
+            // TODO #484: check not needed, is already handled in precompiler -
+            // can we guarantee this? if const, return error
             if kind == VariableKind::Const {
-                return yield Err(CompilerError::AssignmentToConst(
-                    name.clone(),
-                ));
+                return yield Err(CompilerError::AssignmentToConst(name.clone()));
             }
 
             match operator {
                 None => {
                     // append binary code to load variable
-                    info!(
-                        "append variable - stack index: {stack_index:?}, name: {name}"
-                    );
-                    yield Ok(
-                        RegularInstruction::set_stack_value(stack_index).into()
-                    );
+                    info!("append variable - stack index: {stack_index:?}, name: {name}");
+                    yield Ok(RegularInstruction::set_stack_value(stack_index).into());
                     let inner = ctx_metadata.inner();
                     // compile expression
-                    yield_all!(expression.ast_node_to_instructions(
-                        compilation_context,
-                        cache,
-                        ast_metadata,
-                        inner,
-                    ));
+                    yield_all!(expression.ast_node_to_instructions(compilation_context, cache, ast_metadata, inner,));
                 }
                 Some(operator) => {
                     // TODO #435: handle mut type
@@ -97,12 +73,8 @@ impl AstNodeToInstructions for VariableAssignment {
                     // }
 
                     let direct_assignment_operator = match operator {
-                        ModificationOperator::AddAssign => {
-                            Some(RegularInstruction::increment())
-                        }
-                        ModificationOperator::SubtractAssign => {
-                            Some(RegularInstruction::decrement())
-                        }
+                        ModificationOperator::AddAssign => Some(RegularInstruction::increment()),
+                        ModificationOperator::SubtractAssign => Some(RegularInstruction::decrement()),
                         _operator => None,
                     };
 
@@ -117,10 +89,7 @@ impl AstNodeToInstructions for VariableAssignment {
                             ctx_metadata
                         ));
 
-                        yield Ok(RegularInstruction::borrow_stack_value(
-                            stack_index,
-                        )
-                        .into());
+                        yield Ok(RegularInstruction::borrow_stack_value(stack_index).into());
                     } else {
                         // Generate x = x * z instructions;
                         todo!()

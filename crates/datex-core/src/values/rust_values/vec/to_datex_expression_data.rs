@@ -1,8 +1,7 @@
-use crate::{
-    ast::{expressions::NormalExpressionData, spanned::Spanned},
-    prelude::*,
-    traits::to_datex_expression_data::ToDatexExpressionData,
-};
+use crate::ast::expressions::NormalExpressionData;
+use crate::ast::spanned::Spanned;
+use crate::prelude::*;
+use crate::traits::to_datex_expression_data::ToDatexExpressionData;
 
 impl<T> ToDatexExpressionData for Vec<T>
 where

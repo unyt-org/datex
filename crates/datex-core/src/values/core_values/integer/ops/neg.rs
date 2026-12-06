@@ -1,6 +1,5 @@
-use crate::values::{
-    core_values::integer::Integer, value_container::error::ValueError,
-};
+use crate::values::core_values::integer::Integer;
+use crate::values::value_container::error::ValueError;
 use core::result::Result;
 
 use crate::values::core_values::integer::typed_integer::TypedInteger;

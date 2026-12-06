@@ -1,15 +1,9 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        serde_context::SerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    values::value_container::ValueContainer,
-};
-use serde::{
-    de::{self, Visitor},
-    ser::SerializeSeq,
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::values::value_container::ValueContainer;
+use serde::de::{self, Visitor};
+use serde::ser::SerializeSeq;
 mod to_instructions;
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub struct ReplaceUpdateData {
@@ -32,19 +26,14 @@ impl<'ctx> SerdeContext<'ctx> {
         Ok(())
     }
 }
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, ReplaceUpdateData>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, ReplaceUpdateData> {
     type Value = ReplaceUpdateData;
 
     fn expecting(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         write!(f, "a replace update data sequence with 1 element")
     }
 
-    fn visit_seq<A: serde::de::SeqAccess<'de>>(
-        self,
-        mut seq: A,
-    ) -> Result<Self::Value, A::Error> {
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
         let value = seq
             .next_element_seed(self.cast::<ValueContainer>())?
             .ok_or_else(|| de::Error::invalid_length(0, &self))?;

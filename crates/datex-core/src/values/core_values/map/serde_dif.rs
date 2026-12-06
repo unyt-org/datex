@@ -1,35 +1,24 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    libs::core::{core_lib_id::CoreLibIdIndex, type_id::CoreLibBaseTypeId},
-    prelude::*,
-    values::{
-        core_values::map::{Map, MapEntries},
-        value_container::ValueContainer,
-    },
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::prelude::*;
+use crate::values::core_values::map::{Map, MapEntries};
+use crate::values::value_container::ValueContainer;
 use core::fmt;
 use indexmap::IndexMap;
 use num_traits::ToPrimitive;
-use serde::{
-    Deserializer, Serializer,
-    de::{MapAccess, SeqAccess, Visitor},
-    ser::{SerializeMap, SerializeSeq, SerializeTuple},
-};
+use serde::de::{MapAccess, SeqAccess, Visitor};
+use serde::ser::{SerializeMap, SerializeSeq, SerializeTuple};
+use serde::{Deserializer, Serializer};
 
 pub struct InnerMap<'a>(&'a Map);
 
 impl SerializeWithSerdeContext for InnerMap<'_> {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -37,14 +26,9 @@ impl SerializeWithSerdeContext for InnerMap<'_> {
             let mut map = serializer.serialize_map(Some(self.0.size()))?;
             for (key, value) in self.0.iter() {
                 if let Some(key_str) = key.try_as_str() {
-                    map.serialize_entry(
-                        key_str,
-                        &ValueWithSerdeContext::new(value, ctx),
-                    )?;
+                    map.serialize_entry(key_str, &ValueWithSerdeContext::new(value, ctx))?;
                 } else {
-                    return Err(serde::ser::Error::custom(
-                        "Map contains non-text key",
-                    ));
+                    return Err(serde::ser::Error::custom("Map contains non-text key"));
                 }
             }
             map.end()
@@ -54,9 +38,7 @@ impl SerializeWithSerdeContext for InnerMap<'_> {
             for (key, value) in self.0.iter() {
                 let entry = (key.clone(), value.clone());
 
-                seq.serialize_element(&ValueWithSerdeContext::new(
-                    &entry, ctx,
-                ))?;
+                seq.serialize_element(&ValueWithSerdeContext::new(&entry, ctx))?;
             }
 
             seq.end()
@@ -65,11 +47,7 @@ impl SerializeWithSerdeContext for InnerMap<'_> {
 }
 
 impl SerializeWithSerdeContext for (ValueContainer, ValueContainer) {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -84,31 +62,19 @@ impl SerializeWithSerdeContext for (ValueContainer, ValueContainer) {
 }
 
 impl SerializeWithSerdeContext for Map {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let mut tuple = serializer.serialize_tuple(2)?;
-        tuple.serialize_element(
-            &CoreLibIdIndex::from(CoreLibBaseTypeId::Map).to_u16(),
-        )?;
-        tuple.serialize_element(&ValueWithSerdeContext::new(
-            &InnerMap(self),
-            ctx,
-        ))?;
+        tuple.serialize_element(&CoreLibIdIndex::from(CoreLibBaseTypeId::Map).to_u16())?;
+        tuple.serialize_element(&ValueWithSerdeContext::new(&InnerMap(self), ctx))?;
         tuple.end()
     }
 }
 
 impl<'de> DeserializeWithSerdeContext<'de> for Map {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -120,9 +86,7 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Map> {
     type Value = Map;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        f.write_str(
-            "either an object with string keys or a sequence of [key, value] entries",
-        )
+        f.write_str("either an object with string keys or a sequence of [key, value] entries")
     }
 
     fn visit_map<A>(self, mut map: A) -> Result<Map, A::Error>
@@ -137,11 +101,7 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Map> {
             entries.push((ValueContainer::from(key), value));
         }
 
-        Ok(Map::try_new(
-            MapEntries::Dynamic(IndexMap::from_iter(entries)),
-            true,
-        )
-        .unwrap())
+        Ok(Map::try_new(MapEntries::Dynamic(IndexMap::from_iter(entries)), true).unwrap())
     }
 
     fn visit_seq<A>(self, mut seq: A) -> Result<Map, A::Error>
@@ -150,9 +110,7 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Map> {
     {
         let mut entries = Vec::new();
 
-        while let Some(entry) = seq.next_element_seed(
-            self.cast::<(ValueContainer, ValueContainer)>(),
-        )? {
+        while let Some(entry) = seq.next_element_seed(self.cast::<(ValueContainer, ValueContainer)>())? {
             entries.push(entry);
         }
 

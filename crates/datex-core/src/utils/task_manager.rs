@@ -1,8 +1,11 @@
 use crate::channel::mpsc::{UnboundedSender, create_unbounded_channel};
 use async_select::select;
-use core::{cell::RefCell, fmt::Debug, pin::Pin};
+use core::cell::RefCell;
+use core::fmt::Debug;
+use core::pin::Pin;
 use futures::future::Future;
-use futures_util::{StreamExt, stream::FuturesUnordered};
+use futures_util::StreamExt;
+use futures_util::stream::FuturesUnordered;
 
 use crate::prelude::*;
 pub type TaskFuture = Pin<Box<dyn Future<Output = ()>>>;
@@ -52,9 +55,6 @@ impl TaskManager {
     where
         F: Future<Output = ()> + 'static,
     {
-        self.task_sender
-            .borrow_mut()
-            .start_send(Box::pin(fut))
-            .unwrap();
+        self.task_sender.borrow_mut().start_send(Box::pin(fut)).unwrap();
     }
 }

@@ -11,10 +11,7 @@ pub struct SpannedLSPCompilerError {
 }
 
 impl SpannedLSPCompilerError {
-    pub fn new_with_span(
-        error: CompilerError,
-        span: Range,
-    ) -> SpannedLSPCompilerError {
+    pub fn new_with_span(error: CompilerError, span: Range) -> SpannedLSPCompilerError {
         SpannedLSPCompilerError { error, span }
     }
 }

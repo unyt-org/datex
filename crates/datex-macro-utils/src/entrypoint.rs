@@ -1,20 +1,15 @@
 use std::path::{Path, PathBuf};
 
 use crate::get_absolute_file_path;
-use datex_core::{
-    compiler::{
-        CompileOptions, compilation_result::CompilationResult, compile_template,
-    },
-    runtime::{Runtime, RuntimeConfig},
-    traits::convert_value_container::ConvertValueContainer,
-    values::value_container::ValueContainer,
-};
+use datex_core::compiler::compilation_result::CompilationResult;
+use datex_core::compiler::{CompileOptions, compile_template};
+use datex_core::runtime::{Runtime, RuntimeConfig};
+use datex_core::traits::convert_value_container::ConvertValueContainer;
+use datex_core::values::value_container::ValueContainer;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{
-    Attribute, FnArg, Ident, ItemFn, LitStr, Pat, PatIdent, Token, Type,
-    parse::{Parse, ParseStream},
-};
+use syn::parse::{Parse, ParseStream};
+use syn::{Attribute, FnArg, Ident, ItemFn, LitStr, Pat, PatIdent, Token, Type};
 
 #[derive(Debug)]
 pub struct ParsedAttributes {
@@ -54,26 +49,18 @@ impl Parse for ParsedAttributes {
     }
 }
 
-fn get_config_path(
-    input: &ParseStream,
-    source_file: &Path,
-) -> Result<PathBuf, syn::Error> {
+fn get_config_path(input: &ParseStream, source_file: &Path) -> Result<PathBuf, syn::Error> {
     if input.peek(LitStr) {
         if let syn::Lit::Str(litstr) = input.parse()? {
             let config_path_str = litstr.value();
-            let path = source_file
-                .parent()
-                .unwrap()
-                .join(config_path_str)
-                .canonicalize();
+            let path = source_file.parent().unwrap().join(config_path_str).canonicalize();
             if let Ok(path) = path {
                 Ok(path)
             } else {
                 Err(input.error(path.unwrap_err().to_string()))
             }
         } else {
-            Err(input
-                .error("Invalid value for `config` - must be a path string"))
+            Err(input.error("Invalid value for `config` - must be a path string"))
         }
     } else {
         Err(input.error("Not a string"))
@@ -87,19 +74,25 @@ pub struct DatexMainInput<'a> {
     pub func: ItemFn,
     /// Custom namespace for datex_core
     pub datex_core_namespace: &'a str,
-    /// Optional setup code to run before creating the runtime, e.g. for setting environment variables
+    /// Optional setup code to run before creating the runtime, e.g. for setting
+    /// environment variables
     pub setup: Option<TokenStream>,
-    /// Optional initialization code to run after creating, but before starting the runtime.
-    /// Has access to the [Runtime] via "runtime" variable. Any variables created here will be dropped before entering the main function body.
+    /// Optional initialization code to run after creating, but before starting
+    /// the runtime. Has access to the [Runtime] via "runtime" variable. Any
+    /// variables created here will be dropped before entering the main function
+    /// body.
     pub init_scoped: Option<TokenStream>,
-    /// Optional initialization code to run after creating, but before starting the runtime.
-    /// Has access to the [Runtime] via "runtime" variable. Any variables created here can be accessed in the main function body.
+    /// Optional initialization code to run after creating, but before starting
+    /// the runtime. Has access to the [Runtime] via "runtime" variable. Any
+    /// variables created here can be accessed in the main function body.
     pub init_unscoped: Option<TokenStream>,
-    /// Optional code to run before the main function body, after the runtime has been started
+    /// Optional code to run before the main function body, after the runtime
+    /// has been started
     pub pre_body: Option<TokenStream>,
     /// Additional attributes to add to the generated main function
     pub additional_attributes: Vec<Attribute>,
-    /// Custom input arguments for the main function, e.g. for providing additional dependencies
+    /// Custom input arguments for the main function, e.g. for providing
+    /// additional dependencies
     pub custom_main_inputs: Vec<FnArg>,
     /// Whether to enforce that the main function is named `main`
     pub enforce_main_name: bool,
@@ -112,27 +105,17 @@ pub fn datex_main_impl(input: DatexMainInput) -> TokenStream {
     datex_main_impl_with_config(input, config)
 }
 
-/// Main implementation function for the datex_main macro, with a provided config
-pub fn datex_main_impl_with_config(
-    input: DatexMainInput,
-    config: Option<RuntimeConfig>,
-) -> TokenStream {
+/// Main implementation function for the datex_main macro, with a provided
+/// config
+pub fn datex_main_impl_with_config(input: DatexMainInput, config: Option<RuntimeConfig>) -> TokenStream {
     let config_bytes = get_config_compiled_token_stream(config);
 
     if input.func.sig.asyncness.is_none() {
-        return syn::Error::new_spanned(
-            input.func.sig.fn_token,
-            "the function must be async",
-        )
-        .to_compile_error();
+        return syn::Error::new_spanned(input.func.sig.fn_token, "the function must be async").to_compile_error();
     }
 
     if input.enforce_main_name && input.func.sig.ident != "main" {
-        return syn::Error::new_spanned(
-            &input.func.sig.ident,
-            "the function must be named `main`",
-        )
-        .to_compile_error();
+        return syn::Error::new_spanned(&input.func.sig.ident, "the function must be named `main`").to_compile_error();
     }
 
     let (runtime_arg_ident, runtime_arg_type) = match get_arg_ident_and_type(
@@ -156,9 +139,7 @@ pub fn datex_main_impl_with_config(
         sig.inputs.push(input);
     }
 
-    let core_namespace =
-        syn::parse_str::<syn::Path>(input.datex_core_namespace)
-            .expect("invalid datex_core namespace");
+    let core_namespace = syn::parse_str::<syn::Path>(input.datex_core_namespace).expect("invalid datex_core namespace");
 
     let additional_attributes = input.additional_attributes;
     let setup = input.setup;
@@ -235,22 +216,19 @@ pub fn datex_main_impl_with_config(
 pub fn get_config(parsed_attr: &ParsedAttributes) -> Option<RuntimeConfig> {
     // try to get config from config path
     parsed_attr.config.as_ref().map(|path| {
-        RuntimeConfig::try_from_dx_file(path, &Runtime::stub()).unwrap_or_else(
-            |err| {
-                panic!(
-                    "Failed to read config file at {}: {:?}",
-                    path.to_str().unwrap_or("<invalid path>"),
-                    err
-                )
-            },
-        )
+        RuntimeConfig::try_from_dx_file(path, &Runtime::stub()).unwrap_or_else(|err| {
+            panic!(
+                "Failed to read config file at {}: {:?}",
+                path.to_str().unwrap_or("<invalid path>"),
+                err
+            )
+        })
     })
 }
 
-/// Helper function to get the compiled config as a byte array token stream, or None if no config path was provided
-pub fn get_config_compiled_token_stream(
-    config: Option<RuntimeConfig>,
-) -> TokenStream {
+/// Helper function to get the compiled config as a byte array token stream, or
+/// None if no config path was provided
+pub fn get_config_compiled_token_stream(config: Option<RuntimeConfig>) -> TokenStream {
     let config_bytes = config.map(compile_datex_config);
 
     config_bytes
@@ -262,7 +240,9 @@ pub fn get_config_compiled_token_stream(
         .unwrap_or_else(|| quote! { None })
 }
 
-/// Helper function to get the identifier and type of the argument at the given index, or return a syn::Error if it's not an identifier or if it's a receiver (self)
+/// Helper function to get the identifier and type of the argument at the given
+/// index, or return a syn::Error if it's not an identifier or if it's a
+/// receiver (self)
 pub fn get_arg_ident_and_type(
     index: usize,
     func: &ItemFn,
@@ -270,29 +250,23 @@ pub fn get_arg_ident_and_type(
 ) -> Result<(Ident, Box<Type>), syn::Error> {
     match func.sig.inputs.get(index).unwrap() {
         FnArg::Typed(pat_ty) => match &*pat_ty.pat {
-            Pat::Ident(PatIdent { ident, .. }) => {
-                Ok((ident.clone(), pat_ty.ty.clone()))
-            }
+            Pat::Ident(PatIdent { ident, .. }) => Ok((ident.clone(), pat_ty.ty.clone())),
             other => Err(syn::Error::new_spanned(other, err_msg)),
         },
-        FnArg::Receiver(rcv) => Err(syn::Error::new_spanned(
-            rcv,
-            "Expected typed argument, not self",
-        )),
+        FnArg::Receiver(rcv) => Err(syn::Error::new_spanned(rcv, "Expected typed argument, not self")),
     }
 }
 
 /// Compiles the given RuntimeConfig into DXB
 fn compile_datex_config(config: RuntimeConfig) -> Vec<u8> {
     let CompilationResult {
-        dxb_with_shared_values,
-        ..
+        dxb_with_shared_values, ..
     } = compile_template(
         "?",
         vec![Some(ValueContainer::from(config))],
         CompileOptions::default(),
         // FIXME: stub runtime for now
-        Runtime::stub(),
+        &Runtime::stub(),
     )
     .expect("failed to compile DATEX config file");
     dxb_with_shared_values.dxb

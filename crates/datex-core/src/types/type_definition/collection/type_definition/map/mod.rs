@@ -1,23 +1,15 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    types::r#type::Type,
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::types::r#type::Type;
 use core::fmt::{self, Display};
-use serde::{
-    Deserializer, Serializer,
-    de::{self, SeqAccess, Visitor},
-    ser::SerializeSeq,
-};
+use serde::de::{self, SeqAccess, Visitor};
+use serde::ser::SerializeSeq;
+use serde::{Deserializer, Serializer};
 mod to_instructions;
-use crate::{
-    dif::deserialize_with_serde_context::DeserializeWithSerdeContext,
-    prelude::*,
-};
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::prelude::*;
 
 #[derive(Debug, Clone, PartialEq, Hash, Eq)]
 pub struct MapCollectionTypeDefinition {
@@ -39,43 +31,25 @@ impl Display for MapCollectionTypeDefinition {
 }
 
 impl SerializeWithSerdeContext for MapCollectionTypeDefinition {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let mut seq = serializer.serialize_seq(Some(2))?;
-        seq.serialize_element(&ValueWithSerdeContext::new(
-            &*self.key_type,
-            ctx,
-        ))?;
-        seq.serialize_element(&ValueWithSerdeContext::new(
-            &*self.value_type,
-            ctx,
-        ))?;
+        seq.serialize_element(&ValueWithSerdeContext::new(&*self.key_type, ctx))?;
+        seq.serialize_element(&ValueWithSerdeContext::new(&*self.value_type, ctx))?;
         seq.end()
     }
 }
 
 /// Deserialization implementations for [MapCollectionTypeDefinition].
 impl<'de> DeserializeWithSerdeContext<'de> for MapCollectionTypeDefinition {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        deserializer.deserialize_tuple(
-            2,
-            DeserializeSerdeContext::<MapCollectionTypeDefinition>::new(ctx),
-        )
+        deserializer.deserialize_tuple(2, DeserializeSerdeContext::<MapCollectionTypeDefinition>::new(ctx))
     }
 }
 
-impl<'de, 'a, 'ctx> Visitor<'de>
-    for DeserializeSerdeContext<'a, 'ctx, MapCollectionTypeDefinition>
-{
+impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, MapCollectionTypeDefinition> {
     type Value = MapCollectionTypeDefinition;
 
     fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {

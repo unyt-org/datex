@@ -33,9 +33,7 @@ impl Sub for &TypedInteger {
             TypedInteger::U16(v) => TypedInteger::I32((*v as i32).neg()),
             TypedInteger::U32(v) => TypedInteger::I64((*v as i64).neg()),
             TypedInteger::U64(v) => TypedInteger::I128((*v as i128).neg()),
-            TypedInteger::U128(v) => {
-                TypedInteger::I128((i128::try_from(*v).ok()?).neg())
-            }
+            TypedInteger::U128(v) => TypedInteger::I128((i128::try_from(*v).ok()?).neg()),
             TypedInteger::IBig(v) => TypedInteger::IBig(v.neg()),
         };
         self + &neg_rhs

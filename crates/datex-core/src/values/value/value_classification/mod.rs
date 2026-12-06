@@ -1,14 +1,15 @@
 mod equality;
 pub mod serde_dif;
 pub mod unresolved_value_classification;
-use crate::{
-    prelude::*, shared_values::PointerAddress, types::entity_type::EntityType,
-};
+use crate::prelude::*;
+use crate::shared_values::PointerAddress;
+use crate::types::entity_type::EntityType;
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Hash)]
 pub struct ValueTag {
     pub name: String,
-    /// if set to true, the inner value is expected to be null but treated as non-existing (#Example instead of #Example(null))
+    /// if set to true, the inner value is expected to be null but treated as
+    /// non-existing (#Example instead of #Example(null))
     pub is_empty: bool,
 }
 
@@ -34,14 +35,16 @@ impl From<&str> for ValueTag {
 pub struct ValueClassification {
     /// a nominal (entity) type associated with the value (e.g. Example {...})
     pub entity_type: Option<EntityType>,
-    /// list of impls that are associated with the value (e.g. null + $1234 + $5678)
+    /// list of impls that are associated with the value (e.g. null + $1234 +
+    /// $5678)
     pub impls: Vec<PointerAddress>,
     /// a value tag, e.g. #Tagged(42)
     pub tag: Option<ValueTag>,
 }
 
 impl ValueClassification {
-    /// Creates a new [ValueClassification] with no entity, no impls, and no tag.
+    /// Creates a new [ValueClassification] with no entity, no impls, and no
+    /// tag.
     pub fn new_unclassified() -> Self {
         ValueClassification::default()
     }
@@ -79,8 +82,9 @@ impl ValueClassification {
         }
     }
 
-    /// Merges the current [ValueClassification] with another one, combining their entity, impls, and tag.
-    /// Prioritizes the current entity and tag if they exist; otherwise, uses the other classification's values.
+    /// Merges the current [ValueClassification] with another one, combining
+    /// their entity, impls, and tag. Prioritizes the current entity and tag if
+    /// they exist; otherwise, uses the other classification's values.
     pub fn merge(&self, other: ValueClassification) -> ValueClassification {
         let mut merged_impls = self.impls.clone();
         merged_impls.extend(other.impls);
@@ -101,9 +105,7 @@ impl ValueClassification {
     }
 
     pub fn is_unclassified(&self) -> bool {
-        self.entity_type.is_none()
-            && self.impls.is_empty()
-            && self.tag.is_none()
+        self.entity_type.is_none() && self.impls.is_empty() && self.tag.is_none()
     }
 }
 

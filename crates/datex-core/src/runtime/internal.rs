@@ -1,71 +1,49 @@
-use crate::{
-    channel::mpsc::create_unbounded_channel,
-    collections::HashMap,
-    core_compiler::{
-        core_compilation_context::DXBWithSharedValues, core_compile,
-        instruction_input::InstructionInput,
-    },
-    datex_registry::{all_datex_types, get_all_modules},
-    dif::dif_interface::DIFInterface,
-    disassembler::{
-        options::DisassemblerOptions, print_disassembled_with_options,
-    },
-    global::dxb_block::{
-        dxb_builder::DXBBlockBuilder,
-        dxb_parsed::ParsedDXBBlock,
-        incoming_section::{
-            IncomingEndpointContextId, IncomingSection, OutgoingContextId,
-            OutgoingSectionIndex,
-        },
-    },
-    libs::core::CoreLibrary,
-    network::{
-        block_handler::create_incoming_sections_channel,
-        com_hub::{
-            ComHub, ComInterfaceReconnectRequest, InterfacePriority,
-            key_manager::own_endpoint_keys::OwnEndpointKeys,
-            network_response::ResponseOptions,
-        },
-        com_interfaces::local_loopback_interface::LocalLoopbackInterfaceSetupData,
-    },
-    prelude::*,
-    random::RandomState,
-    runtime::{
-        Runtime, RuntimeConfig, RuntimeConfigInterface,
-        cache::shared_references_cache::SharedReferencesCache,
-        execution::{
-            ExecutionError,
-            context::{
-                ExecutionContext, ExecutionMode,
-                FinalOrPersistedExecutionContext, RemoteExecutionContext,
-                RemoteExecutionTarget,
-            },
-            execution_input::ExecutionCallerMetadata,
-            remote_execution_options::RemoteExecutionOptions,
-        },
-        pointer_address_provider::SelfOwnedPointerAddressProvider,
-        pointer_availability_lookup::PointerAvailabilityLookup,
-        remote_value_sync::{
-            SubscriberError, synced_value_data::SyncedValueData,
-        },
-    },
-    shared_values::{
-        SharedContainer, base_shared_value_container::observers::TransceiverId,
-    },
-    time::now_ms,
-    types::r#type::Type,
-    utils::task_manager::TaskManager,
-    values::{
-        core_values::endpoint::Endpoint, value_container::ValueContainer,
-    },
+use crate::channel::mpsc::create_unbounded_channel;
+use crate::collections::HashMap;
+use crate::core_compiler::core_compilation_context::DXBWithSharedValues;
+use crate::core_compiler::core_compile;
+use crate::core_compiler::instruction_input::InstructionInput;
+use crate::datex_registry::{all_datex_types, get_all_modules};
+use crate::dif::dif_interface::DIFInterface;
+use crate::disassembler::options::DisassemblerOptions;
+use crate::disassembler::print_disassembled_with_options;
+use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::global::dxb_block::incoming_section::{
+    IncomingEndpointContextId, IncomingSection, OutgoingContextId, OutgoingSectionIndex,
 };
+use crate::libs::core::CoreLibrary;
+use crate::network::block_handler::create_incoming_sections_channel;
+use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
+use crate::network::com_hub::network_response::ResponseOptions;
+use crate::network::com_hub::{ComHub, ComInterfaceReconnectRequest, InterfacePriority};
+use crate::network::com_interfaces::local_loopback_interface::LocalLoopbackInterfaceSetupData;
+use crate::prelude::*;
+use crate::random::RandomState;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::runtime::execution::ExecutionError;
+use crate::runtime::execution::context::{
+    ExecutionContext, ExecutionMode, FinalOrPersistedExecutionContext, RemoteExecutionContext, RemoteExecutionTarget,
+};
+use crate::runtime::execution::execution_input::ExecutionCallerMetadata;
+use crate::runtime::execution::remote_execution_options::RemoteExecutionOptions;
+use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+use crate::runtime::pointer_availability_lookup::PointerAvailabilityLookup;
+use crate::runtime::remote_value_sync::SubscriberError;
+use crate::runtime::remote_value_sync::synced_value_data::SyncedValueData;
+use crate::runtime::{Runtime, RuntimeConfig, RuntimeConfigInterface};
+use crate::shared_values::SharedContainer;
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::time::now_ms;
+use crate::types::r#type::Type;
+use crate::utils::task_manager::TaskManager;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value_container::ValueContainer;
 
 use alloc::rc::Rc;
-use core::{
-    cell::{Ref, RefCell, RefMut, UnsafeCell},
-    ops::DerefMut,
-    pin::Pin,
-};
+use core::cell::{Ref, RefCell, RefMut, UnsafeCell};
+use core::ops::DerefMut;
+use core::pin::Pin;
 use datex_macros_internal::Datex;
 use futures_util::future::join_all;
 use indexmap::IndexMap;
@@ -127,8 +105,7 @@ pub struct RuntimeInternal {
     task_manager: TaskManager,
 
     /// active execution contexts, stored by context_id
-    execution_contexts:
-        RefCell<HashMap<IncomingEndpointContextId, ExecutionContext>>,
+    execution_contexts: RefCell<HashMap<IncomingEndpointContextId, ExecutionContext>>,
 
     pointer_availability_lookup: RefCell<PointerAvailabilityLookup>,
 
@@ -153,8 +130,7 @@ impl RuntimeInternal {
         task_manager: TaskManager,
         info: CustomRuntimeInfo,
     ) -> RuntimeInternal {
-        let pointer_availability_lookup =
-            PointerAvailabilityLookup::new(endpoint.clone());
+        let pointer_availability_lookup = PointerAvailabilityLookup::new(endpoint.clone());
         let internal = RuntimeInternal {
             info: RefCell::new(RuntimeInfo {
                 device_type: info.device_type,
@@ -173,9 +149,7 @@ impl RuntimeInternal {
             synced_value_data: RefCell::new(SyncedValueData::default()),
             execution_contexts: RefCell::new(HashMap::new()),
             transceiver_counter: RefCell::new(0),
-            pointer_availability_lookup: RefCell::new(
-                pointer_availability_lookup,
-            ),
+            pointer_availability_lookup: RefCell::new(pointer_availability_lookup),
             stats_provider: RefCell::new(RuntimeStats::default),
         };
 
@@ -201,9 +175,7 @@ impl RuntimeInternal {
             if let Type::Entity(ty) = ty
                 && let SharedContainer::Owned(container) = ty.shared_container()
             {
-                cache.register_owned_shared_container(
-                    &container.derive_with_max_mutability(),
-                )
+                cache.register_owned_shared_container(&container.derive_with_max_mutability())
             }
         }
     }
@@ -221,7 +193,8 @@ impl RuntimeInternal {
     }
 
     /// Updates the runtime config.
-    /// This might not have the expected effect when the runtime is already running.
+    /// This might not have the expected effect when the runtime is already
+    /// running.
     ///
     /// # Safety
     /// The caller should only call this on an uninitialized runtime.
@@ -239,7 +212,8 @@ impl RuntimeInternal {
         }
     }
 
-    /// Updates the running_since timestamp in the runtime info to the current time.
+    /// Updates the running_since timestamp in the runtime info to the current
+    /// time.
     pub fn reset_running_since(&self) {
         self.info.borrow_mut().running_since = now_ms();
     }
@@ -259,52 +233,27 @@ impl RuntimeInternal {
     pub fn endpoint(&self) -> &Endpoint {
         unsafe { &*self.endpoint.get() }
     }
-    pub fn endpoint_properties(
-        &self,
-    ) -> Ref<'_, IndexMap<String, ValueContainer, RandomState>> {
+    pub fn endpoint_properties(&self) -> Ref<'_, IndexMap<String, ValueContainer, RandomState>> {
         self.endpoint_properties.borrow()
     }
-    pub fn endpoint_properties_mut(
-        &self,
-    ) -> RefMut<'_, IndexMap<String, ValueContainer, RandomState>> {
+    pub fn endpoint_properties_mut(&self) -> RefMut<'_, IndexMap<String, ValueContainer, RandomState>> {
         self.endpoint_properties.borrow_mut()
     }
-    pub fn get_endpoint_property_by_name(
-        &'_ self,
-        key: &str,
-    ) -> Option<Ref<'_, ValueContainer>> {
-        Ref::filter_map(self.endpoint_properties.borrow(), |props| {
-            props.get(key)
-        })
-        .ok()
+    pub fn get_endpoint_property_by_name(&'_ self, key: &str) -> Option<Ref<'_, ValueContainer>> {
+        Ref::filter_map(self.endpoint_properties.borrow(), |props| props.get(key)).ok()
     }
-    pub fn get_endpoint_property_by_name_mut(
-        &'_ self,
-        key: &str,
-    ) -> Option<RefMut<'_, ValueContainer>> {
-        RefMut::filter_map(self.endpoint_properties.borrow_mut(), |props| {
-            props.get_mut(key)
-        })
-        .ok()
+    pub fn get_endpoint_property_by_name_mut(&'_ self, key: &str) -> Option<RefMut<'_, ValueContainer>> {
+        RefMut::filter_map(self.endpoint_properties.borrow_mut(), |props| props.get_mut(key)).ok()
     }
 
-    pub fn register_endpoint_property(
-        &self,
-        name: &str,
-        value: ValueContainer,
-    ) {
-        self.endpoint_properties_mut()
-            .insert(name.to_string(), value);
+    pub fn register_endpoint_property(&self, name: &str, value: ValueContainer) {
+        self.endpoint_properties_mut().insert(name.to_string(), value);
     }
 
-    pub fn pointer_availability_lookup(
-        &self,
-    ) -> Ref<'_, PointerAvailabilityLookup> {
+    pub fn pointer_availability_lookup(&self) -> Ref<'_, PointerAvailabilityLookup> {
         self.pointer_availability_lookup.borrow()
     }
-    pub fn pointer_availability_lookup_mut(
-        &self,
-    ) -> RefMut<'_, PointerAvailabilityLookup> {
+    pub fn pointer_availability_lookup_mut(&self) -> RefMut<'_, PointerAvailabilityLookup> {
         self.pointer_availability_lookup.borrow_mut()
     }
     pub fn synced_value_data(&self) -> Ref<'_, SyncedValueData> {
@@ -314,9 +263,7 @@ impl RuntimeInternal {
         self.synced_value_data.borrow_mut()
     }
 
-    pub fn shared_references_cache_refcell(
-        &self,
-    ) -> &RefCell<SharedReferencesCache> {
+    pub fn shared_references_cache_refcell(&self) -> &RefCell<SharedReferencesCache> {
         &self.shared_references_cache
     }
 
@@ -324,9 +271,7 @@ impl RuntimeInternal {
         self.shared_references_cache.borrow()
     }
 
-    pub fn shared_references_cache_mut(
-        &self,
-    ) -> RefMut<'_, SharedReferencesCache> {
+    pub fn shared_references_cache_mut(&self) -> RefMut<'_, SharedReferencesCache> {
         self.shared_references_cache.borrow_mut()
     }
 
@@ -334,9 +279,7 @@ impl RuntimeInternal {
         &self.core_library
     }
 
-    pub fn pointer_address_provider_mut(
-        &self,
-    ) -> RefMut<'_, SelfOwnedPointerAddressProvider> {
+    pub fn pointer_address_provider_mut(&self) -> RefMut<'_, SelfOwnedPointerAddressProvider> {
         self.pointer_address_provider.borrow_mut()
     }
 
@@ -351,9 +294,7 @@ impl RuntimeInternal {
         RuntimeInternal::new(
             Endpoint::default(),
             RefCell::new(SharedReferencesCache::default()),
-            Rc::new(RefCell::new(SelfOwnedPointerAddressProvider::new(
-                Endpoint::default(),
-            ))),
+            Rc::new(RefCell::new(SelfOwnedPointerAddressProvider::new(Endpoint::default()))),
             RuntimeConfig::default(),
             ComHub::create(
                 Endpoint::default(),
@@ -384,9 +325,7 @@ impl RuntimeInternal {
                     .await;
                 match create_future {
                     Err(err) => {
-                        error!(
-                            "Failed to create interface \"{interface_type}\": {err}"
-                        );
+                        error!("Failed to create interface \"{interface_type}\": {err}");
                         // request reconnect attempts in background
                         self.com_hub
                             .reconnect_interface_sender
@@ -410,19 +349,15 @@ impl RuntimeInternal {
 
     async fn init_local_loopback_interface(&self) {
         // add default local loopback interface
-        let local_interface_setup_data =
-            LocalLoopbackInterfaceSetupData.create_interface().unwrap();
+        let local_interface_setup_data = LocalLoopbackInterfaceSetupData.create_interface().unwrap();
 
         let ready_signal = self
             .com_hub
             .clone()
-            .add_interface_from_configuration(
-                local_interface_setup_data,
-                InterfacePriority::None,
-            )
+            .add_interface_from_configuration(local_interface_setup_data, InterfacePriority::None)
             .expect("Failed to add local loopback interface");
-        // local loopback interface is single socket interface and should always return a ready signal
-        // which should always resolve to Ok
+        // local loopback interface is single socket interface and should always
+        // return a ready signal which should always resolve to Ok
         ready_signal.unwrap().await.unwrap()
     }
 
@@ -438,45 +373,22 @@ impl RuntimeInternal {
         self: Rc<RuntimeInternal>,
         script: &'a str,
         inserted_values: &'a [ValueContainer],
-        execution_context: Option<
-            impl Into<FinalOrPersistedExecutionContext<'a>>,
-        >,
+        execution_context: Option<impl Into<FinalOrPersistedExecutionContext<'a>>>,
         mark_as_debug: bool,
-    ) -> Result<
-        Option<ValueContainer>,
-        crate::runtime::execution::context::ScriptExecutionError,
-    > {
-        use crate::{
-            runtime::execution::context::ScriptExecutionError, time::Instant,
-        };
+    ) -> Result<Option<ValueContainer>, crate::runtime::execution::context::ScriptExecutionError> {
+        use crate::runtime::execution::context::ScriptExecutionError;
+        use crate::time::Instant;
 
-        let mut execution_context = Runtime::from(self.clone())
-            .get_or_create_execution_context(execution_context);
+        let mut execution_context = Runtime::from(self.clone()).get_or_create_execution_context(execution_context);
         let compile_start = Instant::now();
         let execution_context_mut = execution_context.as_mut();
-        let dxb = execution_context_mut.compile(
-            script,
-            inserted_values,
-            execution_context_mut.receivers(),
-        )?;
-        log::debug!(
-            "[Compilation took {} ms]",
-            compile_start.elapsed().as_millis()
-        );
+        let dxb = execution_context_mut.compile(script, inserted_values, execution_context_mut.receivers())?;
+        log::debug!("[Compilation took {} ms]", compile_start.elapsed().as_millis());
         let execute_start = Instant::now();
-        let result = RuntimeInternal::execute_dxb(
-            self,
-            dxb,
-            None,
-            Some(execution_context),
-            mark_as_debug,
-        )
-        .await
-        .map_err(ScriptExecutionError::from);
-        log::debug!(
-            "[Execution took {} ms]",
-            execute_start.elapsed().as_millis()
-        );
+        let result = RuntimeInternal::execute_dxb(self, dxb, None, Some(execution_context), mark_as_debug)
+            .await
+            .map_err(ScriptExecutionError::from);
+        log::debug!("[Execution took {} ms]", execute_start.elapsed().as_millis());
         result
     }
 
@@ -485,42 +397,20 @@ impl RuntimeInternal {
         self: Rc<RuntimeInternal>,
         script: &'a str,
         inserted_values: &'a [ValueContainer],
-        execution_context: Option<
-            impl Into<FinalOrPersistedExecutionContext<'a>>,
-        >,
-    ) -> Result<
-        Option<ValueContainer>,
-        crate::runtime::execution::context::ScriptExecutionError,
-    > {
-        use crate::{
-            runtime::execution::context::ScriptExecutionError, time::Instant,
-        };
-        let mut execution_context = Runtime::from(self.clone())
-            .get_or_create_execution_context(execution_context);
+        execution_context: Option<impl Into<FinalOrPersistedExecutionContext<'a>>>,
+    ) -> Result<Option<ValueContainer>, crate::runtime::execution::context::ScriptExecutionError> {
+        use crate::runtime::execution::context::ScriptExecutionError;
+        use crate::time::Instant;
+        let mut execution_context = Runtime::from(self.clone()).get_or_create_execution_context(execution_context);
         let execution_context_mut = execution_context.as_mut();
 
         let compile_start = Instant::now();
-        let dxb = execution_context_mut.compile(
-            script,
-            inserted_values,
-            execution_context_mut.receivers(),
-        )?;
-        log::debug!(
-            "[Compilation took {} ms]",
-            compile_start.elapsed().as_millis()
-        );
+        let dxb = execution_context_mut.compile(script, inserted_values, execution_context_mut.receivers())?;
+        log::debug!("[Compilation took {} ms]", compile_start.elapsed().as_millis());
         let execute_start = Instant::now();
-        let result = RuntimeInternal::execute_dxb_sync(
-            self,
-            dxb,
-            None,
-            Some(execution_context),
-        )
-        .map_err(ScriptExecutionError::from);
-        log::debug!(
-            "[Execution took {} ms]",
-            execute_start.elapsed().as_millis()
-        );
+        let result = RuntimeInternal::execute_dxb_sync(self, dxb, None, Some(execution_context))
+            .map_err(ScriptExecutionError::from);
+        log::debug!("[Execution took {} ms]", execute_start.elapsed().as_millis());
         result
     }
 
@@ -528,25 +418,18 @@ impl RuntimeInternal {
         self: Rc<RuntimeInternal>,
         input: DXBWithSharedValues,
         initial_stack_values: Option<Vec<ValueContainer>>,
-        execution_context: Option<
-            impl Into<FinalOrPersistedExecutionContext<'a>> + 'a,
-        >,
+        execution_context: Option<impl Into<FinalOrPersistedExecutionContext<'a>> + 'a>,
         mark_as_debug: bool,
-    ) -> Pin<
-        Box<
-            dyn Future<Output = Result<Option<ValueContainer>, ExecutionError>>
-                + 'a,
-        >,
-    > {
+    ) -> Pin<Box<dyn Future<Output = Result<Option<ValueContainer>, ExecutionError>> + 'a>> {
         Box::pin(async move {
-            let mut execution_context = Runtime::from(self.clone())
-                .get_or_create_execution_context(execution_context);
+            let mut execution_context = Runtime::from(self.clone()).get_or_create_execution_context(execution_context);
             let is_end_of_context = execution_context.is_end_of_context();
             let execution_context_mut = execution_context.as_mut();
 
             match execution_context_mut {
                 ExecutionContext::Remote(context) => {
-                    // initial stack values are not (yet) supported for remote execution
+                    // initial stack values are not (yet) supported for remote
+                    // execution
                     if initial_stack_values.is_some() {
                         return Err(ExecutionError::InvalidExecutionState);
                     }
@@ -561,11 +444,7 @@ impl RuntimeInternal {
                     )
                     .await
                 }
-                ExecutionContext::Local(_) => {
-                    execution_context_mut
-                        .execute_dxb(input, initial_stack_values)
-                        .await
-                }
+                ExecutionContext::Local(_) => execution_context_mut.execute_dxb(input, initial_stack_values).await,
             }
         })
     }
@@ -574,28 +453,23 @@ impl RuntimeInternal {
         self: Rc<RuntimeInternal>,
         dxb: DXBWithSharedValues,
         initial_stack_values: Option<Vec<ValueContainer>>,
-        execution_context: Option<
-            impl Into<FinalOrPersistedExecutionContext<'a>>,
-        >,
+        execution_context: Option<impl Into<FinalOrPersistedExecutionContext<'a>>>,
     ) -> Result<Option<ValueContainer>, ExecutionError> {
-        let mut execution_context = Runtime::from(self.clone())
-            .get_or_create_execution_context(execution_context);
+        let mut execution_context = Runtime::from(self.clone()).get_or_create_execution_context(execution_context);
         // TODO: pass is_end_of_context to local execution?
         // let is_end_of_context = execution_context.is_end_of_context();
         let execution_context_mut = execution_context.as_mut();
 
         match execution_context_mut {
-            ExecutionContext::Remote(_) => {
-                Err(ExecutionError::RequiresAsyncExecution)
-            }
-            ExecutionContext::Local(_) => execution_context_mut
-                .execute_dxb_sync(dxb, initial_stack_values),
+            ExecutionContext::Remote(_) => Err(ExecutionError::RequiresAsyncExecution),
+            ExecutionContext::Local(_) => execution_context_mut.execute_dxb_sync(dxb, initial_stack_values),
         }
     }
 
     /// Returns the existing execution context for the given context_id,
     /// or creates a new one if it doesn't exist.
-    /// To reuse the context later, the caller must store it back in the map after use.
+    /// To reuse the context later, the caller must store it back in the map
+    /// after use.
     fn take_or_create_execution_context(
         self: Rc<RuntimeInternal>,
         context_id: &IncomingEndpointContextId,
@@ -603,7 +477,8 @@ impl RuntimeInternal {
     ) -> ExecutionContext {
         let runtime = Runtime::from(self.clone());
         let mut execution_contexts = self.execution_contexts.borrow_mut();
-        // get execution context by context_id or create a new one if it doesn't exist
+        // get execution context by context_id or create a new one if it doesn't
+        // exist
         let execution_context = execution_contexts.remove(context_id);
         if let Some(context) = execution_context {
             context
@@ -611,17 +486,14 @@ impl RuntimeInternal {
             let caller_metadata = ExecutionCallerMetadata {
                 endpoint: incoming_section.get_sender(),
             };
-            ExecutionContext::local(
-                ExecutionMode::unbounded(),
-                runtime,
-                caller_metadata,
-            )
+            ExecutionContext::local(ExecutionMode::unbounded(), runtime, caller_metadata)
         }
     }
 
     /// Executes a remote block expecting a single receiver.
     /// # Safety
-    /// The caller must ensure, to pass an remote execution context with a single receiver.
+    /// The caller must ensure, to pass an remote execution context with a
+    /// single receiver.
     pub async fn execute_remote_single_receiver(
         self: Rc<RuntimeInternal>,
         remote_execution_target: &RemoteExecutionTarget,
@@ -639,8 +511,8 @@ impl RuntimeInternal {
             .0
     }
 
-    /// Execute a remote block, waiting for all the peers to send their response.
-    /// It might be, that a subset of the responses are errors
+    /// Execute a remote block, waiting for all the peers to send their
+    /// response. It might be, that a subset of the responses are errors
     pub async fn execute_remote(
         self: Rc<RuntimeInternal>,
         remote_execution_target: &RemoteExecutionTarget,
@@ -648,39 +520,31 @@ impl RuntimeInternal {
         options: RemoteExecutionOptions,
     ) -> Result<Vec<(RemoteExecutionResult, Endpoint)>, SubscriberError> {
         // get the next block id for the remote execution context
-        let block_id = remote_execution_target
-            .get_next_block_id(&self.com_hub.block_handler);
+        let block_id = remote_execution_target.get_next_block_id(&self.com_hub.block_handler);
 
         let sig_key = self.com_hub.key_manager.pri_sig_key().clone();
 
-        let (block, receivers) =
-            DXBBlockBuilder::new(self.endpoint().clone(), block_id)
-                .with_is_end_of_section(true)
-                .with_is_end_of_context(options.is_end_of_context)
-                .with_is_debug_block(options.mark_as_debug)
-                .with_body(&input.dxb)
-                .enable_signature(sig_key) // TODO: enable encryption
-                .build_for_receivers(remote_execution_target.endpoints())
-                .await;
+        let (block, receivers) = DXBBlockBuilder::new(self.endpoint().clone(), block_id)
+            .with_is_end_of_section(true)
+            .with_is_end_of_context(options.is_end_of_context)
+            .with_is_debug_block(options.mark_as_debug)
+            .with_body(&input.dxb)
+            .enable_signature(sig_key) // TODO: enable encryption
+            .build_for_receivers(remote_execution_target.endpoints())
+            .await;
 
-        // TODO: ensure in remote_execution_context that endpoints are never empty
+        // TODO: ensure in remote_execution_context that endpoints are never
+        // empty
         unsafe {
             self.clone().register_shared_containers_for_endpoints(
-                &(remote_execution_target
-                    .endpoints()
-                    .iter()
-                    .collect::<Vec<_>>()),
+                &(remote_execution_target.endpoints().iter().collect::<Vec<_>>()),
                 input.shared_values,
             )?;
         }
 
         let responses = self
             .com_hub
-            .send_own_block_await_response(
-                &block,
-                receivers.into(),
-                ResponseOptions::default(),
-            )
+            .send_own_block_await_response(&block, receivers.into(), ResponseOptions::default())
             .await;
 
         let self_clone = self.clone();
@@ -688,46 +552,32 @@ impl RuntimeInternal {
         let futures_with_endpoint = responses
             .into_iter()
             .filter(|response| {
-                // pipe trought all response errors, and the ones with an specified endpoint
-                // to skip the [Response::Unspecified] cases to be executed
-                response.is_err()
-                    || matches!(response, Ok(re) if re.endpoint().is_some())
+                // pipe trought all response errors, and the ones with an
+                // specified endpoint to skip the [Response::Unspecified] cases
+                // to be executed
+                response.is_err() || matches!(response, Ok(re) if re.endpoint().is_some())
             })
             .map(|response| {
                 let self_clone = self_clone.clone();
                 let endpoint = response
                     .as_ref()
-                    .map(|r| {
-                        r.endpoint()
-                            .cloned()
-                            .expect("Expected endpoint to be present")
-                    })
+                    .map(|r| r.endpoint().cloned().expect("Expected endpoint to be present"))
                     .unwrap_or_else(|e| e.endpoint().clone());
                 (
                     async move {
                         let response = response?;
                         let incoming_section = response.take_incoming_section();
-                        RuntimeInternal::execute_incoming_section(
-                            self_clone,
-                            incoming_section,
-                            None,
-                        )
-                        .await
-                        .0
+                        RuntimeInternal::execute_incoming_section(self_clone, incoming_section, None)
+                            .await
+                            .0
                     },
                     endpoint,
                 )
             });
 
-        let (future, endpoint) = futures_with_endpoint
-            .into_iter()
-            .unzip::<_, _, Vec<_>, Vec<_>>();
+        let (future, endpoint) = futures_with_endpoint.into_iter().unzip::<_, _, Vec<_>, Vec<_>>();
 
-        Ok(join_all(future)
-            .await
-            .into_iter()
-            .zip(endpoint)
-            .collect::<Vec<_>>())
+        Ok(join_all(future).await.into_iter().zip(endpoint).collect::<Vec<_>>())
     }
 
     pub async fn execute_instructions_remote(
@@ -743,11 +593,8 @@ impl RuntimeInternal {
             self.shared_references_cache_mut().deref_mut(),
         );
 
-        let remote_execution_context = RemoteExecutionContext::new(
-            endpoints,
-            ExecutionMode::Static,
-            Runtime::from(self.clone()),
-        );
+        let remote_execution_context =
+            RemoteExecutionContext::new(endpoints, ExecutionMode::Static, Runtime::from(self.clone()));
         self.execute_remote(
             &remote_execution_context.target,
             dxb,
@@ -765,15 +612,10 @@ impl RuntimeInternal {
         instructions_input: Vec<InstructionInput>,
         mark_as_debug: bool,
     ) -> RemoteExecutionResult {
-        RuntimeInternal::execute_instructions_remote(
-            self,
-            vec![endpoint],
-            instructions_input,
-            mark_as_debug,
-        )
-        .await?
-        .remove(0)
-        .0
+        RuntimeInternal::execute_instructions_remote(self, vec![endpoint], instructions_input, mark_as_debug)
+            .await?
+            .remove(0)
+            .0
     }
 
     pub(crate) async fn execute_incoming_section(
@@ -787,16 +629,10 @@ impl RuntimeInternal {
         OutgoingSectionIndex,
         bool,
     ) {
-        let section_context_id =
-            incoming_section.get_section_context_id().clone();
-        let endpoint_context_id =
-            section_context_id.endpoint_context_id.clone();
+        let section_context_id = incoming_section.get_section_context_id().clone();
+        let endpoint_context_id = section_context_id.endpoint_context_id.clone();
 
-        let mut context = Self::take_or_create_execution_context(
-            self.clone(),
-            &endpoint_context_id,
-            &incoming_section,
-        );
+        let mut context = Self::take_or_create_execution_context(self.clone(), &endpoint_context_id, &incoming_section);
         info!(
             "Executing incoming section with index: {}",
             incoming_section.get_section_index()
@@ -813,17 +649,15 @@ impl RuntimeInternal {
                     self.clone(),
                     block.clone(),
                     Some(&mut context),
-                    // NOTE: this assumes that all shared values are only needed as references, not as owned values
+                    // NOTE: this assumes that all shared values are only needed
+                    // as references, not as owned values
                     shared_values.clone(),
                 )
                 .await;
                 if let Err(err) = res {
-                    // insert the context back into the map for future use if not end of context
-                    if !block
-                        .block_header()
-                        .flags_and_timestamp
-                        .is_end_of_context()
-                    {
+                    // insert the context back into the map for future use if
+                    // not end of context
+                    if !block.block_header().flags_and_timestamp.is_end_of_context() {
                         self.execution_contexts
                             .borrow_mut()
                             .insert(endpoint_context_id.clone(), context);
@@ -834,10 +668,7 @@ impl RuntimeInternal {
                         block.sender().clone(),
                         block.block_id().context_id,
                         block.block_id().section_index,
-                        block
-                            .block_header()
-                            .flags_and_timestamp
-                            .is_debug_block(),
+                        block.block_header().flags_and_timestamp.is_debug_block(),
                     );
                 }
                 result = res.unwrap();
@@ -854,29 +685,18 @@ impl RuntimeInternal {
         let sender_endpoint = last_block.sender().clone();
         let context_id = last_block.block_id().context_id;
         let section_index = last_block.block_id().section_index;
-        let is_end_of_context = last_block
-            .block_header()
-            .flags_and_timestamp
-            .is_end_of_context();
-        let is_debug = last_block
-            .block_header()
-            .flags_and_timestamp
-            .is_debug_block();
+        let is_end_of_context = last_block.block_header().flags_and_timestamp.is_end_of_context();
+        let is_debug = last_block.block_header().flags_and_timestamp.is_debug_block();
 
-        // insert the context back into the map for future use if not end of context
+        // insert the context back into the map for future use if not end of
+        // context
         if !is_end_of_context {
             self.execution_contexts
                 .borrow_mut()
                 .insert(endpoint_context_id, context);
         }
 
-        (
-            Ok(result),
-            sender_endpoint,
-            context_id,
-            section_index,
-            is_debug,
-        )
+        (Ok(result), sender_endpoint, context_id, section_index, is_debug)
     }
 
     async fn execute_dxb_block_local(
@@ -885,19 +705,15 @@ impl RuntimeInternal {
         execution_context: Option<&mut ExecutionContext>,
         shared_values: Option<Vec<SharedContainer>>,
     ) -> Result<Option<ValueContainer>, ExecutionError> {
-        let mut execution_context = Runtime::from(self.clone())
-            .get_or_create_execution_context(execution_context);
+        let mut execution_context = Runtime::from(self.clone()).get_or_create_execution_context(execution_context);
         let execution_context_mut = execution_context.as_mut();
 
         // assert that the execution context is local
         if !core::matches!(execution_context_mut, ExecutionContext::Local(_)) {
-            unreachable!(
-                "Execution context must be local for executing a DXB block"
-            );
+            unreachable!("Execution context must be local for executing a DXB block");
         }
 
-        let _end_execution =
-            block.block_header().flags_and_timestamp.is_end_of_section();
+        let _end_execution = block.block_header().flags_and_timestamp.is_end_of_section();
 
         let dxb = block.into_body();
         info!("executing on {}:\n", self.endpoint());
@@ -921,16 +737,14 @@ impl RuntimeInternal {
         shared_containers: Vec<SharedContainer>,
     ) {
         unsafe {
-            self.register_shared_containers_for_endpoints(
-                &[endpoint],
-                shared_containers,
-            )
-            .unwrap()
+            self.register_shared_containers_for_endpoints(&[endpoint], shared_containers)
+                .unwrap()
         }
     }
 
-    /// Registers a list of shared containers for a list of endpoints to subscribe.
-    /// Note: only self owned pointers are registered, others are skipped
+    /// Registers a list of shared containers for a list of endpoints to
+    /// subscribe. Note: only self owned pointers are registered, others are
+    /// skipped
     ///
     /// # Safety
     /// The caller must ensure that endpoints is not empty.
@@ -947,7 +761,8 @@ impl RuntimeInternal {
             // subscribe (remote) endpoints to own container
             if shared_container.is_self_owned() {
                 for endpoint in endpoints {
-                    // SAFETY: We checked that the shared container is self-owned
+                    // SAFETY: We checked that the shared container is
+                    // self-owned
                     unsafe {
                         self.clone()
                             .subscribe_endpoint_to_owned_value(
@@ -959,14 +774,11 @@ impl RuntimeInternal {
                             )
                             .map_err(SubscriberError::Observer)?
                     }
-                    // also store the subscribed pointer in cache so that we can handle incoming
-                    // pointer updates from the subscribers
+                    // also store the subscribed pointer in cache so that we can
+                    // handle incoming pointer updates from the subscribers
                     self.shared_references_cache
                         .borrow_mut()
-                        .register_owned_shared_container(
-                            &shared_container
-                                .derive_reference_with_max_mutability(),
-                        );
+                        .register_owned_shared_container(&shared_container.derive_reference_with_max_mutability());
                 }
             }
         }
@@ -983,7 +795,8 @@ impl RuntimeInternal {
         self.config().name.clone()
     }
 
-    /// Creates a new [DIFInterface] with a unique transceiver id and the runtime's pointer address provider
+    /// Creates a new [DIFInterface] with a unique transceiver id and the
+    /// runtime's pointer address provider
     pub fn create_dif_interface(&self) -> DIFInterface {
         let count = *self.transceiver_counter.borrow();
         let id = TransceiverId::Dif(count);

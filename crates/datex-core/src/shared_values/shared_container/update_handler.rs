@@ -1,21 +1,14 @@
 use core::cell::RefCell;
 
-use crate::{
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::{SharedContainer, traits::SharedContainerCommon},
-    value_updates::{
-        errors::UpdateError,
-        update_data::Update,
-        update_handler::{UpdateHandler, UpdateResult},
-    },
-};
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::SharedContainer;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::value_updates::errors::UpdateError;
+use crate::value_updates::update_data::Update;
+use crate::value_updates::update_handler::{UpdateHandler, UpdateResult};
 
 impl UpdateHandler for SharedContainer {
-    fn try_handle_update(
-        &mut self,
-        update: Update,
-        cache: &RefCell<SharedReferencesCache>,
-    ) -> UpdateResult {
+    fn try_handle_update(&mut self, update: Update, cache: &RefCell<SharedReferencesCache>) -> UpdateResult {
         if let SharedContainer::Referenced(referenced) = self
             && !referenced.can_mutate()
         {
@@ -31,7 +24,8 @@ impl UpdateHandler for SharedContainer {
             .base_shared_container_mut()
             .try_handle_update(operation, path, cache)?;
 
-        // since we have assigned a new value to the shared container, we must unset the uninitialized flag
+        // since we have assigned a new value to the shared container, we must
+        // unset the uninitialized flag
         self.unset_uninitialized();
 
         // call observers
@@ -46,18 +40,13 @@ impl UpdateHandler for SharedContainer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        prelude::*,
-        runtime::pointer_address_provider::SelfOwnedPointerAddressProvider,
-        shared_values::{
-            SharedContainerMutability,
-            base_shared_value_container::observers::{
-                ObserveOptions, Observer, TransceiverId,
-            },
-        },
-        value_updates::update_data::{UpdateData, UpdateOperation},
-        values::{core_values::list::List, value_container::ValueContainer},
-    };
+    use crate::prelude::*;
+    use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+    use crate::shared_values::SharedContainerMutability;
+    use crate::shared_values::base_shared_value_container::observers::{ObserveOptions, Observer, TransceiverId};
+    use crate::value_updates::update_data::{UpdateData, UpdateOperation};
+    use crate::values::core_values::list::List;
+    use crate::values::value_container::ValueContainer;
     use alloc::rc::Rc;
     use core::cell::RefCell;
 
@@ -91,16 +80,11 @@ mod tests {
     #[test]
     fn update_top_down_trigger_observer() {
         let cache = RefCell::new(SharedReferencesCache::default());
-        let (mut shared, updates) =
-            get_shared_container_with_observer(List::from(vec![
-                ValueContainer::from(1),
-            ]));
+        let (mut shared, updates) = get_shared_container_with_observer(List::from(vec![ValueContainer::from(1)]));
 
         let update = Update::new(
             TransceiverId::Local,
-            UpdateData::new(UpdateOperation::append_entry(
-                ValueContainer::from(2),
-            )),
+            UpdateData::new(UpdateOperation::append_entry(ValueContainer::from(2))),
         );
 
         shared.try_handle_update(update.clone(), &cache).unwrap();
@@ -114,10 +98,7 @@ mod tests {
 
     #[test]
     fn update_bottom_up_trigger_observer() {
-        let (shared, updates) =
-            get_shared_container_with_observer(List::from(vec![
-                ValueContainer::from(1),
-            ]));
+        let (shared, updates) = get_shared_container_with_observer(List::from(vec![ValueContainer::from(1)]));
 
         {
             let mut list = shared.try_as_mut::<List>().unwrap();
@@ -131,9 +112,7 @@ mod tests {
                 updates.first().unwrap(),
                 &Update::new(
                     TransceiverId::Local,
-                    UpdateData::new(UpdateOperation::append_entry(
-                        ValueContainer::from(2)
-                    ))
+                    UpdateData::new(UpdateOperation::append_entry(ValueContainer::from(2)))
                 )
             )
         }
@@ -142,14 +121,13 @@ mod tests {
     #[test]
     fn update_bottom_up_trigger_observer_nested_children() {
         let (shared, updates) =
-            get_shared_container_with_observer(List::from(vec![
-                ValueContainer::from(List::from(vec![ValueContainer::from(1)])),
-            ]));
+            get_shared_container_with_observer(List::from(vec![ValueContainer::from(List::from(vec![
+                ValueContainer::from(1),
+            ]))]));
 
         {
             let mut list = shared.try_as_mut::<List>().unwrap();
-            let inner_list =
-                list.try_get_mut(0).unwrap().try_as_mut::<List>().unwrap();
+            let inner_list = list.try_get_mut(0).unwrap().try_as_mut::<List>().unwrap();
             inner_list.push(2);
         }
 

@@ -1,5 +1,7 @@
-use crate::{prelude::*, types::type_definition::TypeDefinition};
-use core::{fmt::Display, hash::Hash};
+use crate::prelude::*;
+use crate::types::type_definition::TypeDefinition;
+use core::fmt::Display;
+use core::hash::Hash;
 
 pub mod metadata;
 pub mod serde_dif;
@@ -43,7 +45,8 @@ impl TypeDefinitionWithMetadata {
             reference_name: None,
         }
     }
-    /// Internal function to set the reference name of the type definition. This is used when creating a new type definition with a name.
+    /// Internal function to set the reference name of the type definition. This
+    /// is used when creating a new type definition with a name.
     pub(crate) fn set_reference_name(&mut self, name: String) {
         self.reference_name = Some(name);
     }

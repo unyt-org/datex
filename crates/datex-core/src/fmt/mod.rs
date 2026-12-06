@@ -1,22 +1,20 @@
-//! This module contains the formatter for DATEX, which converts DATEX AST back into a human-readable string representation of the original DATEX source code.
+//! This module contains the formatter for DATEX, which converts DATEX AST back
+//! into a human-readable string representation of the original DATEX source
+//! code.
 use core::ops::Range;
 
-use crate::{
-    ast::expressions::{
-        CallableTypeExpression, IdentifierWithPointerAddress, NormalExpression,
-        TypeExpression, TypeExpressionData, TypeVariantAccess, VariableAccess,
-        expression::Expression,
-    },
-    compiler::{
-        CompileOptions, parse_datex_script_to_rich_ast_simple_error,
-        precompiler::precompiled_ast::RichAst,
-    },
-    fmt::options::{FormattingOptions, TypeDeclarationFormatting},
-    global::operators::{BinaryOperator, ComparisonOperator, UnaryOperator},
-    parser::ParserOptions,
-    prelude::*,
-    runtime::Runtime,
+use crate::ast::expressions::expression::Expression;
+use crate::ast::expressions::{
+    CallableTypeExpression, IdentifierWithPointerAddress, NormalExpression, TypeExpression, TypeExpressionData,
+    TypeVariantAccess, VariableAccess,
 };
+use crate::compiler::precompiler::precompiled_ast::RichAst;
+use crate::compiler::{CompileOptions, parse_datex_script_to_rich_ast_simple_error};
+use crate::fmt::options::{FormattingOptions, TypeDeclarationFormatting};
+use crate::global::operators::{BinaryOperator, ComparisonOperator, UnaryOperator};
+use crate::parser::ParserOptions;
+use crate::prelude::*;
+use crate::runtime::Runtime;
 use pretty::{DocAllocator, DocBuilder, RcAllocator, RcDoc};
 
 mod bracketing;
@@ -60,9 +58,7 @@ impl<'a> Formatter<'a> {
             script,
             &mut CompileOptions {
                 // Preserve scoping information for accurate formatting
-                parser_options: ParserOptions {
-                    preserve_scoping: true,
-                },
+                parser_options: ParserOptions { preserve_scoping: true },
                 ..Default::default()
             },
             // FIXME: stub runtime for now
@@ -98,10 +94,7 @@ impl<'a> Formatter<'a> {
     }
 
     // Formats a NormalExpression into a DocBuilder for pretty printing.
-    fn format_datex_expression(
-        &'a self,
-        expr: &'a NormalExpression,
-    ) -> Format<'a> {
+    fn format_datex_expression(&'a self, expr: &'a NormalExpression) -> Format<'a> {
         self.format_datex_expression_with_parent(expr, None, false)
     }
 
@@ -127,53 +120,32 @@ impl<'a> Formatter<'a> {
     }
 
     /// Formats a TypeExpression into a DocBuilder for pretty printing.
-    fn format_type_expression(
-        &'a self,
-        type_expr: &'a TypeExpression,
-    ) -> Format<'a> {
+    fn format_type_expression(&'a self, type_expr: &'a TypeExpression) -> Format<'a> {
         let a = &self.alloc;
         match type_expr.data() {
-            TypeExpressionData::VariantAccess(TypeVariantAccess {
-                name,
-                variant,
-                ..
-            }) => a.text(format!("{}/{}", name, variant)),
+            TypeExpressionData::VariantAccess(TypeVariantAccess { name, variant, .. }) => {
+                a.text(format!("{}/{}", name, variant))
+            }
             TypeExpressionData::Integer(ti) => a.text(ti.to_string()),
             TypeExpressionData::Decimal(td) => a.text(td.to_string()),
             TypeExpressionData::Boolean(b) => a.text(b.to_string()),
             TypeExpressionData::Text(t) => a.text(format!("{:?}", t)),
             TypeExpressionData::Endpoint(ep) => a.text(ep.to_string()),
 
-            TypeExpressionData::Ref(inner) => {
-                a.text("&") + self.format_type_expression(inner)
-            }
-            TypeExpressionData::RefMut(inner) => {
-                a.text("&mut") + self.format_type_expression(inner)
-            }
-            TypeExpressionData::Shared(inner) => {
-                a.text("shared")
-                    + a.space()
-                    + self.format_type_expression(inner)
-            }
-            TypeExpressionData::Mut(inner) => {
-                a.text("mut") + a.space() + self.format_type_expression(inner)
-            }
+            TypeExpressionData::Ref(inner) => a.text("&") + self.format_type_expression(inner),
+            TypeExpressionData::RefMut(inner) => a.text("&mut") + self.format_type_expression(inner),
+            TypeExpressionData::Shared(inner) => a.text("shared") + a.space() + self.format_type_expression(inner),
+            TypeExpressionData::Mut(inner) => a.text("mut") + a.space() + self.format_type_expression(inner),
             TypeExpressionData::Identifier(lit) => a.text(lit.to_string()),
-            TypeExpressionData::IdentifierWithPointerAddress(
-                IdentifierWithPointerAddress {
-                    name,
-                    pointer_address,
-                },
-            ) => a.text(format!("{}{}", name, pointer_address)),
+            TypeExpressionData::IdentifierWithPointerAddress(IdentifierWithPointerAddress {
+                name,
+                pointer_address,
+            }) => a.text(format!("{}{}", name, pointer_address)),
 
-            TypeExpressionData::VariableAccess(VariableAccess {
-                name, ..
-            }) => a.text(name.clone()),
+            TypeExpressionData::VariableAccess(VariableAccess { name, .. }) => a.text(name.clone()),
 
             TypeExpressionData::GetReference(ptr) => a.text(ptr.to_string()),
-            TypeExpressionData::GetCoreLibType(core_lib_id) => {
-                a.text(core_lib_id.to_string())
-            }
+            TypeExpressionData::GetCoreLibType(core_lib_id) => a.text(core_lib_id.to_string()),
             TypeExpressionData::TypedInteger(typed_integer) => {
                 a.text(typed_integer.to_string())
                 // TODO #625: handle variant formatting
@@ -185,8 +157,7 @@ impl<'a> Formatter<'a> {
 
             // Lists — `[T, U, V]` or multiline depending on settings
             TypeExpressionData::StructuralList(elements) => {
-                let docs =
-                    elements.0.iter().map(|e| self.format_type_expression(e));
+                let docs = elements.0.iter().map(|e| self.format_type_expression(e));
                 self.wrap_collection(docs, ("[", "]"), ",")
             }
 
@@ -201,14 +172,10 @@ impl<'a> Formatter<'a> {
             }
 
             // Intersection: `A & B & C`
-            TypeExpressionData::Intersection(items) => {
-                self.wrap_type_collection(&items.0, "&")
-            }
+            TypeExpressionData::Intersection(items) => self.wrap_type_collection(&items.0, "&"),
 
             // Union: `A | B | C`
-            TypeExpressionData::Union(items) => {
-                self.wrap_type_collection(&items.0, "|")
-            }
+            TypeExpressionData::Union(items) => self.wrap_type_collection(&items.0, "|"),
 
             TypeExpressionData::GenericAccess(_access) => {
                 core::todo!("#629 Undescribed by author.")
@@ -228,8 +195,7 @@ impl<'a> Formatter<'a> {
                         + self.type_declaration_colon()
                         + self.format_type_expression(ty)
                 });
-                let _params_doc =
-                    RcDoc::intersperse(params, a.text(",") + a.space());
+                let _params_doc = RcDoc::intersperse(params, a.text(",") + a.space());
                 let _arrow = self.operator_with_spaces(a.text("->"));
                 todo!("#631 Undescribed by author.")
             }
@@ -237,9 +203,7 @@ impl<'a> Formatter<'a> {
             TypeExpressionData::StructuralMap(items) => {
                 let pairs = items.0.iter().map(|(k, v)| {
                     let key_doc = self.format_type_expression(k);
-                    key_doc
-                        + self.type_declaration_colon()
-                        + self.format_type_expression(v)
+                    key_doc + self.type_declaration_colon() + self.format_type_expression(v)
                 });
                 self.wrap_collection(pairs, ("{", "}"), ",")
             }
@@ -249,11 +213,7 @@ impl<'a> Formatter<'a> {
     }
 
     /// Wraps a collection of type expressions with a specified operator.
-    fn wrap_type_collection(
-        &'a self,
-        list: &'a [TypeExpression],
-        op: &'a str,
-    ) -> Format<'a> {
+    fn wrap_type_collection(&'a self, list: &'a [TypeExpression], op: &'a str) -> Format<'a> {
         let a = &self.alloc;
 
         // Operator doc with configurable spacing or line breaks
@@ -267,22 +227,18 @@ impl<'a> Formatter<'a> {
         let docs = list.iter().map(|expr| self.format_type_expression(expr));
 
         // Combine elements with operator between
-        a.nil().append(
-            RcDoc::intersperse(docs, op_doc).group().nest(self.indent()),
-        )
+        a.nil()
+            .append(RcDoc::intersperse(docs, op_doc).group().nest(self.indent()))
     }
 
-    /// Returns a DocBuilder for the colon in type declarations based on formatting options.
+    /// Returns a DocBuilder for the colon in type declarations based on
+    /// formatting options.
     fn type_declaration_colon(&'a self) -> Format<'a> {
         let a = &self.alloc;
         match self.options.type_declaration_formatting {
             TypeDeclarationFormatting::Compact => a.text(":"),
-            TypeDeclarationFormatting::SpaceAroundColon => {
-                a.space() + a.text(":") + a.space()
-            }
-            TypeDeclarationFormatting::SpaceAfterColon => {
-                a.text(":") + a.space()
-            }
+            TypeDeclarationFormatting::SpaceAroundColon => a.space() + a.text(":") + a.space(),
+            TypeDeclarationFormatting::SpaceAfterColon => a.text(":") + a.space(),
         }
     }
 
@@ -320,13 +276,11 @@ impl<'a> Formatter<'a> {
             sep_doc + a.line_()
         };
 
-        let joined = RcDoc::intersperse(list, separator).append(
-            if self.options.trailing_comma {
-                a.text(sep)
-            } else {
-                a.nil()
-            },
-        );
+        let joined = RcDoc::intersperse(list, separator).append(if self.options.trailing_comma {
+            a.text(sep)
+        } else {
+            a.nil()
+        });
 
         a.text(brackets.0)
             .append((padding.clone() + joined).nest(self.indent()))
@@ -346,7 +300,8 @@ mod tests {
 
     #[test]
     fn ensure_unchanged() {
-        let script = "const x = {a: 1000000, b: [1,2,3,4,5,\"jfdjfsjdfjfsdjfdsjf\", 42, true, {a:1,b:3}], c: 123.456}; x";
+        let script =
+            "const x = {a: 1000000, b: [1,2,3,4,5,\"jfdjfsjdfjfsdjfdsjf\", 42, true, {a:1,b:3}], c: 123.456}; x";
         let ast_original = Parser::parse_with_default_options(script).unwrap();
         let formatted = to_string(script, FormattingOptions::default());
         let ast_new = Parser::parse_with_default_options(&formatted).unwrap();
@@ -452,20 +407,14 @@ mod tests {
     #[test]
     fn binary_operations() {
         let expr = "1 + 2 * 3 - 4 / 5";
-        assert_eq!(
-            to_string(expr, FormattingOptions::default()),
-            "1 + 2 * 3 - 4 / 5"
-        );
+        assert_eq!(to_string(expr, FormattingOptions::default()), "1 + 2 * 3 - 4 / 5");
         assert_eq!(to_string(expr, FormattingOptions::compact()), "1+2*3-4/5");
     }
 
     #[test]
     fn text() {
         let expr = r#""Hello, \"World\"!""#;
-        assert_eq!(
-            to_string(expr, FormattingOptions::default()),
-            r#""Hello, \"World\"!""#
-        );
+        assert_eq!(to_string(expr, FormattingOptions::default()), r#""Hello, \"World\"!""#);
     }
 
     #[test]

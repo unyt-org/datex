@@ -1,8 +1,7 @@
-use crate::{
-    channel::mpsc::UnboundedReceiver,
-    global::dxb_block::dxb_parsed::ParsedDXBBlock, prelude::*,
-    values::core_values::endpoint::Endpoint,
-};
+use crate::channel::mpsc::UnboundedReceiver;
+use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use crate::prelude::*;
+use crate::values::core_values::endpoint::Endpoint;
 
 pub type IncomingContextId = u32;
 pub type IncomingSectionIndex = u16;
@@ -55,18 +54,13 @@ impl IncomingSection {
     }
 
     pub fn get_sender(&self) -> Endpoint {
-        self.get_section_context_id()
-            .endpoint_context_id
-            .sender
-            .clone()
+        self.get_section_context_id().endpoint_context_id.sender.clone()
     }
 
     pub fn get_section_context_id(&self) -> &IncomingEndpointContextSectionId {
         match self {
             IncomingSection::SingleBlock((_, section_context_id))
-            | IncomingSection::BlockStream((_, section_context_id)) => {
-                section_context_id
-            }
+            | IncomingSection::BlockStream((_, section_context_id)) => section_context_id,
         }
     }
 }
@@ -78,7 +72,8 @@ pub struct IncomingEndpointContextId {
 }
 
 impl IncomingEndpointContextId {
-    /// Creates a new [IncomingEndpointContextId] from the given routing header and block header.
+    /// Creates a new [IncomingEndpointContextId] from the given routing header
+    /// and block header.
     pub fn new(sender: Endpoint, context_id: IncomingContextId) -> Self {
         IncomingEndpointContextId { sender, context_id }
     }
@@ -91,10 +86,7 @@ pub struct IncomingEndpointContextSectionId {
 }
 
 impl IncomingEndpointContextSectionId {
-    pub fn new(
-        endpoint_context_id: IncomingEndpointContextId,
-        section_index: IncomingSectionIndex,
-    ) -> Self {
+    pub fn new(endpoint_context_id: IncomingEndpointContextId, section_index: IncomingSectionIndex) -> Self {
         IncomingEndpointContextSectionId {
             endpoint_context_id,
             section_index,

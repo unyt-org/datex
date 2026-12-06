@@ -1,19 +1,12 @@
-use crate::{
-    traits::local_child_path_resolver::LocalChildPathResolver,
-    value_updates::errors::UpdateError,
-    values::{
-        core_value::CoreValue, value::Value, value_container::ValueContainer,
-    },
-};
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::value_updates::errors::UpdateError;
+use crate::values::core_value::CoreValue;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 
 impl LocalChildPathResolver for Value {
-    fn resolve_child(
-        &mut self,
-        _key: &ValueContainer,
-    ) -> Result<&mut ValueContainer, UpdateError> {
-        unreachable!(
-            "resolve_child should not be called on Value directly, it should be called on the inner CoreValue"
-        )
+    fn resolve_child(&mut self, _key: &ValueContainer) -> Result<&mut ValueContainer, UpdateError> {
+        unreachable!("resolve_child should not be called on Value directly, it should be called on the inner CoreValue")
     }
 
     fn resolve_value_for_path(
@@ -23,17 +16,11 @@ impl LocalChildPathResolver for Value {
     ) -> Result<&mut Value, UpdateError> {
         match self {
             Value::Core(core_value) => match &mut core_value.inner {
-                CoreValue::Map(map) => {
-                    map.resolve_value_for_path(first, remaining_path)
-                }
-                CoreValue::List(list) => {
-                    list.resolve_value_for_path(first, remaining_path)
-                }
+                CoreValue::Map(map) => map.resolve_value_for_path(first, remaining_path),
+                CoreValue::List(list) => list.resolve_value_for_path(first, remaining_path),
                 _ => Err(UpdateError::InvalidUpdate),
             },
-            Value::Native(native_value) => {
-                native_value.resolve_value_for_path(first, remaining_path)
-            }
+            Value::Native(native_value) => native_value.resolve_value_for_path(first, remaining_path),
         }
     }
 }

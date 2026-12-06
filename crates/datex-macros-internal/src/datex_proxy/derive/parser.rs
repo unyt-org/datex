@@ -1,24 +1,18 @@
-use crate::datex_proxy::{
-    data::{
-        EnumVariant, Field, FieldAttributes, FieldMapping, Fields,
-        IndexedField, NamedField, NamedFieldAttributes, Structure,
-        StructureAttributes, StructureData, TypeKind,
-    },
-    helpers::parse_doc_comments,
+use crate::datex_proxy::data::{
+    EnumVariant, Field, FieldAttributes, FieldMapping, Fields, IndexedField, NamedField, NamedFieldAttributes,
+    Structure, StructureAttributes, StructureData, TypeKind,
 };
+use crate::datex_proxy::helpers::parse_doc_comments;
 use proc_macro2::Span;
 use quote::ToTokens;
-use std::{env, path::PathBuf, str::FromStr};
-use syn::{
-    Attribute, Data, DataEnum, DataStruct, DeriveInput, Meta, Token,
-    punctuated::Punctuated,
-};
+use std::env;
+use std::path::PathBuf;
+use std::str::FromStr;
+use syn::punctuated::Punctuated;
+use syn::{Attribute, Data, DataEnum, DataStruct, DeriveInput, Meta, Token};
 
 fn get_derive_module_path() -> Vec<String> {
-    let root_path = PathBuf::from_str(
-        &env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into()),
-    )
-    .unwrap();
+    let root_path = PathBuf::from_str(&env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into())).unwrap();
     let call_site = PathBuf::from(Span::call_site().file());
 
     if call_site.is_relative() {
@@ -27,12 +21,18 @@ fn get_derive_module_path() -> Vec<String> {
             .map(|p| p.to_string_lossy().to_string())
             .collect::<Vec<_>>();
     }
-    call_site.strip_prefix(&root_path).unwrap_or_else(|_x| {
-        panic!(
-            "Failed to get project relative file path. Call site: {:?}, Root path: {:?}",
-            call_site, root_path
-        )
-    }).to_path_buf().iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>()
+    call_site
+        .strip_prefix(&root_path)
+        .unwrap_or_else(|_x| {
+            panic!(
+                "Failed to get project relative file path. Call site: {:?}, Root path: {:?}",
+                call_site, root_path
+            )
+        })
+        .to_path_buf()
+        .iter()
+        .map(|p| p.to_string_lossy().to_string())
+        .collect::<Vec<_>>()
 }
 
 /// Parses the structure data from the provided [DeriveInput].
@@ -43,16 +43,10 @@ pub fn parse_structure_data(input: DeriveInput) -> StructureData {
 
     // parse the different structure types into the internal representation
     let structure = match input.data {
-        Data::Struct(data_struct) => {
-            Structure::Struct(parse_struct(data_struct, &attributes))
-        }
-        Data::Enum(data_enum) => {
-            Structure::Enum(parse_enum(data_enum, &attributes))
-        }
+        Data::Struct(data_struct) => Structure::Struct(parse_struct(data_struct, &attributes)),
+        Data::Enum(data_enum) => Structure::Enum(parse_enum(data_enum, &attributes)),
         Data::Union(_) => {
-            unimplemented!(
-                "Union types are not supported for DATEX derive macros."
-            )
+            unimplemented!("Union types are not supported for DATEX derive macros.")
         }
     };
 
@@ -66,18 +60,12 @@ pub fn parse_structure_data(input: DeriveInput) -> StructureData {
 }
 
 /// Parses a rust struct into the internal [Fields] representation.
-fn parse_struct(
-    data_struct: DataStruct,
-    structure_attributes: &StructureAttributes,
-) -> Fields {
+fn parse_struct(data_struct: DataStruct, structure_attributes: &StructureAttributes) -> Fields {
     parse_fields(data_struct.fields, structure_attributes)
 }
 
 /// Parses a rust enum into the internal [Vec<EnumVariant>] representation.
-fn parse_enum(
-    data_enum: DataEnum,
-    structure_attributes: &StructureAttributes,
-) -> Vec<EnumVariant> {
+fn parse_enum(data_enum: DataEnum, structure_attributes: &StructureAttributes) -> Vec<EnumVariant> {
     data_enum
         .variants
         .into_iter()
@@ -89,11 +77,9 @@ fn parse_enum(
         .collect()
 }
 
-/// Parses the fields of a struct or enum variant into the internal [Fields] representation.
-fn parse_fields(
-    fields: syn::Fields,
-    structure_attributes: &StructureAttributes,
-) -> Fields {
+/// Parses the fields of a struct or enum variant into the internal [Fields]
+/// representation.
+fn parse_fields(fields: syn::Fields, structure_attributes: &StructureAttributes) -> Fields {
     if fields.is_empty() {
         return Fields::Unit;
     }
@@ -105,11 +91,8 @@ fn parse_fields(
             fields
                 .into_iter()
                 .filter_map(|field| {
-                    parse_named_field_attributes(
-                        &field.attrs,
-                        structure_attributes.no_deserialize,
-                    )
-                    .map(|attributes| (attributes, field))
+                    parse_named_field_attributes(&field.attrs, structure_attributes.no_deserialize)
+                        .map(|attributes| (attributes, field))
                 })
                 .map(|((attributes, named_attributes), field)| NamedField {
                     name: field.ident.unwrap().to_string(),
@@ -125,11 +108,8 @@ fn parse_fields(
         let mut fields_list = fields
             .into_iter()
             .filter_map(|field| {
-                parse_field_attributes(
-                    &field.attrs,
-                    structure_attributes.no_deserialize,
-                )
-                .map(|attributes| (attributes, field))
+                parse_field_attributes(&field.attrs, structure_attributes.no_deserialize)
+                    .map(|attributes| (attributes, field))
             })
             .map(|(attributes, field)| Field {
                 ty: field.ty,
@@ -171,15 +151,11 @@ fn parse_structure_attributes(attrs: &[Attribute]) -> StructureAttributes {
         };
         let nested = meta_list
             .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
-            .unwrap_or_else(|error| {
-                panic!("Invalid #[datex(...)] attribute: {error}")
-            });
+            .unwrap_or_else(|error| panic!("Invalid #[datex(...)] attribute: {error}"));
 
         for meta in nested {
             match meta {
-                Meta::Path(path)
-                    if path.is_ident("_force_datex_core_namespace") =>
-                {
+                Meta::Path(path) if path.is_ident("_force_datex_core_namespace") => {
                     force_datex_core_namespace = true;
                 }
                 Meta::Path(path) if path.is_ident("export") => {
@@ -187,42 +163,29 @@ fn parse_structure_attributes(attrs: &[Attribute]) -> StructureAttributes {
                 }
 
                 Meta::Path(path) if path.is_ident("structural") => {
-                    type_kind = TypeKind::Structural {
-                        only_structural: false,
-                    };
+                    type_kind = TypeKind::Structural { only_structural: false };
                 }
 
                 Meta::Path(path) if path.is_ident("only_structural") => {
-                    type_kind = TypeKind::Structural {
-                        only_structural: true,
-                    };
+                    type_kind = TypeKind::Structural { only_structural: true };
                 }
 
                 Meta::Path(path) if path.is_ident("no_deserialize") => {
                     no_deserialize = true;
                 }
 
-                Meta::NameValue(name_value)
-                    if name_value.path.is_ident("name") =>
-                {
+                Meta::NameValue(name_value) if name_value.path.is_ident("name") => {
                     if datex_name.is_some() {
                         panic!("datex(name = ...) must only be specified once");
                     }
-                    datex_name =
-                        Some(parse_string_attribute(&name_value, "name"));
+                    datex_name = Some(parse_string_attribute(&name_value, "name"));
                 }
                 // builtin = 0x000001
-                Meta::NameValue(name_value)
-                    if name_value.path.is_ident("builtin") =>
-                {
+                Meta::NameValue(name_value) if name_value.path.is_ident("builtin") => {
                     if builtin_address.is_some() {
-                        panic!(
-                            "datex(builtin = ...) must only be specified once"
-                        );
+                        panic!("datex(builtin = ...) must only be specified once");
                     }
-                    let address = parse_hex_literal_to_u32(
-                        &name_value.value.to_token_stream().to_string(),
-                    );
+                    let address = parse_hex_literal_to_u32(&name_value.value.to_token_stream().to_string());
                     builtin_address = Some(address);
                 }
                 meta => {
@@ -250,12 +213,8 @@ fn parse_named_field_attributes(
     parse_all_field_attributes(attrs, true, is_no_deserialize)
 }
 
-fn parse_field_attributes(
-    attrs: &[Attribute],
-    is_no_deserialize: bool,
-) -> Option<FieldAttributes> {
-    parse_all_field_attributes(attrs, false, is_no_deserialize)
-        .map(|(field_attributes, _)| field_attributes)
+fn parse_field_attributes(attrs: &[Attribute], is_no_deserialize: bool) -> Option<FieldAttributes> {
+    parse_all_field_attributes(attrs, false, is_no_deserialize).map(|(field_attributes, _)| field_attributes)
 }
 
 fn parse_all_field_attributes(
@@ -273,9 +232,7 @@ fn parse_all_field_attributes(
 
     let check_named_attribute_allowed = |name: &str| {
         if !parse_named_attributes {
-            panic!(
-                "The attribute datex({name}) is only allowed on named fields"
-            );
+            panic!("The attribute datex({name}) is only allowed on named fields");
         }
     };
 
@@ -284,24 +241,19 @@ fn parse_all_field_attributes(
             && let Meta::List(meta_list) = &attr.meta
         {
             for nested in meta_list
-                .parse_args_with(
-                    Punctuated::<Meta, Token![,]>::parse_terminated,
-                )
+                .parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)
                 .unwrap()
             {
                 match nested {
                     Meta::Path(path) => {
                         if path.is_ident("serde") {
-                            field_attributes.field_mapping =
-                                FieldMapping::Serde;
+                            field_attributes.field_mapping = FieldMapping::Serde;
                         } else if path.is_ident("default") {
                             check_named_attribute_allowed("default");
                             named_field_attributes.skip_with_default = true;
                         } else if path.is_ident("skip") {
                             if named_field_attributes.skip_with_default {
-                                panic!(
-                                    "Cannot use both datex(skip) and datex(default)"
-                                );
+                                panic!("Cannot use both datex(skip) and datex(default)");
                             }
                             // ignore this field, cannot deserialize from DATEX
                             if !is_no_deserialize {
@@ -311,10 +263,7 @@ fn parse_all_field_attributes(
                             }
                             return None;
                         } else {
-                            panic!(
-                                "Unknown datex field attribute: {}",
-                                path.get_ident().unwrap()
-                            );
+                            panic!("Unknown datex field attribute: {}", path.get_ident().unwrap());
                         }
                     }
 
@@ -324,14 +273,10 @@ fn parse_all_field_attributes(
                                 if let syn::Lit::Str(lit_str) = &expr_lit.lit {
                                     lit_str.value()
                                 } else {
-                                    panic!(
-                                        "datex(rename = ...) must be a string"
-                                    )
+                                    panic!("datex(rename = ...) must be a string")
                                 }
                             }
-                            _ => panic!(
-                                "datex(rename = ...) must be a string literal"
-                            ),
+                            _ => panic!("datex(rename = ...) must be a string literal"),
                         };
                         check_named_attribute_allowed("rename");
                         named_field_attributes.rename = Some(value);
@@ -346,10 +291,7 @@ fn parse_all_field_attributes(
     Some((field_attributes, named_field_attributes))
 }
 
-fn parse_string_attribute(
-    name_value: &syn::MetaNameValue,
-    attribute_name: &str,
-) -> String {
+fn parse_string_attribute(name_value: &syn::MetaNameValue, attribute_name: &str) -> String {
     match &name_value.value {
         syn::Expr::Lit(expr_lit) => match &expr_lit.lit {
             syn::Lit::Str(lit_str) => lit_str.value(),
@@ -364,6 +306,5 @@ fn parse_string_attribute(
 // parses e.g. 0x000001 into a u32
 fn parse_hex_literal_to_u32(literal: &str) -> u32 {
     let literal = literal.trim_start_matches("0x");
-    u32::from_str_radix(literal, 16)
-        .unwrap_or_else(|_| panic!("Invalid hexadecimal literal: {}", literal))
+    u32::from_str_radix(literal, 16).unwrap_or_else(|_| panic!("Invalid hexadecimal literal: {}", literal))
 }

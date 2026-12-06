@@ -1,21 +1,11 @@
-use crate::{
-    parser::lexer::{IntegerWithVariant, Token},
-    values::core_values::{
-        decimal::{
-            Decimal,
-            typed_decimal::{DecimalTypeVariant, TypedDecimal},
-        },
-        error::NumberParseError,
-        integer::{
-            Integer,
-            typed_integer::{IntegerTypeVariant, TypedInteger},
-        },
-    },
-};
-use core::{
-    iter::Peekable,
-    str::{Chars, FromStr},
-};
+use crate::parser::lexer::{IntegerWithVariant, Token};
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::{DecimalTypeVariant, TypedDecimal};
+use crate::values::core_values::error::NumberParseError;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::{IntegerTypeVariant, TypedInteger};
+use core::iter::Peekable;
+use core::str::{Chars, FromStr};
 
 use crate::prelude::*;
 pub enum IntegerOrDecimal {
@@ -30,11 +20,10 @@ pub enum IntegerOrTypedInteger {
     TypedInteger(TypedInteger),
 }
 
-/// Parses an integer literal with an integer part, an optional exponent part, and an optional variant suffix.
-/// Returns either an Integer or a Decimal value.
-pub fn parse_integer_literal(
-    lit: String,
-) -> Result<IntegerOrDecimal, NumberParseError> {
+/// Parses an integer literal with an integer part, an optional exponent part,
+/// and an optional variant suffix. Returns either an Integer or a Decimal
+/// value.
+pub fn parse_integer_literal(lit: String) -> Result<IntegerOrDecimal, NumberParseError> {
     // first consume all digits for the integer part, skipping underscores
     let mut chars = lit.chars().peekable();
     let integer_part = consume_digits_with_underscores(&mut chars);
@@ -65,30 +54,19 @@ pub fn parse_integer_literal(
     if exponent_part.is_empty() {
         // no variant and no exponent -> plain integer
         if variant_part.is_empty() {
-            Integer::try_from_string(&integer_part)
-                .map(IntegerOrDecimal::Integer)
+            Integer::try_from_string(&integer_part).map(IntegerOrDecimal::Integer)
         }
         // variant -> distinguish between integer and decimal type variants
         else {
             // try to get integer type variant from variant part
-            if let Ok(integer_variant) =
-                IntegerTypeVariant::from_str(&variant_part)
-            {
-                TypedInteger::try_from_string_and_variant(
-                    &integer_part,
-                    integer_variant,
-                )
-                .map(IntegerOrDecimal::TypedInteger)
+            if let Ok(integer_variant) = IntegerTypeVariant::from_str(&variant_part) {
+                TypedInteger::try_from_string_and_variant(&integer_part, integer_variant)
+                    .map(IntegerOrDecimal::TypedInteger)
             }
             // otherwise try to parse as typed decimal
-            else if let Ok(decimal_variant) =
-                DecimalTypeVariant::from_str(&variant_part)
-            {
-                TypedDecimal::try_from_string_and_variant(
-                    &integer_part,
-                    decimal_variant,
-                )
-                .map(IntegerOrDecimal::TypedDecimal)
+            else if let Ok(decimal_variant) = DecimalTypeVariant::from_str(&variant_part) {
+                TypedDecimal::try_from_string_and_variant(&integer_part, decimal_variant)
+                    .map(IntegerOrDecimal::TypedDecimal)
             } else {
                 // should not happen if valid string literal is passed in
                 unreachable!()
@@ -100,18 +78,11 @@ pub fn parse_integer_literal(
         let full_number = format!("{}e{}", integer_part, exponent_part);
         // no variant -> plain decimal with exponent
         if variant_part.is_empty() {
-            Decimal::try_from_string(&full_number)
-                .map(IntegerOrDecimal::Decimal)
+            Decimal::try_from_string(&full_number).map(IntegerOrDecimal::Decimal)
         }
         // decimal variant -> typed decimal with exponent
-        else if let Ok(decimal_variant) =
-            DecimalTypeVariant::from_str(&variant_part)
-        {
-            TypedDecimal::try_from_string_and_variant(
-                &full_number,
-                decimal_variant,
-            )
-            .map(IntegerOrDecimal::TypedDecimal)
+        else if let Ok(decimal_variant) = DecimalTypeVariant::from_str(&variant_part) {
+            TypedDecimal::try_from_string_and_variant(&full_number, decimal_variant).map(IntegerOrDecimal::TypedDecimal)
         }
         // otherwise invalid variant for decimal with exponent
         else {
@@ -147,21 +118,15 @@ pub fn parse_integer_with_variant(
         _ => unreachable!(),
     };
     match integer_with_variant.variant {
-        Some(var) => TypedInteger::try_from_string_radix_with_variant(
-            &integer_with_variant.value[2..],
-            radix,
-            var,
-        )
-        .map(IntegerOrTypedInteger::TypedInteger),
-        None => {
-            Integer::from_string_radix(&integer_with_variant.value[2..], radix)
-                .map(IntegerOrTypedInteger::Integer)
-        }
+        Some(var) => TypedInteger::try_from_string_radix_with_variant(&integer_with_variant.value[2..], radix, var)
+            .map(IntegerOrTypedInteger::TypedInteger),
+        None => Integer::from_string_radix(&integer_with_variant.value[2..], radix).map(IntegerOrTypedInteger::Integer),
     }
 }
 
-/// Takes a literal text string input, e.g. ""Hello, world!"" or "'Hello, world!' or ""x\"""
-/// and returns the unescaped text, e.g. "Hello, world!" or 'Hello, world!' or "x\""
+/// Takes a literal text string input, e.g. ""Hello, world!"" or "'Hello,
+/// world!' or ""x\""" and returns the unescaped text, e.g. "Hello, world!" or
+/// 'Hello, world!' or "x\""
 pub fn unescape_text(text: &str) -> String {
     // remove first and last quote (double or single)
     let escaped = text[1..text.len() - 1]
@@ -202,7 +167,7 @@ fn decode_json_unicode_escapes(input: &str) -> String {
             }
 
             if let Ok(first_unit) = u16::from_str_radix(&code_unit, 16) {
-                if (0xD800..=0xDBFF).contains(&first_unit) {
+                if (0xd800..=0xdbff).contains(&first_unit) {
                     // High surrogate — look for low surrogate
                     if chars.next() == Some('\\') && chars.next() == Some('u') {
                         let mut low_code = String::new();
@@ -210,20 +175,16 @@ fn decode_json_unicode_escapes(input: &str) -> String {
                             if let Some(c) = chars.next() {
                                 low_code.push(c);
                             } else {
-                                output.push_str(&format!(
-                                    "\\u{first_unit:04X}\\u{low_code}"
-                                ));
+                                output.push_str(&format!("\\u{first_unit:04X}\\u{low_code}"));
                                 break;
                             }
                         }
 
-                        if let Ok(second_unit) =
-                            u16::from_str_radix(&low_code, 16)
-                            && (0xDC00..=0xDFFF).contains(&second_unit)
+                        if let Ok(second_unit) = u16::from_str_radix(&low_code, 16)
+                            && (0xdc00..=0xdfff).contains(&second_unit)
                         {
-                            let combined = 0x10000
-                                + (((first_unit - 0xD800) as u32) << 10)
-                                + ((second_unit - 0xDC00) as u32);
+                            let combined =
+                                0x10000 + (((first_unit - 0xd800) as u32) << 10) + ((second_unit - 0xdc00) as u32);
                             if let Some(c) = char::from_u32(combined) {
                                 output.push(c);
                                 continue;
@@ -231,9 +192,7 @@ fn decode_json_unicode_escapes(input: &str) -> String {
                         }
 
                         // Invalid surrogate fallback
-                        output.push_str(&format!(
-                            "\\u{first_unit:04X}\\u{low_code}"
-                        ));
+                        output.push_str(&format!("\\u{first_unit:04X}\\u{low_code}"));
                     } else {
                         // Unpaired high surrogate
                         output.push_str(&format!("\\u{first_unit:04X}"));

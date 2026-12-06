@@ -1,13 +1,11 @@
-use crate::{
-    network::com_hub::{
-        InterfacePriority, key_manager::own_endpoint_keys::OwnEndpointKeys,
-    },
-    prelude::*,
-    random::RandomState,
-    traits::datex_native_structural::DatexNativeStructural,
-    values::{core_values::endpoint::Endpoint, value::Value},
-    vault::VaultImpl,
-};
+use crate::network::com_hub::InterfacePriority;
+use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
+use crate::prelude::*;
+use crate::random::RandomState;
+use crate::traits::datex_native_structural::DatexNativeStructural;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value::Value;
+use crate::vault::VaultImpl;
 use datex_facades::vault::Vault;
 use datex_macros_internal::Datex;
 use indexmap::IndexMap;
@@ -38,10 +36,7 @@ impl RuntimeConfigInterface {
         })
     }
 
-    pub fn new_from_map(
-        interface_type: &str,
-        config: Value,
-    ) -> RuntimeConfigInterface {
+    pub fn new_from_map(interface_type: &str, config: Value) -> RuntimeConfigInterface {
         RuntimeConfigInterface {
             priority: InterfacePriority::default(),
             interface_type: interface_type.to_string(),
@@ -54,12 +49,17 @@ impl RuntimeConfigInterface {
 #[datex(structural)]
 pub struct RuntimeConfig {
     /// An optional endpoint identifier for the runtime.
-    /// When none is set, the endpoint is loaded from the vault if available, or a new anonymous endpoint identifier is generated.
+    /// When none is set, the endpoint is loaded from the vault if available, or
+    /// a new anonymous endpoint identifier is generated.
     pub endpoint: Option<Endpoint>,
-    /// An optional human-readable name for the endpoint which is publicly visible to other endpoints.
+    /// An optional human-readable name for the endpoint which is publicly
+    /// visible to other endpoints.
     pub name: Option<String>,
-    /// Optional public+private keys for the endpoint. If not provided, a new key pair will be generated or retrieved from the vault if available.
-    /// When these keys are set, they will always be used, even if a vault already contains keys for the endpoint. This allows for overriding the vault's keys.
+    /// Optional public+private keys for the endpoint. If not provided, a new
+    /// key pair will be generated or retrieved from the vault if available.
+    /// When these keys are set, they will always be used, even if a vault
+    /// already contains keys for the endpoint. This allows for overriding the
+    /// vault's keys.
     #[datex(serde)]
     pub keys: Option<OwnEndpointKeys>,
     /// Optional list of interfaces to be created for the runtime.
@@ -67,7 +67,8 @@ pub struct RuntimeConfig {
     /// Optional environment variables to be set for the runtime.
     pub env: Option<IndexMap<String, String, RandomState>>,
     /// The location of the vault for storing keys and other sensitive data.
-    /// If not provided, the vault will not be used and keys will not be persisted.
+    /// If not provided, the vault will not be used and keys will not be
+    /// persisted.
     pub vault_location: Option<String>,
 }
 
@@ -102,38 +103,33 @@ impl RuntimeConfig {
         }
     }
 
-    /// Adds a single environment variable to the runtime's custom environment variables.
+    /// Adds a single environment variable to the runtime's custom environment
+    /// variables.
     pub fn add_env_var(&mut self, key: String, value: String) {
-        self.env
-            .get_or_insert_with(IndexMap::default)
-            .insert(key, value);
+        self.env.get_or_insert_with(IndexMap::default).insert(key, value);
     }
 
-    /// Adds multiple environment variables to the runtime's custom environment variables.
-    pub fn add_env_vars(
-        &mut self,
-        vars: IndexMap<String, String, RandomState>,
-    ) {
+    /// Adds multiple environment variables to the runtime's custom environment
+    /// variables.
+    pub fn add_env_vars(&mut self, vars: IndexMap<String, String, RandomState>) {
         self.env.get_or_insert_with(IndexMap::default).extend(vars);
     }
 
     #[cfg(feature = "target_native")]
-    /// Adds all host environment variables to the runtime's custom environment variables.
+    /// Adds all host environment variables to the runtime's custom environment
+    /// variables.
     pub fn load_host_env_vars(&mut self) {
-        // add all host environment variables to the runtime's custom environment variables
+        // add all host environment variables to the runtime's custom
+        // environment variables
         for (key, value) in std::env::vars() {
-            self.env
-                .get_or_insert_with(IndexMap::new)
-                .insert(key, value);
+            self.env.get_or_insert_with(IndexMap::new).insert(key, value);
         }
     }
 
     #[cfg(feature = "target_native")]
-    /// Adds all environment variables from a .env file to the runtime's custom environment variables.
-    pub fn add_env_vars_from_file(
-        &mut self,
-        path: &std::path::PathBuf,
-    ) -> Result<(), dotenvy::Error> {
+    /// Adds all environment variables from a .env file to the runtime's custom
+    /// environment variables.
+    pub fn add_env_vars_from_file(&mut self, path: &std::path::PathBuf) -> Result<(), dotenvy::Error> {
         let loader1 = dotenvy::from_path_iter(path)?;
         for item in loader1 {
             let (key, val) = item?;
@@ -145,10 +141,9 @@ impl RuntimeConfig {
     /// Provides or creates the endpoint and own keys.
     /// First checks if the endpoint and keys are provided in the config.
     /// If not, it checks if the vault contains the endpoint and keys.
-    /// If not, it generates a new anonymous endpoint and keys, and stores them in the vault if available.
-    pub async fn get_or_create_endpoint_and_keys(
-        &mut self,
-    ) -> (Endpoint, OwnEndpointKeys) {
+    /// If not, it generates a new anonymous endpoint and keys, and stores them
+    /// in the vault if available.
+    pub async fn get_or_create_endpoint_and_keys(&mut self) -> (Endpoint, OwnEndpointKeys) {
         let vault = self
             .vault_location
             .as_ref()
@@ -159,9 +154,7 @@ impl RuntimeConfig {
             None => {
                 // check if the vault contains the endpoint
                 let stored_endpoint = match &vault {
-                    Some(vault) => {
-                        vault.get(&Endpoint::ANY.to_string(), "active_endpoint")
-                    }
+                    Some(vault) => vault.get(&Endpoint::ANY.to_string(), "active_endpoint"),
                     None => None,
                 };
 
@@ -172,11 +165,7 @@ impl RuntimeConfig {
                         let new_endpoint = Endpoint::random();
                         // store the new endpoint in the vault if available
                         if let Some(vault) = &vault {
-                            vault.store(
-                                &Endpoint::ANY.to_string(),
-                                "active_endpoint",
-                                &new_endpoint.to_string(),
-                            );
+                            vault.store(&Endpoint::ANY.to_string(), "active_endpoint", &new_endpoint.to_string());
                         }
                         new_endpoint
                     }
@@ -188,14 +177,8 @@ impl RuntimeConfig {
             Some(keys) => {
                 // update the vault with the provided keys
                 if let Some(vault) = &vault {
-                    let serialized_keys = keys
-                        .serialize_to_base58()
-                        .expect("Failed to serialize own keys");
-                    vault.store(
-                        &endpoint.to_string(),
-                        "own_keys",
-                        &serialized_keys,
-                    );
+                    let serialized_keys = keys.serialize_to_base58().expect("Failed to serialize own keys");
+                    vault.store(&endpoint.to_string(), "own_keys", &serialized_keys);
                 }
                 keys.clone()
             }
@@ -205,27 +188,19 @@ impl RuntimeConfig {
                     None => None,
                 };
 
-                // If keys are stored in the vault, use them. Otherwise, generate new keys and store them in the vault.
+                // If keys are stored in the vault, use them. Otherwise,
+                // generate new keys and store them in the vault.
                 match stored_keys {
                     Some(stored_keys) => {
-                        let keys: OwnEndpointKeys =
-                            OwnEndpointKeys::deserialize_from_base58(
-                                &stored_keys,
-                            )
+                        let keys: OwnEndpointKeys = OwnEndpointKeys::deserialize_from_base58(&stored_keys)
                             .expect("Failed to deserialize own keys");
                         keys
                     }
                     None => {
                         let keys = OwnEndpointKeys::new().await;
-                        let serialized_keys = keys
-                            .serialize_to_base58()
-                            .expect("Failed to serialize own keys");
+                        let serialized_keys = keys.serialize_to_base58().expect("Failed to serialize own keys");
                         if let Some(vault) = &vault {
-                            vault.store(
-                                &endpoint.to_string(),
-                                "own_keys",
-                                &serialized_keys,
-                            );
+                            vault.store(&endpoint.to_string(), "own_keys", &serialized_keys);
                         }
                         keys
                     }
@@ -246,16 +221,13 @@ pub mod tests {
     #[cfg(feature = "compiler")]
     use crate::runtime::Runtime;
 
-    use crate::{
-        prelude::*,
-        runtime::{RuntimeConfig, RuntimeConfigInterface},
-        traits::try_clone::TryClone,
-        values::{
-            core_values::{endpoint::Endpoint, map::Map},
-            value::Value,
-            value_container::ValueContainer,
-        },
-    };
+    use crate::prelude::*;
+    use crate::runtime::{RuntimeConfig, RuntimeConfigInterface};
+    use crate::traits::try_clone::TryClone;
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::map::Map;
+    use crate::values::value::Value;
+    use crate::values::value_container::ValueContainer;
     use datex_macros_internal::Datex;
 
     #[derive(Datex, Clone)]
@@ -305,8 +277,7 @@ pub mod tests {
         );
 
         let value_container = Value::native(config_interface);
-        let parsed_config_interface: RuntimeConfigInterface =
-            value_container.try_into_value().unwrap();
+        let parsed_config_interface: RuntimeConfigInterface = value_container.try_into_value().unwrap();
         assert_eq!(parsed_config_interface.interface_type, "test");
     }
 
@@ -314,34 +285,26 @@ pub mod tests {
     fn datex_proxy_runtime_config() {
         let config = RuntimeConfig::new_with_endpoint(Endpoint::new("@test"));
         let value_container = Value::native(config);
-        let parsed_config: RuntimeConfig =
-            value_container.try_into_value().unwrap();
+        let parsed_config: RuntimeConfig = value_container.try_into_value().unwrap();
         assert_eq!(parsed_config.endpoint, Some(Endpoint::new("@test")));
     }
 
     #[test]
     #[cfg(feature = "compiler")]
     fn read_interface_priority_from_datex_source() {
-        use crate::{
-            network::com_hub::InterfacePriority,
-            traits::convert_value_container::ConvertValueContainer,
-        };
+        use crate::network::com_hub::InterfacePriority;
+        use crate::traits::convert_value_container::ConvertValueContainer;
         let priority_source = "#Priority(5u16)";
 
-        let priority = InterfacePriority::try_from_script(
-            priority_source,
-            &Runtime::stub(),
-        );
+        let priority = InterfacePriority::try_from_script(priority_source, &Runtime::stub());
         assert_eq!(priority, Ok(InterfacePriority::Priority(5)));
     }
 
     #[test]
     #[cfg(feature = "compiler")]
     fn read_interface_configs_from_datex_source() {
-        use crate::{
-            network::com_hub::InterfacePriority,
-            traits::convert_value_container::ConvertValueContainer,
-        };
+        use crate::network::com_hub::InterfacePriority;
+        use crate::traits::convert_value_container::ConvertValueContainer;
 
         let interface_config_source = r#"[
             {
@@ -351,20 +314,13 @@ pub mod tests {
             }
         ]"#;
 
-        let config = <Vec<RuntimeConfigInterface>>::try_from_script(
-            interface_config_source,
-            &Runtime::stub(),
-        );
+        let config = <Vec<RuntimeConfigInterface>>::try_from_script(interface_config_source, &Runtime::stub());
 
         assert_eq!(
             config,
             Ok(vec![RuntimeConfigInterface {
                 interface_type: "websocket-client".to_string(),
-                config: Map::from(vec![(
-                    "url",
-                    "wss://example.unyt.land".into()
-                )])
-                .into(),
+                config: Map::from(vec![("url", "wss://example.unyt.land".into())]).into(),
                 priority: InterfacePriority::Priority(0),
             }])
         );
@@ -373,17 +329,11 @@ pub mod tests {
     #[test]
     #[cfg(feature = "compiler")]
     fn read_runtime_config_from_datex_source() {
-        use crate::{
-            global::dxb_block::keys::{
-                OwnPrivateEncryptionKey, OwnPrivateSignatureKey,
-                OwnPublicSignatureKey,
-            },
-            traits::convert_value_container::ConvertValueContainer,
-        };
+        use crate::global::dxb_block::keys::{OwnPrivateEncryptionKey, OwnPrivateSignatureKey, OwnPublicSignatureKey};
+        use crate::traits::convert_value_container::ConvertValueContainer;
 
-        use crate::network::com_hub::{
-            InterfacePriority, key_manager::own_endpoint_keys::OwnEndpointKeys,
-        };
+        use crate::network::com_hub::InterfacePriority;
+        use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 
         let keys = OwnEndpointKeys {
             pub_sig_key: OwnPublicSignatureKey([1u8; 32]),
@@ -409,8 +359,7 @@ pub mod tests {
             serde_json::to_string(&keys).unwrap()
         );
 
-        let config =
-            RuntimeConfig::try_from_script(&config_source, &Runtime::stub());
+        let config = RuntimeConfig::try_from_script(&config_source, &Runtime::stub());
 
         assert_eq!(
             config,
@@ -420,11 +369,7 @@ pub mod tests {
                 keys: Some(keys),
                 interfaces: Some(vec![RuntimeConfigInterface {
                     interface_type: "websocket-client".to_string(),
-                    config: Map::from(vec![(
-                        "url",
-                        "wss://example.unyt.land".into()
-                    )])
-                    .into(),
+                    config: Map::from(vec![("url", "wss://example.unyt.land".into())]).into(),
                     priority: InterfacePriority::Priority(0),
                 }]),
                 env: None,

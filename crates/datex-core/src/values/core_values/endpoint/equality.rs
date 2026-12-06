@@ -1,9 +1,7 @@
 use core::cmp::Ordering;
 
-use crate::{
-    traits::structural_eq::StructuralEq,
-    values::core_values::endpoint::{Endpoint, EndpointInstance, EndpointType},
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::values::core_values::endpoint::{Endpoint, EndpointInstance, EndpointType};
 
 impl StructuralEq for Endpoint {
     fn structural_eq(&self, other: &Self) -> bool {
@@ -20,16 +18,15 @@ impl PartialOrd for EndpointInstance {
 impl Ord for EndpointInstance {
     fn cmp(&self, other: &Self) -> Ordering {
         match (self, other) {
-            (EndpointInstance::Any, EndpointInstance::Any)
-            | (EndpointInstance::All, EndpointInstance::All) => Ordering::Equal,
+            (EndpointInstance::Any, EndpointInstance::Any) | (EndpointInstance::All, EndpointInstance::All) => {
+                Ordering::Equal
+            }
             (EndpointInstance::Any, _) => Ordering::Less,
             (_, EndpointInstance::Any) => Ordering::Greater,
             (EndpointInstance::All, _) => Ordering::Greater,
             (_, EndpointInstance::All) => Ordering::Less,
 
-            (EndpointInstance::Instance(a), EndpointInstance::Instance(b)) => {
-                a.cmp(b)
-            }
+            (EndpointInstance::Instance(a), EndpointInstance::Instance(b)) => a.cmp(b),
         }
     }
 }

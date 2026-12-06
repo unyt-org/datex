@@ -1,13 +1,9 @@
-use crate::{
-    prelude::*,
-    traits::local_child_path_resolver::LocalChildPathResolver,
-    value_updates::errors::UpdateError,
-    values::{
-        core_values::native::{DatexNative, DatexNativeBase, DatexNativeOps},
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::value_updates::errors::UpdateError;
+use crate::values::core_values::native::{DatexNative, DatexNativeBase, DatexNativeOps};
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 use core::any::Any;
 
 impl<T: DatexNativeBase + 'static> DatexNative for Vec<T> {

@@ -4,15 +4,11 @@ use core::clone::Clone;
 #[cfg(not(feature = "std"))]
 pub use async_unsync::{
     bounded::{Receiver as _Receiver, Sender as _Sender},
-    unbounded::{
-        UnboundedReceiver as _UnboundedReceiver,
-        UnboundedSender as _UnboundedSender,
-    },
+    unbounded::{UnboundedReceiver as _UnboundedReceiver, UnboundedSender as _UnboundedSender},
 };
 #[cfg(feature = "std")]
 use futures::channel::mpsc::{
-    Receiver as _Receiver, Sender as _Sender,
-    UnboundedReceiver as _UnboundedReceiver,
+    Receiver as _Receiver, Sender as _Sender, UnboundedReceiver as _UnboundedReceiver,
     UnboundedSender as _UnboundedSender,
 };
 
@@ -73,7 +69,8 @@ impl<T> Sender<T> {
     }
 
     /// Attempt to send an item into the channel without waiting.
-    /// Returns `Ok(())` if the item was sent successfully, or `Err(())` is closed.
+    /// Returns `Ok(())` if the item was sent successfully, or `Err(())` is
+    /// closed.
     pub fn start_send(&mut self, item: T) -> Result<(), ()> {
         #[cfg(feature = "std")]
         {

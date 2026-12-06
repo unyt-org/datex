@@ -1,19 +1,20 @@
-use crate::shared_values::{
-    RemotePointerAddress, base_shared_value_container::BaseSharedValueContainer,
-};
+use crate::shared_values::RemotePointerAddress;
+use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
 
 /// A shared container with an external pointer
 #[derive(Debug)]
 pub struct ExternalSharedContainer {
     value: BaseSharedValueContainer,
-    /// Address of the remote pointer, can be a remote or builtin pointer address
+    /// Address of the remote pointer, can be a remote or builtin pointer
+    /// address
     address: RemotePointerAddress,
 }
 
 impl ExternalSharedContainer {
-    /// Create a new [ExternalSharedContainer] with a given [RemotePointerAddress].
-    /// # Safety
-    /// The caller must ensure that the [RemotePointerAddress] does not yet exist in the [SharedReferencesCache]
+    /// Create a new [ExternalSharedContainer] with a given
+    /// [RemotePointerAddress]. # Safety
+    /// The caller must ensure that the [RemotePointerAddress] does not yet
+    /// exist in the [SharedReferencesCache]
     pub unsafe fn new(
         shared_value_container: BaseSharedValueContainer,
         address: RemotePointerAddress,

@@ -1,19 +1,11 @@
-use crate::{
-    core_compiler::core_compilation_context::DXBWithSharedValues,
-    prelude::*,
-    runtime::{
-        Runtime,
-        execution::{
-            ExecutionError,
-            execution_loop::{
-                interrupts::{ExternalExecutionInterrupt, InterruptProvider},
-                state::{ExecutionLoopState, RuntimeExecutionStack},
-            },
-        },
-    },
-    shared_values::SharedContainer,
-    values::core_values::endpoint::Endpoint,
-};
+use crate::core_compiler::core_compilation_context::DXBWithSharedValues;
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::runtime::execution::ExecutionError;
+use crate::runtime::execution::execution_loop::interrupts::{ExternalExecutionInterrupt, InterruptProvider};
+use crate::runtime::execution::execution_loop::state::{ExecutionLoopState, RuntimeExecutionStack};
+use crate::shared_values::SharedContainer;
+use crate::values::core_values::endpoint::Endpoint;
 
 #[derive(Debug, Clone, Default)]
 pub struct ExecutionOptions {
@@ -46,7 +38,8 @@ pub struct ExecutionInput {
     /// The DXB program body containing raw bytecode.
     pub dxb: Vec<u8>,
     pub shared_values: Vec<SharedContainer>,
-    /// For persisting execution state across multiple executions (e.g., for REPL scenarios).
+    /// For persisting execution state across multiple executions (e.g., for
+    /// REPL scenarios).
     pub loop_state: Option<ExecutionLoopState>,
     pub runtime: Runtime,
 }
@@ -119,25 +112,26 @@ impl ExecutionInput {
         impl Iterator<Item = Result<ExternalExecutionInterrupt, ExecutionError>>,
     ) {
         // use execution iterator if one already exists from previous execution
-        let mut loop_state =
-            if let Some(existing_loop_state) = self.loop_state.take() {
-                // update dxb so that instruction iterator can continue with next instructions
-                *existing_loop_state.dxb_body.borrow_mut() = self.dxb;
-                existing_loop_state
-            }
-            // otherwise start a new execution loop
-            else {
-                ExecutionLoopState::new(
-                    self.dxb,
-                    self.shared_values,
-                    self.runtime.clone(),
-                    Default::default(),
-                    self.caller_metadata.clone(),
-                )
-            };
+        let mut loop_state = if let Some(existing_loop_state) = self.loop_state.take() {
+            // update dxb so that instruction iterator can continue with next
+            // instructions
+            *existing_loop_state.dxb_body.borrow_mut() = self.dxb;
+            existing_loop_state
+        }
+        // otherwise start a new execution loop
+        else {
+            ExecutionLoopState::new(
+                self.dxb,
+                self.shared_values,
+                self.runtime.clone(),
+                Default::default(),
+                self.caller_metadata.clone(),
+            )
+        };
         let interrupt_provider = loop_state.interrupt_provider.clone();
 
-        // proxy the iterator, storing it back into state if interrupted to await more instructions
+        // proxy the iterator, storing it back into state if interrupted to
+        // await more instructions
         let iterator = gen move {
             loop {
                 let item = loop_state.iterator.next();
@@ -147,16 +141,11 @@ impl ExecutionInput {
                 let item = item.unwrap();
 
                 match item {
-                    Err(ExecutionError::IntermediateResultWithState(
-                        intermediate_result,
-                        _,
-                    )) => {
-                        yield Err(
-                            ExecutionError::intermediate_result_with_state(
-                                *intermediate_result,
-                                Some(loop_state),
-                            ),
-                        );
+                    Err(ExecutionError::IntermediateResultWithState(intermediate_result, _)) => {
+                        yield Err(ExecutionError::intermediate_result_with_state(
+                            *intermediate_result,
+                            Some(loop_state),
+                        ));
                         break;
                     }
                     _ => yield item,

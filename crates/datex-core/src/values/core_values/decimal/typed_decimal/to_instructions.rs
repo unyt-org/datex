@@ -1,12 +1,9 @@
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    values::core_values::decimal::typed_decimal::TypedDecimal,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
 
 impl ToInstructions for TypedDecimal {
     fn to_instructions<'a>(
@@ -16,15 +13,9 @@ impl ToInstructions for TypedDecimal {
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
         Box::new(gen move {
             yield match &self {
-                TypedDecimal::F32(val) => {
-                    RegularInstruction::decimal_f32(val.into_inner()).into()
-                }
-                TypedDecimal::F64(val) => {
-                    RegularInstruction::decimal_f64(val.into_inner()).into()
-                }
-                TypedDecimal::Decimal(val) => {
-                    RegularInstruction::decimal_big(val.clone()).into()
-                }
+                TypedDecimal::F32(val) => RegularInstruction::decimal_f32(val.into_inner()).into(),
+                TypedDecimal::F64(val) => RegularInstruction::decimal_f64(val.into_inner()).into(),
+                TypedDecimal::Decimal(val) => RegularInstruction::decimal_big(val.clone()).into(),
             }
         })
     }

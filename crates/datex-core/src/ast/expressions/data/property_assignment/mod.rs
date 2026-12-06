@@ -1,7 +1,7 @@
-//! This module defines the representation for assignment expressions in the AST.
-use crate::{
-    ast::expressions::NormalExpression, global::operators::ModificationOperator,
-};
+//! This module defines the representation for assignment expressions in the
+//! AST.
+use crate::ast::expressions::NormalExpression;
+use crate::global::operators::ModificationOperator;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

@@ -1,9 +1,8 @@
-//! This module defines the representation for callable declaration expressions in the AST.
-use crate::{
-    ast::expressions::{NormalExpression, TypeExpression},
-    prelude::*,
-    types::type_definition::callable::CallableKind,
-};
+//! This module defines the representation for callable declaration expressions
+//! in the AST.
+use crate::ast::expressions::{NormalExpression, TypeExpression};
+use crate::prelude::*;
+use crate::types::type_definition::callable::CallableKind;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

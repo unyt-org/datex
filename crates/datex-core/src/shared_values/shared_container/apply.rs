@@ -1,17 +1,14 @@
-use crate::{
-    core_compiler::instruction_input::InstructionInput,
-    instruction::{
-        instruction_data::ApplyData, regular_instruction::RegularInstruction,
-    },
-    prelude::*,
-    runtime::Runtime,
-    shared_values::{SharedContainer, traits::SharedContainerCommon},
-    traits::apply::{Apply, ApplyArgument, ApplyError},
-    values::{
-        core_values::callable::{Callable, error::CallableError},
-        value_container::ValueContainer,
-    },
-};
+use crate::core_compiler::instruction_input::InstructionInput;
+use crate::instruction::instruction_data::ApplyData;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::shared_values::SharedContainer;
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::traits::apply::{Apply, ApplyArgument, ApplyError};
+use crate::values::core_values::callable::Callable;
+use crate::values::core_values::callable::error::CallableError;
+use crate::values::value_container::ValueContainer;
 
 impl Apply for SharedContainer {
     fn try_apply_sync(
@@ -45,7 +42,8 @@ impl Apply for SharedContainer {
                 .value_container()
                 .try_as::<Callable>()
                 .ok_or(ApplyError::UnsupportedApply)?;
-            // Note value container is cloned here to prevent borrow of base_shared_container across await point.
+            // Note value container is cloned here to prevent borrow of
+            // base_shared_container across await point.
             value.clone()
         };
         callable.try_apply_async(runtime, args).await
@@ -66,14 +64,9 @@ impl SharedContainer {
             .into(),
         ];
         // append args
-        instructions.extend(
-            args.into_iter()
-                .map(|v| InstructionInput::ValueContainer(v.value)),
-        );
+        instructions.extend(args.into_iter().map(|v| InstructionInput::ValueContainer(v.value)));
         // append the callee
-        instructions.push(InstructionInput::ValueContainer(
-            ValueContainer::Shared(self.clone()),
-        ));
+        instructions.push(InstructionInput::ValueContainer(ValueContainer::Shared(self.clone())));
 
         // FIXME: restore borrowed stack values across remote execution.
         // For now, local borrows are not supported cross endpoint
@@ -81,17 +74,9 @@ impl SharedContainer {
         let is_debug = self.is_debug();
 
         let res = runtime
-            .execute_instructions_remote_single_receiver(
-                self.pointer_address().endpoint(),
-                instructions,
-                is_debug,
-            )
+            .execute_instructions_remote_single_receiver(self.pointer_address().endpoint(), instructions, is_debug)
             .await
-            .map_err(|e| {
-                ApplyError::CallableError(Box::new(
-                    CallableError::ExecutionError(e),
-                ))
-            })?;
+            .map_err(|e| ApplyError::CallableError(Box::new(CallableError::ExecutionError(e))))?;
 
         Ok((res, vec![]))
     }

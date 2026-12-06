@@ -1,15 +1,12 @@
 use crate::network::helpers::network::{
-    InterfaceConnection, MockupInterfaceSetupData, Network, Node, Route,
-    RouteAssertionError, test_routes,
+    InterfaceConnection, MockupInterfaceSetupData, Network, Node, Route, RouteAssertionError, test_routes,
 };
-use core::{str::FromStr, time::Duration};
-use datex_core::{
-    network::com_hub::{
-        InterfacePriority, network_response::ResponseOptions,
-        network_tracing::TraceOptions,
-    },
-    values::core_values::endpoint::Endpoint,
-};
+use core::str::FromStr;
+use core::time::Duration;
+use datex_core::network::com_hub::InterfacePriority;
+use datex_core::network::com_hub::network_response::ResponseOptions;
+use datex_core::network::com_hub::network_tracing::TraceOptions;
+use datex_core::values::core_values::endpoint::Endpoint;
 use log::info;
 use ntest_timeout::timeout;
 use tokio::task;
@@ -31,19 +28,15 @@ async fn create_network_with_two_nodes() {
         .run_until(async {
             let mut network = Network::new(vec![
                 // @test-a
-                Node::new(TEST_ENDPOINT_A.clone()).with_connection(
-                    InterfaceConnection::new(
-                        InterfacePriority::default(),
-                        MockupInterfaceSetupData::new("ab"),
-                    ),
-                ),
+                Node::new(TEST_ENDPOINT_A.clone()).with_connection(InterfaceConnection::new(
+                    InterfacePriority::default(),
+                    MockupInterfaceSetupData::new("ab"),
+                )),
                 // @test-b
-                Node::new(TEST_ENDPOINT_B.clone()).with_connection(
-                    InterfaceConnection::new(
-                        InterfacePriority::default(),
-                        MockupInterfaceSetupData::new("ab"),
-                    ),
-                ),
+                Node::new(TEST_ENDPOINT_B.clone()).with_connection(InterfaceConnection::new(
+                    InterfacePriority::default(),
+                    MockupInterfaceSetupData::new("ab"),
+                )),
             ]);
 
             network.start().await;
@@ -57,10 +50,7 @@ async fn create_network_with_two_nodes() {
             let runtime_b = network.get_runtime(TEST_ENDPOINT_B.clone());
 
             // send trace from A to B
-            let network_trace = runtime_a
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_B.clone())
-                .await;
+            let network_trace = runtime_a.com_hub().record_trace(TEST_ENDPOINT_B.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[
@@ -71,10 +61,7 @@ async fn create_network_with_two_nodes() {
             ]);
 
             // send trace from B to A
-            let network_trace = runtime_b
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_A.clone())
-                .await;
+            let network_trace = runtime_b.com_hub().record_trace(TEST_ENDPOINT_A.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[
@@ -85,10 +72,7 @@ async fn create_network_with_two_nodes() {
             ]);
 
             // send trace from A to A
-            let network_trace = runtime_a
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_A.clone())
-                .await;
+            let network_trace = runtime_a.com_hub().record_trace(TEST_ENDPOINT_A.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[
@@ -104,12 +88,10 @@ async fn create_network_with_two_nodes() {
 async fn get_test_network_1() -> Network {
     let mut network = Network::new(vec![
         // @test-a
-        Node::new(TEST_ENDPOINT_A.clone()).with_connection(
-            InterfaceConnection::new(
-                InterfacePriority::default(),
-                MockupInterfaceSetupData::new("ab"),
-            ),
-        ),
+        Node::new(TEST_ENDPOINT_A.clone()).with_connection(InterfaceConnection::new(
+            InterfacePriority::default(),
+            MockupInterfaceSetupData::new("ab"),
+        )),
         // @test-b
         Node::new(TEST_ENDPOINT_B.clone())
             .with_connection(InterfaceConnection::new(
@@ -131,12 +113,10 @@ async fn get_test_network_1() -> Network {
                 MockupInterfaceSetupData::new("cd"),
             )),
         // @test-d
-        Node::new(TEST_ENDPOINT_D.clone()).with_connection(
-            InterfaceConnection::new(
-                InterfacePriority::default(),
-                MockupInterfaceSetupData::new("cd"),
-            ),
-        ),
+        Node::new(TEST_ENDPOINT_D.clone()).with_connection(InterfaceConnection::new(
+            InterfacePriority::default(),
+            MockupInterfaceSetupData::new("cd"),
+        )),
     ]);
 
     network.start().await;
@@ -146,12 +126,10 @@ async fn get_test_network_1() -> Network {
 async fn get_test_network_1_with_deterministic_priorities() -> Network {
     let mut network = Network::new(vec![
         // @test-a
-        Node::new(TEST_ENDPOINT_A.clone()).with_connection(
-            InterfaceConnection::new(
-                InterfacePriority::Priority(0),
-                MockupInterfaceSetupData::new("ab"),
-            ),
-        ),
+        Node::new(TEST_ENDPOINT_A.clone()).with_connection(InterfaceConnection::new(
+            InterfacePriority::Priority(0),
+            MockupInterfaceSetupData::new("ab"),
+        )),
         // @test-b
         Node::new(TEST_ENDPOINT_B.clone())
             .with_connection(InterfaceConnection::new(
@@ -173,12 +151,10 @@ async fn get_test_network_1_with_deterministic_priorities() -> Network {
                 MockupInterfaceSetupData::new("cd"),
             )),
         // @test-d
-        Node::new(TEST_ENDPOINT_D.clone()).with_connection(
-            InterfaceConnection::new(
-                InterfacePriority::Priority(0),
-                MockupInterfaceSetupData::new("cd"),
-            ),
-        ),
+        Node::new(TEST_ENDPOINT_D.clone()).with_connection(InterfaceConnection::new(
+            InterfacePriority::Priority(0),
+            MockupInterfaceSetupData::new("cd"),
+        )),
     ]);
 
     network.start().await;
@@ -208,10 +184,7 @@ async fn network_routing_with_four_nodes_1() {
             let runtime_a = network.get_runtime(TEST_ENDPOINT_A.clone());
 
             // send trace from A to C
-            let network_trace = runtime_a
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_C.clone())
-                .await;
+            let network_trace = runtime_a.com_hub().record_trace(TEST_ENDPOINT_C.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[
@@ -250,24 +223,19 @@ async fn network_routing_with_four_nodes_2() {
             let runtime_c = network.get_runtime(TEST_ENDPOINT_C.clone());
 
             // send trace from C to A
-            // this first trace does not route deterministically depending on the
-            // order in the priority list
+            // this first trace does not route deterministically depending on
+            // the order in the priority list
             // after the first trace, the routing should be deterministic
-            let network_trace = runtime_c
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_A.clone())
-                .await;
+            let network_trace = runtime_c.com_hub().record_trace(TEST_ENDPOINT_A.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
 
-            // clear endpoint blacklist to make sure it has no influence on the following routing
+            // clear endpoint blacklist to make sure it has no influence on the
+            // following routing
             runtime_c.com_hub().clear_endpoint_blacklist();
 
             // send trace from C to A again
-            let network_trace = runtime_c
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_A.clone())
-                .await;
+            let network_trace = runtime_c.com_hub().record_trace(TEST_ENDPOINT_A.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[
@@ -306,10 +274,7 @@ async fn network_routing_with_four_nodes_3() {
             let runtime_a = network.get_runtime(TEST_ENDPOINT_A.clone());
 
             // send trace from A to D
-            let network_trace = runtime_a
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_D.clone())
-                .await;
+            let network_trace = runtime_a.com_hub().record_trace(TEST_ENDPOINT_D.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[
@@ -353,24 +318,19 @@ async fn network_routing_with_four_nodes_4() {
             let runtime_c = network.get_runtime(TEST_ENDPOINT_C.clone());
 
             // send trace from B to D
-            // this first trace does not route deterministically depending on the
-            // order in the priority list
+            // this first trace does not route deterministically depending on
+            // the order in the priority list
             // after the first trace, the routing should be deterministic
-            let network_trace = runtime_b
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_D.clone())
-                .await;
+            let network_trace = runtime_b.com_hub().record_trace(TEST_ENDPOINT_D.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
 
-            // clear endpoint blacklist to make sure it has no influence on the following routing
+            // clear endpoint blacklist to make sure it has no influence on the
+            // following routing
             runtime_c.com_hub().clear_endpoint_blacklist();
 
             // send trace from B to D again
-            let network_trace = runtime_b
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_D.clone())
-                .await;
+            let network_trace = runtime_b.com_hub().record_trace(TEST_ENDPOINT_D.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[
@@ -393,8 +353,7 @@ async fn network_routing_with_four_nodes_5_deterministic_priorities() {
     let local = task::LocalSet::new();
     local
         .run_until(async {
-            let network =
-                get_test_network_1_with_deterministic_priorities().await;
+            let network = get_test_network_1_with_deterministic_priorities().await;
 
             // sleep 100ms
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -411,10 +370,7 @@ async fn network_routing_with_four_nodes_5_deterministic_priorities() {
 
             // send trace from B to D
 
-            let network_trace = runtime_b
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_D.clone())
-                .await;
+            let network_trace = runtime_b.com_hub().record_trace(TEST_ENDPOINT_D.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[
@@ -437,8 +393,7 @@ async fn network_routing_with_four_nodes_6_deterministic_priorities() {
     let local = task::LocalSet::new();
     local
         .run_until(async {
-            let network =
-                get_test_network_1_with_deterministic_priorities().await;
+            let network = get_test_network_1_with_deterministic_priorities().await;
 
             // sleep 100ms
             tokio::time::sleep(Duration::from_millis(20)).await;
@@ -455,10 +410,7 @@ async fn network_routing_with_four_nodes_6_deterministic_priorities() {
 
             // send trace from C A
 
-            let network_trace = runtime_c
-                .com_hub()
-                .record_trace(TEST_ENDPOINT_A.clone())
-                .await;
+            let network_trace = runtime_c.com_hub().record_trace(TEST_ENDPOINT_A.clone()).await;
             assert!(network_trace.is_some());
             info!("Network trace:\n{}", network_trace.as_ref().unwrap());
             network_trace.unwrap().assert_matches_hops(&[

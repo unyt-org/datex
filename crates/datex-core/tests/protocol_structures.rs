@@ -1,25 +1,15 @@
-use binrw::{
-    BinRead, BinWrite,
-    io::{Cursor, Seek, SeekFrom},
+use binrw::io::{Cursor, Seek, SeekFrom};
+use binrw::{BinRead, BinWrite};
+use datex_core::global::dxb_block::dxb_builder::DXBBlockBuilder;
+use datex_core::global::dxb_block::dxb_parsed::ParsedDXBBlock;
+use datex_core::global::dxb_block::dxb_raw::RawDXBBlock;
+use datex_core::global::protocol_structures::block_header::{BlockHeader, BlockId};
+use datex_core::global::protocol_structures::encrypted_header::{self, EncryptedHeader};
+use datex_core::global::protocol_structures::routing_header::{
+    EndpointReceivers, EndpointWithWrappedSymmetricKey, Receivers, RoutingHeader, WrappedSymmetricKey,
 };
-use datex_core::{
-    global::{
-        dxb_block::{
-            dxb_builder::DXBBlockBuilder, dxb_parsed::ParsedDXBBlock,
-            dxb_raw::RawDXBBlock,
-        },
-        protocol_structures::{
-            block_header::{BlockHeader, BlockId},
-            encrypted_header::{self, EncryptedHeader},
-            routing_header::{
-                EndpointReceivers, EndpointWithWrappedSymmetricKey, Receivers,
-                RoutingHeader, WrappedSymmetricKey,
-            },
-            serializable::Serializable,
-        },
-    },
-    values::core_values::endpoint::{Endpoint, EndpointInstance, EndpointType},
-};
+use datex_core::global::protocol_structures::serializable::Serializable;
+use datex_core::values::core_values::endpoint::{Endpoint, EndpointInstance, EndpointType};
 use serde::Serialize;
 
 #[test]
@@ -31,8 +21,7 @@ pub fn parse_encrypted_header() {
     };
     let encrypted_header = EncryptedHeader {
         on_behalf_of: Some(endpoint.clone()),
-        flags: encrypted_header::EncryptedFlags::new()
-            .with_has_on_behalf_of(true),
+        flags: encrypted_header::EncryptedFlags::new().with_has_on_behalf_of(true),
     };
     let mut writer = Cursor::new(Vec::new());
     encrypted_header.write(&mut writer).unwrap();
@@ -81,10 +70,7 @@ pub fn parse_routing_header() {
 
 /// Builds the block and addresses it to the given receivers,
 /// returning the final bytes as they would go over the wire.
-async fn build_bytes(
-    builder: DXBBlockBuilder<'_>,
-    receivers: Receivers,
-) -> Vec<u8> {
+async fn build_bytes(builder: DXBBlockBuilder<'_>, receivers: Receivers) -> Vec<u8> {
     let (block, _) = builder.build().await;
     block.build_addressed_block(receivers, 0, false)
 }
@@ -123,13 +109,10 @@ pub async fn parse_dxb_block() {
 }
 
 #[cfg(feature = "std")]
-async fn create_dxb_block_artifacts(
-    builder: DXBBlockBuilder<'_>,
-    receivers: Receivers,
-    name: &str,
-) {
+async fn create_dxb_block_artifacts(builder: DXBBlockBuilder<'_>, receivers: Receivers, name: &str) {
     use serde_json::ser::PrettyFormatter;
-    use std::{fs, path::Path};
+    use std::fs;
+    use std::path::Path;
 
     let dir_path = Path::new("tests").join("structs").join(name);
     fs::create_dir_all(&dir_path).unwrap();
@@ -141,14 +124,12 @@ async fn create_dxb_block_artifacts(
     let bytes = build_bytes(builder, receivers).await;
     fs::write(&bin_path, &bytes).unwrap();
 
-    // the JSON is written from the parsed block, so it shows exactly what is in block.bin
+    // the JSON is written from the parsed block, so it shows exactly what is in
+    // block.bin
     let parsed = parse_bytes(&bytes).await;
 
     let mut buf = Vec::new();
-    let mut ser = serde_json::Serializer::with_formatter(
-        &mut buf,
-        PrettyFormatter::with_indent(b"    "),
-    );
+    let mut ser = serde_json::Serializer::with_formatter(&mut buf, PrettyFormatter::with_indent(b"    "));
     parsed.serialize(&mut ser).unwrap();
 
     let output = String::from_utf8(buf).unwrap();
@@ -160,10 +141,8 @@ async fn create_dxb_block_artifacts(
 #[ignore = "Only run to create artifacts"]
 pub async fn dxb_blocks() {
     use core::str::FromStr;
-    use datex_core::{
-        global::protocol_structures::block_header::BlockType,
-        shared_values::PointerAddress,
-    };
+    use datex_core::global::protocol_structures::block_header::BlockType;
+    use datex_core::shared_values::PointerAddress;
 
     let sender = Endpoint::from_str("@sender").unwrap();
 
@@ -243,15 +222,11 @@ pub async fn dxb_blocks() {
         let builder = DXBBlockBuilder::new(sender.clone(), block_id(47))
             .with_block_type(BlockType::Request)
             .with_has_only_data(true);
-        let endpoint =
-            hex::encode(Endpoint::from_str("@jonas").unwrap().to_slice());
-        let receivers =
-            match PointerAddress::try_from(format!("${}FFFFFFFFFF", endpoint))
-                .unwrap()
-            {
-                PointerAddress::Remote(remote) => remote.into(),
-                _ => unreachable!(),
-            };
+        let endpoint = hex::encode(Endpoint::from_str("@jonas").unwrap().to_slice());
+        let receivers = match PointerAddress::try_from(format!("${}FFFFFFFFFF", endpoint)).unwrap() {
+            PointerAddress::Remote(remote) => remote.into(),
+            _ => unreachable!(),
+        };
         create_dxb_block_artifacts(builder, receivers, NAME).await;
     }
 }

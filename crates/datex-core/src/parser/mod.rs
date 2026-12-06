@@ -1,28 +1,19 @@
-//! This module contains the implementation of the parser for the DATEX language.
-//! The lexer is implemented in the [lexer] submodule, and the main parsing logic is implemented in the [parsers] submodule.
-//! The parser supports both early abort on first error and detailed error collection modes, which can be configured using the [ParserOptions] struct.
-use crate::{
-    ast::{
-        expressions::{
-            NormalExpression, NormalExpressionData, TypeExpression,
-            TypeExpressionData,
-        },
-        spanned::Spanned,
-    },
-    parser::{
-        errors::{ParserError, SpannedParserError},
-        lexer::{SpannedToken, Token},
-        parser_result::{InvalidDatexParseResult, ValidDatexParseResult},
-    },
-};
+//! This module contains the implementation of the parser for the DATEX
+//! language. The lexer is implemented in the [lexer] submodule, and the main
+//! parsing logic is implemented in the [parsers] submodule. The parser supports
+//! both early abort on first error and detailed error collection modes, which
+//! can be configured using the [ParserOptions] struct.
+use crate::ast::expressions::{NormalExpression, NormalExpressionData, TypeExpression, TypeExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::parser::errors::{InvalidToken, ParserError, SpannedParserError};
+use crate::parser::lexer::{SpannedToken, Token};
+use crate::parser::parser_result::{InvalidDatexParseResult, ValidDatexParseResult};
 use core::ops::Range;
 use parser_result::ParserResult;
 // TODO #658: move to different module
 
-use crate::{
-    prelude::*,
-    utils::maybe_action::{ErrorCollector, MaybeAction, collect_or_pass_error},
-};
+use crate::prelude::*;
+use crate::utils::maybe_action::{ErrorCollector, MaybeAction, collect_or_pass_error};
 
 pub mod errors;
 pub mod lexer;
@@ -32,7 +23,8 @@ pub mod utils;
 
 #[derive(Debug, Clone, Default)]
 pub struct ParserOptions {
-    // does not collapse grouped statements, even if there is only a single statement inside
+    // does not collapse grouped statements, even if there is only a single
+    // statement inside
     pub(crate) preserve_scoping: bool,
 }
 
@@ -50,24 +42,28 @@ impl Parser {
     /// Collects all lexing and parsing errors encountered.
     pub fn parse_collecting(src: &str, options: ParserOptions) -> ParserResult {
         let (tokens, errors) = lexer::get_spanned_tokens_from_source(src);
+        Self::parse_tokens_collecting(tokens, errors, options)
+    }
+
+    /// Parses the given tokens and collected lexer errors.
+    /// Collects all parsing errors encountered.
+    pub fn parse_tokens_collecting(
+        tokens: Vec<SpannedToken>,
+        errors: Vec<InvalidToken>,
+        options: ParserOptions,
+    ) -> ParserResult {
         let mut parser = Self::new_from_tokens(tokens, Some(errors), options);
         match parser.parse_root() {
             // this should never happen when collecting errors
             Err(e) => {
-                unreachable!(
-                    "An error was not correctly handled during parsing: {:#?}",
-                    e
-                );
+                unreachable!("An error was not correctly handled during parsing: {:#?}", e);
             }
             Ok(ast) => {
                 // has errors, return invalid result
                 if let Some(errors) = parser.collected_errors
                     && !errors.is_empty()
                 {
-                    ParserResult::Invalid(InvalidDatexParseResult {
-                        ast,
-                        errors,
-                    })
+                    ParserResult::Invalid(InvalidDatexParseResult { ast, errors })
                 }
                 // has no errors, return valid result
                 else {
@@ -79,14 +75,21 @@ impl Parser {
 
     /// Parses the given source code.
     /// Aborts on the first lexing or parsing error encountered.
-    pub fn parse(
-        src: &str,
+    pub fn parse(src: &str, options: ParserOptions) -> Result<NormalExpression, SpannedParserError> {
+        let (tokens, errors) = lexer::get_spanned_tokens_from_source(src);
+        Self::parse_tokens(tokens, errors, options)
+    }
+
+    /// Parses the given tokens and collected lexer errors.
+    /// Aborts on the first parsing error encountered.
+    pub fn parse_tokens(
+        tokens: Vec<SpannedToken>,
+        errors: Vec<InvalidToken>,
         options: ParserOptions,
     ) -> Result<NormalExpression, SpannedParserError> {
-        let (tokens, errors) = lexer::get_spanned_tokens_from_source(src);
         // already has lexer errors - aborts early when parsing starts
         if let Some(first_error) = errors.into_iter().next() {
-            Err(first_error)
+            Err(first_error.into())
         }
         // no lexer errors - can proceed with parsing (using early abort mode)
         else {
@@ -98,9 +101,7 @@ impl Parser {
     /// Parses the given source code.
     /// Aborts on the first lexing or parsing error encountered.
     /// Uses default parser options.
-    pub fn parse_with_default_options(
-        src: &str,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse_with_default_options(src: &str) -> Result<NormalExpression, SpannedParserError> {
         Self::parse(src, ParserOptions::default())
     }
 
@@ -113,15 +114,16 @@ impl Parser {
 
     fn new_from_tokens(
         tokens: Vec<SpannedToken>,
-        collected_errors: Option<Vec<SpannedParserError>>,
+        collected_token_errors: Option<Vec<InvalidToken>>,
         options: ParserOptions,
     ) -> Self {
         Self {
             tokens,
             pos: 0,
-            expression_depth: 0,
-            collected_errors,
+            collected_errors: collected_token_errors
+                .map(|errors| errors.into_iter().map(|invalid_token| invalid_token.into()).collect()),
             options,
+            expression_depth: 0,
         }
     }
 
@@ -132,10 +134,7 @@ impl Parser {
 
     /// Collects an error if detailed error collection is enabled,
     /// or returns the error as Err()
-    fn collect_error(
-        &mut self,
-        error: SpannedParserError,
-    ) -> Result<(), SpannedParserError> {
+    fn collect_error(&mut self, error: SpannedParserError) -> Result<(), SpannedParserError> {
         match &mut self.collected_errors {
             Some(collected_errors) => {
                 collected_errors.record_error(error);
@@ -145,8 +144,8 @@ impl Parser {
         }
     }
 
-    /// Collects an error and returns a Recover expression to continue parsing if
-    /// detailed error collection is enabled,
+    /// Collects an error and returns a Recover expression to continue parsing
+    /// if detailed error collection is enabled,
     /// or returns the error as Err()
     fn collect_error_and_continue(
         &mut self,
@@ -157,8 +156,8 @@ impl Parser {
             .map(|_| NormalExpressionData::Recover.with_span(span))
     }
 
-    /// Collects an error and returns a Recover type expression to continue parsing if
-    /// detailed error collection is enabled,
+    /// Collects an error and returns a Recover type expression to continue
+    /// parsing if detailed error collection is enabled,
     /// or returns the error as Err()
     fn collect_error_and_continue_with_type_expression(
         &mut self,
@@ -169,8 +168,8 @@ impl Parser {
             .map(|_| TypeExpressionData::Recover.with_span(span))
     }
 
-    /// Collects the Err variant of the Result if detailed error collection is enabled,
-    /// or returns the Result mapped to a MaybeAction.
+    /// Collects the Err variant of the Result if detailed error collection is
+    /// enabled, or returns the Result mapped to a MaybeAction.
     /// TODO: Do we need this still
     #[allow(unused)]
     fn collect_result<T>(
@@ -215,10 +214,7 @@ impl Parser {
         Ok(tok)
     }
 
-    fn expect(
-        &mut self,
-        token: Token,
-    ) -> Result<SpannedToken, SpannedParserError> {
+    fn expect(&mut self, token: Token) -> Result<SpannedToken, SpannedParserError> {
         let next_token = self.advance()?;
         if next_token.token != token {
             self.collect_error(SpannedParserError {
@@ -232,9 +228,7 @@ impl Parser {
         Ok(next_token)
     }
 
-    fn expect_identifier(
-        &mut self,
-    ) -> Result<(String, Range<usize>), SpannedParserError> {
+    fn expect_identifier(&mut self) -> Result<(String, Range<usize>), SpannedParserError> {
         match self.advance()? {
             SpannedToken {
                 token: Token::Identifier(identifier),
@@ -260,11 +254,13 @@ impl Parser {
         }
     }
 
-    /// Attempt to recover from a parsing error by skipping tokens until one of the recovery tokens is found.
-    /// If recovery is successful after an error result was provided, returns an Ok result containing a Recover expression.
-    /// If the result was Ok, returns the contained expression directly.
-    /// If error collection is not enabled in the parser, the error is returned directly in the result and can be bubbled up.
-    /// TODO #660: set correct span on recovered expression
+    /// Attempt to recover from a parsing error by skipping tokens until one of
+    /// the recovery tokens is found. If recovery is successful after an error
+    /// result was provided, returns an Ok result containing a Recover
+    /// expression. If the result was Ok, returns the contained expression
+    /// directly. If error collection is not enabled in the parser, the error is
+    /// returned directly in the result and can be bubbled up. TODO #660: set
+    /// correct span on recovered expression
     fn recover_on_error(
         &mut self,
         result: Result<NormalExpression, SpannedParserError>,
@@ -274,7 +270,8 @@ impl Parser {
             Ok(statement) => Ok(statement),
             Err(err) => {
                 self.collect_error(err)?;
-                // attempt to recover by skipping to next semicolon or right paren
+                // attempt to recover by skipping to next semicolon or right
+                // paren
                 while self.has_more_tokens() {
                     let token = &self.peek()?.token;
                     if recovery_tokens.contains(token) {
@@ -292,9 +289,7 @@ impl Parser {
 mod tests {
     use super::*;
 
-    pub fn try_parse_and_return_on_first_error(
-        src: &str,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub fn try_parse_and_return_on_first_error(src: &str) -> Result<NormalExpression, SpannedParserError> {
         Parser::parse_with_default_options(src)
     }
 

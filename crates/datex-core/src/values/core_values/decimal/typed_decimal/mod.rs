@@ -1,20 +1,15 @@
-use crate::{
-    prelude::*,
-    values::core_values::{
-        decimal::{
-            DECIMAL_INFINITY, DECIMAL_NAN, DECIMAL_NEG_INFINITY, Decimal,
-        },
-        error::NumberParseError,
-    },
-};
+use crate::prelude::*;
+use crate::values::core_values::decimal::{DECIMAL_INFINITY, DECIMAL_NAN, DECIMAL_NEG_INFINITY, Decimal};
+use crate::values::core_values::error::NumberParseError;
 mod to_instructions;
 
-use crate::{
-    libs::core::type_id::CoreLibTypeId,
-    traits::get_core_lib_type_id::GetCoreLibTypeId,
-};
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::traits::get_core_lib_type_id::GetCoreLibTypeId;
 use binrw::{BinRead, BinWrite};
-use core::{fmt::Display, hash::Hash, num::ParseFloatError, result::Result};
+use core::fmt::Display;
+use core::hash::Hash;
+use core::num::ParseFloatError;
+use core::result::Result;
 use num::ToPrimitive;
 use num_enum::{IntoPrimitive, TryFromPrimitive};
 use num_traits::Zero;
@@ -98,12 +93,8 @@ impl Serialize for TypedDecimal {
             serializer.serialize_str(&self.to_string())
         } else {
             match self {
-                TypedDecimal::F32(value) => {
-                    serializer.serialize_f32(value.into_inner())
-                }
-                TypedDecimal::F64(value) => {
-                    serializer.serialize_f64(value.into_inner())
-                }
+                TypedDecimal::F32(value) => serializer.serialize_f32(value.into_inner()),
+                TypedDecimal::F64(value) => serializer.serialize_f64(value.into_inner()),
                 TypedDecimal::Decimal(value) => value.serialize(serializer),
             }
         }
@@ -146,11 +137,11 @@ impl From<&TypedDecimal> for CoreLibTypeId {
 
 impl TypedDecimal {
     /// Parses a string into an [TypedDecimal::F32].
-    /// A value can be parsed as f32 if it is a valid float literal and is within the range of f32.
-    /// The special values "nan", "infinity" and "-infinity" are also supported, same as e-notation for f32 literals in Rust.
-    pub fn parse_checked_f32(
-        s: &str,
-    ) -> Result<TypedDecimal, NumberParseError> {
+    /// A value can be parsed as f32 if it is a valid float literal and is
+    /// within the range of f32. The special values "nan", "infinity" and
+    /// "-infinity" are also supported, same as e-notation for f32 literals in
+    /// Rust.
+    pub fn parse_checked_f32(s: &str) -> Result<TypedDecimal, NumberParseError> {
         Ok(TypedDecimal::F32(
             match s {
                 // handle special cases
@@ -158,11 +149,10 @@ impl TypedDecimal {
                 DECIMAL_NEG_INFINITY => f32::NEG_INFINITY,
                 DECIMAL_NAN => f32::NAN,
                 _ => {
-                    let v: f64 = s.parse().map_err(|_: ParseFloatError| {
-                        NumberParseError::InvalidFormat
-                    })?;
-                    let v: f32 =
-                        v.to_f32().ok_or(NumberParseError::OutOfRange)?;
+                    let v: f64 = s
+                        .parse()
+                        .map_err(|_: ParseFloatError| NumberParseError::InvalidFormat)?;
+                    let v: f32 = v.to_f32().ok_or(NumberParseError::OutOfRange)?;
                     if !v.is_finite() {
                         return Err(NumberParseError::OutOfRange);
                     }
@@ -174,11 +164,11 @@ impl TypedDecimal {
     }
 
     /// Parses a string into an [TypedDecimal::F64].
-    /// A value can be parsed as f64 if it is a valid float literal and is within the range of f64.
-    /// The special values "nan", "infinity" and "-infinity" are also supported, same as e-notation for f64 literals in Rust.
-    pub fn parse_checked_f64(
-        s: &str,
-    ) -> Result<TypedDecimal, NumberParseError> {
+    /// A value can be parsed as f64 if it is a valid float literal and is
+    /// within the range of f64. The special values "nan", "infinity" and
+    /// "-infinity" are also supported, same as e-notation for f64 literals in
+    /// Rust.
+    pub fn parse_checked_f64(s: &str) -> Result<TypedDecimal, NumberParseError> {
         Ok(TypedDecimal::F64(
             match s {
                 // handle special cases
@@ -186,9 +176,9 @@ impl TypedDecimal {
                 DECIMAL_NEG_INFINITY => f64::NEG_INFINITY,
                 DECIMAL_NAN => f64::NAN,
                 _ => {
-                    let v: f64 = s.parse().map_err(|_: ParseFloatError| {
-                        NumberParseError::InvalidFormat
-                    })?;
+                    let v: f64 = s
+                        .parse()
+                        .map_err(|_: ParseFloatError| NumberParseError::InvalidFormat)?;
                     if !v.is_finite() {
                         return Err(NumberParseError::OutOfRange);
                     }
@@ -199,19 +189,15 @@ impl TypedDecimal {
         ))
     }
 
-    /// Creates a TypedDecimal from a string and a variant, ensuring the value is within the valid range.
-    /// Values that cannot be parsed or are out of range for the specified variant will result in an error.
-    /// Special values like "infinity", "-infinity", and "nan" are also supported.
-    pub fn try_from_string_and_variant(
-        value: &str,
-        variant: DecimalTypeVariant,
-    ) -> Result<Self, NumberParseError> {
+    /// Creates a TypedDecimal from a string and a variant, ensuring the value
+    /// is within the valid range. Values that cannot be parsed or are out of
+    /// range for the specified variant will result in an error. Special values
+    /// like "infinity", "-infinity", and "nan" are also supported.
+    pub fn try_from_string_and_variant(value: &str, variant: DecimalTypeVariant) -> Result<Self, NumberParseError> {
         match variant {
             DecimalTypeVariant::F32 => Self::parse_checked_f32(value),
             DecimalTypeVariant::F64 => Self::parse_checked_f64(value),
-            DecimalTypeVariant::DBig => {
-                Decimal::try_from_string(value).map(TypedDecimal::Decimal)
-            }
+            DecimalTypeVariant::DBig => Decimal::try_from_string(value).map(TypedDecimal::Decimal),
         }
     }
 
@@ -235,7 +221,8 @@ impl TypedDecimal {
         }
     }
 
-    /// Tries to borrow the inner f32 value if the TypedDecimal is of variant F32.
+    /// Tries to borrow the inner f32 value if the TypedDecimal is of variant
+    /// F32.
     pub fn borrow_as_f32(&self) -> Option<&f32> {
         match self {
             TypedDecimal::F32(value) => Some(value.as_ref()),
@@ -243,7 +230,8 @@ impl TypedDecimal {
         }
     }
 
-    /// Tries to borrow the inner f32 value if the TypedDecimal is of variant F32.
+    /// Tries to borrow the inner f32 value if the TypedDecimal is of variant
+    /// F32.
     pub fn borrow_mut_as_f32(&mut self) -> Option<&mut f32> {
         match self {
             TypedDecimal::F32(value) => Some(value.as_mut()),
@@ -251,7 +239,8 @@ impl TypedDecimal {
         }
     }
 
-    /// Tries to borrow the inner f64 value if the TypedDecimal is of variant F64.
+    /// Tries to borrow the inner f64 value if the TypedDecimal is of variant
+    /// F64.
     pub fn borrow_as_f64(&self) -> Option<&f64> {
         match self {
             TypedDecimal::F64(value) => Some(value.as_ref()),
@@ -259,7 +248,8 @@ impl TypedDecimal {
         }
     }
 
-    /// Tries to borrow the inner f64 value if the TypedDecimal is of variant F64.
+    /// Tries to borrow the inner f64 value if the TypedDecimal is of variant
+    /// F64.
     pub fn borrow_mut_as_f64(&mut self) -> Option<&mut f64> {
         match self {
             TypedDecimal::F64(value) => Some(value.as_mut()),
@@ -272,13 +262,12 @@ impl TypedDecimal {
         match self {
             TypedDecimal::F32(value) => value.into_inner().is_zero(),
             TypedDecimal::F64(value) => value.into_inner().is_zero(),
-            TypedDecimal::Decimal(value) => {
-                value == &Decimal::Zero || value == &Decimal::NegZero
-            }
+            TypedDecimal::Decimal(value) => value == &Decimal::Zero || value == &Decimal::NegZero,
         }
     }
 
-    /// Returns true if the value can be represented as an exact integer in the range of i64.
+    /// Returns true if the value can be represented as an exact integer in the
+    /// range of i64.
     pub fn is_integer(&self) -> bool {
         match self {
             TypedDecimal::F32(value) => {
@@ -315,7 +304,8 @@ impl TypedDecimal {
         }
     }
 
-    /// Returns the value as an integer if it is an exact integer, otherwise returns None.
+    /// Returns the value as an integer if it is an exact integer, otherwise
+    /// returns None.
     pub fn as_integer(&self) -> Option<i64> {
         if self.is_integer() {
             match self {
@@ -426,20 +416,12 @@ impl From<f64> for TypedDecimal {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        traits::{
-            structural_eq::{StructuralEq, assert_structural_eq},
-            value_eq::{ValueEq, assert_value_eq},
-        },
-        values::core_values::{
-            decimal::{
-                Decimal,
-                typed_decimal::{DecimalTypeVariant, TypedDecimal},
-            },
-            error::NumberParseError,
-        },
-    };
+    use crate::prelude::*;
+    use crate::traits::structural_eq::{StructuralEq, assert_structural_eq};
+    use crate::traits::value_eq::{ValueEq, assert_value_eq};
+    use crate::values::core_values::decimal::Decimal;
+    use crate::values::core_values::decimal::typed_decimal::{DecimalTypeVariant, TypedDecimal};
+    use crate::values::core_values::error::NumberParseError;
     use core::assert_matches;
     use ordered_float::OrderedFloat;
 
@@ -633,9 +615,7 @@ mod tests {
         let b = TypedDecimal::parse_checked_f32("42.0").unwrap();
         assert_matches!(b, TypedDecimal::F32(OrderedFloat(42.0)));
 
-        let c =
-            TypedDecimal::parse_checked_f32("12345678901234567890.123456789")
-                .unwrap();
+        let c = TypedDecimal::parse_checked_f32("12345678901234567890.123456789").unwrap();
         assert_matches!(c, TypedDecimal::F32(_));
         assert_eq!(c.as_f32(), 12345678901234567890.123456789);
 
@@ -669,112 +649,59 @@ mod tests {
 
     #[test]
     fn from_string_and_variant() {
-        let a = TypedDecimal::try_from_string_and_variant(
-            "42.0",
-            DecimalTypeVariant::F32,
-        )
-        .unwrap();
+        let a = TypedDecimal::try_from_string_and_variant("42.0", DecimalTypeVariant::F32).unwrap();
         assert_matches!(a, TypedDecimal::F32(OrderedFloat(42.0)));
 
-        let b = TypedDecimal::try_from_string_and_variant(
-            "42.0",
-            DecimalTypeVariant::F64,
-        )
-        .unwrap();
+        let b = TypedDecimal::try_from_string_and_variant("42.0", DecimalTypeVariant::F64).unwrap();
         assert_matches!(b, TypedDecimal::F64(OrderedFloat(42.0)));
 
-        let c = TypedDecimal::try_from_string_and_variant(
-            "12345678901234567890.123456789",
-            DecimalTypeVariant::F64,
-        )
-        .unwrap();
+        let c = TypedDecimal::try_from_string_and_variant("12345678901234567890.123456789", DecimalTypeVariant::F64)
+            .unwrap();
         assert_matches!(c, TypedDecimal::F64(_));
 
-        let d = TypedDecimal::try_from_string_and_variant(
-            "12345678901234567890.123456789",
-            DecimalTypeVariant::F32,
-        )
-        .unwrap();
-        assert_matches!(
-            d,
-            TypedDecimal::F32(OrderedFloat(12345678901234567890.123456789f32))
-        );
+        let d = TypedDecimal::try_from_string_and_variant("12345678901234567890.123456789", DecimalTypeVariant::F32)
+            .unwrap();
+        assert_matches!(d, TypedDecimal::F32(OrderedFloat(12345678901234567890.123456789f32)));
 
-        let e = TypedDecimal::try_from_string_and_variant(
-            "not_a_number",
-            DecimalTypeVariant::F32,
-        );
+        let e = TypedDecimal::try_from_string_and_variant("not_a_number", DecimalTypeVariant::F32);
         assert!(e.is_err());
 
-        let f = TypedDecimal::try_from_string_and_variant(
-            "not_a_number",
-            DecimalTypeVariant::F64,
-        );
+        let f = TypedDecimal::try_from_string_and_variant("not_a_number", DecimalTypeVariant::F64);
         assert!(f.is_err());
 
-        let g = TypedDecimal::try_from_string_and_variant(
-            "NaN",
-            DecimalTypeVariant::F32,
-        );
+        let g = TypedDecimal::try_from_string_and_variant("NaN", DecimalTypeVariant::F32);
         assert!(g.is_err());
 
-        let h = TypedDecimal::try_from_string_and_variant(
-            "nan",
-            DecimalTypeVariant::F64,
-        )
-        .unwrap();
+        let h = TypedDecimal::try_from_string_and_variant("nan", DecimalTypeVariant::F64).unwrap();
         assert!(h.is_nan());
 
-        let i = TypedDecimal::try_from_string_and_variant(
-            "infinity",
-            DecimalTypeVariant::F32,
-        )
-        .unwrap();
+        let i = TypedDecimal::try_from_string_and_variant("infinity", DecimalTypeVariant::F32).unwrap();
         assert!(i.is_infinite() && i.is_sign_positive());
 
-        let j = TypedDecimal::try_from_string_and_variant(
-            "-infinity",
-            DecimalTypeVariant::F64,
-        )
-        .unwrap();
+        let j = TypedDecimal::try_from_string_and_variant("-infinity", DecimalTypeVariant::F64).unwrap();
         assert!(j.is_infinite() && j.is_sign_negative());
 
-        let k = TypedDecimal::try_from_string_and_variant(
-            "12345678901234567890.123456789",
-            DecimalTypeVariant::DBig,
-        )
-        .unwrap();
+        let k = TypedDecimal::try_from_string_and_variant("12345678901234567890.123456789", DecimalTypeVariant::DBig)
+            .unwrap();
         assert_matches!(k, TypedDecimal::Decimal(_));
         assert_eq!(k.as_f64(), 12345678901234567890.123456789);
     }
 
     #[test]
     fn try_from_string_and_variant() {
-        let a = TypedDecimal::try_from_string_and_variant(
-            "1e40",
-            DecimalTypeVariant::F32,
-        );
+        let a = TypedDecimal::try_from_string_and_variant("1e40", DecimalTypeVariant::F32);
         assert!(a.is_err());
         assert_eq!(a.err().unwrap(), NumberParseError::OutOfRange);
 
-        let b = TypedDecimal::try_from_string_and_variant(
-            "-1e40",
-            DecimalTypeVariant::F32,
-        );
+        let b = TypedDecimal::try_from_string_and_variant("-1e40", DecimalTypeVariant::F32);
         assert!(b.is_err());
         assert_eq!(b.err().unwrap(), NumberParseError::OutOfRange);
 
-        let c = TypedDecimal::try_from_string_and_variant(
-            "1e1000",
-            DecimalTypeVariant::F64,
-        );
+        let c = TypedDecimal::try_from_string_and_variant("1e1000", DecimalTypeVariant::F64);
         assert!(c.is_err());
         assert_eq!(c.err().unwrap(), NumberParseError::OutOfRange);
 
-        let d = TypedDecimal::try_from_string_and_variant(
-            "-1e1000",
-            DecimalTypeVariant::F64,
-        );
+        let d = TypedDecimal::try_from_string_and_variant("-1e1000", DecimalTypeVariant::F64);
         assert!(d.is_err());
         assert_eq!(d.err().unwrap(), NumberParseError::OutOfRange);
     }

@@ -1,15 +1,10 @@
-use crate::{
-    traits::convert_value::ConvertValue,
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    },
-};
+use crate::traits::convert_value::ConvertValue;
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 use core::time::Duration;
 
 impl ConvertValue for Duration {
@@ -18,9 +13,7 @@ impl ConvertValue for Duration {
     }
     fn try_from_value(value: Value) -> Result<Self, Value> {
         match value {
-            Value::Native(native) => {
-                native.try_into_value().map_err(Value::Native)
-            }
+            Value::Native(native) => native.try_into_value().map_err(Value::Native),
             Value::Core(CoreValueWithClassification {
                 inner: CoreValue::Instant(instant),
                 ..
@@ -48,9 +41,7 @@ impl<'a> TryFrom<BorrowedValue<'a>> for Goat<'a, Duration> {
     type Error = BorrowedValue<'a>;
     fn try_from(value: BorrowedValue<'a>) -> Result<Self, Self::Error> {
         match value {
-            BorrowedValue::Native(native) => {
-                native.try_as().map_err(BorrowedValue::Native)
-            }
+            BorrowedValue::Native(native) => native.try_as().map_err(BorrowedValue::Native),
             _ => Err(value),
         }
     }
@@ -60,23 +51,18 @@ impl<'a> TryFrom<BorrowedValueMut<'a>> for GoatMut<'a, Duration> {
     type Error = BorrowedValueMut<'a>;
     fn try_from(value: BorrowedValueMut<'a>) -> Result<Self, Self::Error> {
         match value {
-            BorrowedValueMut::Native(native) => {
-                native.try_as_mut().map_err(BorrowedValueMut::Native)
-            }
+            BorrowedValueMut::Native(native) => native.try_as_mut().map_err(BorrowedValueMut::Native),
             _ => Err(value),
         }
     }
 }
 #[cfg(test)]
 mod tests {
-    use crate::{
-        traits::convert_value::ConvertValue,
-        utils::{goat::Goat, goat_mut::GoatMut},
-        values::{
-            core_value::CoreValue,
-            value::borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    };
+    use crate::traits::convert_value::ConvertValue;
+    use crate::utils::goat::Goat;
+    use crate::utils::goat_mut::GoatMut;
+    use crate::values::core_value::CoreValue;
+    use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
     use core::time::Duration;
 
     #[test]
@@ -97,10 +83,7 @@ mod tests {
     fn try_borrow_mut_duration_from_native_core_value() {
         let mut core_value = Duration::from_secs(10).to_value();
         *core_value.try_as_mut::<Duration>().unwrap() = Duration::from_secs(20);
-        assert_eq!(
-            *core_value.try_as::<Duration>().unwrap(),
-            Duration::from_secs(20)
-        );
+        assert_eq!(*core_value.try_as::<Duration>().unwrap(), Duration::from_secs(20));
     }
 
     #[test]
@@ -126,9 +109,6 @@ mod tests {
         let mut result = GoatMut::<Duration>::try_from(borrowed).unwrap();
         *result = Duration::from_secs(20);
         drop(result);
-        assert_eq!(
-            *core_value.try_as::<Duration>().unwrap(),
-            Duration::from_secs(20)
-        );
+        assert_eq!(*core_value.try_as::<Duration>().unwrap(), Duration::from_secs(20));
     }
 }

@@ -3,10 +3,7 @@ use serde::Deserializer;
 
 /// A trait for types that can be deserialized with a `SerdeContext`.
 pub trait DeserializeWithSerdeContext<'de>: Sized {
-    fn deserialize_with_ctx<D: Deserializer<'de>>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>;
+    fn deserialize_with_ctx<D: Deserializer<'de>>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>;
 }
 
 /// Non-generic version: takes an erased deserializer.
@@ -27,9 +24,6 @@ where
         ctx: &SerdeContext<'_>,
         deserializer: &mut dyn erased_serde::Deserializer<'de>,
     ) -> Result<Self, erased_serde::Error> {
-        <T as DeserializeWithSerdeContext<'de>>::deserialize_with_ctx(
-            ctx,
-            deserializer,
-        )
+        <T as DeserializeWithSerdeContext<'de>>::deserialize_with_ctx(ctx, deserializer)
     }
 }

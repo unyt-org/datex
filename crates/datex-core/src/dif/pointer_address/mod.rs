@@ -1,8 +1,6 @@
 pub mod serde_dif;
-use crate::{
-    prelude::*,
-    shared_values::{PointerAddress, SharedContainerOwnership},
-};
+use crate::prelude::*;
+use crate::shared_values::{PointerAddress, SharedContainerOwnership};
 use core::fmt::Display;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,22 +22,18 @@ impl TryFrom<&str> for PointerAddressWithOwnership {
             Some((prefix, address_str)) => (prefix, address_str),
             None => ("", value),
         };
-        let address = PointerAddress::try_from(address_str)
-            .map_err(|e| format!("invalid pointer address: {}", e))?;
-        let ownership = SharedContainerOwnership::try_from_string(prefix)
-            .ok_or_else(|| format!("invalid ownership: {}", value))?;
+        let address = PointerAddress::try_from(address_str).map_err(|e| format!("invalid pointer address: {}", e))?;
+        let ownership =
+            SharedContainerOwnership::try_from_string(prefix).ok_or_else(|| format!("invalid ownership: {}", value))?;
         Ok(PointerAddressWithOwnership { address, ownership })
     }
 }
 
 #[cfg(test)]
 mod test {
-    use crate::{
-        dif::pointer_address::PointerAddressWithOwnership,
-        shared_values::{
-            PointerAddress, ReferenceMutability, SelfOwnedPointerAddress,
-            SharedContainerOwnership,
-        },
+    use crate::dif::pointer_address::PointerAddressWithOwnership;
+    use crate::shared_values::{
+        PointerAddress, ReferenceMutability, SelfOwnedPointerAddress, SharedContainerOwnership,
     };
     use alloc::string::ToString;
     use test_case::test_case;
@@ -56,10 +50,7 @@ mod test {
         address: PointerAddress::SelfOwned(SelfOwnedPointerAddress::new([1u8, 2u8, 3u8, 4u8, 5u8])),
         ownership: SharedContainerOwnership::Owned,
     }, "$0102030405" ; "owned")]
-    fn display(
-        pointer_with_ownership: PointerAddressWithOwnership,
-        expected: &str,
-    ) {
+    fn display(pointer_with_ownership: PointerAddressWithOwnership, expected: &str) {
         assert_eq!(pointer_with_ownership.to_string(), expected);
     }
 }

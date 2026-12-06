@@ -1,16 +1,11 @@
-use crate::{
-    prelude::*,
-    traits::{
-        classification::Classification, get_datex_type::GetDatexType,
-        local_child_path_resolver::LocalChildPathResolver,
-    },
-    value_updates::errors::UpdateError,
-    values::{
-        core_values::native::{DatexNative, DatexNativeOps},
-        value::Value,
-        value_container::ValueContainer,
-    },
-};
+use crate::prelude::*;
+use crate::traits::classification::Classification;
+use crate::traits::get_datex_type::GetDatexType;
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::value_updates::errors::UpdateError;
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 use core::any::Any;
 
 impl<T: DatexNative + GetDatexType + Classification> DatexNative for Box<T> {
@@ -24,10 +19,7 @@ impl<T: DatexNative + GetDatexType + Classification> DatexNative for Box<T> {
 impl<T: DatexNative + GetDatexType + Classification> DatexNativeOps for Box<T> {}
 
 impl<T: LocalChildPathResolver> LocalChildPathResolver for Box<T> {
-    fn resolve_child(
-        &mut self,
-        key: &ValueContainer,
-    ) -> Result<&mut ValueContainer, UpdateError> {
+    fn resolve_child(&mut self, key: &ValueContainer) -> Result<&mut ValueContainer, UpdateError> {
         self.as_mut().resolve_child(key)
     }
 

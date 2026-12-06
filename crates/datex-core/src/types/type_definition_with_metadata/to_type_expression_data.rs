@@ -1,12 +1,10 @@
-use crate::{
-    ast::{expressions::TypeExpressionData, spanned::Spanned},
-    prelude::*,
-    shared_values::SharedContainerMutability,
-    traits::to_type_expression_data::ToTypeExpressionData,
-    types::type_definition_with_metadata::{
-        LocalMutability, LocalOwnership, LocalReferenceMutability,
-        TypeDefinitionWithMetadata, TypeMetadata,
-    },
+use crate::ast::expressions::TypeExpressionData;
+use crate::ast::spanned::Spanned;
+use crate::prelude::*;
+use crate::shared_values::SharedContainerMutability;
+use crate::traits::to_type_expression_data::ToTypeExpressionData;
+use crate::types::type_definition_with_metadata::{
+    LocalMutability, LocalOwnership, LocalReferenceMutability, TypeDefinitionWithMetadata, TypeMetadata,
 };
 impl ToTypeExpressionData for TypeDefinitionWithMetadata {
     fn to_type_expression_data(&self) -> TypeExpressionData {
@@ -26,43 +24,31 @@ impl ToTypeExpressionData for TypeDefinitionWithMetadata {
                 ..
             }
         ) {
-            type_expr = TypeExpressionData::Mut(Box::new(
-                type_expr.with_default_span(),
-            ));
+            type_expr = TypeExpressionData::Mut(Box::new(type_expr.with_default_span()));
         }
 
         // add "shared" prefix
         if matches!(self.metadata, TypeMetadata::Shared { .. }) {
-            type_expr = TypeExpressionData::Shared(Box::new(
-                type_expr.with_default_span(),
-            ));
+            type_expr = TypeExpressionData::Shared(Box::new(type_expr.with_default_span()));
         }
 
         // add & or &mut
         if matches!(
             self.metadata,
             TypeMetadata::Local {
-                ownership: LocalOwnership::Referenced(
-                    LocalReferenceMutability::Mutable
-                ),
+                ownership: LocalOwnership::Referenced(LocalReferenceMutability::Mutable),
                 ..
             }
         ) {
-            type_expr = TypeExpressionData::RefMut(Box::new(
-                type_expr.with_default_span(),
-            ));
+            type_expr = TypeExpressionData::RefMut(Box::new(type_expr.with_default_span()));
         } else if matches!(
             self.metadata,
             TypeMetadata::Local {
-                ownership: LocalOwnership::Referenced(
-                    LocalReferenceMutability::Immutable
-                ),
+                ownership: LocalOwnership::Referenced(LocalReferenceMutability::Immutable),
                 ..
             }
         ) {
-            type_expr = TypeExpressionData::Ref(Box::new(
-                type_expr.with_default_span(),
-            ));
+            type_expr = TypeExpressionData::Ref(Box::new(type_expr.with_default_span()));
         }
 
         // TODO: ' and 'mut references

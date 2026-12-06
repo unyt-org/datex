@@ -1,46 +1,31 @@
-use crate::{
-    prelude::*,
-    random::RandomState,
-    traits::{
-        convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-        convert_value_container::ConvertValueContainer,
-    },
-    values::core_values::map::Map,
-};
+use crate::prelude::*;
+use crate::random::RandomState;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::values::core_values::map::Map;
 use core::hash::Hash;
 use indexmap::IndexMap;
 
-impl<K: ConvertValueContainer, V: ConvertValueContainer> HasPartsKind
-    for IndexMap<K, V, RandomState>
-{
+impl<K: ConvertValueContainer, V: ConvertValueContainer> HasPartsKind for IndexMap<K, V, RandomState> {
     fn parts_kind(&self) -> PartsKind {
         PartsKind::Map
     }
 }
 
-impl<K: ConvertValueContainer, V: ConvertValueContainer> IntoParts
-    for IndexMap<K, V, RandomState>
-{
+impl<K: ConvertValueContainer, V: ConvertValueContainer> IntoParts for IndexMap<K, V, RandomState> {
     fn try_into_map_parts<'a>(self: Box<Self>) -> Result<Map, ()>
     where
         Self: 'a,
     {
         Ok(self
             .into_iter()
-            .map(|(key, value)| {
-                (key.to_value_container(), value.to_value_container())
-            })
+            .map(|(key, value)| (key.to_value_container(), value.to_value_container()))
             .collect::<Map>())
     }
 }
 
-impl<K: ConvertValueContainer + Eq + Hash, V: ConvertValueContainer> FromParts
-    for IndexMap<K, V, RandomState>
-{
-    fn try_from_map_parts_with_tag(
-        parts: Map,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+impl<K: ConvertValueContainer + Eq + Hash, V: ConvertValueContainer> FromParts for IndexMap<K, V, RandomState> {
+    fn try_from_map_parts_with_tag(parts: Map, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {

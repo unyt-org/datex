@@ -1,13 +1,7 @@
-use crate::{
-    traits::local_child_path_resolver::LocalChildPathResolver,
-    value_updates::update_handler::{
-        UpdateCallbackDataAccess, UpdateHandlerImpl,
-    },
-    values::core_values::{
-        boolean::Boolean,
-        native::{DatexNative, DatexNativeOps},
-    },
-};
+use crate::traits::local_child_path_resolver::LocalChildPathResolver;
+use crate::value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl};
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::native::{DatexNative, DatexNativeOps};
 use core::any::Any;
 
 impl DatexNative for Boolean {

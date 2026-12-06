@@ -1,16 +1,11 @@
-use crate::{
-    ast::{
-        expressions::{StructuralList, TypeExpression, TypeExpressionData},
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, lexer::Token},
-};
+use crate::ast::expressions::{StructuralList, TypeExpression, TypeExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub fn parse_type_list(
-        &mut self,
-    ) -> Result<TypeExpression, SpannedParserError> {
+    pub fn parse_type_list(&mut self) -> Result<TypeExpression, SpannedParserError> {
         let start = self.expect(Token::LeftBracket)?.span.start;
         let mut items = Vec::new();
 
@@ -23,32 +18,23 @@ impl Parser {
         }
 
         let end = self.expect(Token::RightBracket)?.span.end;
-        Ok(TypeExpressionData::StructuralList(StructuralList(items))
-            .with_span(start..end))
+        Ok(TypeExpressionData::StructuralList(StructuralList(items)).with_span(start..end))
     }
 }
 
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                StructuralList, TypeExpressionData, expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        parser::parsers::type_expressions::tests::parse_type_expression,
-        prelude::*,
-    };
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{StructuralList, TypeExpressionData};
+    use crate::ast::spanned::Spanned;
+    use crate::parser::parsers::type_expressions::tests::parse_type_expression;
+    use crate::prelude::*;
 
     #[test]
     fn parse_empty_list() {
         let expr = parse_type_expression("[]");
-        assert_eq!(
-            expr.data(),
-            &TypeExpressionData::StructuralList(StructuralList(vec![]))
-        );
+        assert_eq!(expr.data(), &TypeExpressionData::StructuralList(StructuralList(vec![])));
     }
 
     #[test]

@@ -1,19 +1,10 @@
-use crate::{
-    libs::core::type_id::CoreLibBaseTypeId,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-    shared_values::{
-        OwnedSharedContainer, SharedContainerMutability,
-        SharedContainerOwnership,
-    },
-    traits::get_datex_type::GetDatexType,
-    types::{
-        r#type::Type,
-        type_definition::TypeDefinition,
-        type_definition_with_metadata::{
-            TypeDefinitionWithMetadata, TypeMetadata,
-        },
-    },
-};
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::shared_values::{OwnedSharedContainer, SharedContainerMutability, SharedContainerOwnership};
+use crate::traits::get_datex_type::GetDatexType;
+use crate::types::r#type::Type;
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition_with_metadata::{TypeDefinitionWithMetadata, TypeMetadata};
 
 impl GetDatexType for OwnedSharedContainer {
     fn datex_type(_context: &mut SharedReferencesCache) -> Type {

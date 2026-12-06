@@ -1,6 +1,5 @@
-use crate::instruction::{
-    instruction_codes::InstructionCode, regular_instruction::RegularInstruction,
-};
+use crate::instruction::instruction_codes::InstructionCode;
+use crate::instruction::regular_instruction::RegularInstruction;
 use core::fmt::{Display, Formatter};
 
 #[derive(Clone, Debug, PartialEq, Copy, Eq)]
@@ -25,23 +24,12 @@ impl From<&UnaryOperator> for InstructionCode {
 impl From<&RegularInstruction> for UnaryOperator {
     fn from(instruction: &RegularInstruction) -> Self {
         match instruction {
-            RegularInstruction::UnaryPlus => {
-                UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Plus)
-            }
-            RegularInstruction::UnaryMinus => {
-                UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus)
-            }
-            RegularInstruction::BitwiseNot => {
-                UnaryOperator::Bitwise(BitwiseUnaryOperator::Not)
-            }
-            RegularInstruction::Unbox => {
-                UnaryOperator::Reference(SharedValueUnaryOperator::Unbox)
-            }
+            RegularInstruction::UnaryPlus => UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Plus),
+            RegularInstruction::UnaryMinus => UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus),
+            RegularInstruction::BitwiseNot => UnaryOperator::Bitwise(BitwiseUnaryOperator::Not),
+            RegularInstruction::Unbox => UnaryOperator::Reference(SharedValueUnaryOperator::Unbox),
             _ => {
-                core::todo!(
-                    "Unary operator for instruction {:?} not implemented",
-                    instruction
-                );
+                core::todo!("Unary operator for instruction {:?} not implemented", instruction);
             }
         }
     }

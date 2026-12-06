@@ -1,14 +1,11 @@
-use crate::{
-    ast::expressions::StackListAssignment,
-    compiler::{
-        ast_node_to_instructions::AstNodeToInstructions,
-        context::CompilationContext, error::CompilerError,
-        metadata::CompileContextMetadata,
-        precompiler::precompiled_ast::AstMetadata,
-    },
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::ast::expressions::StackListAssignment;
+use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
+use crate::compiler::context::CompilationContext;
+use crate::compiler::error::CompilerError;
+use crate::compiler::metadata::CompileContextMetadata;
+use crate::compiler::precompiler::precompiled_ast::AstMetadata;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 impl AstNodeToInstructions for StackListAssignment {
     fn ast_node_to_instructions<'a>(
         &'a self,
@@ -16,11 +13,7 @@ impl AstNodeToInstructions for StackListAssignment {
         _cache: &'a mut SharedReferencesCache,
         _ast_metadata: &'a mut AstMetadata,
         _ctx_metadata: CompileContextMetadata,
-    ) -> Box<
-        dyn Iterator<
-                Item = Result<crate::instruction::BytecodeItem, CompilerError>,
-            > + 'a,
-    > {
+    ) -> Box<dyn Iterator<Item = Result<crate::instruction::BytecodeItem, CompilerError>> + 'a> {
         todo!()
     }
 }

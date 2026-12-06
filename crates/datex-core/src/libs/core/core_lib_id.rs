@@ -1,27 +1,17 @@
-use crate::{
-    libs::core::{type_id::CoreLibTypeId, value_id::CoreLibValueId},
-    prelude::*,
-};
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::libs::core::value_id::CoreLibValueId;
+use crate::prelude::*;
 use binrw::{BinRead, BinWrite};
-use core::{fmt::Display, ops::Deref, str::FromStr};
+use core::fmt::Display;
+use core::ops::Deref;
+use core::str::FromStr;
 use serde::{Deserialize, Serialize};
 
 pub const TYPE_SPACE_BASE: u16 = 1;
 pub const TYPE_VARIANT_SPACE_BASE: u16 = 500;
 pub const VALUE_SPACE_BASE: u16 = 1000;
 
-#[derive(
-    BinWrite,
-    BinRead,
-    Debug,
-    Copy,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(BinWrite, BinRead, Debug, Copy, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 #[brw(little)]
 pub struct CoreLibIdIndex(pub u16);
@@ -43,9 +33,7 @@ impl Deref for CoreLibIdIndex {
         &self.0
     }
 }
-pub trait CoreLibIdTrait:
-    TryFrom<CoreLibIdIndex> + Into<CoreLibIdIndex>
-{
+pub trait CoreLibIdTrait: TryFrom<CoreLibIdIndex> + Into<CoreLibIdIndex> {
     fn name(&self) -> String;
 }
 
@@ -63,9 +51,7 @@ impl CoreLibId {
         }
         CoreLibTypeId::try_from_str(string)
             .map(CoreLibId::Type)
-            .or_else(|| {
-                CoreLibValueId::from_str(string).map(CoreLibId::Value).ok()
-            })
+            .or_else(|| CoreLibValueId::from_str(string).map(CoreLibId::Value).ok())
     }
 }
 

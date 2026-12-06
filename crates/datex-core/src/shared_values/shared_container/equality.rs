@@ -1,12 +1,8 @@
-use crate::{
-    shared_values::{
-        SharedContainer,
-        traits::{_ExposeRcInternal, SharedContainerCommon},
-    },
-    traits::{
-        identity::Identity, structural_eq::StructuralEq, value_eq::ValueEq,
-    },
-};
+use crate::shared_values::SharedContainer;
+use crate::shared_values::traits::{_ExposeRcInternal, SharedContainerCommon};
+use crate::traits::identity::Identity;
+use crate::traits::structural_eq::StructuralEq;
+use crate::traits::value_eq::ValueEq;
 use alloc::rc::Rc;
 use core::hash::{Hash, Hasher};
 
@@ -31,9 +27,7 @@ impl StructuralEq for SharedContainer {
         self.inner()
             .base_shared_container()
             .value_container()
-            .structural_eq(
-                other.inner().base_shared_container().value_container(),
-            )
+            .structural_eq(other.inner().base_shared_container().value_container())
     }
 }
 

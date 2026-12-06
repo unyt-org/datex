@@ -7,11 +7,7 @@ pub use module_registry::*;
 pub use type_registry::*;
 
 #[cfg(target_arch = "wasm32")]
-pub macro registry_collect(
-    $ty:ty,
-    $registry_ident:ident,
-    $function:ident
-) {
+pub macro registry_collect($ty:ty, $registry_ident:ident, $function:ident) {
     use $crate::prelude::*;
 
     $crate::inventory::collect!($ty);
@@ -23,11 +19,7 @@ pub macro registry_collect(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub macro registry_collect(
-    $ty:ty,
-    $registry_ident:ident,
-    $function:ident
-) {
+pub macro registry_collect($ty:ty, $registry_ident:ident, $function:ident) {
     #[$crate::linkme::distributed_slice]
     pub static $registry_ident: [$ty];
 
@@ -37,12 +29,9 @@ pub macro registry_collect(
     }
 }
 
-/// Registers an item in the registry. This macro should be used in the crate that defines the item to be registered.
-pub macro registry_register(
-    $ty:ty,
-    $registry_ident:ident,
-    $item:expr
-) {
+/// Registers an item in the registry. This macro should be used in the crate
+/// that defines the item to be registered.
+pub macro registry_register($ty:ty, $registry_ident:ident, $item:expr) {
     #[cfg(target_arch = "wasm32")]
     $crate::inventory::submit!($item);
     #[cfg(not(target_arch = "wasm32"))]

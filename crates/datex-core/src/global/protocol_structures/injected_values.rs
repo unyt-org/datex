@@ -1,8 +1,7 @@
-use crate::{global::stack_index::StackIndex, prelude::*};
-use binrw::{
-    BinRead, BinResult, BinWrite, Endian,
-    io::{Read, Seek, Write},
-};
+use crate::global::stack_index::StackIndex;
+use crate::prelude::*;
+use binrw::io::{Read, Seek, Write};
+use binrw::{BinRead, BinResult, BinWrite, Endian};
 use core::fmt::Display;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -19,9 +18,11 @@ pub enum SharedInjectedValueType {
 pub enum LocalInjectedValueType {
     /// The value is moved into the child scope and no longer used afterward
     Move = 2,
-    /// The value is temporarily borrowed in the child scope - the changed value must be written back to the parent scope afterward
+    /// The value is temporarily borrowed in the child scope - the changed value
+    /// must be written back to the parent scope afterward
     RefMut = 1,
-    /// The value is moved into the child scope but still used afterward (clone or immutable ref (&x))
+    /// The value is moved into the child scope but still used afterward (clone
+    /// or immutable ref (&x))
     Copy = 0,
 }
 
@@ -78,19 +79,12 @@ impl TryFrom<u8> for InjectedValueType {
 impl BinWrite for InjectedValueType {
     type Args<'a> = ();
 
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
         // only handle le for now
         if endian != Endian::Little {
             return Err(binrw::Error::AssertFail {
                 pos: writer.stream_position().unwrap_or(0),
-                message:
-                    "Only little-endian is supported for InjectedValueType"
-                        .to_string(),
+                message: "Only little-endian is supported for InjectedValueType".to_string(),
             });
         }
         // write type
@@ -103,33 +97,21 @@ impl BinWrite for InjectedValueType {
 impl BinRead for InjectedValueType {
     type Args<'a> = ();
 
-    fn read_options<R: Read + Seek>(
-        reader: &mut R,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<Self> {
+    fn read_options<R: Read + Seek>(reader: &mut R, endian: Endian, _: Self::Args<'_>) -> BinResult<Self> {
         // only handle le for now
         if endian != Endian::Little {
             return Err(binrw::Error::AssertFail {
                 pos: reader.stream_position().unwrap_or(0),
-                message:
-                    "Only little-endian is supported for InjectedValueType"
-                        .to_string(),
+                message: "Only little-endian is supported for InjectedValueType".to_string(),
             });
         }
         // read type
         let mut type_buf = [0u8; 1];
         reader.read_exact(&mut type_buf)?;
-        let value_type =
-            InjectedValueType::try_from(type_buf[0]).map_err(|_| {
-                binrw::Error::AssertFail {
-                    pos: reader.stream_position().unwrap_or(0),
-                    message: format!(
-                        "Invalid InjectedValueType value: {}",
-                        type_buf[0]
-                    ),
-                }
-            })?;
+        let value_type = InjectedValueType::try_from(type_buf[0]).map_err(|_| binrw::Error::AssertFail {
+            pos: reader.stream_position().unwrap_or(0),
+            message: format!("Invalid InjectedValueType value: {}", type_buf[0]),
+        })?;
         Ok(value_type)
     }
 }

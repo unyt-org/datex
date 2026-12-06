@@ -1,25 +1,17 @@
-use crate::{
-    ast::{
-        expressions::{List, NormalExpression, NormalExpressionData},
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, lexer::Token},
-};
+use crate::ast::expressions::{List, NormalExpression, NormalExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub fn parse_list(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse_list(&mut self) -> Result<NormalExpression, SpannedParserError> {
         let start = self.expect(Token::LeftBracket)?.span.start;
         let mut items = Vec::new();
 
         while self.peek()?.token != Token::RightBracket {
             let maybe_expression = self.parse_expression(0);
-            let expression = self.recover_on_error(
-                maybe_expression,
-                &[Token::Comma, Token::RightBracket],
-            )?;
+            let expression = self.recover_on_error(maybe_expression, &[Token::Comma, Token::RightBracket])?;
             items.push(expression);
 
             if self.peek()?.token == Token::Comma {
@@ -35,31 +27,20 @@ impl Parser {
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{List, NormalExpressionData, expression::Expression},
-            spanned::Spanned,
-        },
-        parser::{
-            errors::ParserError,
-            lexer::Token,
-            parser_result::ParserResult,
-            tests::{
-                parse, try_parse_and_collect_errors,
-                try_parse_and_return_on_first_error,
-            },
-        },
-        prelude::*,
-    };
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{List, NormalExpressionData};
+    use crate::ast::spanned::Spanned;
+    use crate::parser::errors::ParserError;
+    use crate::parser::lexer::Token;
+    use crate::parser::parser_result::ParserResult;
+    use crate::parser::tests::{parse, try_parse_and_collect_errors, try_parse_and_return_on_first_error};
+    use crate::prelude::*;
     use core::assert_matches;
 
     #[test]
     fn parse_empty_list() {
         let expr = parse("[]");
-        assert_eq!(
-            expr.data(),
-            &NormalExpressionData::List(List { items: vec![] })
-        );
+        assert_eq!(expr.data(), &NormalExpressionData::List(List { items: vec![] }));
     }
 
     #[test]
@@ -69,10 +50,8 @@ mod tests {
             expr.data(),
             &NormalExpressionData::List(List {
                 items: vec![
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    NormalExpressionData::Boolean(false.into())
-                        .with_default_span(),
+                    NormalExpressionData::Boolean(true.into()).with_default_span(),
+                    NormalExpressionData::Boolean(false.into()).with_default_span(),
                     NormalExpressionData::Null.with_default_span(),
                 ]
             })
@@ -86,10 +65,8 @@ mod tests {
             expr.data(),
             &NormalExpressionData::List(List {
                 items: vec![
-                    NormalExpressionData::Boolean(true.into())
-                        .with_default_span(),
-                    NormalExpressionData::Boolean(false.into())
-                        .with_default_span(),
+                    NormalExpressionData::Boolean(true.into()).with_default_span(),
+                    NormalExpressionData::Boolean(false.into()).with_default_span(),
                     NormalExpressionData::Null.with_default_span(),
                 ]
             })
@@ -136,11 +113,9 @@ mod tests {
                 res.ast.data(),
                 &NormalExpressionData::List(List {
                     items: vec![
-                        NormalExpressionData::Boolean(true.into())
-                            .with_default_span(),
+                        NormalExpressionData::Boolean(true.into()).with_default_span(),
                         NormalExpressionData::Recover.with_default_span(),
-                        NormalExpressionData::Boolean(false.into())
-                            .with_default_span(),
+                        NormalExpressionData::Boolean(false.into()).with_default_span(),
                     ]
                 })
             );
@@ -164,8 +139,7 @@ mod tests {
                 res.ast.data(),
                 &NormalExpressionData::List(List {
                     items: vec![
-                        NormalExpressionData::Boolean(true.into())
-                            .with_default_span(),
+                        NormalExpressionData::Boolean(true.into()).with_default_span(),
                         NormalExpressionData::Recover.with_default_span(),
                     ]
                 })

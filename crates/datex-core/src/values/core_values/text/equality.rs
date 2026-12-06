@@ -1,6 +1,5 @@
-use crate::{
-    traits::structural_eq::StructuralEq, values::core_values::text::Text,
-};
+use crate::traits::structural_eq::StructuralEq;
+use crate::values::core_values::text::Text;
 
 impl PartialEq for Text {
     fn eq(&self, other: &Self) -> bool {

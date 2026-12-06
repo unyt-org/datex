@@ -1,12 +1,11 @@
-use datex_macro_utils::entrypoint::{
-    DatexMainInput, ParsedAttributes, datex_main_impl,
-};
+use datex_macro_utils::entrypoint::{DatexMainInput, ParsedAttributes, datex_main_impl};
 use proc_macro::TokenStream;
 use syn::{ItemFn, parse_macro_input, parse_quote};
 
 extern crate alloc;
 
-use crate::{compile::PrecompileInput, execute::ExecuteMacroInput};
+use crate::compile::PrecompileInput;
+use crate::execute::ExecuteMacroInput;
 
 mod compile;
 mod execute;
@@ -46,7 +45,8 @@ pub fn execute_unchecked(input: TokenStream) -> TokenStream {
     execute::execute_async_unchecked(input).into()
 }
 
-/// The main entry point for a DATEX application, providing a DATEX runtime instance
+/// The main entry point for a DATEX application, providing a DATEX runtime
+/// instance
 #[proc_macro_attribute]
 pub fn datex_main(attr: TokenStream, item: TokenStream) -> TokenStream {
     let parsed_attributes = parse_macro_input!(attr as ParsedAttributes);

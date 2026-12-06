@@ -1,22 +1,22 @@
-//! This module contains the implementation of the [Map] struct, which represents a map of key-value pairs in the type system.
-//! The [Map] struct supports different internal representations for different use cases, such as a dynamic map that allows any keys and values, a structural map with fixed keys and values, and a record-like map with string keys and value containers as values.
+//! This module contains the implementation of the [Map] struct, which
+//! represents a map of key-value pairs in the type system. The [Map] struct
+//! supports different internal representations for different use cases, such as
+//! a dynamic map that allows any keys and values, a structural map with fixed
+//! keys and values, and a record-like map with string keys and value containers
+//! as values.
 
 pub mod update_handler;
 
-use crate::{
-    collections::HashMap,
-    prelude::*,
-    random::RandomState,
-    values::{
-        core_value::CoreValue, value::Value, value_container::ValueContainer,
-    },
-};
+use crate::collections::HashMap;
+use crate::prelude::*;
+use crate::random::RandomState;
+use crate::values::core_value::CoreValue;
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 pub mod equality;
 use crate::shared_values::errors::KeyNotFoundError;
-use core::{
-    fmt::{self, Display},
-    result::Result,
-};
+use core::fmt::{self, Display};
+use core::result::Result;
 
 pub mod classification;
 mod convert_parts;
@@ -35,14 +35,13 @@ mod try_clone;
 pub mod updates;
 mod value_access;
 
-use crate::{
-    shared_values::base_shared_value_container::observers::TransceiverId,
-    traits::convert_parts::FromParts,
-    utils::impl_display_for_datex_value::impl_display_for_datex_value,
-    value_updates::update_handler::UpdateCallbackData,
-    values::core_value_with_classification::CoreValueWithClassification,
-};
-use indexmap::{IndexMap, map::MutableKeys};
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::traits::convert_parts::FromParts;
+use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
+use crate::value_updates::update_handler::UpdateCallbackData;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use indexmap::IndexMap;
+use indexmap::map::MutableKeys;
 
 #[derive(Clone, Debug)]
 pub enum MapEntries {
@@ -55,12 +54,8 @@ pub enum MapEntries {
 impl MapEntries {
     fn has_only_text_keys(&self) -> bool {
         match self {
-            MapEntries::Dynamic(map) => {
-                map.keys().all(|k| k.try_as_str().is_some())
-            }
-            MapEntries::Structural(vec) => {
-                vec.iter().all(|(k, _)| k.try_as_str().is_some())
-            }
+            MapEntries::Dynamic(map) => map.keys().all(|k| k.try_as_str().is_some()),
+            MapEntries::Structural(vec) => vec.iter().all(|(k, _)| k.try_as_str().is_some()),
         }
     }
 }
@@ -69,12 +64,8 @@ impl Eq for MapEntries {}
 impl PartialEq for MapEntries {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
-            (MapEntries::Dynamic(map1), MapEntries::Dynamic(map2)) => {
-                map1 == map2
-            }
-            (MapEntries::Structural(vec1), MapEntries::Structural(vec2)) => {
-                vec1 == vec2
-            }
+            (MapEntries::Dynamic(map1), MapEntries::Dynamic(map2)) => map1 == map2,
+            (MapEntries::Structural(vec1), MapEntries::Structural(vec2)) => vec1 == vec2,
             (MapEntries::Dynamic(map), MapEntries::Structural(vec))
             | (MapEntries::Structural(vec), MapEntries::Dynamic(map)) => {
                 if map.len() != vec.len() {
@@ -182,15 +173,11 @@ impl Map {
         })
     }
 
-    pub fn new_structural(
-        entries: Vec<(ValueContainer, ValueContainer)>,
-    ) -> Self {
+    pub fn new_structural(entries: Vec<(ValueContainer, ValueContainer)>) -> Self {
         MapEntries::Structural(entries).into()
     }
 
-    pub fn new_dynamic(
-        entries: IndexMap<ValueContainer, ValueContainer, RandomState>,
-    ) -> Self {
+    pub fn new_dynamic(entries: IndexMap<ValueContainer, ValueContainer, RandomState>) -> Self {
         MapEntries::Dynamic(entries).into()
     }
 
@@ -216,28 +203,18 @@ impl Map {
 
     /// Gets a value in the map by reference.
     /// Returns None if the key is not found.
-    pub fn try_get(
-        &self,
-        key: &ValueContainer,
-    ) -> Result<&ValueContainer, KeyNotFoundError> {
+    pub fn try_get(&self, key: &ValueContainer) -> Result<&ValueContainer, KeyNotFoundError> {
         match &self.entries {
             MapEntries::Dynamic(map) => map.get(key),
-            MapEntries::Structural(vec) => {
-                vec.iter().find(|(k, _)| k == key).map(|(_, v)| v)
-            }
+            MapEntries::Structural(vec) => vec.iter().find(|(k, _)| k == key).map(|(_, v)| v),
         }
         .ok_or_else(|| KeyNotFoundError::new(key.clone()))
     }
 
-    pub fn try_get_mut(
-        &mut self,
-        key: &ValueContainer,
-    ) -> Result<&mut ValueContainer, KeyNotFoundError> {
+    pub fn try_get_mut(&mut self, key: &ValueContainer) -> Result<&mut ValueContainer, KeyNotFoundError> {
         match &mut self.entries {
             MapEntries::Dynamic(map) => map.get_mut(key),
-            MapEntries::Structural(vec) => {
-                vec.iter_mut().find(|(k, _)| k == key).map(|(_, v)| v)
-            }
+            MapEntries::Structural(vec) => vec.iter_mut().find(|(k, _)| k == key).map(|(_, v)| v),
         }
         .ok_or_else(|| KeyNotFoundError::new(key.clone()))
     }
@@ -250,12 +227,11 @@ impl Map {
         }
     }
 
-    /// Ensures that the map only contains the given allowed keys, returning an error if any unexpected keys are found.
-    /// This should only be called on structural maps, as it relies on the assumption that the map will not be modified after construction.
-    pub fn ensure_only_properties(
-        &self,
-        allowed: &[&str],
-    ) -> Result<(), UnexpectedPropertyError> {
+    /// Ensures that the map only contains the given allowed keys, returning an
+    /// error if any unexpected keys are found. This should only be called on
+    /// structural maps, as it relies on the assumption that the map will not be
+    /// modified after construction.
+    pub fn ensure_only_properties(&self, allowed: &[&str]) -> Result<(), UnexpectedPropertyError> {
         match &self.entries {
             MapEntries::Structural(_) => {
                 for (key, _) in self.iter() {
@@ -268,31 +244,23 @@ impl Map {
                             }
                         }
                         None => {
-                            return Err(UnexpectedPropertyError {
-                                key: format!("{key}"),
-                            });
+                            return Err(UnexpectedPropertyError { key: format!("{key}") });
                         }
                     }
                 }
             }
             MapEntries::Dynamic(entries) => {
                 for (key, _) in entries {
-                    if let ValueContainer::Local(Value::Core(
-                        CoreValueWithClassification {
-                            inner: CoreValue::Text(text),
-                            ..
-                        },
-                    )) = key
+                    if let ValueContainer::Local(Value::Core(CoreValueWithClassification {
+                        inner: CoreValue::Text(text),
+                        ..
+                    })) = key
                     {
                         if !allowed.contains(&text.as_str()) {
-                            return Err(UnexpectedPropertyError {
-                                key: text.as_string(),
-                            });
+                            return Err(UnexpectedPropertyError { key: text.as_string() });
                         }
                     } else {
-                        return Err(UnexpectedPropertyError {
-                            key: format!("{key}"),
-                        });
+                        return Err(UnexpectedPropertyError { key: format!("{key}") });
                     }
                 }
             }
@@ -302,10 +270,7 @@ impl Map {
     }
 
     pub fn iter(&self) -> MapIterator<'_> {
-        MapIterator {
-            map: self,
-            index: 0,
-        }
+        MapIterator { map: self, index: 0 }
     }
 
     pub(crate) fn iter_mut(&mut self) -> MapMutIterator<'_> {
@@ -314,9 +279,7 @@ impl Map {
 
     /// Returns an iterator over the local values in the map,
     /// skipping any children that have a [ValueContainer::Shared] value
-    pub fn iter_local_values_mut(
-        &mut self,
-    ) -> impl Iterator<Item = (&ValueContainer, &mut Value)> {
+    pub fn iter_local_values_mut(&mut self) -> impl Iterator<Item = (&ValueContainer, &mut Value)> {
         self.iter_mut().filter_map(|(key, item)| {
             if let ValueContainer::Local(local_value) = item {
                 Some((key, local_value))
@@ -327,41 +290,26 @@ impl Map {
     }
 
     /// Sets a value in the map, panicking if it fails.
-    pub(crate) fn set_unchecked(
-        &mut self,
-        key: impl Into<ValueContainer>,
-        value: impl Into<ValueContainer>,
-    ) {
-        self.try_set(key, value)
-            .expect("Setting value in map failed");
+    pub(crate) fn set_unchecked(&mut self, key: impl Into<ValueContainer>, value: impl Into<ValueContainer>) {
+        self.try_set(key, value).expect("Setting value in map failed");
     }
 
     /// Removes a key from the map, returning the value if it existed.
-    pub fn try_delete(
-        &mut self,
-        key: &ValueContainer,
-    ) -> Result<ValueContainer, MapAccessError> {
+    pub fn try_delete(&mut self, key: &ValueContainer) -> Result<ValueContainer, MapAccessError> {
         self.try_delete_with_source(key, Some(TransceiverId::Local))
     }
 
     /// Removes a key from the map, returning the value if it existed.
-    /// Also works for structural maps, but creates a map that no longer matches the assumed type.
-    /// # Safety
+    /// Also works for structural maps, but creates a map that no longer matches
+    /// the assumed type. # Safety
     /// The map should no longer be used after this operation.
     /// FIXME: find a way to pass static str keys here
-    pub unsafe fn try_delete_unchecked(
-        &mut self,
-        key: &ValueContainer,
-    ) -> Result<ValueContainer, KeyNotFoundError> {
-        unsafe {
-            self.try_delete_unchecked_with_source(
-                key,
-                Some(TransceiverId::Local),
-            )
-        }
+    pub unsafe fn try_delete_unchecked(&mut self, key: &ValueContainer) -> Result<ValueContainer, KeyNotFoundError> {
+        unsafe { self.try_delete_unchecked_with_source(key, Some(TransceiverId::Local)) }
     }
 
-    /// Clears all entries in the map, returning an error if the map is not dynamic.
+    /// Clears all entries in the map, returning an error if the map is not
+    /// dynamic.
     pub fn try_clear(&mut self) -> Result<ValueContainer, MapAccessError> {
         self.try_clear_with_source(Some(TransceiverId::Local))
     }
@@ -415,12 +363,8 @@ impl<'a> Iterator for MapMutIterator<'a> {
 
     fn next(&mut self) -> Option<Self::Item> {
         match self {
-            MapMutIterator::Dynamic(iter) => {
-                iter.next().map(|(k, v)| (k as &ValueContainer, v))
-            }
-            MapMutIterator::Structural(iter) => {
-                iter.next().map(|(k, v)| (k as &ValueContainer, v))
-            }
+            MapMutIterator::Dynamic(iter) => iter.next().map(|(k, v)| (k as &ValueContainer, v)),
+            MapMutIterator::Structural(iter) => iter.next().map(|(k, v)| (k as &ValueContainer, v)),
         }
     }
 }
@@ -463,9 +407,7 @@ where
     V: Into<ValueContainer>,
 {
     fn from(map: HashMap<K, V>) -> Self {
-        Map::new_dynamic(
-            map.into_iter().map(|(k, v)| (k.into(), v.into())).collect(),
-        )
+        Map::new_dynamic(map.into_iter().map(|(k, v)| (k.into(), v.into())).collect())
     }
 }
 
@@ -475,12 +417,8 @@ impl IntoIterator for Map {
 
     fn into_iter(self) -> Self::IntoIter {
         match self.entries {
-            MapEntries::Dynamic(map) => {
-                IntoMapIterator::Dynamic(map.into_iter())
-            }
-            MapEntries::Structural(vec) => {
-                IntoMapIterator::Structural(vec.into_iter())
-            }
+            MapEntries::Dynamic(map) => IntoMapIterator::Dynamic(map.into_iter()),
+            MapEntries::Structural(vec) => IntoMapIterator::Structural(vec.into_iter()),
         }
     }
 }
@@ -491,12 +429,8 @@ impl<'a> IntoIterator for &'a mut Map {
 
     fn into_iter(self) -> Self::IntoIter {
         match &mut self.entries {
-            MapEntries::Dynamic(map) => {
-                MapMutIterator::Dynamic(map.iter_mut2())
-            }
-            MapEntries::Structural(vec) => {
-                MapMutIterator::Structural(vec.iter_mut())
-            }
+            MapEntries::Dynamic(map) => MapMutIterator::Dynamic(map.iter_mut2()),
+            MapEntries::Structural(vec) => MapMutIterator::Structural(vec.iter_mut()),
         }
     }
 }
@@ -518,22 +452,22 @@ impl From<Vec<(ValueContainer, ValueContainer)>> for MapEntries {
 impl From<Vec<(String, ValueContainer)>> for Map {
     /// Create a dynamic map from a vector of string keys and value containers.
     fn from(vec: Vec<(String, ValueContainer)>) -> Self {
-        Map::new_dynamic(
-            vec.into_iter()
-                .map(|(k, v)| (k.into(), v))
-                .collect::<IndexMap<ValueContainer, ValueContainer, RandomState>>(),
-        )
+        Map::new_dynamic(vec.into_iter().map(|(k, v)| (k.into(), v)).collect::<IndexMap<
+            ValueContainer,
+            ValueContainer,
+            RandomState,
+        >>())
     }
 }
 
 impl From<Vec<(&'static str, ValueContainer)>> for Map {
     /// Create a dynamic map from a vector of string keys and value containers.
     fn from(vec: Vec<(&'static str, ValueContainer)>) -> Self {
-        Map::new_dynamic(
-            vec.into_iter()
-                .map(|(k, v)| (k.into(), v))
-                .collect::<IndexMap<ValueContainer, ValueContainer, RandomState>>(),
-        )
+        Map::new_dynamic(vec.into_iter().map(|(k, v)| (k.into(), v)).collect::<IndexMap<
+            ValueContainer,
+            ValueContainer,
+            RandomState,
+        >>())
     }
 }
 
@@ -543,12 +477,7 @@ where
     V: Into<ValueContainer>,
 {
     fn from_iter<I: IntoIterator<Item = (K, V)>>(iter: I) -> Self {
-        MapEntries::Dynamic(
-            iter.into_iter()
-                .map(|(k, v)| (k.into(), v.into()))
-                .collect(),
-        )
-        .into()
+        MapEntries::Dynamic(iter.into_iter().map(|(k, v)| (k.into(), v.into())).collect()).into()
     }
 }
 
@@ -558,28 +487,23 @@ where
     V: Into<ValueContainer>,
 {
     fn from(map: IndexMap<K, V, RandomState>) -> Self {
-        Map::new_dynamic(
-            map.into_iter()
-                .map(|(k, v)| (k.into(), v.into()))
-                .collect::<IndexMap<ValueContainer, ValueContainer, RandomState>>(),
-        )
+        Map::new_dynamic(map.into_iter().map(|(k, v)| (k.into(), v.into())).collect::<IndexMap<
+            ValueContainer,
+            ValueContainer,
+            RandomState,
+        >>())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        prelude::*,
-        runtime::pointer_address_provider::SelfOwnedPointerAddressProvider,
-        shared_values::{SharedContainer, SharedContainerMutability},
-        values::{
-            core_values::{
-                decimal::{Decimal, typed_decimal::TypedDecimal},
-                map::Map,
-            },
-            value_container::ValueContainer,
-        },
-    };
+    use crate::prelude::*;
+    use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+    use crate::shared_values::{SharedContainer, SharedContainerMutability};
+    use crate::values::core_values::decimal::Decimal;
+    use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+    use crate::values::core_values::map::Map;
+    use crate::values::value_container::ValueContainer;
 
     #[test]
     fn map() {
@@ -587,16 +511,9 @@ mod tests {
         map.set_unchecked("key1", true);
         map.set_unchecked("key2", "value2".to_string());
         assert_eq!(map.size(), 2);
+        assert_eq!(map.try_get(&ValueContainer::from("key1")).unwrap().to_string(), "true");
         assert_eq!(
-            map.try_get(&ValueContainer::from("key1"))
-                .unwrap()
-                .to_string(),
-            "true"
-        );
-        assert_eq!(
-            map.try_get(&ValueContainer::from("key2"))
-                .unwrap()
-                .to_string(),
+            map.try_get(&ValueContainer::from("key2")).unwrap().to_string(),
             "\"value2\""
         );
     }
@@ -608,9 +525,7 @@ mod tests {
         map.set_unchecked("key1", "new_value".to_string());
         assert_eq!(map.size(), 1);
         assert_eq!(
-            map.try_get(&ValueContainer::from("key1"))
-                .unwrap()
-                .to_string(),
+            map.try_get(&ValueContainer::from("key1")).unwrap().to_string(),
             "\"new_value\""
         );
     }
@@ -620,13 +535,11 @@ mod tests {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
 
         let mut map = Map::default();
-        let key = ValueContainer::Shared(
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                ValueContainer::from(42),
-                SharedContainerMutability::Immutable,
-                address_provider,
-            ),
-        );
+        let key = ValueContainer::Shared(SharedContainer::new_owned_with_inferred_allowed_type(
+            ValueContainer::from(42),
+            SharedContainerMutability::Immutable,
+            address_provider,
+        ));
 
         map.set_unchecked(key.clone(), "value".to_string());
         // same reference should be found
@@ -635,13 +548,11 @@ mod tests {
         assert_eq!(map.try_get(&key).unwrap().to_string(), "\"value\"");
 
         // new reference with same value should not be found
-        let new_key = ValueContainer::Shared(
-            SharedContainer::new_owned_with_inferred_allowed_type(
-                ValueContainer::from(42),
-                SharedContainerMutability::Immutable,
-                address_provider,
-            ),
-        );
+        let new_key = ValueContainer::Shared(SharedContainer::new_owned_with_inferred_allowed_type(
+            ValueContainer::from(42),
+            SharedContainerMutability::Immutable,
+            address_provider,
+        ));
         assert!(!map.has(&new_key));
         assert!(map.try_get(&new_key).is_err());
     }
@@ -735,19 +646,16 @@ mod tests {
     #[test]
     fn typed_big_decimal_key() {
         let mut map = Map::default();
-        let zero_big_decimal =
-            ValueContainer::from(TypedDecimal::Decimal(Decimal::Zero));
+        let zero_big_decimal = ValueContainer::from(TypedDecimal::Decimal(Decimal::Zero));
         map.set_unchecked(zero_big_decimal.clone(), "value".to_string());
         // same Zero value should be found
         assert_eq!(map.size(), 1);
         assert!(map.has(&zero_big_decimal));
         // new Zero value should also be found
-        let new_zero_big_decimal =
-            ValueContainer::from(TypedDecimal::Decimal(Decimal::Zero));
+        let new_zero_big_decimal = ValueContainer::from(TypedDecimal::Decimal(Decimal::Zero));
         assert!(map.has(&new_zero_big_decimal));
         // new NegZero value should also be found
-        let neg_zero_big_decimal =
-            ValueContainer::from(TypedDecimal::Decimal(Decimal::NegZero));
+        let neg_zero_big_decimal = ValueContainer::from(TypedDecimal::Decimal(Decimal::NegZero));
         assert!(map.has(&neg_zero_big_decimal));
 
         // adding neg_zero_big_decimal should not increase size

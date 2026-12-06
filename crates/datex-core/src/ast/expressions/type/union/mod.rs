@@ -1,5 +1,7 @@
-//! This module defines the representation for union type expressions in the AST.
-use crate::{ast::expressions::TypeExpression, prelude::*};
+//! This module defines the representation for union type expressions in the
+//! AST.
+use crate::ast::expressions::TypeExpression;
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;

@@ -1,11 +1,7 @@
-use crate::{
-    prelude::*,
-    traits::{
-        convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},
-        convert_value_container::ConvertValueContainer,
-    },
-    values::core_values::list::List,
-};
+use crate::prelude::*;
+use crate::traits::convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind};
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::values::core_values::list::List;
 
 impl<T> HasPartsKind for Vec<T> {
     fn parts_kind(&self) -> PartsKind {
@@ -26,18 +22,13 @@ impl<T: ConvertValueContainer> IntoParts for Vec<T> {
 }
 
 impl<T: ConvertValueContainer + FromParts> FromParts for Vec<T> {
-    fn try_from_list_parts_with_tag(
-        parts: List,
-        _tag: Option<&str>,
-    ) -> Result<Self, ()>
+    fn try_from_list_parts_with_tag(parts: List, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
         let mut vec = Vec::new();
         for item in parts {
-            vec.push(
-                T::try_convert_from_value_container(item).map_err(|_| ())?,
-            );
+            vec.push(T::try_convert_from_value_container(item).map_err(|_| ())?);
         }
         Ok(vec)
     }

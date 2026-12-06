@@ -4,28 +4,19 @@ pub mod to_instructions;
 mod to_type_expression_data;
 mod value_access;
 
-use crate::{
-    runtime::pointer_address_provider::SelfOwnedPointerAddressProvider,
-    shared_values::{
-        PointerAddress, SharedContainer, SharedContainerMutability,
-        traits::{_ExposeRcInternal, SharedContainerCommon},
-    },
-    types::{
-        entities::entity_type_definition::EntityTypeDefinition,
-        shared_container_containing_type::SharedContainerContainingType,
-        traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset},
-    },
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::CoreValueWithClassification,
-        value::{
-            Value,
-            value_classification::unresolved_value_classification::UnresolvedValueClassification,
-        },
-        value_container::ValueContainer,
-    },
-};
-use core::{cell::Ref, ops::Deref};
+use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+use crate::shared_values::traits::{_ExposeRcInternal, SharedContainerCommon};
+use crate::shared_values::{PointerAddress, SharedContainer, SharedContainerMutability};
+use crate::types::entities::entity_type_definition::EntityTypeDefinition;
+use crate::types::shared_container_containing_type::SharedContainerContainingType;
+use crate::types::traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset};
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::value::Value;
+use crate::values::value::value_classification::unresolved_value_classification::UnresolvedValueClassification;
+use crate::values::value_container::ValueContainer;
+use core::cell::Ref;
+use core::ops::Deref;
 
 #[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub struct EntityType(SharedContainer);
@@ -61,7 +52,8 @@ impl EntityType {
         ))
     }
 
-    /// Converts the [EntityType] into a [SharedContainer], consuming the wrapper.
+    /// Converts the [EntityType] into a [SharedContainer], consuming the
+    /// wrapper.
     pub fn to_shared_container(self) -> SharedContainer {
         self.0
     }
@@ -71,40 +63,39 @@ impl EntityType {
         &self.0
     }
 
-    /// Creates a new [EntityType] from a [SharedContainer] without checking the constraint.
-    /// # Safety
+    /// Creates a new [EntityType] from a [SharedContainer] without checking the
+    /// constraint. # Safety
     /// The caller must ensure that the constraint for [EntityType] is satisfied
     /// (i.e. the allowed type of the container is a [Type::Nominal])
     pub unsafe fn new_unchecked(container: SharedContainer) -> Self {
         EntityType(container)
     }
 
-    /// Returns a reference to the inner [EntityTypeDefinition] contained in the [SharedContainer].
-    /// The [EntityType] guarantees that the inner value is always a [CoreValue::EntityTypeDefinition], so this method can never panic.
+    /// Returns a reference to the inner [EntityTypeDefinition] contained in the
+    /// [SharedContainer]. The [EntityType] guarantees that the inner value is
+    /// always a [CoreValue::EntityTypeDefinition], so this method can never
+    /// panic.
     pub fn entity_definition(&self) -> Ref<'_, EntityTypeDefinition> {
         let val = self.0.value_container();
         Ref::map(val, |v| match v {
-            ValueContainer::Local(Value::Core(
-                CoreValueWithClassification {
-                    inner: CoreValue::EntityTypeDefinition(ty),
-                    ..
-                },
-            )) => ty,
+            ValueContainer::Local(Value::Core(CoreValueWithClassification {
+                inner: CoreValue::EntityTypeDefinition(ty),
+                ..
+            })) => ty,
             _ => unreachable!(
                 "The constraint for SharedContainerContainingEntityType guarantees that the inner value is always a CoreValue::EntityTypeDefinition"
             ),
         })
     }
 
-    /// Replaces the inner [EntityTypeDefinition] contained in the [SharedContainer].
+    /// Replaces the inner [EntityTypeDefinition] contained in the
+    /// [SharedContainer].
     #[allow(unused)]
     pub(crate) fn replace_definition(&self, definition: EntityTypeDefinition) {
         let reference = self.0.clone().derive_reference_with_max_mutability();
         let mut inner = reference.get_rc_internal().borrow_mut();
         *inner.base_shared_container_mut().value_container_mut() =
-            ValueContainer::Local(Value::from(
-                CoreValue::EntityTypeDefinition(definition),
-            ));
+            ValueContainer::Local(Value::from(CoreValue::EntityTypeDefinition(definition)));
     }
 }
 
@@ -112,8 +103,7 @@ impl TryFrom<SharedContainer> for EntityType {
     type Error = ();
     fn try_from(value: SharedContainer) -> Result<Self, Self::Error> {
         // container must be immutable and contain nominal type
-        if value.container_mutability() == SharedContainerMutability::Immutable
-        {
+        if value.container_mutability() == SharedContainerMutability::Immutable {
             let is_nominal = {
                 let val = value.collapsed_value();
                 let val_sheep = val.borrow();
@@ -126,11 +116,7 @@ impl TryFrom<SharedContainer> for EntityType {
                 )
             };
 
-            if is_nominal {
-                Ok(EntityType(value))
-            } else {
-                Err(())
-            }
+            if is_nominal { Ok(EntityType(value)) } else { Err(()) }
         } else {
             Err(())
         }

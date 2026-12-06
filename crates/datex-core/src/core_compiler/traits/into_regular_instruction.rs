@@ -1,14 +1,11 @@
-//! Helper trait to implement [into_regular_instruction] if a type can (without context) be converted
-//! to a [RegularInstruction] directly.
+//! Helper trait to implement [into_regular_instruction] if a type can (without
+//! context) be converted to a [RegularInstruction] directly.
 
-use crate::{
-    core_compiler::{
-        to_instructions::ToInstructions, value_visitor::ValueVisitor,
-    },
-    instruction::regular_instruction::RegularInstruction,
-    prelude::*,
-    runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::regular_instruction::RegularInstruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 
 pub trait ToRegularInstruction {
     fn to_regular_instruction(&self) -> RegularInstruction;
@@ -26,6 +23,7 @@ where
     }
 }
 
-// Tells the compiler that Box<T> does not implement ToRegularInstruction, even if T does.
-// This allows implementing impl<V> ToInstructions for Box<V> without conflicting.
+// Tells the compiler that Box<T> does not implement ToRegularInstruction, even
+// if T does. This allows implementing impl<V> ToInstructions for Box<V> without
+// conflicting.
 impl<T: ?Sized> !ToRegularInstruction for Box<T> {}

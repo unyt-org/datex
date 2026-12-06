@@ -1,27 +1,22 @@
-use crate::{
-    global::{
-        dxb_block::dxb_builder::SIGNATURE_SIZE,
-        protocol_structures::{
-            block_header::{BlockHeader, BlockId},
-            encrypted_header::EncryptedHeader,
-            routing_header::{
-                EncryptionType, Receivers, RoutingHeader, RoutingHeaderFlags,
-                SignatureType,
-            },
-            serializable::Serializable,
-        },
-    },
-    prelude::*,
-    utils::buffers::write_u16,
-    values::core_values::endpoint::Endpoint,
+use crate::global::dxb_block::dxb_builder::SIGNATURE_SIZE;
+use crate::global::protocol_structures::block_header::{BlockHeader, BlockId};
+use crate::global::protocol_structures::encrypted_header::EncryptedHeader;
+use crate::global::protocol_structures::routing_header::{
+    EncryptionType, Receivers, RoutingHeader, RoutingHeaderFlags, SignatureType,
 };
-use binrw::{BinRead, io::Cursor};
+use crate::global::protocol_structures::serializable::Serializable;
+use crate::prelude::*;
+use crate::utils::buffers::write_u16;
+use crate::values::core_values::endpoint::Endpoint;
+use binrw::BinRead;
+use binrw::io::Cursor;
 
 pub const SIZE_BYTE_POSITION: usize = 3; // magic number (2 bytes) + version (1 byte)
 pub const SIZE_BYTES: usize = 2;
 
-/// Updates the size field in the given byte slice to match the actual length of the slice.
-/// Assumes the bytes represent a valid full DXB block, with the size field located at the [SIZE_BYTE_POSITION] offset.
+/// Updates the size field in the given byte slice to match the actual length of
+/// the slice. Assumes the bytes represent a valid full DXB block, with the size
+/// field located at the [SIZE_BYTE_POSITION] offset.
 pub fn update_dxb_block_size(bytes: &mut [u8]) {
     let size = bytes.len() as u32;
     write_u16(bytes, &mut SIZE_BYTE_POSITION.clone(), size as u16);
@@ -35,12 +30,7 @@ pub struct UnaddressedRoutingHeader {
     flags: RoutingHeaderFlags,
 }
 impl UnaddressedRoutingHeader {
-    pub fn new(
-        distance: i8,
-        ttl: u8,
-        sender: Endpoint,
-        flags: RoutingHeaderFlags,
-    ) -> Self {
+    pub fn new(distance: i8, ttl: u8, sender: Endpoint, flags: RoutingHeaderFlags) -> Self {
         Self {
             distance,
             ttl,
@@ -63,24 +53,24 @@ impl UnaddressedRoutingHeader {
 }
 
 /// An immutable, assembled DXB block with an unaddressed routing header.
-/// Can be built into a final DXB block with an addressed routing header using the [UnaddressedDXBBlock::build_addressed_block] method.
+/// Can be built into a final DXB block with an addressed routing header using
+/// the [UnaddressedDXBBlock::build_addressed_block] method.
 #[derive(Debug, Clone)]
 pub struct UnaddressedDXBBlock {
-    /// The unaddressed routing header of the block, which contains the sender and other routing information.
+    /// The unaddressed routing header of the block, which contains the sender
+    /// and other routing information.
     routing_header: UnaddressedRoutingHeader,
-    /// The remaining raw bytes of the block, containing the signature, block header, encrypted header and body
+    /// The remaining raw bytes of the block, containing the signature, block
+    /// header, encrypted header and body
     raw_bytes: Vec<u8>,
 
-    /// The [BlockHeader] of the block, only kept as meta information, this is already contained inside the raw bytes.
+    /// The [BlockHeader] of the block, only kept as meta information, this is
+    /// already contained inside the raw bytes.
     block_header: BlockHeader,
 }
 
 impl UnaddressedDXBBlock {
-    pub fn new(
-        routing_header: UnaddressedRoutingHeader,
-        block_header: BlockHeader,
-        raw_bytes: Vec<u8>,
-    ) -> Self {
+    pub fn new(routing_header: UnaddressedRoutingHeader, block_header: BlockHeader, raw_bytes: Vec<u8>) -> Self {
         Self {
             routing_header,
             block_header,
@@ -99,7 +89,8 @@ impl UnaddressedDXBBlock {
         &self.routing_header
     }
 
-    /// Updates the [RoutingHeaderFlags::is_bounce_back] flag in the routing header of the block.
+    /// Updates the [RoutingHeaderFlags::is_bounce_back] flag in the routing
+    /// header of the block.
     pub fn set_bounce_back(&mut self, bounce_back: bool) {
         self.routing_header.flags.set_is_bounce_back(bounce_back);
     }
@@ -108,21 +99,20 @@ impl UnaddressedDXBBlock {
         self.routing_header.flags.is_bounce_back()
     }
 
-    /// Get the body of the block. This only returns the body if the block is not encrypted. If the block is encrypted, it returns None.
+    /// Get the body of the block. This only returns the body if the block is
+    /// not encrypted. If the block is encrypted, it returns None.
     pub fn get_body(&self) -> Option<&[u8]> {
-        if self.routing_header.flags.encryption_type()
-            == EncryptionType::Encrypted
-        {
+        if self.routing_header.flags.encryption_type() == EncryptionType::Encrypted {
             return None;
         }
         Some(&self.raw_bytes[self.body_offset()?..])
     }
 
-    /// Sets the body of the block. This only works if the block is not encrypted or signed. If the block is encrypted or signed, it returns an error.
+    /// Sets the body of the block. This only works if the block is not
+    /// encrypted or signed. If the block is encrypted or signed, it returns an
+    /// error.
     pub fn set_body(&mut self, body: &[u8]) -> Result<(), ()> {
-        if self.routing_header.flags.encryption_type()
-            == EncryptionType::Encrypted
-        {
+        if self.routing_header.flags.encryption_type() == EncryptionType::Encrypted {
             return Err(());
         }
         if self.routing_header.flags.signature_type() != SignatureType::None {
@@ -134,12 +124,10 @@ impl UnaddressedDXBBlock {
         Ok(())
     }
 
-    /// Byte offset where the body starts in raw_bytes, or None if it can't be parsed.
-    /// This method shall only be used on unencrypted blocks.
+    /// Byte offset where the body starts in raw_bytes, or None if it can't be
+    /// parsed. This method shall only be used on unencrypted blocks.
     fn body_offset(&self) -> Option<usize> {
-        let sig_len = if self.routing_header.flags.signature_type()
-            == SignatureType::Signed
-        {
+        let sig_len = if self.routing_header.flags.signature_type() == SignatureType::Signed {
             SIGNATURE_SIZE
         } else {
             0

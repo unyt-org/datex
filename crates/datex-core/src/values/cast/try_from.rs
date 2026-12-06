@@ -1,45 +1,36 @@
-//! Implements [TryFrom] for DATEX [CoreValue] and [Value] types. This allows to convert e.g. [CoreValue::Integer] to [Integer].
-use crate::{
-    traits::convert_value::ConvertValue,
-    types::{
-        entities::entity_type_definition::EntityTypeDefinition, r#type::Type,
-    },
-    utils::{goat::Goat, goat_mut::GoatMut},
-    values::{
-        core_value::{
-            CoreValue,
-            borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut},
-        },
-        core_value_with_classification::{
-            CoreValueWithClassification,
-            borrowed_core_value_with_classification::{
-                BorrowedCoreValueWithClassification,
-                BorrowedCoreValueWithClassificationMut,
-            },
-        },
-        core_values::{
-            boolean::Boolean,
-            callable::Callable,
-            decimal::{Decimal, typed_decimal::TypedDecimal},
-            endpoint::Endpoint,
-            instant::Instant,
-            integer::{Integer, typed_integer::TypedInteger},
-            list::List,
-            map::Map,
-            range::Range,
-            text::Text,
-        },
-        value::{
-            Value,
-            borrowed_value::{BorrowedValue, BorrowedValueMut},
-        },
-    },
+//! Implements [TryFrom] for DATEX [CoreValue] and [Value] types. This allows to
+//! convert e.g. [CoreValue::Integer] to [Integer].
+use crate::traits::convert_value::ConvertValue;
+use crate::types::entities::entity_type_definition::EntityTypeDefinition;
+use crate::types::r#type::Type;
+use crate::utils::goat::Goat;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value::borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut};
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_value_with_classification::borrowed_core_value_with_classification::{
+    BorrowedCoreValueWithClassification, BorrowedCoreValueWithClassificationMut,
 };
+use crate::values::core_values::boolean::Boolean;
+use crate::values::core_values::callable::Callable;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
+use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::instant::Instant;
+use crate::values::core_values::integer::Integer;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
+use crate::values::core_values::list::List;
+use crate::values::core_values::map::Map;
+use crate::values::core_values::range::Range;
+use crate::values::core_values::text::Text;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::{BorrowedValue, BorrowedValueMut};
 
 /// Implements [TryFrom] for each [CoreValue] variant to its corresponding type.
 /// This allows to convert e.g. [CoreValue::Integer] to [Integer].
-/// This also allows to borrow or mutably borrow the corresponding type from a [CoreValue].
-/// Implementation for the try from core value methods is also done for [CoreValue::Native] branch.
+/// This also allows to borrow or mutably borrow the corresponding type from a
+/// [CoreValue]. Implementation for the try from core value methods is also done
+/// for [CoreValue::Native] branch.
 macro impl_convert_value($($variant:ident => $type:ty),* $(,)?) {
     $(
         impl ConvertValue for $type {
@@ -153,18 +144,14 @@ impl_convert_value! {
 mod tests {
     use core::assert_matches;
 
-    use crate::{
-        prelude::*,
-        traits::convert_value::ConvertValue,
-        values::{
-            core_value::CoreValue,
-            core_values::{
-                endpoint::Endpoint, integer::Integer, native::NativeCoreValue,
-                text::Text,
-            },
-            value::Value,
-        },
-    };
+    use crate::prelude::*;
+    use crate::traits::convert_value::ConvertValue;
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::native::NativeCoreValue;
+    use crate::values::core_values::text::Text;
+    use crate::values::value::Value;
 
     #[test]
     fn try_from_value() {
@@ -219,14 +206,11 @@ mod tests {
     }
     #[test]
     fn try_borrow_from_core_value_native() {
-        let mut native_endpoint =
-            Value::Native(NativeCoreValue::new(Endpoint::new("@test")));
-        let endpoint_ref: &Endpoint =
-            Endpoint::try_borrow_from_value(&native_endpoint).unwrap();
+        let mut native_endpoint = Value::Native(NativeCoreValue::new(Endpoint::new("@test")));
+        let endpoint_ref: &Endpoint = Endpoint::try_borrow_from_value(&native_endpoint).unwrap();
         assert_eq!(*endpoint_ref, Endpoint::new("@test"));
 
-        let endpoint_mut_ref: &mut Endpoint =
-            Endpoint::try_borrow_mut_from_value(&mut native_endpoint).unwrap();
+        let endpoint_mut_ref: &mut Endpoint = Endpoint::try_borrow_mut_from_value(&mut native_endpoint).unwrap();
         *endpoint_mut_ref = Endpoint::new("@test2");
         assert_eq!(*endpoint_mut_ref, Endpoint::new("@test2"));
 

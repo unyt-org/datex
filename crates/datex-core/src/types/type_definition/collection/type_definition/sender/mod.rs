@@ -1,18 +1,13 @@
-use crate::dif::{
-    serde_context::SerdeContext,
-    serialize_with_serde_context::SerializeWithSerdeContext,
-};
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
 use core::fmt::Display;
-use serde::{Deserializer, Serializer, de::DeserializeSeed};
+use serde::de::DeserializeSeed;
+use serde::{Deserializer, Serializer};
 mod to_instructions;
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-    },
-    prelude::*,
-    types::r#type::Type,
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::prelude::*;
+use crate::types::r#type::Type;
 
 #[derive(Debug, Clone, PartialEq, Hash, Eq)]
 pub struct SenderTypeDefinition(pub Box<Type>);
@@ -27,26 +22,18 @@ impl SenderTypeDefinition {
     }
 }
 impl SerializeWithSerdeContext for SenderTypeDefinition {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         self.0.serialize_with_ctx(ctx, serializer)
     }
 }
 
 /// Deserialization implementations for [SenderTypeDefinition].
 impl<'de> DeserializeWithSerdeContext<'de> for SenderTypeDefinition {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        let item_type = DeserializeSerdeContext::<Type>::new(ctx)
-            .deserialize(deserializer)?;
+        let item_type = DeserializeSerdeContext::<Type>::new(ctx).deserialize(deserializer)?;
         Ok(SenderTypeDefinition(Box::new(item_type)))
     }
 }

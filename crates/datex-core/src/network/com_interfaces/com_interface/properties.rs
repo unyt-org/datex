@@ -6,9 +6,7 @@ use datex_macros_internal::Datex;
 use serde::{Deserialize, Serialize};
 use strum::EnumString;
 
-#[derive(
-    Datex, PartialEq, Eq, Debug, Clone, EnumString, Serialize, Deserialize,
-)]
+#[derive(Datex, PartialEq, Eq, Debug, Clone, EnumString, Serialize, Deserialize)]
 #[datex(structural)]
 pub enum InterfaceDirection {
     In,
@@ -36,7 +34,8 @@ impl InterfaceDirection {
 
 #[derive(Datex, Debug, Clone, PartialEq, Eq)]
 #[datex(structural)]
-/// The properties of a communication interface, which are used to describe the capabilities and characteristics of the interface.
+/// The properties of a communication interface, which are used to describe the
+/// capabilities and characteristics of the interface.
 pub struct ComInterfaceProperties {
     /// the type of the interface, by which it is identified
     /// e.g. "tcp-client", "websocket-server",
@@ -56,8 +55,9 @@ pub struct ComInterfaceProperties {
     /// The support message direction of the interface
     pub direction: InterfaceDirection,
 
-    /// Estimated mean latency for this interface type in milliseconds (round trip time).
-    /// Lower latency interfaces are preferred over higher latency channels
+    /// Estimated mean latency for this interface type in milliseconds (round
+    /// trip time). Lower latency interfaces are preferred over higher latency
+    /// channels
     // FIXME: use Duration once supported by DATEX
     // pub round_trip_time: Duration,
     pub round_trip_time: u64, // duration in milliseconds
@@ -68,9 +68,9 @@ pub struct ComInterfaceProperties {
     /// If true, the interface does support continuous connections
     pub continuous_connection: bool,
 
-    /// If true, the interface can be used to redirect DATEX messages to other endpoints
-    /// which are not directly connected to the interface (default: true)
-    /// Currently only enforced for broadcast messages
+    /// If true, the interface can be used to redirect DATEX messages to other
+    /// endpoints which are not directly connected to the interface (default:
+    /// true) Currently only enforced for broadcast messages
     pub allow_redirects: bool,
 
     /// If true, the interface is a secure channel (can not be eavesdropped).
@@ -92,7 +92,8 @@ pub enum ReconnectionConfig {
     #[default]
     NoReconnect,
     Reconnect {
-        /// number of reconnect attempts before aborting reconnect, default is unlimited
+        /// number of reconnect attempts before aborting reconnect, default is
+        /// unlimited
         attempts: Option<u16>,
         /// interval between reconnect attempts in ms, default is 3 seconds
         interval: Option<u64>,
@@ -127,14 +128,12 @@ impl ReconnectionConfig {
     pub fn get_reconnect_attempts(&self) -> Option<ReconnectAttempts> {
         match self {
             ReconnectionConfig::NoReconnect => None,
-            ReconnectionConfig::Reconnect { attempts, interval } => {
-                Some(ReconnectAttempts {
-                    max_attempts: *attempts,
-                    interval: interval
-                        .map(Duration::from_millis)
-                        .unwrap_or(Self::DEFAULT_RECONNECT_INTERVAL),
-                })
-            }
+            ReconnectionConfig::Reconnect { attempts, interval } => Some(ReconnectAttempts {
+                max_attempts: *attempts,
+                interval: interval
+                    .map(Duration::from_millis)
+                    .unwrap_or(Self::DEFAULT_RECONNECT_INTERVAL),
+            }),
         }
     }
 }

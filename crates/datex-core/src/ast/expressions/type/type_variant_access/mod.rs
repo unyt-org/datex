@@ -1,10 +1,13 @@
-//! This module defines the representation for type variant access expressions in the AST.
-use crate::{ast::expressions::ResolvedVariable, prelude::*};
+//! This module defines the representation for type variant access expressions
+//! in the AST.
+use crate::ast::expressions::ResolvedVariable;
+use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
 
-/// Represents a type variant access expression in the AST, including the name, variant, and optional base variable.
+/// Represents a type variant access expression in the AST, including the name,
+/// variant, and optional base variable.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TypeVariantAccess {
     /// The name of the type being accessed.

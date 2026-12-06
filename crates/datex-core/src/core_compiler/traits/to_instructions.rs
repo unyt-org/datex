@@ -1,7 +1,7 @@
-use crate::{
-    core_compiler::value_visitor::ValueVisitor, instruction::Instruction,
-    prelude::*, runtime::cache::shared_references_cache::SharedReferencesCache,
-};
+use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::Instruction;
+use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 
 pub trait ToInstructions {
     fn to_instructions<'a>(
@@ -12,14 +12,17 @@ pub trait ToInstructions {
 }
 
 /// A macro to yield instructions from a value that implements `ToInstructions`.
-/// This expands to a loop that iterates over the instructions produced by the `to_instructions` method of the value, yielding each instruction to the caller.
+/// This expands to a loop that iterates over the instructions produced by the
+/// `to_instructions` method of the value, yielding each instruction to the
+/// caller.
 pub macro yield_all($iterator:expr) {
     for instruction in $iterator {
         yield instruction;
     }
 }
 
-/// A macro to yield all instructions from a value that implements `ToInstructions`, collecting them into a vector first.
+/// A macro to yield all instructions from a value that implements
+/// `ToInstructions`, collecting them into a vector first.
 pub macro yield_all_collected($iter:expr) {{
     let collected: Vec<_> = $iter.collect();
     for instr in collected {
@@ -27,15 +30,18 @@ pub macro yield_all_collected($iter:expr) {{
     }
 }}
 
-/// A macro to yield `Ok` instructions from a value that implements `ToInstructions`.
-/// This expands to a loop that iterates over the instructions produced by the `to_instructions` method of the value, yielding each instruction wrapped in `Ok` to the caller.
+/// A macro to yield `Ok` instructions from a value that implements
+/// `ToInstructions`. This expands to a loop that iterates over the instructions
+/// produced by the `to_instructions` method of the value, yielding each
+/// instruction wrapped in `Ok` to the caller.
 pub macro yield_all_ok($iterator:expr) {
     for instruction in $iterator {
         yield Ok(instruction.into());
     }
 }
 
-/// A macro to yield all `Ok` instructions from a value that implements `ToInstructions`, collecting them into a vector first.
+/// A macro to yield all `Ok` instructions from a value that implements
+/// `ToInstructions`, collecting them into a vector first.
 pub macro yield_all_ok_collected($iter:expr) {{
     let collected: Vec<_> = $iter.collect();
     for instr in collected {

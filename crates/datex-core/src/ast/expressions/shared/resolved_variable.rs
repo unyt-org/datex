@@ -1,6 +1,5 @@
-use crate::{
-    libs::core::core_lib_id::CoreLibId, shared_values::PointerAddress,
-};
+use crate::libs::core::core_lib_id::CoreLibId;
+use crate::shared_values::PointerAddress;
 use core::fmt::Display;
 
 pub type VariableId = usize;

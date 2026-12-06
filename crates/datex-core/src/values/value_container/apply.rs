@@ -1,9 +1,7 @@
-use crate::{
-    prelude::*,
-    runtime::Runtime,
-    traits::apply::{Apply, ApplyArgument, ApplyError},
-    values::value_container::ValueContainer,
-};
+use crate::prelude::*;
+use crate::runtime::Runtime;
+use crate::traits::apply::{Apply, ApplyArgument, ApplyError};
+use crate::values::value_container::ValueContainer;
 
 impl Apply for ValueContainer {
     fn try_apply_sync(
@@ -13,9 +11,7 @@ impl Apply for ValueContainer {
     ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ApplyError> {
         match self {
             ValueContainer::Local(value) => value.try_apply_sync(runtime, args),
-            ValueContainer::Shared(reference) => {
-                reference.try_apply_sync(runtime, args)
-            }
+            ValueContainer::Shared(reference) => reference.try_apply_sync(runtime, args),
         }
     }
 
@@ -25,12 +21,8 @@ impl Apply for ValueContainer {
         args: Vec<ApplyArgument>,
     ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ApplyError> {
         match self {
-            ValueContainer::Local(value) => {
-                value.try_apply_async(runtime, args).await
-            }
-            ValueContainer::Shared(shared_container) => {
-                shared_container.try_apply_async(runtime, args).await
-            }
+            ValueContainer::Local(value) => value.try_apply_async(runtime, args).await,
+            ValueContainer::Shared(shared_container) => shared_container.try_apply_async(runtime, args).await,
         }
     }
 }

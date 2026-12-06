@@ -1,16 +1,11 @@
-use crate::{
-    prelude::*,
-    utils::goat_mut::GoatMut,
-    values::{
-        value::{Value, borrowed_value::BorrowedValueMut},
-        value_container::ValueContainer,
-    },
-};
-use core::{
-    any::{Any, TypeId},
-    fmt::{Debug, Formatter},
-    ops::{Deref, DerefMut},
-};
+use crate::prelude::*;
+use crate::utils::goat_mut::GoatMut;
+use crate::values::value::Value;
+use crate::values::value::borrowed_value::BorrowedValueMut;
+use crate::values::value_container::ValueContainer;
+use core::any::{Any, TypeId};
+use core::fmt::{Debug, Formatter};
+use core::ops::{Deref, DerefMut};
 
 mod datex_native_ops;
 pub use datex_native_ops::*;
@@ -23,61 +18,41 @@ pub mod goat_helpers;
 mod ops;
 pub mod serde_dif;
 
-use crate::{
-    libs::core::type_id::CoreLibTypeId,
-    traits::{
-        classification::Classification, convert_parts::FromParts,
-        convert_value::ConvertValue,
-        convert_value_container::ConvertValueContainer, try_clone::TryClone,
-    },
-    utils::goat::Goat,
-    values::{
-        value::borrowed_value::BorrowedValue,
-        value_container::borrowed_value_container::{
-            BorrowedValueContainer, BorrowedValueContainerMut,
-        },
-    },
-};
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::traits::classification::Classification;
+use crate::traits::convert_parts::FromParts;
+use crate::traits::convert_value::ConvertValue;
+use crate::traits::convert_value_container::ConvertValueContainer;
+use crate::traits::try_clone::TryClone;
+use crate::utils::goat::Goat;
+use crate::values::value::borrowed_value::BorrowedValue;
+use crate::values::value_container::borrowed_value_container::{BorrowedValueContainer, BorrowedValueContainerMut};
 pub use datex_native_trait::*;
 pub use ops::*;
 
-impl<T: DatexNative + ConvertValue + Classification> ConvertValueContainer
-    for T
-{
+impl<T: DatexNative + ConvertValue + Classification> ConvertValueContainer for T {
     fn to_value_container(self) -> ValueContainer {
         ValueContainer::Local(T::to_value(self))
     }
 
     fn as_borrowed_value_container(&self) -> BorrowedValueContainer<'_> {
-        BorrowedValueContainer::Local(BorrowedValue::Native(Goat::Borrowed(
-            self,
-        )))
+        BorrowedValueContainer::Local(BorrowedValue::Native(Goat::Borrowed(self)))
     }
-    fn as_borrowed_value_container_mut(
-        &mut self,
-    ) -> BorrowedValueContainerMut<'_> {
-        BorrowedValueContainerMut::Local(BorrowedValueMut::Native(
-            GoatMut::Borrowed(self),
-        ))
+    fn as_borrowed_value_container_mut(&mut self) -> BorrowedValueContainerMut<'_> {
+        BorrowedValueContainerMut::Local(BorrowedValueMut::Native(GoatMut::Borrowed(self)))
     }
 
-    fn try_from_value_container(
-        value_container: ValueContainer,
-    ) -> Result<Self, ValueContainer>
+    fn try_from_value_container(value_container: ValueContainer) -> Result<Self, ValueContainer>
     where
         Self: Sized,
     {
         match value_container {
-            ValueContainer::Local(value) => {
-                Self::try_from_value(value).map_err(ValueContainer::Local)
-            }
+            ValueContainer::Local(value) => Self::try_from_value(value).map_err(ValueContainer::Local),
             _ => Err(value_container),
         }
     }
 
-    fn try_convert_from_value_container(
-        value_container: ValueContainer,
-    ) -> Result<Self, ()>
+    fn try_convert_from_value_container(value_container: ValueContainer) -> Result<Self, ()>
     where
         Self: FromParts + Sized,
     {
@@ -87,9 +62,7 @@ impl<T: DatexNative + ConvertValue + Classification> ConvertValueContainer
         }
     }
 
-    fn try_borrow_from_value_container(
-        value_container: &ValueContainer,
-    ) -> Result<&Self, ()>
+    fn try_borrow_from_value_container(value_container: &ValueContainer) -> Result<&Self, ()>
     where
         Self: Sized,
     {
@@ -99,16 +72,12 @@ impl<T: DatexNative + ConvertValue + Classification> ConvertValueContainer
         }
     }
 
-    fn try_borrow_mut_from_value_container(
-        value_container: &mut ValueContainer,
-    ) -> Result<&mut Self, ()>
+    fn try_borrow_mut_from_value_container(value_container: &mut ValueContainer) -> Result<&mut Self, ()>
     where
         Self: Sized,
     {
         match value_container {
-            ValueContainer::Local(value) => {
-                Self::try_borrow_mut_from_value(value)
-            }
+            ValueContainer::Local(value) => Self::try_borrow_mut_from_value(value),
             _ => Err(()),
         }
     }
@@ -143,9 +112,7 @@ impl NativeCoreValue {
     where
         T: DatexNative + 'static,
     {
-        NativeCoreValue {
-            value: Box::new(value),
-        }
+        NativeCoreValue { value: Box::new(value) }
     }
 
     pub fn as_any(&self) -> &dyn Any {
@@ -178,7 +145,8 @@ impl NativeCoreValue {
     }
 
     /// Attempt to downcast the native value to a specific type.
-    /// Returns `Some(&mut T)` if the downcast is successful, or `None` if it fails.
+    /// Returns `Some(&mut T)` if the downcast is successful, or `None` if it
+    /// fails.
     pub fn try_as_mut<T: 'static>(&mut self) -> Option<&mut T> {
         let any_mut = self.value.as_any_mut();
         let type_id = (*any_mut).type_id();
@@ -192,16 +160,15 @@ impl NativeCoreValue {
         }
 
         if type_id == TypeId::of::<Option<T>>() {
-            return any_mut
-                .downcast_mut::<Option<T>>()
-                .and_then(|val| val.as_mut());
+            return any_mut.downcast_mut::<Option<T>>().and_then(|val| val.as_mut());
         }
 
         None
     }
 
     /// Attempt to downcast the native value to a specific type.
-    /// Returns `Ok(T)` if the downcast is successful, or `Err(Self)` if it fails.
+    /// Returns `Ok(T)` if the downcast is successful, or `Err(Self)` if it
+    /// fails.
     pub fn try_into_value<T: 'static>(self) -> Result<T, Self> {
         let any = self.as_any();
         if any.is::<T>() {
@@ -223,7 +190,8 @@ impl NativeCoreValue {
     }
 }
 
-// FIXME: remove Clone for NativeCoreValue and other values, use try_clone everywhere
+// FIXME: remove Clone for NativeCoreValue and other values, use try_clone
+// everywhere
 impl Clone for NativeCoreValue {
     fn clone(&self) -> Self {
         match self.try_clone().unwrap() {
@@ -241,25 +209,19 @@ impl Debug for NativeCoreValue {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        runtime::cache::shared_references_cache::SharedReferencesCache,
-        values::core_values::native::NativeCoreValue,
-    };
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::values::core_values::native::NativeCoreValue;
 
-    use crate::{
-        prelude::*,
-        values::value::{Value, value_classification::ValueClassification},
-    };
+    use crate::prelude::*;
+    use crate::values::value::Value;
+    use crate::values::value::value_classification::ValueClassification;
 
     #[test]
     fn serde() {
         let cache = &mut SharedReferencesCache::default();
         let val = NativeCoreValue::new("xx".to_string());
         let ser = Value::Native(val);
-        assert_eq!(
-            ser.classification(cache),
-            ValueClassification::new_unclassified(),
-        );
+        assert_eq!(ser.classification(cache), ValueClassification::new_unclassified(),);
         assert_eq!(ser, Value::Native(NativeCoreValue::new("xx".to_string())));
     }
 }

@@ -1,84 +1,51 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    libs::core::{
-        core_lib_id::CoreLibIdIndex,
-        type_id::{CoreLibBaseTypeId, CoreLibTypeId},
-    },
-    prelude::*,
-    shared_values::SharedContainer,
-    types::{
-        entity_type::EntityType,
-        r#type::Type,
-        type_definition::TypeDefinition,
-        type_definition_with_metadata::{
-            TypeDefinitionWithMetadata, TypeMetadata,
-        },
-    },
-};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
+use crate::prelude::*;
+use crate::shared_values::SharedContainer;
+use crate::types::entity_type::EntityType;
+use crate::types::r#type::Type;
+use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition_with_metadata::{TypeDefinitionWithMetadata, TypeMetadata};
 use core::ops::Deref;
 use num::ToPrimitive;
-use serde::{
-    Serializer,
-    de::{IntoDeserializer, Visitor},
-    ser::SerializeTuple,
-};
+use serde::Serializer;
+use serde::de::{IntoDeserializer, Visitor};
+use serde::ser::SerializeTuple;
 
 struct InnerType<'a>(&'a Type);
 
 impl SerializeWithSerdeContext for InnerType<'_> {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         match self.0 {
-            Type::Definition(type_definition) => match type_definition
-                .definition
-            {
-                TypeDefinition::CoreType(_core)
-                    if type_definition.metadata == TypeMetadata::default() =>
-                {
-                    type_definition
-                        .definition
-                        .serialize_with_ctx(ctx, serializer)
+            Type::Definition(type_definition) => match type_definition.definition {
+                TypeDefinition::CoreType(_core) if type_definition.metadata == TypeMetadata::default() => {
+                    type_definition.definition.serialize_with_ctx(ctx, serializer)
                 }
                 _ => type_definition.serialize_with_ctx(ctx, serializer),
             },
-            Type::Entity(shared_container_containing_nominal_type) => {
-                shared_container_containing_nominal_type
-                    .deref()
-                    .serialize_with_ctx(ctx, serializer)
-            }
+            Type::Entity(shared_container_containing_nominal_type) => shared_container_containing_nominal_type
+                .deref()
+                .serialize_with_ctx(ctx, serializer),
         }
     }
 }
 
 impl SerializeWithSerdeContext for Type {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let mut tuple = serializer.serialize_tuple(2)?;
-        tuple.serialize_element(
-            &CoreLibIdIndex::from(CoreLibBaseTypeId::Type).to_u16(),
-        )?;
-        tuple.serialize_element(&ValueWithSerdeContext::new(
-            &InnerType(self),
-            ctx,
-        ))?;
+        tuple.serialize_element(&CoreLibIdIndex::from(CoreLibBaseTypeId::Type).to_u16())?;
+        tuple.serialize_element(&ValueWithSerdeContext::new(&InnerType(self), ctx))?;
         tuple.end()
     }
 }
@@ -94,10 +61,7 @@ impl<'de> DeserializeWithSerdeContext<'de> for Type {
 
 impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Type> {
     type Value = Type;
-    fn expecting(
-        &self,
-        formatter: &mut core::fmt::Formatter,
-    ) -> core::fmt::Result {
+    fn expecting(&self, formatter: &mut core::fmt::Formatter) -> core::fmt::Result {
         formatter.write_str("a type definition")
     }
 
@@ -132,9 +96,10 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Type> {
     where
         E: serde::de::Error,
     {
-        self.visit_u16(v.to_u16().ok_or_else(|| {
-            serde::de::Error::custom(format!("core type id out of range: {v}"))
-        })?)
+        self.visit_u16(
+            v.to_u16()
+                .ok_or_else(|| serde::de::Error::custom(format!("core type id out of range: {v}")))?,
+        )
     }
     fn visit_u8<E>(self, v: u8) -> Result<Self::Value, E>
     where
@@ -148,11 +113,8 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Type> {
     {
         Ok(Type::Definition(
             TypeDefinition::core(
-                CoreLibTypeId::try_from(CoreLibIdIndex(v)).map_err(|_| {
-                    serde::de::Error::custom(format!(
-                        "invalid core type id: {v}"
-                    ))
-                })?,
+                CoreLibTypeId::try_from(CoreLibIdIndex(v))
+                    .map_err(|_| serde::de::Error::custom(format!("invalid core type id: {v}")))?,
             )
             .into(),
         ))
@@ -167,19 +129,17 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Type> {
     where
         E: serde::de::Error,
     {
-        self.visit_u16(v.to_u16().ok_or_else(|| {
-            serde::de::Error::custom(format!("core type id out of range: {v}"))
-        })?)
+        self.visit_u16(
+            v.to_u16()
+                .ok_or_else(|| serde::de::Error::custom(format!("core type id out of range: {v}")))?,
+        )
     }
     fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
     {
         Ok(Type::Entity(unsafe {
-            EntityType::new_unchecked(SharedContainer::deserialize_with_ctx(
-                self.ctx,
-                v.into_deserializer(),
-            )?)
+            EntityType::new_unchecked(SharedContainer::deserialize_with_ctx(self.ctx, v.into_deserializer())?)
         }))
     }
     fn visit_string<E>(self, v: String) -> Result<Self::Value, E>
@@ -198,8 +158,6 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Type> {
         let definition = seq
             .next_element_seed(self.cast::<TypeDefinition>())?
             .ok_or_else(|| serde::de::Error::custom("missing definition"))?;
-        Ok(Type::Definition(TypeDefinitionWithMetadata::new(
-            definition, metadata,
-        )))
+        Ok(Type::Definition(TypeDefinitionWithMetadata::new(definition, metadata)))
     }
 }

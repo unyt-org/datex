@@ -1,36 +1,28 @@
-use crate::{
-    dif::{
-        deserialize_serde_context::DeserializeSerdeContext,
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-        value_with_serde_context::ValueWithSerdeContext,
-    },
-    libs::core::{core_lib_id::CoreLibIdIndex, type_id::CoreLibTypeId},
-    prelude::*,
-    types::entities::entity_type_definition::dyn_deserialize::DynSeed,
-    values::{
-        core_value::CoreValue,
-        core_value_with_classification::{
-            CoreValueWithClassification, serde_dif::TagMarker,
-        },
-        value::{
-            Value,
-            value_classification::{ValueClassification, ValueTag},
-        },
-    },
-};
-use core::{fmt, str::FromStr};
+use crate::dif::deserialize_serde_context::DeserializeSerdeContext;
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::libs::core::type_id::CoreLibTypeId;
+use crate::prelude::*;
+use crate::types::entities::entity_type_definition::dyn_deserialize::DynSeed;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
+use crate::values::core_value_with_classification::serde_dif::TagMarker;
+use crate::values::value::Value;
+use crate::values::value::value_classification::{ValueClassification, ValueTag};
+use core::fmt;
+use core::str::FromStr;
 use num::ToPrimitive;
-use serde::{
-    Deserializer, Serialize, Serializer,
-    de::{self, Error as DeError, MapAccess, Visitor},
-    ser::{SerializeMap, SerializeTuple},
-};
+use serde::de::{self, Error as DeError, MapAccess, Visitor};
+use serde::ser::{SerializeMap, SerializeTuple};
+use serde::{Deserializer, Serialize, Serializer};
 use strum::VariantNames;
 
 impl<'ctx> SerdeContext<'ctx> {
-    /// This method is used to serialize a value that can be represented directly depending on the flag set (e.g. a boolean or a text)
+    /// This method is used to serialize a value that can be represented
+    /// directly depending on the flag set (e.g. a boolean or a text)
     /// or with a custom type definition (e.g. a nominal type).
     /// ## For no custom type:
     ///   true -> "true"
@@ -38,7 +30,8 @@ impl<'ctx> SerdeContext<'ctx> {
     ///   42f64 -> 42
     ///   42f32 -> "42"
     /// ## For custom type:
-    /// {custom_type: LiteralTypeDefinition::Integer(42), value: 42} -> [<core_lib_id>, <type_definition>, 42]
+    /// {custom_type: LiteralTypeDefinition::Integer(42), value: 42} ->
+    /// [<core_lib_id>, <type_definition>, 42]
     pub(crate) fn serialize_core_value<Se, T>(
         &self,
         inner: &T,
@@ -61,8 +54,10 @@ impl<'ctx> SerdeContext<'ctx> {
         tuple.end()
     }
 
-    /// This method is used to serialize a value that requires a context to be serialized (i.e. a value that implements [SerializeWithSerdeContext]).
-    /// It will serialize the value as a tuple of [<core_lib_id>, <value>, <classification>], where the classification is optional.
+    /// This method is used to serialize a value that requires a context to be
+    /// serialized (i.e. a value that implements [SerializeWithSerdeContext]).
+    /// It will serialize the value as a tuple of [<core_lib_id>, <value>,
+    /// <classification>], where the classification is optional.
     #[allow(unused)]
     pub(crate) fn serialize_value_with_context<Se, T>(
         &self,
@@ -86,11 +81,9 @@ impl<'ctx> SerdeContext<'ctx> {
         tuple.end()
     }
 
-    /// Deserializes into a [CoreValue] using the provided [CoreLibTypeId] to determine the type of the value.
-    pub(crate) fn deserialize_core_value<'de, D>(
-        &self,
-        deserializer: D,
-    ) -> Result<CoreValue, D::Error>
+    /// Deserializes into a [CoreValue] using the provided [CoreLibTypeId] to
+    /// determine the type of the value.
+    pub(crate) fn deserialize_core_value<'de, D>(&self, deserializer: D) -> Result<CoreValue, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -101,11 +94,7 @@ impl<'ctx> SerdeContext<'ctx> {
 
 /// Serialization for [Value].
 impl SerializeWithSerdeContext for Value {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -117,11 +106,7 @@ impl SerializeWithSerdeContext for Value {
 }
 
 impl SerializeWithSerdeContext for (&CoreValue, &Option<ValueTag>) {
-    fn serialize_with_ctx<S>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize_with_ctx<S>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -132,25 +117,16 @@ impl SerializeWithSerdeContext for (&CoreValue, &Option<ValueTag>) {
         // else serialize as a map with "t" and "v" keys
         else {
             let mut map = serializer.serialize_map(Some(3))?;
-            map.serialize_entry(
-                TagMarker::Hint.as_ref(),
-                TagMarker::Tag.as_ref(),
-            )?;
+            map.serialize_entry(TagMarker::Hint.as_ref(), TagMarker::Tag.as_ref())?;
             map.serialize_entry(TagMarker::Tag.as_ref(), &self.1)?;
-            map.serialize_entry(
-                TagMarker::Value.as_ref(),
-                &ValueWithSerdeContext::new(&self.0, ctx),
-            )?;
+            map.serialize_entry(TagMarker::Value.as_ref(), &ValueWithSerdeContext::new(&self.0, ctx))?;
             map.end()
         }
     }
 }
 
 impl<'de> DeserializeWithSerdeContext<'de> for Value {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -234,11 +210,10 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Value> {
     where
         E: DeError,
     {
-        self.visit_f64(v.to_f64().ok_or_else(|| {
-            DeError::custom(format!(
-                "i64 value {v} is too large to fit into f64"
-            ))
-        })?)
+        self.visit_f64(
+            v.to_f64()
+                .ok_or_else(|| DeError::custom(format!("i64 value {v} is too large to fit into f64")))?,
+        )
     }
     fn visit_u8<E>(self, v: u8) -> Result<Self::Value, E>
     where
@@ -262,11 +237,10 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Value> {
     where
         E: DeError,
     {
-        self.visit_f64(v.to_f64().ok_or_else(|| {
-            DeError::custom(format!(
-                "u64 value {v} is too large to fit into f64"
-            ))
-        })?)
+        self.visit_f64(
+            v.to_f64()
+                .ok_or_else(|| DeError::custom(format!("u64 value {v} is too large to fit into f64")))?,
+        )
     }
     fn visit_f32<E>(self, v: f32) -> Result<Self::Value, E>
     where
@@ -278,21 +252,19 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Value> {
     where
         E: DeError,
     {
-        self.visit_f64(v.to_f64().ok_or_else(|| {
-            DeError::custom(format!(
-                "i128 value {v} is too large to fit into f64"
-            ))
-        })?)
+        self.visit_f64(
+            v.to_f64()
+                .ok_or_else(|| DeError::custom(format!("i128 value {v} is too large to fit into f64")))?,
+        )
     }
     fn visit_u128<E>(self, v: u128) -> Result<Self::Value, E>
     where
         E: DeError,
     {
-        self.visit_f64(v.to_f64().ok_or_else(|| {
-            DeError::custom(format!(
-                "u128 value {v} is too large to fit into f64"
-            ))
-        })?)
+        self.visit_f64(
+            v.to_f64()
+                .ok_or_else(|| DeError::custom(format!("u128 value {v} is too large to fit into f64")))?,
+        )
     }
 
     /// mapping for [tag?, [core_lib_type_id, core_value]]
@@ -300,9 +272,7 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Value> {
     where
         A: serde::de::SeqAccess<'de>,
     {
-        Ok(Value::Core(
-            self.cast::<CoreValueWithClassification>().visit_seq(seq)?,
-        ))
+        Ok(Value::Core(self.cast::<CoreValueWithClassification>().visit_seq(seq)?))
     }
 
     fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
@@ -312,9 +282,7 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Value> {
         let mut classification = ValueClassification::new_unclassified();
 
         while let Some(key) = map.next_key::<String>()? {
-            match TagMarker::from_str(&key).map_err(|_| {
-                de::Error::unknown_variant(&key, TagMarker::VARIANTS)
-            })? {
+            match TagMarker::from_str(&key).map_err(|_| de::Error::unknown_variant(&key, TagMarker::VARIANTS))? {
                 // Not relevant at this level.
                 TagMarker::Hint => {
                     let _: serde_json::Value = map.next_value()?;
@@ -322,21 +290,16 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Value> {
 
                 // Get the classification first if it exists.
                 TagMarker::Classification => {
-                    classification = map
-                        .next_value_seed(self.cast::<ValueClassification>())?;
+                    classification = map.next_value_seed(self.cast::<ValueClassification>())?;
 
                     // Resolve native value based on entity classification.
                     if let Some(entity_type) = &classification.entity_type
-                        && let Some(deserialize_fn) =
-                            entity_type.entity_definition().deserialize_from_dif
+                        && let Some(deserialize_fn) = entity_type.entity_definition().deserialize_from_dif
                     {
                         // The next key must be "v".
-                        let key =
-                            map.next_key::<String>()?.ok_or_else(|| {
-                                DeError::custom(
-                                    "Expected key 'v' not found in map",
-                                )
-                            })?;
+                        let key = map
+                            .next_key::<String>()?
+                            .ok_or_else(|| DeError::custom("Expected key 'v' not found in map"))?;
 
                         if key != TagMarker::Value.as_ref() {
                             return Err(DeError::custom(format!(
@@ -356,12 +319,9 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Value> {
 
                 // Normal, non-native core value.
                 TagMarker::Value => {
-                    let mut value = map.next_value_seed(
-                        self.cast::<CoreValueWithClassification>(),
-                    )?;
+                    let mut value = map.next_value_seed(self.cast::<CoreValueWithClassification>())?;
 
-                    value.classification =
-                        value.classification.merge(classification);
+                    value.classification = value.classification.merge(classification);
 
                     return Ok(Value::Core(value));
                 }
@@ -371,37 +331,27 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Value> {
             }
         }
 
-        Err(DeError::custom(
-            "Expected either classification or value key in map",
-        ))
+        Err(DeError::custom("Expected either classification or value key in map"))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        libs::core::{
-            core_lib_id::CoreLibIdIndex,
-            type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId},
-        },
-        runtime::cache::{
-            shared_references_cache::SharedReferencesCache,
-            shared_values_cache::SharedValuesCache,
-        },
-        values::{
-            core_value::CoreValue,
-            core_values::{
-                decimal::typed_decimal::{DecimalTypeVariant, TypedDecimal},
-                endpoint::Endpoint,
-                instant::Instant,
-                integer::{Integer, typed_integer::IntegerTypeVariant},
-                map::Map,
-            },
-            value_container::ValueContainer,
-        },
-    };
-    use core::{cell::RefCell, str::FromStr};
+    use crate::libs::core::core_lib_id::CoreLibIdIndex;
+    use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibVariantTypeId};
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+    use crate::runtime::cache::shared_values_cache::SharedValuesCache;
+    use crate::values::core_value::CoreValue;
+    use crate::values::core_values::decimal::typed_decimal::{DecimalTypeVariant, TypedDecimal};
+    use crate::values::core_values::endpoint::Endpoint;
+    use crate::values::core_values::instant::Instant;
+    use crate::values::core_values::integer::Integer;
+    use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
+    use crate::values::core_values::map::Map;
+    use crate::values::value_container::ValueContainer;
+    use core::cell::RefCell;
+    use core::str::FromStr;
     use test_case::test_case;
 
     #[test]
@@ -409,18 +359,14 @@ mod tests {
         let endpoint = Endpoint::from_str("@jonas").unwrap();
         let value = Value::new(CoreValue::Endpoint(endpoint.clone()));
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let mut context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
         let serialized = context.serialize_to_json(&value);
         assert_eq!(
             serialized,
             format!(
                 r#"[{},"{}"]"#,
-                CoreLibIdIndex::from(CoreLibTypeId::Base(
-                    CoreLibBaseTypeId::Endpoint
-                )),
+                CoreLibIdIndex::from(CoreLibTypeId::Base(CoreLibBaseTypeId::Endpoint)),
                 endpoint
             )
         );
@@ -429,29 +375,22 @@ mod tests {
     #[test]
     fn serialize_map() {
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let mut context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
-        // { endpoint: "@jonas" } -> [<map-idx>, ["endpoint", [<endpoint-idx>, "@jonas"] ]]
+        // { endpoint: "@jonas" } -> [<map-idx>, ["endpoint", [<endpoint-idx>,
+        // "@jonas"] ]]
         let value = Value::from(CoreValue::Map(Map::new_structural(vec![(
             "endpoint".into(),
-            ValueContainer::Local(Value::from(
-                Endpoint::from_str("@jonas").unwrap(),
-            )),
+            ValueContainer::Local(Value::from(Endpoint::from_str("@jonas").unwrap())),
         )])));
         let serialized = context.serialize_to_json(&value);
         assert_eq!(
             serialized,
             format!(
                 r#"[{},[["endpoint",[{},"@jonas"]]]]"#,
-                CoreLibIdIndex::from(CoreLibTypeId::Base(
-                    CoreLibBaseTypeId::Map
-                )),
-                CoreLibIdIndex::from(CoreLibTypeId::Base(
-                    CoreLibBaseTypeId::Endpoint
-                ))
+                CoreLibIdIndex::from(CoreLibTypeId::Base(CoreLibBaseTypeId::Map)),
+                CoreLibIdIndex::from(CoreLibTypeId::Base(CoreLibBaseTypeId::Endpoint))
             )
         );
     }
@@ -459,10 +398,8 @@ mod tests {
     #[test]
     fn default_representation() {
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let mut context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
         // text
         let value = Value::from(CoreValue::Text("Hello, world!".into()));
@@ -470,9 +407,7 @@ mod tests {
         assert_eq!(serialized, r#""Hello, world!""#);
 
         // decimal f64
-        let value = Value::from(CoreValue::TypedDecimal(TypedDecimal::F64(
-            5.14f64.into(),
-        )));
+        let value = Value::from(CoreValue::TypedDecimal(TypedDecimal::F64(5.14f64.into())));
         let serialized = context.serialize_to_json(&value);
         assert_eq!(serialized, r#"5.14"#);
 
@@ -485,24 +420,20 @@ mod tests {
     #[test]
     fn non_default_representation() {
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let mut context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
         // f32
-        let value = Value::from(CoreValue::TypedDecimal(TypedDecimal::F32(
-            5.14f32.into(),
-        )));
+        let value = Value::from(CoreValue::TypedDecimal(TypedDecimal::F32(5.14f32.into())));
         let serialized = context.serialize_to_json(&value);
 
         assert_eq!(
             serialized,
             format!(
                 r#"[{},5.14]"#,
-                CoreLibIdIndex::from(CoreLibTypeId::Variant(
-                    CoreLibVariantTypeId::Decimal(DecimalTypeVariant::F32)
-                ))
+                CoreLibIdIndex::from(CoreLibTypeId::Variant(CoreLibVariantTypeId::Decimal(
+                    DecimalTypeVariant::F32
+                )))
             )
         );
 
@@ -513,9 +444,7 @@ mod tests {
             serialized,
             format!(
                 r#"[{},"42"]"#,
-                CoreLibIdIndex::from(CoreLibTypeId::Base(
-                    CoreLibBaseTypeId::Integer
-                ))
+                CoreLibIdIndex::from(CoreLibTypeId::Base(CoreLibBaseTypeId::Integer))
             )
         );
 
@@ -526,9 +455,9 @@ mod tests {
             serialized,
             format!(
                 r#"[{},42]"#,
-                CoreLibIdIndex::from(CoreLibTypeId::Variant(
-                    CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)
-                ))
+                CoreLibIdIndex::from(CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(
+                    IntegerTypeVariant::U8
+                )))
             )
         );
     }
@@ -601,15 +530,12 @@ mod tests {
     )]
     fn roundtrip_no_custom_type(value: CoreValue) {
         let shared_values_cache = RefCell::new(SharedValuesCache::default());
-        let shared_references_cache =
-            RefCell::new(SharedReferencesCache::default());
-        let mut context =
-            SerdeContext::new(&shared_values_cache, &shared_references_cache);
+        let shared_references_cache = RefCell::new(SharedReferencesCache::default());
+        let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
         let value = Value::from(value);
         let serialized = context.serialize_to_json(&value);
-        let deserialized: Value =
-            context.try_deserialize_from_json(&serialized).unwrap();
+        let deserialized: Value = context.try_deserialize_from_json(&serialized).unwrap();
         assert_eq!(deserialized, value);
     }
 }

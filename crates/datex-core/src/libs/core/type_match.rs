@@ -1,12 +1,8 @@
-use crate::{
-    libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId},
-    traits::get_core_lib_type_id::GetCoreLibTypeId,
-    types::{
-        traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset},
-        type_definition::TypeDefinition,
-    },
-    values::value_container::ValueContainer,
-};
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
+use crate::traits::get_core_lib_type_id::GetCoreLibTypeId;
+use crate::types::traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset};
+use crate::types::type_definition::TypeDefinition;
+use crate::values::value_container::ValueContainer;
 
 /// Type superset of core lib types, e.g. integer >= integer/u8
 impl TypeSuperset<CoreLibTypeId> for CoreLibTypeId {
@@ -49,9 +45,7 @@ impl TypeSuperset<TypeDefinition> for CoreLibTypeId {
 impl TypeSatisfiesValueContainer for CoreLibTypeId {
     fn satisfies_value_container(&self, value: &ValueContainer) -> bool {
         match value {
-            ValueContainer::Local(local_value) => {
-                self.is_superset_of(&local_value.core_lib_type_id())
-            }
+            ValueContainer::Local(local_value) => self.is_superset_of(&local_value.core_lib_type_id()),
             ValueContainer::Shared(_shared_value) => false,
         }
     }

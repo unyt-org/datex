@@ -45,8 +45,6 @@ impl<'de> serde::Deserialize<'de> for ComInterfaceSocketUUID {
         D: serde::Deserializer<'de>,
     {
         let s = String::deserialize(deserializer)?;
-        ComInterfaceSocketUUID::try_from(s).map_err(|_| {
-            serde::de::Error::custom("Invalid ComInterfaceSocketUUID")
-        })
+        ComInterfaceSocketUUID::try_from(s).map_err(|_| serde::de::Error::custom("Invalid ComInterfaceSocketUUID"))
     }
 }

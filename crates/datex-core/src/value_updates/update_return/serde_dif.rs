@@ -1,22 +1,14 @@
-use crate::{
-    dif::{
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-    },
-    value_updates::UpdateReturn,
-};
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::value_updates::UpdateReturn;
 
-use crate::dif::{
-    dif_vec::DIFVec, value_with_serde_context::ValueWithSerdeContext,
-};
-use serde::{Serializer, ser::SerializeSeq};
+use crate::dif::dif_vec::DIFVec;
+use crate::dif::value_with_serde_context::ValueWithSerdeContext;
+use serde::Serializer;
+use serde::ser::SerializeSeq;
 
 impl SerializeWithSerdeContext for UpdateReturn {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let mut seq = serializer.serialize_seq(None)?;
 
         match self {
@@ -29,10 +21,7 @@ impl SerializeWithSerdeContext for UpdateReturn {
             }
             UpdateReturn::MultipleValues(values) => {
                 seq.serialize_element("multiple_values")?;
-                seq.serialize_element(&ValueWithSerdeContext::new(
-                    &DIFVec(values),
-                    ctx,
-                ))?;
+                seq.serialize_element(&ValueWithSerdeContext::new(&DIFVec(values), ctx))?;
             }
         }
         seq.end()

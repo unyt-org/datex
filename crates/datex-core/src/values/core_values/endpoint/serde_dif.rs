@@ -1,15 +1,13 @@
-use crate::{
-    dif::{
-        deserialize_with_serde_context::DeserializeWithSerdeContext,
-        serde_context::SerdeContext,
-        serialize_with_serde_context::SerializeWithSerdeContext,
-    },
-    libs::core::type_id::CoreLibBaseTypeId,
-    prelude::*,
-    values::{core_value::CoreValue, core_values::endpoint::Endpoint},
-};
+use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContext;
+use crate::dif::serde_context::SerdeContext;
+use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
+use crate::libs::core::type_id::CoreLibBaseTypeId;
+use crate::prelude::*;
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::endpoint::Endpoint;
 use alloc::string::String;
-use serde::{Deserialize, Serialize, Serializer, de::Error};
+use serde::de::Error;
+use serde::{Deserialize, Serialize, Serializer};
 
 impl Serialize for Endpoint {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -33,25 +31,13 @@ impl<'de> Deserialize<'de> for Endpoint {
 }
 
 impl SerializeWithSerdeContext for Endpoint {
-    fn serialize_with_ctx<S: Serializer>(
-        &self,
-        ctx: &SerdeContext<'_>,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        ctx.serialize_core_value(
-            self,
-            CoreLibBaseTypeId::Endpoint.into(),
-            serializer,
-            false,
-        )
+    fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
+        ctx.serialize_core_value(self, CoreLibBaseTypeId::Endpoint.into(), serializer, false)
     }
 }
 
 impl<'de> DeserializeWithSerdeContext<'de> for Endpoint {
-    fn deserialize_with_ctx<D>(
-        ctx: &SerdeContext<'_>,
-        deserializer: D,
-    ) -> Result<Self, D::Error>
+    fn deserialize_with_ctx<D>(ctx: &SerdeContext<'_>, deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
     {

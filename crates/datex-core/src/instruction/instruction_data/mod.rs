@@ -1,41 +1,29 @@
-use crate::{
-    global::{
-        operators::ModificationOperator,
-        protocol_structures::injected_values::InjectedValueDeclaration,
-    },
-    instruction::type_instruction_codes::{
-        TypeLocalOrShared, TypeMutabilityCode, TypeOwnershipCode,
-    },
-    prelude::*,
-    shared_values::{
-        PointerAddress, ReferenceMutability, RemotePointerAddress,
-        SelfOwnedPointerAddress, SharedContainerMutability,
-    },
-    types::{
-        type_definition::callable::CallableKind,
-        type_definition_with_metadata::TypeMetadata,
-    },
-    values::core_values::{decimal::Decimal, integer::Integer},
+use crate::global::operators::ModificationOperator;
+use crate::global::protocol_structures::injected_values::InjectedValueDeclaration;
+use crate::instruction::type_instruction_codes::{TypeLocalOrShared, TypeMutabilityCode, TypeOwnershipCode};
+use crate::prelude::*;
+use crate::shared_values::{
+    PointerAddress, ReferenceMutability, RemotePointerAddress, SelfOwnedPointerAddress, SharedContainerMutability,
 };
+use crate::types::type_definition::callable::CallableKind;
+use crate::types::type_definition_with_metadata::TypeMetadata;
+use crate::values::core_values::decimal::Decimal;
+use crate::values::core_values::integer::Integer;
 use alloc::string::FromUtf8Error;
-use binrw::{
-    BinRead, BinResult, BinWrite, Endian,
-    io::{Read, Seek, Write},
-    meta::{EndianKind, ReadEndian},
-};
-use core::{fmt::Display, ops::Deref};
+use binrw::io::{Read, Seek, Write};
+use binrw::meta::{EndianKind, ReadEndian};
+use binrw::{BinRead, BinResult, BinWrite, Endian};
+use core::fmt::Display;
+use core::ops::Deref;
 use itertools::Itertools;
-use modular_bitfield::{bitfield, prelude::B4};
+use modular_bitfield::bitfield;
+use modular_bitfield::prelude::B4;
 
 #[cfg(feature = "disassembler")]
 mod disassembler_instruction_data;
-use crate::{
-    libs::core::{
-        core_lib_id::CoreLibIdIndex,
-        type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId},
-    },
-    values::core_values::integer::typed_integer::IntegerTypeVariant,
-};
+use crate::libs::core::core_lib_id::CoreLibIdIndex;
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId};
+use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
 #[cfg(feature = "disassembler")]
 pub use disassembler_instruction_data::*;
 
@@ -252,12 +240,7 @@ impl TryFrom<ShortTextDataRaw> for ShortTextData {
 impl BinWrite for ShortTextData {
     type Args<'a> = ();
 
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
         let raw = ShortTextDataRaw::from(self);
         raw.write_options(writer, endian, ())
     }
@@ -266,11 +249,7 @@ impl BinWrite for ShortTextData {
 impl BinRead for ShortTextData {
     type Args<'a> = ();
 
-    fn read_options<R: Read + Seek>(
-        reader: &mut R,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<Self> {
+    fn read_options<R: Read + Seek>(reader: &mut R, endian: Endian, _: Self::Args<'_>) -> BinResult<Self> {
         let raw = ShortTextDataRaw::read_options(reader, endian, ())?;
         raw.try_into().map_err(|_| binrw::Error::AssertFail {
             pos: reader.stream_position().unwrap_or(0),
@@ -308,10 +287,7 @@ pub struct CallableSignatureData {
 }
 
 impl Display for CallableSignatureData {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter,
-    ) -> Result<(), core::fmt::Error> {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter) -> Result<(), core::fmt::Error> {
         write!(formatter, "[")?;
         write!(formatter, "kind: {}, ", self.kind)?;
         write!(formatter, "requires_async: {}, ", self.requires_async)?;
@@ -331,7 +307,8 @@ impl Display for CallableSignatureData {
 }
 
 impl CallableSignatureData {
-    /// Returns the total number of types in the signature, including parameters, rest parameter, return type, and yeet type.
+    /// Returns the total number of types in the signature, including
+    /// parameters, rest parameter, return type, and yeet type.
     pub fn total_type_count(&self) -> u32 {
         let mut count = self.parameter_count as u32;
         if self.has_rest_parameter {
@@ -478,12 +455,7 @@ impl TryFrom<TextDataRaw> for TextData {
 impl BinWrite for TextData {
     type Args<'a> = ();
 
-    fn write_options<W: Write + Seek>(
-        &self,
-        writer: &mut W,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<()> {
+    fn write_options<W: Write + Seek>(&self, writer: &mut W, endian: Endian, _: Self::Args<'_>) -> BinResult<()> {
         let raw = TextDataRaw::from(self);
         raw.write_options(writer, endian, ())
     }
@@ -492,11 +464,7 @@ impl BinWrite for TextData {
 impl BinRead for TextData {
     type Args<'a> = ();
 
-    fn read_options<R: Read + Seek>(
-        reader: &mut R,
-        endian: Endian,
-        _: Self::Args<'_>,
-    ) -> BinResult<Self> {
+    fn read_options<R: Read + Seek>(reader: &mut R, endian: Endian, _: Self::Args<'_>) -> BinResult<Self> {
         let raw = TextDataRaw::read_options(reader, endian, ())?;
         raw.try_into().map_err(|_| binrw::Error::AssertFail {
             pos: reader.stream_position().unwrap_or(0),
@@ -516,55 +484,39 @@ pub struct ShortListData {
 }
 
 /// Returns the size in bytes of a single element of the given core lib type id.
-/// This is used for compact lists and other data structures that store elements of a single core lib type.
-/// If the core lib type id does not have a known fixed size, this function will panic.
+/// This is used for compact lists and other data structures that store elements
+/// of a single core lib type. If the core lib type id does not have a known
+/// fixed size, this function will panic.
 pub fn element_size(core_lib_type_id: CoreLibIdIndex) -> u32 {
     match CoreLibTypeId::try_from(core_lib_type_id) {
         Ok(id) => match id {
             CoreLibTypeId::Base(base_id) => match base_id {
                 CoreLibBaseTypeId::Null => 0,
                 CoreLibBaseTypeId::Boolean => 1,
-                _ => unimplemented!(
-                    "Core lib type does not support element size: {}",
-                    core_lib_type_id
-                ),
+                _ => unimplemented!("Core lib type does not support element size: {}", core_lib_type_id),
             },
             CoreLibTypeId::Variant(variant_id) => match variant_id {
-                CoreLibVariantTypeId::Integer(integer_variant) => {
-                    match integer_variant {
-                        IntegerTypeVariant::U8 => 1,
-                        IntegerTypeVariant::U16 => 2,
-                        IntegerTypeVariant::U32 => 4,
-                        IntegerTypeVariant::U64 => 8,
-                        IntegerTypeVariant::U128 => 16,
-                        IntegerTypeVariant::I8 => 1,
-                        IntegerTypeVariant::I16 => 2,
-                        IntegerTypeVariant::I32 => 4,
-                        IntegerTypeVariant::I64 => 8,
-                        IntegerTypeVariant::I128 => 16,
-                        _ => unimplemented!(
-                            "Core lib type does not support element size: {}",
-                            core_lib_type_id
-                        ),
-                    }
-                }
-                _ => unimplemented!(
-                    "Core lib type does not support element size: {}",
-                    core_lib_type_id
-                ),
+                CoreLibVariantTypeId::Integer(integer_variant) => match integer_variant {
+                    IntegerTypeVariant::U8 => 1,
+                    IntegerTypeVariant::U16 => 2,
+                    IntegerTypeVariant::U32 => 4,
+                    IntegerTypeVariant::U64 => 8,
+                    IntegerTypeVariant::U128 => 16,
+                    IntegerTypeVariant::I8 => 1,
+                    IntegerTypeVariant::I16 => 2,
+                    IntegerTypeVariant::I32 => 4,
+                    IntegerTypeVariant::I64 => 8,
+                    IntegerTypeVariant::I128 => 16,
+                    _ => unimplemented!("Core lib type does not support element size: {}", core_lib_type_id),
+                },
+                _ => unimplemented!("Core lib type does not support element size: {}", core_lib_type_id),
             },
         },
-        Err(_) => unimplemented!(
-            "Core lib type does not support element size: {}",
-            core_lib_type_id
-        ),
+        Err(_) => unimplemented!("Core lib type does not support element size: {}", core_lib_type_id),
     }
 }
 
-pub fn calculate_list_size(
-    core_lib_type_id: CoreLibIdIndex,
-    element_count: u32,
-) -> u32 {
+pub fn calculate_list_size(core_lib_type_id: CoreLibIdIndex, element_count: u32) -> u32 {
     let element_size = element_size(core_lib_type_id);
     element_size * element_count
 }
@@ -718,10 +670,7 @@ impl Display for InstructionBlockData {
             "[length: {}, injected_value_count: {}, injected_values: [{}]]",
             self.length,
             self.injected_value_count,
-            self.injected_values
-                .iter()
-                .map(|v| format!("{}", v))
-                .join(", "),
+            self.injected_values.iter().map(|v| format!("{}", v)).join(", "),
         )
     }
 }
@@ -744,8 +693,9 @@ pub struct JumpData {
 #[brw(little)]
 pub struct JumpWithValueData {
     pub offset: i32,
-    pub value: i32, // For now it will be just "i32", to test loops and maybe some easy inline functions, but later will be changed to universal value
-                    // and maybe changed to something like "Vec<Value>", so we can send more then one Value at time
+    pub value: i32, /* For now it will be just "i32", to test loops and maybe some easy inline functions, but later
+                     * will be changed to universal value and maybe changed to something like "Vec<Value>", so we
+                     * can send more then one Value at time */
 }
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
@@ -842,10 +792,7 @@ impl From<&TypeMetadata> for TypeMetadataBin {
                 .with_type_local_or_shared(TypeLocalOrShared::Local)
                 .with_mutability(mutability.into())
                 .with_ownership(reference_mutability.into()),
-            TypeMetadata::Shared {
-                mutability,
-                ownership,
-            } => Self::new()
+            TypeMetadata::Shared { mutability, ownership } => Self::new()
                 .with_type_local_or_shared(TypeLocalOrShared::Shared)
                 .with_mutability(mutability.into())
                 .with_ownership(ownership.into()),

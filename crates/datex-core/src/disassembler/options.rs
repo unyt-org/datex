@@ -23,9 +23,7 @@ impl DisassemblerOptions {
     }
 
     #[allow(unused)]
-    pub(crate) fn nested_instructions_resolution_strategy(
-        &self,
-    ) -> NestedInstructionResolutionStrategy {
+    pub(crate) fn nested_instructions_resolution_strategy(&self) -> NestedInstructionResolutionStrategy {
         if self.recursive {
             NestedInstructionResolutionStrategy::ResolveNestedScopesTree // always resolve as tree, collapse later if needed for string display
         } else {

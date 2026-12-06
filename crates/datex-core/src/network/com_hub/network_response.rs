@@ -1,29 +1,22 @@
-use crate::{
-    global::dxb_block::incoming_section::IncomingSection,
-    values::core_values::endpoint::Endpoint,
-};
-use core::{
-    fmt::{Display, Formatter},
-    time::Duration,
-};
+use crate::global::dxb_block::incoming_section::IncomingSection;
+use crate::values::core_values::endpoint::Endpoint;
+use core::fmt::{Display, Formatter};
+use core::time::Duration;
 
 #[derive(Default, PartialEq, Debug)]
 pub enum ResponseResolutionStrategy {
     /// Promise.allSettled
-    /// - For know fixed receivers:
-    ///   return after all known sends are finished (either success or error
-    ///   if block could not be sent / timed out)
-    /// - For unknown receiver count:
-    ///   return after timeout
+    /// - For know fixed receivers: return after all known sends are finished
+    ///   (either success or error if block could not be sent / timed out)
+    /// - For unknown receiver count: return after timeout
     #[default]
     ReturnAfterAllSettled,
 
     /// Promise.all
-    /// - For know fixed receivers:
-    ///   return after all known sends are finished successfully
-    ///   return immediately if one send fails early (e.g. endpoint not reachable)
-    /// - For unknown receiver count:
-    ///   return after timeout
+    /// - For know fixed receivers: return after all known sends are finished
+    ///   successfully return immediately if one send fails early (e.g. endpoint
+    ///   not reachable)
+    /// - For unknown receiver count: return after timeout
     ReturnOnAnyError,
 
     /// Promise.any
@@ -58,9 +51,7 @@ pub struct ResponseOptions {
 }
 
 impl ResponseOptions {
-    pub fn new_with_resolution_strategy(
-        resolution_strategy: ResponseResolutionStrategy,
-    ) -> Self {
+    pub fn new_with_resolution_strategy(resolution_strategy: ResponseResolutionStrategy) -> Self {
         Self {
             resolution_strategy,
             ..ResponseOptions::default()

@@ -1,16 +1,11 @@
-use crate::{
-    ast::{
-        expressions::{StructuralMap, TypeExpression, TypeExpressionData},
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, lexer::Token},
-};
+use crate::ast::expressions::{StructuralMap, TypeExpression, TypeExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub fn parse_type_map(
-        &mut self,
-    ) -> Result<TypeExpression, SpannedParserError> {
+    pub fn parse_type_map(&mut self) -> Result<TypeExpression, SpannedParserError> {
         let start = self.expect(Token::LeftCurly)?.span.start;
         let mut entries = Vec::new();
 
@@ -25,33 +20,23 @@ impl Parser {
             }
         }
         let end = self.expect(Token::RightCurly)?.span.end;
-        Ok(TypeExpressionData::StructuralMap(StructuralMap(entries))
-            .with_span(start..end))
+        Ok(TypeExpressionData::StructuralMap(StructuralMap(entries)).with_span(start..end))
     }
 }
 
 #[cfg(test)]
 mod tests {
 
-    use crate::{
-        ast::{
-            expressions::{
-                Intersection, StructuralMap, TypeExpressionData,
-                expression::Expression,
-            },
-            spanned::Spanned,
-        },
-        parser::parsers::type_expressions::tests::parse_type_expression,
-        prelude::*,
-    };
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{Intersection, StructuralMap, TypeExpressionData};
+    use crate::ast::spanned::Spanned;
+    use crate::parser::parsers::type_expressions::tests::parse_type_expression;
+    use crate::prelude::*;
 
     #[test]
     fn parse_empty_map() {
         let expr = parse_type_expression("{}");
-        assert_eq!(
-            expr.data(),
-            &TypeExpressionData::StructuralMap(StructuralMap(vec![]))
-        );
+        assert_eq!(expr.data(), &TypeExpressionData::StructuralMap(StructuralMap(vec![])));
     }
 
     #[test]
@@ -62,13 +47,11 @@ mod tests {
             &TypeExpressionData::StructuralMap(StructuralMap(vec![
                 (
                     TypeExpressionData::Text("key1".into()).with_default_span(),
-                    TypeExpressionData::Boolean(true.into())
-                        .with_default_span()
+                    TypeExpressionData::Boolean(true.into()).with_default_span()
                 ),
                 (
                     TypeExpressionData::Text("key2".into()).with_default_span(),
-                    TypeExpressionData::Boolean(false.into())
-                        .with_default_span()
+                    TypeExpressionData::Boolean(false.into()).with_default_span()
                 ),
             ]))
         );
@@ -82,13 +65,11 @@ mod tests {
             &TypeExpressionData::StructuralMap(StructuralMap(vec![
                 (
                     TypeExpressionData::Text("key1".into()).with_default_span(),
-                    TypeExpressionData::Boolean(true.into())
-                        .with_default_span()
+                    TypeExpressionData::Boolean(true.into()).with_default_span()
                 ),
                 (
                     TypeExpressionData::Text("key2".into()).with_default_span(),
-                    TypeExpressionData::Boolean(false.into())
-                        .with_default_span()
+                    TypeExpressionData::Boolean(false.into()).with_default_span()
                 ),
             ]))
         );
@@ -102,13 +83,11 @@ mod tests {
             &TypeExpressionData::StructuralMap(StructuralMap(vec![
                 (
                     TypeExpressionData::Text("if".into()).with_default_span(),
-                    TypeExpressionData::Boolean(true.into())
-                        .with_default_span()
+                    TypeExpressionData::Boolean(true.into()).with_default_span()
                 ),
                 (
                     TypeExpressionData::Text("type".into()).with_default_span(),
-                    TypeExpressionData::Boolean(false.into())
-                        .with_default_span()
+                    TypeExpressionData::Boolean(false.into()).with_default_span()
                 ),
             ]))
         );
@@ -121,21 +100,16 @@ mod tests {
             expr.data(),
             &TypeExpressionData::StructuralMap(StructuralMap(vec![
                 (
-                    TypeExpressionData::Identifier("x".to_string())
-                        .with_default_span(),
-                    TypeExpressionData::Boolean(true.into())
-                        .with_default_span()
+                    TypeExpressionData::Identifier("x".to_string()).with_default_span(),
+                    TypeExpressionData::Boolean(true.into()).with_default_span()
                 ),
                 (
                     TypeExpressionData::Intersection(Intersection(vec![
-                        TypeExpressionData::Identifier("y".to_string())
-                            .with_default_span(),
-                        TypeExpressionData::Boolean(true.into())
-                            .with_default_span(),
+                        TypeExpressionData::Identifier("y".to_string()).with_default_span(),
+                        TypeExpressionData::Boolean(true.into()).with_default_span(),
                     ]))
                     .with_default_span(),
-                    TypeExpressionData::Boolean(false.into())
-                        .with_default_span(),
+                    TypeExpressionData::Boolean(false.into()).with_default_span(),
                 )
             ]))
         );

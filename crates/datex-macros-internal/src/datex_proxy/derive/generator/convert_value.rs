@@ -4,9 +4,7 @@ use quote::quote;
 
 /// Generates the [ConvertValue] trait
 pub fn generate_convert_value(structure_data: &StructureData) -> TokenStream {
-    let StructureData {
-        ident, generics, ..
-    } = structure_data;
+    let StructureData { ident, generics, .. } = structure_data;
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     quote! {

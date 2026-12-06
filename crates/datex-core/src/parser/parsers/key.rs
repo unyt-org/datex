@@ -1,18 +1,14 @@
 use core::ops::Range;
 
-use crate::{
-    ast::{
-        expressions::{NormalExpression, NormalExpressionData},
-        spanned::Spanned,
-    },
-    parser::{Parser, SpannedParserError, errors::ParserError, lexer::Token},
-};
+use crate::ast::expressions::{NormalExpression, NormalExpressionData};
+use crate::ast::spanned::Spanned;
+use crate::parser::errors::ParserError;
+use crate::parser::lexer::Token;
+use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_identifier_string(
-        &mut self,
-    ) -> Result<(String, Range<usize>), SpannedParserError> {
+    pub(crate) fn parse_identifier_string(&mut self) -> Result<(String, Range<usize>), SpannedParserError> {
         let string = match &self.peek()?.token {
             // treat plain identifiers as text keys
             Token::Identifier(name) => Ok(name.clone()),
@@ -42,14 +38,10 @@ impl Parser {
         Ok((string, self.advance()?.span))
     }
 
-    pub(crate) fn parse_key(
-        &mut self,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_key(&mut self) -> Result<NormalExpression, SpannedParserError> {
         Ok(match self.peek()?.token.clone() {
             // allow integers as keys
-            Token::IntegerLiteral(value) => {
-                self.parse_integer_literal(value)?
-            }
+            Token::IntegerLiteral(value) => self.parse_integer_literal(value)?,
             // allow string literals as keys
             Token::StringLiteral(value) => self.parse_string_literal(value)?,
 
@@ -58,9 +50,7 @@ impl Parser {
 
             _ => self
                 .parse_identifier_string()
-                .map(|(string, span)| {
-                    NormalExpressionData::Text(string.into()).with_span(span)
-                })
+                .map(|(string, span)| NormalExpressionData::Text(string.into()).with_span(span))
                 .map_err(|err| {
                     err.with_expected_tokens(vec![
                         Token::IntegerLiteral("".to_string()),

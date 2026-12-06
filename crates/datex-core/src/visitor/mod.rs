@@ -1,5 +1,8 @@
-//! This module contains the implementation of the visitor pattern for traversing and transforming the AST of DATEX expressions and type expressions.
-//! It defines the [VisitAction] enum, which represents the possible actions that can be taken when visiting a node in the AST, such as replacing the node, skipping its children, or setting its type annotation
+//! This module contains the implementation of the visitor pattern for
+//! traversing and transforming the AST of DATEX expressions and type
+//! expressions. It defines the [VisitAction] enum, which represents the
+//! possible actions that can be taken when visiting a node in the AST, such as
+//! replacing the node, skipping its children, or setting its type annotation
 use crate::types::r#type::Type;
 
 pub mod expression;
@@ -18,7 +21,8 @@ pub enum VisitAction<T: Sized> {
     ReplaceRecurseChildNodes(T),
     /// Replace the current node with a new one, and recurse into it
     ReplaceRecurse(T),
-    /// Set the type annotation of the current node, and recurse into child nodes
+    /// Set the type annotation of the current node, and recurse into child
+    /// nodes
     SetTypeRecurseChildNodes(Type),
     /// Set the type annotation of the current node, skipping child nodes
     SetTypeSkipChildren(Type),
@@ -28,24 +32,21 @@ pub enum VisitAction<T: Sized> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        ast::expressions::{
-            BinaryOperation, DeriveRef, NormalExpression, NormalExpressionData,
-            Statements, TypeExpression, TypeExpressionData, ValueAccessType,
-            VariableAccess, expression::Expression,
-        },
-        global::operators::{BinaryOperator, binary::ArithmeticOperator},
-        parser::Parser,
-        prelude::*,
-        values::core_values::boolean::Boolean,
-        visitor::{
-            VisitAction,
-            expression::{ExpressionVisitor, visitable::ExpressionVisitResult},
-            type_expression::{
-                TypeExpressionVisitor, visitable::TypeExpressionVisitResult,
-            },
-        },
+    use crate::ast::expressions::expression::Expression;
+    use crate::ast::expressions::{
+        BinaryOperation, DeriveRef, NormalExpression, NormalExpressionData, Statements, TypeExpression,
+        TypeExpressionData, ValueAccessType, VariableAccess,
     };
+    use crate::global::operators::BinaryOperator;
+    use crate::global::operators::binary::ArithmeticOperator;
+    use crate::parser::Parser;
+    use crate::prelude::*;
+    use crate::values::core_values::boolean::Boolean;
+    use crate::visitor::VisitAction;
+    use crate::visitor::expression::ExpressionVisitor;
+    use crate::visitor::expression::visitable::ExpressionVisitResult;
+    use crate::visitor::type_expression::TypeExpressionVisitor;
+    use crate::visitor::type_expression::visitable::TypeExpressionVisitResult;
     use core::ops::Range;
 
     #[derive(Debug)]
@@ -83,13 +84,8 @@ mod tests {
             &mut self,
             error: MyAstExpressionError,
             expression: &NormalExpression,
-        ) -> Result<VisitAction<NormalExpression>, MyAstExpressionError>
-        {
-            log::error!(
-                "Expression error: {:?} at {:?}. Aborting...",
-                error,
-                expression.span
-            );
+        ) -> Result<VisitAction<NormalExpression>, MyAstExpressionError> {
+            log::error!("Expression error: {:?} at {:?}. Aborting...", error, expression.span);
             Err(error)
         }
         fn visit_get_ref(
@@ -106,13 +102,11 @@ mod tests {
             span: &Range<usize>,
         ) -> ExpressionVisitResult<MyAstExpressionError> {
             Ok(VisitAction::Replace(NormalExpression {
-                data: Box::new(NormalExpressionData::VariableAccess(
-                    VariableAccess {
-                        id: 0,
-                        name: identifier.clone(),
-                        access_type: ValueAccessType::MoveOrCopy,
-                    },
-                )),
+                data: Box::new(NormalExpressionData::VariableAccess(VariableAccess {
+                    id: 0,
+                    name: identifier.clone(),
+                    access_type: ValueAccessType::MoveOrCopy,
+                })),
                 span: span.clone(),
                 ty: None,
             }))
@@ -129,17 +123,13 @@ mod tests {
 
     #[test]
     fn simple_test() {
-        let mut ast = Parser::parse_with_default_options(
-            "var x: integer/u8 = 42; x; ((42 + x))",
-        )
-        .unwrap();
+        let mut ast = Parser::parse_with_default_options("var x: integer/u8 = 42; x; ((42 + x))").unwrap();
         MyAst.visit_datex_expression(&mut ast).unwrap();
     }
 
     #[test]
     fn error() {
-        let mut ast =
-            Parser::parse_with_default_options("true + false").unwrap();
+        let mut ast = Parser::parse_with_default_options("true + false").unwrap();
         let mut transformer = MyAst;
         let res = transformer.visit_datex_expression(&mut ast);
         assert!(res.is_err());
@@ -150,32 +140,20 @@ mod tests {
         let mut ast = NormalExpression {
             data: Box::new(NormalExpressionData::Statements(Statements {
                 statements: vec![NormalExpression {
-                    data: Box::new(NormalExpressionData::BinaryOperation(
-                        BinaryOperation {
-                            operator: BinaryOperator::Arithmetic(
-                                ArithmeticOperator::Add,
-                            ),
-                            left: (NormalExpression {
-                                data: Box::new(
-                                    NormalExpressionData::Identifier(
-                                        "x".to_string(),
-                                    ),
-                                ),
-                                span: 0..1,
-                                ty: None,
-                            }),
-                            right: (NormalExpression {
-                                data: Box::new(
-                                    NormalExpressionData::Identifier(
-                                        "y".to_string(),
-                                    ),
-                                ),
-                                span: 2..3,
-                                ty: None,
-                            }),
+                    data: Box::new(NormalExpressionData::BinaryOperation(BinaryOperation {
+                        operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
+                        left: (NormalExpression {
+                            data: Box::new(NormalExpressionData::Identifier("x".to_string())),
+                            span: 0..1,
                             ty: None,
-                        },
-                    )),
+                        }),
+                        right: (NormalExpression {
+                            data: Box::new(NormalExpressionData::Identifier("y".to_string())),
+                            span: 2..3,
+                            ty: None,
+                        }),
+                        ty: None,
+                    })),
                     span: 0..3,
                     ty: None,
                 }],
