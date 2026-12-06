@@ -12,6 +12,7 @@ pub struct PipelineInput<T: ConvertValueContainer, SourceCode, Value> {
     _marker: PhantomData<(SourceCode, Value)>,
 }
 
+#[cfg(feature = "compiler")]
 impl<T: ConvertValueContainer, Value> PipelineInput<T, Undefined, Value> {
     /// Define a DATEX source code string input for which the pipeline will be tested.
     pub fn source_code(
@@ -36,7 +37,7 @@ impl<T: ConvertValueContainer, SourceCode>
     ) -> PipelineInput<V, SourceCode, Defined> {
         PipelineInput {
             source_code: self.source_code,
-            value: Some(value.into()),
+            value: Some(value),
             _marker: PhantomData,
         }
     }

@@ -45,7 +45,7 @@ impl<'a> TryFrom<&'a Value> for () {
                 inner: CoreValue::Null,
                 ..
             }) => Ok(()),
-            _ => value.try_as::<()>().ok_or(()).map(|e| e.clone()),
+            _ => value.try_as::<()>().ok_or(()).copied(),
         }
     }
 }

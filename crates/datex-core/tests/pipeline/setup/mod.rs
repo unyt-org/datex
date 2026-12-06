@@ -6,10 +6,14 @@ pub struct Undefined;
 pub struct Defined;
 
 use core::cell::RefCell;
+#[cfg(feature = "compiler")]
+use core::ops::DerefMut;
 
-use alloc::rc::Rc;
+#[cfg(feature = "ast")]
+use datex_core::ast::expressions::NormalExpression;
+
+#[cfg(feature = "compiler")]
 use datex_core::{
-    ast::expressions::NormalExpression,
     compiler::{
         CompileOptions, compile_ast,
         error::SpannedCompilerError,
@@ -19,15 +23,23 @@ use datex_core::{
             scope_stack::PrecompilerScopeStack,
         },
     },
-    core_compiler::core_compilation_context::DXBWithSharedValues,
-    disassembler::{InstructionTree, disassemble_body},
-    dxb_parser::body::{DXBParserError, InstructionWithSpan},
-    instruction::NestedInstructionResolutionStrategy,
+    core_compiler::{
+        core_compilation_context::CompileInput,
+        value_compiler::compile_value_container,
+    },
     parser::{
         Parser, ParserOptions,
         errors::{InvalidToken, SpannedParserError},
         lexer::{self, SpannedToken, Token},
     },
+};
+
+use alloc::rc::Rc;
+use datex_core::{
+    core_compiler::core_compilation_context::DXBWithSharedValues,
+    disassembler::{InstructionTree, disassemble_body},
+    dxb_parser::body::{DXBParserError, InstructionWithSpan},
+    instruction::NestedInstructionResolutionStrategy,
     runtime::{
         Runtime,
         execution::{ExecutionError, context::ExecutionContext},
@@ -63,13 +75,34 @@ pub fn validate_pipeline<
 ) {
     let runtime = Runtime::stub();
     // test each input against all outputs
-    if let Some(source_code) = input.source_code {
-        validate_source_code_input(&runtime, source_code, output);
+    let value = input.value.map(|v| v.to_value_container());
+
+    cfg_select! {
+        feature = "compiler" => {
+            if let Some(source_code) = &input.source_code {
+                validate_source_code_input(
+                    &runtime,
+                    value.as_ref(),
+                    &source_code,
+                    &output,
+                );
+            }
+        }
+        _ => {}
+    }
+
+    if let Some(value) = value {
+        validate_value_input(
+            &runtime,
+            &value,
+            input.source_code.as_ref(),
+            &output,
+        );
     }
 }
 
-pub fn validate_source_code_input<
-    T: ConvertValueContainer,
+pub fn validate_value_input<
+    OutT: ConvertValueContainer,
     InputSourceCode,
     InputRustValue,
     Tokens,
@@ -79,9 +112,58 @@ pub fn validate_source_code_input<
     RustValue,
 >(
     runtime: &Runtime,
-    source_code: String,
-    output: PipelineOutput<
-        T,
+    input_value: &ValueContainer,
+    input_source_code: Option<&String>,
+    output: &PipelineOutput<
+        OutT,
+        InputSourceCode,
+        InputRustValue,
+        Tokens,
+        Ast,
+        Instructions,
+        SourceCode,
+        RustValue,
+    >,
+) {
+    let pointer_lookup = &runtime.pointer_availability_lookup();
+    let mut cache = runtime.shared_references_cache_mut();
+    let dxb_with_shared_values = compile_value_container(
+        input_value,
+        CompileInput::new(pointer_lookup, &[]),
+        cache.deref_mut(),
+    );
+
+    let _result = execution_stage(
+        runtime,
+        dxb_with_shared_values,
+        Some(input_value),
+        output.expected_value.as_ref(),
+        output
+            .source_code
+            .as_ref()
+            .map(|v| v.with_option_input(input_source_code)),
+    )
+    .expect("Execution stage failed");
+
+    // TODO: additional end-to-end check: source code to final value
+}
+
+#[cfg(feature = "compiler")]
+pub fn validate_source_code_input<
+    OutT: ConvertValueContainer,
+    InputSourceCode,
+    InputRustValue,
+    Tokens,
+    Ast,
+    Instructions,
+    SourceCode,
+    RustValue,
+>(
+    runtime: &Runtime,
+    input_value: Option<&ValueContainer>,
+    source_code: &String,
+    output: &PipelineOutput<
+        OutT,
         InputSourceCode,
         InputRustValue,
         Tokens,
@@ -94,17 +176,22 @@ pub fn validate_source_code_input<
     // go through all stages of the pipeline, comparing outputs at each stage if provided
     let tokens = lexer_stage(source_code.clone(), output.tokens)
         .expect("Lexer stage failed");
-    let ast = parser_stage(tokens, output.ast).expect("Parser stage failed");
-    let rich_ast = precompiler_stage(ast, output.rich_ast)
+    let ast =
+        parser_stage(tokens, output.ast.as_ref()).expect("Parser stage failed");
+    let rich_ast = precompiler_stage(ast, output.rich_ast.as_ref())
         .expect("Precompiler stage failed");
     let dxb_with_shared_values =
-        compiler_stage(runtime, rich_ast, output.instructions)
+        compiler_stage(runtime, rich_ast, output.instructions.as_ref())
             .expect("Compiler stage failed");
     let _result = execution_stage(
-        &runtime,
+        runtime,
         dxb_with_shared_values,
-        output.expected_value.map(|v| v.no_input()),
-        output.source_code.map(|v| v.with_input(source_code)),
+        input_value,
+        output.expected_value.as_ref(),
+        output
+            .source_code
+            .as_ref()
+            .map(|v| v.with_input(source_code)),
     )
     .expect("Execution stage failed");
 
@@ -113,21 +200,28 @@ pub fn validate_source_code_input<
 
 #[derive(Debug)]
 pub enum ValidationError {
+    #[cfg(feature = "parser")]
     LexerError(Vec<InvalidToken>),
+    #[cfg(feature = "parser")]
     ParserError(SpannedParserError),
+    #[cfg(feature = "compiler")]
     PrecompilerError(SpannedCompilerError),
+    #[cfg(feature = "compiler")]
     CompilerError(SpannedCompilerError),
+    #[cfg(feature = "disassembler")]
     CompilerDisassemblerError(DXBParserError),
     ExecutionError(ExecutionError),
     OutputMismatch(String),
 }
 
+#[cfg(feature = "parser")]
 impl From<Vec<InvalidToken>> for ValidationError {
     fn from(errors: Vec<InvalidToken>) -> Self {
         ValidationError::LexerError(errors)
     }
 }
 
+#[cfg(feature = "parser")]
 impl From<SpannedParserError> for ValidationError {
     fn from(err: SpannedParserError) -> Self {
         ValidationError::ParserError(err)
@@ -135,6 +229,7 @@ impl From<SpannedParserError> for ValidationError {
 }
 
 /// Lexer stage, converts source code to tokens
+#[cfg(feature = "compiler")]
 pub fn lexer_stage(
     source_code: String,
     compare_tokens: Option<&[Token]>,
@@ -164,14 +259,15 @@ pub fn lexer_stage(
 }
 
 /// Parser stage, converts tokens to AST
+#[cfg(feature = "compiler")]
 pub fn parser_stage(
     tokens: Vec<SpannedToken>,
-    compare_ast: Option<NormalExpression>,
+    compare_ast: Option<&NormalExpression>,
 ) -> Result<NormalExpression, ValidationError> {
     let ast = Parser::parse_tokens(tokens, vec![], ParserOptions::default())?;
 
     if let Some(expected_ast) = compare_ast
-        && ast != expected_ast
+        && &ast != expected_ast
     {
         return Err(ValidationError::OutputMismatch(format!(
             "Parser output AST does not match expected AST.\nExpected: {:?}\nGot: {:?}",
@@ -182,9 +278,10 @@ pub fn parser_stage(
 }
 
 /// Precompiler stage, converts AST to Rich AST
+#[cfg(feature = "ast")]
 pub fn precompiler_stage(
     ast: NormalExpression,
-    compare_rich_ast: Option<RichAst>,
+    compare_rich_ast: Option<&RichAst>,
 ) -> Result<RichAst, ValidationError> {
     let mut scope_stack = PrecompilerScopeStack::default();
     let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
@@ -195,10 +292,10 @@ pub fn precompiler_stage(
         ast_metadata,
         Runtime::stub(),
     )
-    .map_err(|e| ValidationError::PrecompilerError(e))?;
+    .map_err(ValidationError::PrecompilerError)?;
 
     if let Some(expected_rich_ast) = compare_rich_ast
-        && rich_ast != expected_rich_ast
+        && &rich_ast != expected_rich_ast
     {
         return Err(ValidationError::OutputMismatch(format!(
             "Precompiler output Rich AST does not match expected Rich AST.\nExpected: {:?}\nGot: {:?}",
@@ -209,14 +306,15 @@ pub fn precompiler_stage(
     Ok(rich_ast)
 }
 
+#[cfg(feature = "compiler")]
 pub fn compiler_stage(
     runtime: &Runtime,
     rich_ast: RichAst,
-    compare_instructions: Option<InstructionTree<InstructionWithSpan>>,
+    compare_instructions: Option<&InstructionTree<InstructionWithSpan>>,
 ) -> Result<DXBWithSharedValues, ValidationError> {
     let result =
         compile_ast(rich_ast, vec![], CompileOptions::default(), runtime)
-            .map_err(|e| ValidationError::CompilerError(e))?;
+            .map_err(ValidationError::CompilerError)?;
     let dxb_with_shared_values = result.dxb_with_shared_values;
     if let Some(expected_instructions) = compare_instructions {
         let (instructions, parser_error) = disassemble_body(
@@ -240,11 +338,12 @@ pub fn compiler_stage(
     Ok(dxb_with_shared_values)
 }
 
-pub fn execution_stage<T: ConvertValueContainer>(
+pub fn execution_stage<'a, T: ConvertValueContainer>(
     runtime: &Runtime,
     dxb_with_shared_values: DXBWithSharedValues,
-    expected_value: Option<T>,
-    original_source_code: Option<String>,
+    input_value: Option<&ValueContainer>,
+    expected_value: Option<&SameAsInputOrCustom<&'a T>>,
+    original_source_code: Option<&String>,
 ) -> Result<Option<ValueContainer>, ValidationError> {
     let result = runtime
         .execute_dxb_sync(
@@ -252,7 +351,7 @@ pub fn execution_stage<T: ConvertValueContainer>(
             None,
             Option::<ExecutionContext>::None,
         )
-        .map_err(|e| ValidationError::ExecutionError(e))?;
+        .map_err(ValidationError::ExecutionError)?;
 
     // TODO: compare rust value and source code
 

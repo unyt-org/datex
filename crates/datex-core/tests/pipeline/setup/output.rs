@@ -4,8 +4,11 @@ use core::marker::PhantomData;
 use datex_core::ast::expressions::NormalExpression;
 use datex_core::{
     disassembler::InstructionTree, dxb_parser::body::InstructionWithSpan,
+    traits::convert_value_container::ConvertValueContainer,
+    values::value_container::ValueContainer,
 };
 
+#[cfg(feature = "compiler")]
 use datex_core::compiler::precompiler::precompiled_ast::RichAst;
 #[cfg(feature = "parser")]
 use datex_core::parser::lexer::Token;
@@ -27,9 +30,33 @@ impl<T> SameAsInputOrCustom<T> {
     }
 
     /// Collapses the enum into a value, returning either a custom value or the provided input value.
-    pub fn with_input(self, input: T) -> T {
-        match self {
+    pub fn with_input<'a>(&'a self, input: &'a T) -> &'a T {
+        match &self {
             SameAsInputOrCustom::SameAsInput => input,
+            SameAsInputOrCustom::Custom(value) => value,
+        }
+    }
+
+    // pub fn into_value_container<I: ConvertValueContainer>(
+    //     self,
+    //     original_input: Option<&I>,
+    // ) -> ValueContainer
+    // where
+    //     T: ConvertValueContainer,
+    // {
+    //     match self {
+    //         SameAsInputOrCustom::SameAsInput => original_input
+    //             .expect("Input must be defined")
+    //             .to_value_container(),
+    //         SameAsInputOrCustom::Custom(value) => value.to_value_container(),
+    //     }
+    // }
+
+    pub fn with_option_input<'a>(&'a self, input: Option<&'a T>) -> &'a T {
+        match self {
+            SameAsInputOrCustom::SameAsInput => {
+                input.expect("Input must be defined")
+            }
             SameAsInputOrCustom::Custom(value) => value,
         }
     }
@@ -52,10 +79,13 @@ pub struct PipelineOutput<
     pub(crate) tokens: Option<&'a [Token]>,
     #[cfg(feature = "ast")]
     pub(crate) ast: Option<NormalExpression>,
+    #[cfg(feature = "ast")]
     pub(crate) rich_ast: Option<RichAst>,
     pub(crate) instructions: Option<InstructionTree<InstructionWithSpan>>,
     pub(crate) source_code: Option<SameAsInputOrCustom<String>>,
-    pub(crate) expected_value: Option<SameAsInputOrCustom<T>>,
+    pub(crate) expected_value: Option<SameAsInputOrCustom<&'a T>>,
+
+    _lifetime: &'a (),
 
     _marker: PhantomData<(
         InputSourceCode,
@@ -100,11 +130,13 @@ impl<'a, T, InputValue, Tokens, Ast, Instructions, Value>
             tokens: self.tokens,
             #[cfg(feature = "ast")]
             ast: self.ast,
+            #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
             instructions: self.instructions,
             source_code: Some(SameAsInputOrCustom::SameAsInput),
             expected_value: self.expected_value,
             _marker: PhantomData,
+            _lifetime: &(),
         }
     }
 }
@@ -141,15 +173,18 @@ impl<'a, T, InputSourceCode, Tokens, Ast, Instructions, SourceCode>
             tokens: self.tokens,
             #[cfg(feature = "ast")]
             ast: self.ast,
+            #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
             instructions: self.instructions,
             source_code: self.source_code,
             expected_value: Some(SameAsInputOrCustom::SameAsInput),
             _marker: PhantomData,
+            _lifetime: &(),
         }
     }
 }
 
+#[cfg(feature = "decompiler")]
 impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, Value>
     PipelineOutput<
         'a,
@@ -184,11 +219,13 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, Value>
             tokens: self.tokens,
             #[cfg(feature = "ast")]
             ast: self.ast,
+            #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
             instructions: self.instructions,
             source_code: Some(SameAsInputOrCustom::Custom(source.into())),
             expected_value: self.expected_value,
             _marker: PhantomData,
+            _lifetime: &(),
         }
     }
 }
@@ -210,7 +247,7 @@ impl<'a, InputSourceCode, InputValue, Tokens, Ast, Instructions, SourceCode>
     /// the pipeline for the given inputs.
     pub fn value<T>(
         self,
-        value: Option<T>,
+        value: Option<&'a T>,
     ) -> PipelineOutput<
         'a,
         T,
@@ -227,11 +264,13 @@ impl<'a, InputSourceCode, InputValue, Tokens, Ast, Instructions, SourceCode>
             tokens: self.tokens,
             #[cfg(feature = "ast")]
             ast: self.ast,
+            #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
             instructions: self.instructions,
             source_code: self.source_code,
             expected_value: value.map(SameAsInputOrCustom::Custom),
             _marker: PhantomData,
+            _lifetime: &(),
         }
     }
 }
@@ -267,12 +306,15 @@ impl<'a, T, InputSourceCode, InputValue, Ast, Instructions, SourceCode, Value>
     > {
         PipelineOutput {
             tokens: Some(tokens),
+            #[cfg(feature = "ast")]
             ast: self.ast,
+            #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
             instructions: self.instructions,
             source_code: self.source_code,
             expected_value: self.expected_value,
             _marker: PhantomData,
+            _lifetime: &(),
         }
     }
 }
@@ -316,17 +358,22 @@ impl<
         Value,
     > {
         PipelineOutput {
+            #[cfg(feature = "parser")]
             tokens: self.tokens,
+            #[cfg(feature = "ast")]
             ast: Some(ast.into()),
+            #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
             instructions: self.instructions,
             source_code: self.source_code,
             expected_value: self.expected_value,
             _marker: PhantomData,
+            _lifetime: &(),
         }
     }
 }
 
+#[cfg(feature = "ast")]
 impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, SourceCode, Value>
     PipelineOutput<
         'a,
@@ -343,7 +390,7 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, SourceCode, Value>
     /// Define the instructions generated by the lexer that are expected for the given inputs.
     pub fn instructions(
         self,
-        ast: impl Into<InstructionTree<InstructionWithSpan>>,
+        instructions: impl Into<InstructionTree<InstructionWithSpan>>,
     ) -> PipelineOutput<
         'a,
         T,
@@ -360,11 +407,13 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, SourceCode, Value>
             tokens: self.tokens,
             #[cfg(feature = "ast")]
             ast: self.ast,
+            #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
-            instructions: Some(ast.into()),
+            instructions: Some(instructions.into()),
             source_code: self.source_code,
             expected_value: self.expected_value,
             _marker: PhantomData,
+            _lifetime: &(),
         }
     }
 }
@@ -385,10 +434,12 @@ pub fn output<'a, InputSourceCode, InputValue>() -> PipelineOutput<
         tokens: None,
         #[cfg(feature = "ast")]
         ast: None,
+        #[cfg(feature = "ast")]
         rich_ast: None,
         instructions: None,
         source_code: None,
         expected_value: None,
         _marker: PhantomData,
+        _lifetime: &(),
     }
 }

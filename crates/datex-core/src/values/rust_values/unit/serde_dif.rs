@@ -13,7 +13,7 @@ use serde::{
 impl SerializeWithSerdeContext for () {
     fn serialize_with_ctx<S: Serializer>(
         &self,
-        ctx: &SerdeContext<'_>,
+        _ctx: &SerdeContext<'_>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         serializer.serialize_none()

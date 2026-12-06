@@ -7,7 +7,7 @@ use crate::{
 };
 
 impl GetDatexType for () {
-    fn datex_type(memory: &mut SharedReferencesCache) -> Type {
+    fn datex_type(_memory: &mut SharedReferencesCache) -> Type {
         Type::Definition(TypeDefinitionWithMetadata::unit())
     }
 }

@@ -10,16 +10,16 @@ use datex_core::{
     },
 };
 
-#[cfg(feature = "ast")]
-use datex_core::ast::expressions::NormalExpressionData;
-use datex_core::parser::lexer::Token;
+use datex_core::{
+    ast::expressions::NormalExpressionData, parser::lexer::Token,
+};
 
 #[test]
 fn integer_u8() {
     // source code input "42u8" produces corresponding DATEX value after execution
     validate_pipeline(
         input().source_code("42u8"),
-        output().value(Some(ValueContainer::from(TypedInteger::U8(42)))),
+        output().value(Some(&ValueContainer::from(TypedInteger::U8(42)))),
     );
 
     // For any of the given input variants, all the expected outputs must be produced
@@ -42,6 +42,6 @@ fn integer_u8() {
     // Rust value 42u8 produces corresponding DATEX value after execution
     validate_pipeline(
         input().value(42u8),
-        output().value(Some(ValueContainer::from(TypedInteger::U8(42)))),
+        output().value(Some(&ValueContainer::from(TypedInteger::U8(42)))),
     );
 }
