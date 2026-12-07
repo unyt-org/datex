@@ -1,4 +1,3 @@
-use crate::disassembler::{InnerInstructions, InstructionTree};
 use crate::dxb_parser::body::{DXBParserError, InstructionWithSpan};
 use crate::instruction::NestedInstructionResolutionStrategy;
 use crate::instruction::instruction_codes::InstructionCode;
@@ -7,6 +6,7 @@ use crate::instruction::instruction_data::{
     CallableDataDebugTree, CallableDeclarationData, CallableDeclarationDataDebugFlat, CallableDeclarationDataDebugTree,
     InstructionBlockData, InstructionBlockDataDebugFlat, InstructionBlockDataDebugTree,
 };
+use crate::instruction::instruction_tree::{InnerInstructions, InstructionTree};
 use crate::instruction::regular_instruction::RegularInstruction;
 use crate::prelude::*;
 

@@ -1,8 +1,6 @@
 #[cfg(feature = "disassembler")]
 pub mod debug;
 
-#[cfg(feature = "disassembler")]
-use crate::disassembler::InnerInstructions;
 use crate::dxb_parser::body::DXBParserError;
 use crate::global::operators::binary::{ArithmeticOperator, RangeOperator};
 use crate::global::operators::{
@@ -20,6 +18,8 @@ use crate::instruction::instruction_data::{
     ShortTextData, SpliceData, StatementsData, TextData, UInt8Data, UInt16Data, UInt32Data, UInt64Data, UInt128Data,
     UnboundedStatementsData,
 };
+#[cfg(feature = "disassembler")]
+use crate::instruction::instruction_tree::InnerInstructions;
 use crate::libs::core::core_lib_id::CoreLibIdIndex;
 use crate::prelude::*;
 use crate::shared_values::{PointerAddress, ReferenceMutability, RemotePointerAddress, SelfOwnedPointerAddress};

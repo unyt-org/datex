@@ -456,13 +456,13 @@ mod tests {
     use crate::core_compiler::core_compilation_context::ByteCursor;
     use crate::core_compiler::preamble::append_injected_values_preamble;
     use crate::core_compiler::shared_value_tracking::{TrackedValueCollection, TrackedValueMetadata};
-    use crate::disassembler::InstructionTree;
     use crate::disassembler::assertions::{assert_instructions_equal, instructions};
     use crate::global::stack_index::StackIndex;
     use crate::instruction::Instruction;
     use crate::instruction::instruction_data::{
         Int32Data, MoveWithValue, SharedRefWithValue, ShortListData, ShortMapData, ShortTextData,
     };
+    use crate::instruction::instruction_tree::InstructionTree;
     use crate::instruction::regular_instruction::RegularInstruction;
     use crate::prelude::*;
     use crate::runtime::cache::shared_references_cache::SharedReferencesCache;

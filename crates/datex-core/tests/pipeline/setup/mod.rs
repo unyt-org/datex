@@ -12,7 +12,7 @@ use datex_core::ast::expressions::NormalExpression;
 
 use datex_core::core_compiler::core_compilation_context::CompileInput;
 use datex_core::core_compiler::value_compiler::compile_value_container;
-
+use datex_core::instruction::instruction_tree::InstructionTree;
 #[cfg(feature = "compiler")]
 use datex_core::{
     compiler::{
@@ -33,7 +33,8 @@ use datex_core::{
 
 use alloc::rc::Rc;
 use datex_core::core_compiler::core_compilation_context::DXBWithSharedValues;
-use datex_core::disassembler::{InstructionTree, disassemble_body};
+#[cfg(feature = "disassembler")]
+use datex_core::disassembler::disassemble_body;
 use datex_core::dxb_parser::body::{DXBParserError, InstructionWithSpan};
 use datex_core::instruction::NestedInstructionResolutionStrategy;
 use datex_core::runtime::Runtime;
