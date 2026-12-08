@@ -81,6 +81,7 @@ use crate::instruction::instruction_data::{CallMethodData, CallableSignatureData
 use crate::libs::core::core_lib_id::CoreLibIdIndex;
 use crate::libs::core::type_id::CoreLibVariantTypeId;
 use crate::runtime::execution::macros::interrupt_with_borrowed_args_and_maybe_result;
+use crate::shared_values::traits::SharedContainerCommon;
 use crate::traits::apply::{ApplyArgument, into_apply_arguments_with_stack_indices};
 use crate::types::entities::entity_impls::{EntityImpl, EntityImplMethod};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
@@ -482,6 +483,7 @@ pub gen fn inner_execution_loop(
                                 | RegularInstruction::Increment
                                 | RegularInstruction::Decrement
                                 | RegularInstruction::SetSharedContainerValue
+                                | RegularInstruction::InitSharedContainerValue
                                 | RegularInstruction::Unbox
                                 | RegularInstruction::RemoteExecution(_)
                                 | RegularInstruction::MoveWithValue(_)
@@ -976,6 +978,33 @@ pub gen fn inner_execution_loop(
                                         source_id,
                                         state.runtime.shared_references_cache_refcell(),
                                     )?;
+                                    None.into()
+                                }
+
+                                RegularInstruction::InitSharedContainerValue => {
+                                    let source_id = state.source_id_cloned();
+                                    let mut target = collected_results.try_pop_runtime_value()?;
+                                    let new_value = collected_results
+                                        .try_pop_runtime_value()?
+                                        .into_value_container(&mut state)?;
+                                    let target = target.as_value_container_mut(&mut state.stack)?;
+
+                                    let is_uninitialized = match &*target {
+                                        ValueContainer::Shared(shared) => shared.is_uninitialized(),
+                                        _ => return yield Err(ExecutionError::ExpectedSharedValue),
+                                    };
+
+                                    // only fill if uninitialized, if the
+                                    // container is already resolved on this
+                                    // endpoint, keep the existing value
+                                    if is_uninitialized {
+                                        try_set_shared_container_value(
+                                            target,
+                                            new_value,
+                                            source_id,
+                                            state.runtime.shared_references_cache_refcell(),
+                                        )?;
+                                    }
                                     None.into()
                                 }
 

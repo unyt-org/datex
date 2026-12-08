@@ -692,7 +692,7 @@ mod tests {
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
                             // *x = ['mut x]
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::list_with_children(instructions!(
                                     RegularInstruction::GetStackValueSharedRefMut(StackIndex(0)),
                                 )),

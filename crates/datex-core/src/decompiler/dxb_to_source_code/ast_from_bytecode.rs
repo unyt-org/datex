@@ -356,6 +356,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 | RegularInstruction::AppendEntry
                                 | RegularInstruction::Clear
                                 | RegularInstruction::SetSharedContainerValue
+                                | RegularInstruction::InitSharedContainerValue
                                 | RegularInstruction::Unbox
                                 | RegularInstruction::SharedRefWithValue(_)
                                 | RegularInstruction::Increment

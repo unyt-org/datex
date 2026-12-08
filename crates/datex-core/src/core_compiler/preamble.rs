@@ -316,7 +316,7 @@ gen fn append_self_referencing_shared_container_to_stack(
     uninitialized_index: StackIndex,
 ) -> crate::instruction::Instruction {
     *statements_count += 1;
-    yield RegularInstruction::set_shared_container_value().into();
+    yield RegularInstruction::init_shared_container_value().into();
     yield_all_collected!(container.value_container().deref().to_instructions(context, cache));
     yield RegularInstruction::borrow_stack_value(uninitialized_index).into();
 }
@@ -680,7 +680,7 @@ mod tests {
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
                             // *a = ['mut a];
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortList(ShortListData { element_count: 1 }).with_children(
                                     instructions!(RegularInstruction::GetStackValueSharedRefMut(StackIndex(0)))
                                 ),
@@ -745,7 +745,7 @@ mod tests {
                                 previous_address: address.clone(),
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortMap(ShortMapData {
                                     element_count: 1,
                                     allow_only_text_keys: false,
@@ -893,7 +893,7 @@ mod tests {
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
                             // c = {a: &mut #2}
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortMap(ShortMapData {
                                     element_count: 1,
                                     allow_only_text_keys: false
@@ -907,7 +907,7 @@ mod tests {
                                 RegularInstruction::BorrowStackValue(StackIndex(0))
                             )),
                             // b = {c: &mut #0}
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortMap(ShortMapData {
                                     element_count: 1,
                                     allow_only_text_keys: false
@@ -920,7 +920,7 @@ mod tests {
                                 )),
                                 RegularInstruction::BorrowStackValue(StackIndex(1))
                             )),
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortMap(ShortMapData {
                                     element_count: 1,
                                     allow_only_text_keys: false

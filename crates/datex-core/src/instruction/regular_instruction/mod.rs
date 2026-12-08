@@ -384,6 +384,9 @@ impl RegularInstruction {
     pub fn set_shared_container_value() -> Self {
         RegularInstruction::SetSharedContainerValue
     }
+    pub fn init_shared_container_value() -> Self {
+        RegularInstruction::InitSharedContainerValue
+    }
     pub fn take_entry_text(key: String) -> Self {
         RegularInstruction::TakeEntryText(ShortTextData(key))
     }
@@ -727,6 +730,12 @@ pub enum RegularInstruction {
     #[magic(InstructionCode::SET_SHARED_CONTAINER_VALUE)]
     SetSharedContainerValue,
 
+    /// This instruction initializes a shared container value that was
+    /// previously uninitialized. Skipped if the container is already resolved
+    /// on the endpoint.
+    #[magic(InstructionCode::INIT_SHARED_CONTAINER_VALUE)]
+    InitSharedContainerValue,
+
     // UpdateOperation::AppendEntry
     #[magic(InstructionCode::APPEND_ENTRY)]
     AppendEntry,
@@ -907,10 +916,10 @@ impl RegularInstruction {
                 NextExpectedInstructions::Regular(*insert_count + 1)
             }
             RegularInstruction::SpliceDynamic => NextExpectedInstructions::Regular(4),
-
-            RegularInstruction::SetSharedContainerValue => NextExpectedInstructions::Regular(2), /* container to set */
-            // value on + new
-            // value
+            
+            RegularInstruction::SetSharedContainerValue => NextExpectedInstructions::Regular(2), // container to set + value
+            RegularInstruction::InitSharedContainerValue => NextExpectedInstructions::Regular(2), // container to set + value
+            
             RegularInstruction::KeyValueDynamic => NextExpectedInstructions::Regular(2), // key + value
 
             RegularInstruction::KeyValueShortText(_) => NextExpectedInstructions::Regular(1), // value
