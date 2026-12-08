@@ -572,7 +572,8 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 .with_default_span()
                                 .into()
                             }
-                            RegularInstruction::SetSharedContainerValue => {
+                            RegularInstruction::SetSharedContainerValue
+                            | RegularInstruction::InitSharedContainerValue => {
                                 let target = collected_results.pop_value();
                                 let value = collected_results.pop_value();
                                 NormalExpressionData::UnboxAssignment(UnboxAssignment {
