@@ -18,12 +18,12 @@ impl ToInstructions for EntityTypeDefinition {
 
             yield RegularInstruction::entity_type_definition(self.name.to_string(), impls_data).into();
 
-            for entity_impl in &self.impls {
-                yield_all!(entity_impl.to_instructions(visitor, cache));
-            }
-
             for item in self.definition.to_instructions(visitor, cache) {
                 yield item;
+            }
+
+            for entity_impl in &self.impls {
+                yield_all!(entity_impl.to_instructions(visitor, cache));
             }
         })
     }

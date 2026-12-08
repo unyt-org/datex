@@ -9,8 +9,9 @@ use datex_core::instruction::type_instruction::TypeInstruction;
 use datex_core::instruction::{Instruction, NestedInstructionResolutionStrategy};
 use datex_core::libs::core::type_id::CoreLibVariantTypeId;
 use datex_core::runtime::cache::shared_references_cache::SharedReferencesCache;
+use datex_core::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use datex_core::runtime::pointer_availability_lookup::PointerAvailabilityLookup;
-use datex_core::shared_values::{PointerAddress, SharedContainerMutability};
+use datex_core::shared_values::{PointerAddress, SharedContainer, SharedContainerMutability};
 use datex_core::traits::get_datex_type::GetDatexType;
 use datex_core::types::literal_type_definition::LiteralTypeDefinition;
 use datex_core::types::r#type::Type;
@@ -18,6 +19,7 @@ use datex_core::types::type_definition_with_metadata::TypeMetadata;
 use datex_core::values::core_values::integer::typed_integer::IntegerTypeVariant;
 use datex_core::values::core_values::text::Text;
 use datex_core::values::value::Value;
+use datex_core::values::value_container::ValueContainer;
 use datex_macros_internal::Datex;
 #[derive(Datex, Debug)]
 #[datex(structural)]
@@ -253,4 +255,31 @@ fn entity_with_impl_to_instructions_without_preamble() {
     let value = EntityWithImpl { a: 42 };
     let instructions = to_instructions(&value);
     assert_eq!(count_entity_type_definitions(&instructions), 0);
+}
+
+#[test]
+fn shared_entity_with_impl_to_instructions_with_preamble() {
+    let cache = &mut SharedReferencesCache::default();
+    let provider = &mut SelfOwnedPointerAddressProvider::default();
+
+    let shared = SharedContainer::new_native(
+        EntityWithImpl { a: 42 },
+        SharedContainerMutability::Immutable,
+        provider,
+        cache,
+    );
+
+    let pointer_lookup = PointerAvailabilityLookup::default();
+    let dxb = CoreCompilationContext::new(CompileInput::new(&pointer_lookup, &[]))
+        .compile_to_dxb_with_shared_values(&ValueContainer::Shared(shared), cache)
+        .dxb;
+
+    let instructions = disassemble_body(&dxb, NestedInstructionResolutionStrategy::ResolveNestedScopesTree)
+        .0
+        .flatten()
+        .into_iter()
+        .map(|item| item.instruction)
+        .collect::<Vec<_>>();
+
+    assert_eq!(count_entity_type_definitions(&instructions), 1, "{instructions:#?}");
 }

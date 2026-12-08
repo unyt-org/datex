@@ -840,30 +840,31 @@ pub gen fn inner_execution_loop(
                                 }
 
                                 RegularInstruction::EntityTypeDefinition(data) => {
-                                    let definition = collected_results.pop_type_definition();
                                     let impls = data
                                         .impls
                                         .iter()
                                         .rev()
                                         .map(|impl_data| {
-                                            let static_methods = repeat_n((), impl_data.static_method_count as usize)
-                                                .map(|_| {
-                                                    collected_results
-                                                        .try_pop_runtime_value()?
-                                                        .into_value_container(&mut state)?
-                                                        .try_into_value::<Callable>()
-                                                        .map_err(|_| {
-                                                            ExecutionError::invalid_program(
-                                                                InvalidProgramError::InvalidType,
-                                                            )
-                                                        })
-                                                })
-                                                .rev()
-                                                .collect::<Result<Vec<_>, ExecutionError>>()?;
+                                            let mut static_methods =
+                                                repeat_n((), impl_data.static_method_count as usize)
+                                                    .map(|_| {
+                                                        collected_results
+                                                            .try_pop_runtime_value()?
+                                                            .into_value_container(&mut state)?
+                                                            .try_into_value::<Callable>()
+                                                            .map_err(|_| {
+                                                                ExecutionError::invalid_program(
+                                                                    InvalidProgramError::InvalidType,
+                                                                )
+                                                            })
+                                                    })
+                                                    .collect::<Result<Vec<_>, ExecutionError>>()?;
+                                            static_methods.reverse();
 
-                                            let methods = impl_data
+                                            let mut methods = impl_data
                                                 .method_data
                                                 .iter()
+                                                .rev()
                                                 .map(|method_data| {
                                                     Ok(EntityImplMethod {
                                                         callable: collected_results
@@ -878,8 +879,8 @@ pub gen fn inner_execution_loop(
                                                         call_on_owner: method_data.call_on_owner,
                                                     })
                                                 })
-                                                .rev()
                                                 .collect::<Result<Vec<_>, ExecutionError>>()?;
+                                            methods.reverse();
 
                                             Ok(EntityImpl {
                                                 methods,
@@ -887,6 +888,8 @@ pub gen fn inner_execution_loop(
                                             })
                                         })
                                         .collect::<Result<Vec<_>, ExecutionError>>()?;
+
+                                    let definition = collected_results.pop_type_definition();
 
                                     ValueContainer::from(CoreValue::EntityTypeDefinition(EntityTypeDefinition {
                                         definition,
