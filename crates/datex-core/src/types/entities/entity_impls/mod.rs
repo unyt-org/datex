@@ -1,4 +1,5 @@
 pub mod serde_dif;
+pub mod to_instructions;
 
 use crate::prelude::*;
 use crate::types::type_definition::callable::CallableTypeDefinition;

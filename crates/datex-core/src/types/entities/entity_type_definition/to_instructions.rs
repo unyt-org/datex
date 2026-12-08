@@ -1,5 +1,6 @@
-use crate::core_compiler::to_instructions::ToInstructions;
+use crate::core_compiler::to_instructions::{ToInstructions, yield_all};
 use crate::core_compiler::value_visitor::ValueVisitor;
+use crate::instruction::instruction_data::EntityImplData;
 use crate::instruction::regular_instruction::RegularInstruction;
 use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
@@ -12,9 +13,14 @@ impl ToInstructions for EntityTypeDefinition {
         cache: &'a mut SharedReferencesCache,
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
         Box::new(gen move {
-            yield RegularInstruction::entity_type_definition(self.name.to_string()).into();
+            let impls = &self.impls;
+            let impls_data: Vec<_> = impls.iter().map(EntityImplData::from).collect();
 
-            // TODO: compile local impls etc...
+            yield RegularInstruction::entity_type_definition(self.name.to_string(), impls_data).into();
+
+            for entity_impl in &self.impls {
+                yield_all!(entity_impl.to_instructions(visitor, cache));
+            }
 
             for item in self.definition.to_instructions(visitor, cache) {
                 yield item;

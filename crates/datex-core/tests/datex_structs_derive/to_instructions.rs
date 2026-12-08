@@ -196,7 +196,7 @@ fn entity_struct_to_instructions() {
                                     mutability: SharedContainerMutability::Immutable,
                                     previous_address: struct_type_address,
                                 }),
-                                RegularInstruction::entity_type_definition("EntityStruct".to_string()),
+                                RegularInstruction::entity_type_definition("EntityStruct".to_string(), vec![]),
                                 TypeInstruction::Map(MapData {
                                     element_count: 1,
                                     allow_only_text_keys: false,

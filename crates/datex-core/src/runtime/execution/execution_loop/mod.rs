@@ -73,6 +73,7 @@ use crate::values::value_container::ValueContainer;
 use crate::values::value_container::error::ValueError;
 use alloc::rc::Rc;
 use core::cell::RefCell;
+use core::iter::repeat_n;
 use core::ops::DerefMut;
 
 mod collected_execution_result;
@@ -81,6 +82,7 @@ use crate::libs::core::core_lib_id::CoreLibIdIndex;
 use crate::libs::core::type_id::CoreLibVariantTypeId;
 use crate::runtime::execution::macros::interrupt_with_borrowed_args_and_maybe_result;
 use crate::traits::apply::{ApplyArgument, into_apply_arguments_with_stack_indices};
+use crate::types::entities::entity_impls::{EntityImpl, EntityImplMethod};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
 use crate::types::entity_type::EntityType;
 use crate::types::type_definition::callable::CallableTypeDefinition;
@@ -839,12 +841,59 @@ pub gen fn inner_execution_loop(
 
                                 RegularInstruction::EntityTypeDefinition(data) => {
                                     let definition = collected_results.pop_type_definition();
-                                    // TODO: missing fields
+                                    let impls = data
+                                        .impls
+                                        .iter()
+                                        .rev()
+                                        .map(|impl_data| {
+                                            let static_methods = repeat_n((), impl_data.static_method_count as usize)
+                                                .map(|_| {
+                                                    collected_results
+                                                        .try_pop_runtime_value()?
+                                                        .into_value_container(&mut state)?
+                                                        .try_into_value::<Callable>()
+                                                        .map_err(|_| {
+                                                            ExecutionError::invalid_program(
+                                                                InvalidProgramError::InvalidType,
+                                                            )
+                                                        })
+                                                })
+                                                .rev()
+                                                .collect::<Result<Vec<_>, ExecutionError>>()?;
+
+                                            let methods = impl_data
+                                                .method_data
+                                                .iter()
+                                                .map(|method_data| {
+                                                    Ok(EntityImplMethod {
+                                                        callable: collected_results
+                                                            .try_pop_runtime_value()?
+                                                            .into_value_container(&mut state)?
+                                                            .try_into_value::<Callable>()
+                                                            .map_err(|_| {
+                                                                ExecutionError::invalid_program(
+                                                                    InvalidProgramError::InvalidType,
+                                                                )
+                                                            })?,
+                                                        call_on_owner: method_data.call_on_owner,
+                                                    })
+                                                })
+                                                .rev()
+                                                .collect::<Result<Vec<_>, ExecutionError>>()?;
+
+                                            Ok(EntityImpl {
+                                                methods,
+                                                static_methods,
+                                            })
+                                        })
+                                        .collect::<Result<Vec<_>, ExecutionError>>()?;
+
                                     ValueContainer::from(CoreValue::EntityTypeDefinition(EntityTypeDefinition {
                                         definition,
                                         name: data.name.0,
+                                        // TODO: allowed_variants
                                         allowed_variants: vec![],
-                                        impls: vec![],
+                                        impls,
                                         deserialize_from_dif: None,
                                     }))
                                     .into()
