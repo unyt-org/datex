@@ -224,3 +224,33 @@ fn entity_struct_to_instructions() {
         ))
     );
 }
+
+#[derive(Datex, Debug, Clone, PartialEq)]
+struct EntityWithImpl {
+    a: u8,
+}
+
+#[datex_macros_internal::datex]
+impl EntityWithImpl {
+    pub fn get_a(&self) -> u8 {
+        self.a
+    }
+
+    pub fn new(a: u8) -> Self {
+        EntityWithImpl { a }
+    }
+}
+
+fn count_entity_type_definitions(instructions: &[Instruction]) -> usize {
+    instructions
+        .iter()
+        .filter(|i| matches!(i, Instruction::Regular(RegularInstruction::EntityTypeDefinition(_))))
+        .count()
+}
+
+#[test]
+fn entity_with_impl_to_instructions_without_preamble() {
+    let value = EntityWithImpl { a: 42 };
+    let instructions = to_instructions(&value);
+    assert_eq!(count_entity_type_definitions(&instructions), 0);
+}

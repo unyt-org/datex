@@ -7,10 +7,13 @@ use crate::runtime::pointer_availability_lookup::PointerAvailabilityLookup;
 use crate::shared_values::SharedContainer;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::traits::iter_parts::IterParts;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
 use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
 use crate::values::value_container::borrowed_value_container::BorrowedValueContainerMut;
-use core::ops::DerefMut;
+use core::ops::{Deref, DerefMut};
 use indexmap::IndexMap;
 
 #[derive(Debug)]
@@ -212,6 +215,14 @@ impl<'a> SharedValueTracking<'a> {
                         self.register_child(parent_moved, inner_shared, parents);
                     }
                     _ => {
+                        let type_children = match inner_container.deref() {
+                            ValueContainer::Local(Value::Core(CoreValueWithClassification {
+                                inner: CoreValue::EntityTypeDefinition(def),
+                                ..
+                            })) => def.referenced_shared_containers(),
+                            _ => vec![],
+                        };
+
                         let mut value = inner_container.collapsed_value_mut();
                         if let Some(children) = value.borrow_mut().iter_list_parts_mut() {
                             for child in children {
@@ -219,6 +230,10 @@ impl<'a> SharedValueTracking<'a> {
                                     self.register_child(parent_moved, &mut child, parents);
                                 }
                             }
+                        }
+
+                        for mut child in type_children {
+                            self.register_child(parent_moved, &mut child.downgrade_to_reference(), parents);
                         }
                     }
                 }
