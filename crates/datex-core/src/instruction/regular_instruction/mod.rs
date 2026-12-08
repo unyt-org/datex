@@ -916,10 +916,12 @@ impl RegularInstruction {
                 NextExpectedInstructions::Regular(*insert_count + 1)
             }
             RegularInstruction::SpliceDynamic => NextExpectedInstructions::Regular(4),
-            
-            RegularInstruction::SetSharedContainerValue => NextExpectedInstructions::Regular(2), // container to set + value
-            RegularInstruction::InitSharedContainerValue => NextExpectedInstructions::Regular(2), // container to set + value
-            
+
+            RegularInstruction::SetSharedContainerValue => NextExpectedInstructions::Regular(2), /* container to set
+                                                                                                   * + value */
+            RegularInstruction::InitSharedContainerValue => NextExpectedInstructions::Regular(2), /* container to
+                                                                                                    * set + value */
+
             RegularInstruction::KeyValueDynamic => NextExpectedInstructions::Regular(2), // key + value
 
             RegularInstruction::KeyValueShortText(_) => NextExpectedInstructions::Regular(1), // value
