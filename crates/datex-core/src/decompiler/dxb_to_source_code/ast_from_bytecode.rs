@@ -1,7 +1,8 @@
 use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
     Apply, BinaryOperation, InterfaceMethodCall, List, Map, NormalExpression, NormalExpressionData, PropertyAssignment,
-    Statements, TypeExpression, TypeExpressionData, UnaryOperation, UnboundedStatement, VariableAssignment,
+    Statements, StructuralMap, TypeExpression, TypeExpressionData, UnaryOperation, UnboundedStatement,
+    VariableAssignment,
 };
 use crate::ast::spanned::Spanned;
 use crate::dxb_parser::body::{DXBParserError, iterate_instructions};
@@ -11,7 +12,7 @@ use crate::dxb_parser::instruction_collector::{
 };
 use crate::global::operators::{BinaryOperator, UnaryOperator};
 use crate::instruction::Instruction;
-use crate::instruction::instruction_data::{ShortStatementsData, StatementsData};
+use crate::instruction::instruction_data::{MapData, ShortStatementsData, StatementsData};
 use crate::types::literal_type_definition::LiteralTypeDefinition;
 use crate::values::core_values::decimal::Decimal;
 use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
@@ -571,10 +572,12 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 .into()
                             }
                             RegularInstruction::SetSharedContainerValue => {
+                                let target = collected_results.pop_value();
+                                let value = collected_results.pop_value();
                                 NormalExpressionData::UnboxAssignment(UnboxAssignment {
-                                    assigned_expression: (collected_results.pop_value()),
+                                    unbox_expression: target,
                                     operator: None,
-                                    unbox_expression: (collected_results.pop_value()),
+                                    assigned_expression: value,
                                 })
                                 .with_default_span()
                                 .into()
@@ -619,8 +622,14 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 .into()
                             }
 
-                            RegularInstruction::EntityTypeDefinition(_data) => {
-                                todo!()
+                            RegularInstruction::EntityTypeDefinition(data) => {
+                                let method_count: u32 = data.impls.iter().map(|i| i.total_method_count()).sum();
+                                let _impl_callables = collected_results.pop_values(method_count); // TODO: impls
+                                let definition = collected_results.pop_type();
+                                // TODO: show with more entity infos
+                                NormalExpressionData::TypeExpression(definition)
+                                    .with_default_span()
+                                    .into()
                             }
 
                             RegularInstruction::CallableDeclaration(callable_declaration) => {
@@ -966,6 +975,16 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                     *inner_type.data // TODO: wrap in Boxed type expression
                                 }
                                 TypeInstruction::CoreType(id) => TypeExpressionData::GetCoreLibType(id),
+
+                                TypeInstruction::Map(MapData { element_count, .. }) => {
+                                    let mut types = collected_results.pop_types(element_count * 2).into_iter();
+                                    let mut entries = Vec::with_capacity(element_count as usize);
+                                    while let (Some(key), Some(value)) = (types.next(), types.next()) {
+                                        entries.push((key, value));
+                                    }
+                                    TypeExpressionData::StructuralMap(StructuralMap(entries))
+                                }
+
                                 _ => todo!("Unhandled collected type instruction: {:?}", type_instruction),
                             };
 

@@ -11,7 +11,8 @@ use crate::shared_values::base_shared_value_container::observers::{
 };
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{
-    PointerAddress, ReferenceMutability, ReferencedSharedContainer, SharedContainer, Subscribers,
+    PointerAddress, ReferenceMutability, ReferencedSharedContainer, SharedContainer, SharedContainerMutability,
+    Subscribers,
 };
 use crate::value_updates::update_data::Update;
 use crate::values::core_values::endpoint::Endpoint;
@@ -50,7 +51,12 @@ impl RuntimeInternal {
     /// Sends local value updates back to the owner of a (remote) shared
     /// container. If the container is not mutable, this function does nothing.
     pub fn sync_value_with_owner(self: Rc<Self>, shared_container: &SharedContainer) -> Result<(), SubscriberError> {
-        if shared_container.can_mutate() {
+        let is_mut_ref = match shared_container {
+            SharedContainer::Referenced(r) => r.reference_mutability() == ReferenceMutability::Mutable,
+            SharedContainer::Owned(_) => true,
+        };
+
+        if is_mut_ref && shared_container.container_mutability() == SharedContainerMutability::Mutable {
             // access as weak container so that the Rc can still be garbage
             // collected
             let weak_container = shared_container.derive_reference_with_max_mutability().downgrade();

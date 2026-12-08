@@ -44,7 +44,6 @@ impl ApplyArgument {
         }
     }
 
-    #[allow(clippy::await_holding_refcell_ref)]
     pub async fn try_call_method_async(
         self,
         method_name: &str,
@@ -53,14 +52,15 @@ impl ApplyArgument {
     ) -> Result<(Option<ValueContainer>, Vec<ValueContainer>), ExecutionError> {
         let val = self.value.collapsed_value();
         let entity_type = Self::try_get_entity_type(val, runtime);
+
         let method = match &entity_type {
-            Ok(entity_type) => Self::try_get_method_data(entity_type, method_name),
+            Ok(entity_type) => Self::try_get_method_data(entity_type, method_name).map(|method| method.deref().clone()), /* FIXME: no clone, or make cloning Callables cheap */
             Err(_) => Err(ExecutionError::ExpectedEntityValue),
         };
 
         match method {
             // FIXME borrow across await point
-            Ok(method) => self.try_call_method_async_direct(method.deref(), args, runtime).await,
+            Ok(method) => self.try_call_method_async_direct(&method, args, runtime).await,
             Err(_) => {
                 let is_owned = self.value.owner().is_local_or_equals_endpoint(runtime.endpoint());
                 if is_owned {
@@ -70,7 +70,6 @@ impl ApplyArgument {
 
                 // FIXME: only temp test, method should always be declared in
                 // the type
-                drop(method);
                 info!("fallback to remote call for method: {}", method_name);
                 let owner = self.value.owner();
                 // append callee to args

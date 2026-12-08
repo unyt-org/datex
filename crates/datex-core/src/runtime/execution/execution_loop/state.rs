@@ -275,4 +275,14 @@ impl RuntimeExecutionStack {
         }
         Ok(())
     }
+
+    /// Ensures that no value pushed at or after `from` is a shared container
+    /// that still holds an `UNINITIALIZED` placeholder (due to invalid program
+    /// with self references not properly resolved).
+    pub(crate) fn ensure_initialized_from(&self, from: StackIndex) -> Result<(), ExecutionError> {
+        for value in self.values.iter().skip(from.0 as usize).flatten() {
+            value.ensure_initialized()?;
+        }
+        Ok(())
+    }
 }

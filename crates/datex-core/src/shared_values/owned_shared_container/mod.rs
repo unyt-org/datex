@@ -53,13 +53,6 @@ pub struct OwnedSharedContainer {
     /// Observer data (e.g. observer list) for this shared container. Can be
     /// borrowed separately from the [SharedContainerInner]
     observer_data: Rc<RefCell<ObserverData>>,
-    /// Flag indicating that the inner value is uninitialized. This must get
-    /// reset to false when the inner value is updated. When set to true, an
-    /// update to the value is allowed even if the reference is immutable, since
-    /// the value is not yet initialized. TODO: better way to handle
-    /// uninitialized values, maybe don't store on top level, but this is more
-    /// efficient since we don't have to deref the inner value
-    pub(super) is_uninitialized: bool,
 }
 
 impl OwnedSharedContainer {
@@ -70,7 +63,6 @@ impl OwnedSharedContainer {
             inner: Rc::new(RefCell::new(SharedContainerInner::EndpointOwned(container))),
             container_mutability,
             observer_data: Rc::new(RefCell::new(ObserverData::default())),
-            is_uninitialized: false,
         }
     }
 
@@ -104,7 +96,6 @@ impl OwnedSharedContainer {
         let ty = value.allowed_type(cache);
 
         let value_container = value.to_value_container();
-        let is_uninitialized = value_container.is_uninitialized();
 
         // SAFETY: address provider guarantees new unique address
         unsafe {
@@ -115,7 +106,6 @@ impl OwnedSharedContainer {
                                                                                               * guaranteed to match
                                                                                               * the value */
                 address_provider.get_new_self_owned_address(),
-                is_uninitialized,
             )
         }
     }
@@ -131,12 +121,10 @@ impl OwnedSharedContainer {
         mutability: SharedContainerMutability,
         address: SelfOwnedPointerAddress,
     ) -> Self {
-        let is_uninitialized = value_container.is_uninitialized();
         unsafe {
             Self::new_from_base_shared_container_unsafe(
                 BaseSharedValueContainer::new_with_inferred_allowed_type(value_container, mutability),
                 address,
-                is_uninitialized,
             )
         }
     }
@@ -147,17 +135,10 @@ impl OwnedSharedContainer {
     unsafe fn new_from_base_shared_container_unsafe(
         base_shared_container: BaseSharedValueContainer,
         address: SelfOwnedPointerAddress,
-        is_uninitialized: bool,
     ) -> Self {
-        let mut container = OwnedSharedContainer::new_from_self_owned_container(unsafe {
+        OwnedSharedContainer::new_from_self_owned_container(unsafe {
             SelfOwnedSharedContainer::new_with_address(base_shared_container, address)
-        });
-
-        if is_uninitialized {
-            container.mark_uninitialized();
-        }
-
-        container
+        })
     }
 
     /// Creates a new [OwnedSharedContainer] from parts.
@@ -175,7 +156,6 @@ impl OwnedSharedContainer {
             inner,
             container_mutability,
             observer_data,
-            is_uninitialized: false,
         }
     }
 
@@ -280,16 +260,6 @@ impl OwnedSharedContainer {
 
     pub fn to_string_omit_content(&self) -> String {
         "(...)".to_string()
-    }
-
-    /// Marks the shared container as uninitialized.
-    pub(crate) fn mark_uninitialized(&mut self) {
-        self.is_uninitialized = true;
-    }
-
-    /// Unmarks the shared container as uninitialized.
-    pub(crate) fn unset_uninitialized(&mut self) {
-        self.is_uninitialized = false;
     }
 }
 

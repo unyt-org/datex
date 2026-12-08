@@ -20,6 +20,7 @@ pub mod borrowed_value_container;
 
 mod apply;
 mod update_handler;
+use crate::runtime::execution::{ExecutionError, InvalidProgramError};
 use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, ReferencedSharedContainer};
@@ -208,6 +209,18 @@ impl ValueContainer {
                 )
             }
         }
+    }
+
+    /// Fails if self is a shared container whose value is still uninitialized.
+    pub fn ensure_initialized(&self) -> Result<(), ExecutionError> {
+        if let ValueContainer::Shared(shared) = self
+            && shared.value_container().is_uninitialized()
+        {
+            return Err(ExecutionError::invalid_program(
+                InvalidProgramError::UninitializedSharedValue,
+            ));
+        }
+        Ok(())
     }
 
     /// For local values, returns the actual type of the value container

@@ -1146,6 +1146,7 @@ pub gen fn inner_execution_loop(
                                             ..
                                         })) => {
                                             for value in list {
+                                                value.ensure_initialized()?;
                                                 state.stack.push(value);
                                             }
                                         }
@@ -1742,6 +1743,9 @@ pub gen fn inner_execution_loop(
                         result: collected_result,
                         previous_stack_index,
                     } => {
+                        // all uninitialized placeholders pushed in this scope
+                        // must have been filled at this point
+                        state.stack.ensure_initialized_from(previous_stack_index)?;
                         // reset stack index
                         state.stack.truncate(previous_stack_index);
 
