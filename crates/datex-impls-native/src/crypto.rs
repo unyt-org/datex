@@ -699,7 +699,6 @@ mod tests {
             .await
             .unwrap_err();
 
-        println!("Error: {:?}", err);
         assert_eq!(
             err,
             X25519DeriveError::Backend(BackendError::Unavailable(
