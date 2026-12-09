@@ -7,6 +7,32 @@ use crate::error::B58DecodeError;
 pub type AsyncCryptoResult<'a, T, E> =
     Pin<Box<dyn Future<Output = Result<T, E>> + 'a>>;
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct CryptoVault {
+    pub dsa_seed: Vec<u8>,
+    pub kem_seed: Vec<u8>,
+}
+
+impl CryptoVault {
+    pub fn new_empty() -> Self {
+        CryptoVault {
+            dsa_seed: Vec::from([0u8; 32]),
+            kem_seed: Vec::from([0u8; 64]),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        let y = self.dsa_seed.eq(&Vec::from([0u8; 32]));
+        let z = self.kem_seed.eq(&Vec::from([0u8; 64]));
+        y && z
+    }
+
+    pub fn set_pqc_seeds(&mut self, dsa_seed: Vec<u8>, kem_seed: Vec<u8>) {
+        self.dsa_seed = dsa_seed;
+        self.kem_seed = kem_seed;
+    }
+}
+
 pub trait Crypto: Send + Sync {
     /// Generate a new UUID (version 4). Returns the UUID as a string.
     fn create_uuid() -> String;
