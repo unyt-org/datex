@@ -192,7 +192,10 @@ impl ApplyArgument {
 
     /// Tries to get the entity type of the [CollapsedContainerValue]. If the
     /// value is not an entity, returns an error.
-    fn try_get_entity_type(value: CollapsedContainerValue, runtime: &Runtime) -> Result<EntityType, ExecutionError> {
+    pub(crate) fn try_get_entity_type(
+        value: CollapsedContainerValue,
+        runtime: &Runtime,
+    ) -> Result<EntityType, ExecutionError> {
         if let Some(entity_type) = value
             .borrow()
             .deref()
@@ -204,7 +207,7 @@ impl ApplyArgument {
         }
     }
 
-    fn try_get_method_data<'a>(
+    pub(crate) fn try_get_method_data<'a>(
         entity_type: &'a EntityType,
         method_name: &'a str,
     ) -> Result<Ref<'a, EntityImplMethod>, ExecutionError> {

@@ -20,11 +20,14 @@ pub mod borrowed_value_container;
 
 mod apply;
 mod update_handler;
+use crate::runtime::Runtime;
 use crate::runtime::execution::{ExecutionError, InvalidProgramError};
 use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, ReferencedSharedContainer};
+use crate::traits::apply::ApplyArgument;
 use crate::traits::convert_parts::FromParts;
+use crate::types::type_definition::callable::CallableTypeDefinition;
 use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
 use crate::utils::sheep_mut::SheepMut;
 use crate::values::core_values::endpoint::Endpoint;
@@ -297,6 +300,14 @@ impl ValueContainer {
             ValueContainer::Local(value) => value.is_null(),
             ValueContainer::Shared(shared) => shared.value_container().is_null(),
         }
+    }
+
+    /// Returns the signature of the method `method_name` if this value is an
+    /// entity that has this method.
+    pub fn try_get_method_signature(&self, method_name: &str, runtime: &Runtime) -> Option<CallableTypeDefinition> {
+        let entity_type = ApplyArgument::try_get_entity_type(self.collapsed_value(), runtime).ok()?;
+        let method = ApplyArgument::try_get_method_data(&entity_type, method_name).ok()?;
+        Some(method.callable.signature.clone())
     }
 }
 
