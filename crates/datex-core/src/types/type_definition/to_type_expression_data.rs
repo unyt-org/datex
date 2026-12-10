@@ -2,6 +2,7 @@ use crate::ast::expressions::{
     Intersection, RangeTypeExpression, StructuralList, StructuralMap, TypeExpression, TypeExpressionData, Union,
 };
 use crate::ast::spanned::Spanned;
+use crate::libs::core::type_id::CoreLibBaseTypeId;
 use crate::prelude::*;
 use crate::traits::to_type_expression_data::ToTypeExpressionData;
 use crate::types::literal_type_definition::LiteralTypeDefinition;
@@ -67,7 +68,7 @@ impl ToTypeExpressionData for TypeDefinition {
             )),
             // TODO: correctly handle nested types with parentheses?
             TypeDefinition::Box(ty) => ty.to_type_expression_data(),
-            _ => TypeExpressionData::Text(format!("[[TYPE {:?}]]", self).into()),
+            _ => TypeExpressionData::GetCoreLibType(CoreLibBaseTypeId::Any.into()),
         }
     }
 }
