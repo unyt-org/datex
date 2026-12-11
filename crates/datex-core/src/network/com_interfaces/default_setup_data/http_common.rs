@@ -6,6 +6,7 @@ use crate::runtime::RuntimeConfigInterface;
 use crate::traits::datex_native_structural::DatexNativeStructural;
 use datex_macros_internal::Datex;
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "url")]
 use url::Url;
 
 #[derive(Debug)]
@@ -44,6 +45,7 @@ pub struct AcceptAddress {
 /// Parses a WebSocket URL and returns a `Url` object.
 /// If no protocol is specified, it defaults to `ws` or `wss` based on the
 /// `secure` parameter.
+#[cfg(feature = "url")]
 pub fn parse_url(address: &str) -> Result<Url, URLError> {
     let mut url = Url::parse(address).map_err(|_| URLError::InvalidURL)?;
     match url.scheme() {
@@ -53,6 +55,28 @@ pub fn parse_url(address: &str) -> Result<Url, URLError> {
         _ => return Err(URLError::InvalidScheme),
     }
     Ok(url)
+}
+
+/// Validates a WebSocket URL without the `url` crate (e.g. on targets without
+/// atomics). Only checks the scheme and that a host part is present.
+pub fn validate_url(address: &str) -> Result<(), URLError> {
+    #[cfg(feature = "url")]
+    {
+        parse_url(address).map(|_| ())
+    }
+    #[cfg(not(feature = "url"))]
+    {
+        let (scheme, rest) = address.split_once("://").ok_or(URLError::InvalidURL)?;
+        match scheme {
+            "https" | "http" | "wss" | "ws" => (),
+            _ => return Err(URLError::InvalidScheme),
+        }
+        let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+        if host.is_empty() {
+            return Err(URLError::InvalidURL);
+        }
+        Ok(())
+    }
 }
 
 /// Generates the setup data for client interfaces based on the server's accept
@@ -78,7 +102,7 @@ pub fn get_clients_setup_data<T: DatexNativeStructural>(
                         address
                     );
                     // parse and validate URL
-                    parse_url(&url).map_err(|_| {
+                    validate_url(&url).map_err(|_| {
                         ComInterfaceCreateError::invalid_setup_data(format!(
                             "Invalid URL for WebSocket connection: {url}"
                         ))

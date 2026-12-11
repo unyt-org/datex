@@ -81,6 +81,7 @@ pub mod inspector;
 pub mod serde_compat;
 pub mod shared_wrappers;
 
+#[cfg(target_arch = "wasm32")]
 pub use inventory;
 pub use linkme;
 
