@@ -953,6 +953,8 @@ dependencies = [
  "num-traits",
  "num_enum",
  "ordered-float",
+ "portable-atomic",
+ "portable-atomic-util",
  "pretty",
  "realhydroper-lsp",
  "ringmap",
@@ -2005,6 +2007,9 @@ name = "futures-core"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92d699e522242e69e3003b94ecc1f960f3a5e015aa7c5d7486e65ad01dd94f5e"
+dependencies = [
+ "portable-atomic",
+]
 
 [[package]]
 name = "futures-executor"
@@ -2060,6 +2065,8 @@ dependencies = [
  "futures-task",
  "memchr",
  "pin-project-lite",
+ "portable-atomic",
+ "portable-atomic-util",
  "slab",
 ]
 
