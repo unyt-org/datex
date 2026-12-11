@@ -46,8 +46,7 @@ impl ExecutionLoopState {
             caller_metadata,
             shared_value_cache: SharedValuesCache::new(shared_values),
         };
-        // TODO #641: optimize, don't clone the whole DXB body every time here
-        let dxb_rc = Rc::new(RefCell::new(dxb_body.to_vec()));
+        let dxb_rc = Rc::new(RefCell::new(dxb_body));
         let interrupt_provider = InterruptProvider::new();
         ExecutionLoopState {
             dxb_body: dxb_rc.clone(),

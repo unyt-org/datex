@@ -11,7 +11,7 @@ mod runtime_value;
 pub mod state;
 use crate::core_compiler::core_compilation_context::{CompileInput, DXBWithSharedValues};
 use crate::core_compiler::injected_values::compile_injected_values;
-use crate::dxb_parser::body::{DXBParserError, SeekRequest, iterate_instructions_with_seek};
+use crate::dxb_parser::body::{DXBParserError, InstructionWithSpan, SeekRequest, iterate_instructions_with_seek};
 use crate::dxb_parser::instruction_collector::{
     CollectionResultsPopper, FullOrPartialResult, InstructionCollector, LastUnboundedResultCollector, ResultCollector,
     StatementResultCollectionStrategy,
@@ -108,7 +108,10 @@ pub fn execution_loop(
     gen move {
         let mut active_value: Option<ValueContainer> = None;
 
-        for interrupt in inner_execution_loop(dxb_body, interrupt_provider.clone(), state) {
+        // Boxed to split heap allocation into smaller allocations
+        let inner: Box<dyn Iterator<Item = Result<ExecutionInterrupt, ExecutionError>>> =
+            Box::new(inner_execution_loop(dxb_body, interrupt_provider.clone(), state));
+        for interrupt in inner {
             match interrupt {
                 Ok(interrupt) => match interrupt {
                     ExecutionInterrupt::External(external_interrupt) => {
@@ -152,11 +155,14 @@ pub gen fn inner_execution_loop(
 
     let seek_request: SeekRequest = Rc::new(RefCell::new(None));
 
-    for instruction_result in iterate_instructions_with_seek(
-        dxb_body,
-        NestedInstructionResolutionStrategy::None,
-        Some(seek_request.clone()),
-    ) {
+    // Boxed to split heap allocations
+    let instructions: Box<dyn Iterator<Item = Result<InstructionWithSpan, DXBParserError>>> =
+        Box::new(iterate_instructions_with_seek(
+            dxb_body,
+            NestedInstructionResolutionStrategy::None,
+            Some(seek_request.clone()),
+        ));
+    for instruction_result in instructions {
         let instruction = match instruction_result {
             Ok(instruction) => instruction,
             Err(DXBParserError::ExpectingMoreInstructions(stack)) => {
