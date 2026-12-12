@@ -82,6 +82,7 @@ pub struct RuntimeInfo {
 pub struct CustomRuntimeInfo {
     pub device_type: Option<String>,
     pub other_versions: IndexMap<String, String, RandomState>,
+    pub env: IndexMap<String, String, RandomState>,
 }
 
 #[derive(Debug)]
@@ -127,7 +128,6 @@ impl RuntimeInternal {
         shared_references_cache: RefCell<SharedReferencesCache>,
         pointer_address_provider: Rc<RefCell<SelfOwnedPointerAddressProvider>>,
         config: RuntimeConfig,
-        env: IndexMap<String, String, RandomState>,
         com_hub: Rc<ComHub>,
         task_manager: TaskManager,
         info: CustomRuntimeInfo,
@@ -140,11 +140,11 @@ impl RuntimeInternal {
                 datex_version: env!("CARGO_PKG_VERSION").to_string(),
                 running_since: now_ms(),
             }),
+            env: info.env,
             endpoint: UnsafeCell::new(endpoint),
             shared_references_cache,
             pointer_address_provider,
             config: UnsafeCell::new(config),
-            env,
             com_hub,
             task_manager,
             endpoint_properties: RefCell::new(IndexMap::default()),
@@ -313,7 +313,6 @@ impl RuntimeInternal {
             RefCell::new(SharedReferencesCache::default()),
             Rc::new(RefCell::new(SelfOwnedPointerAddressProvider::new(Endpoint::default()))),
             RuntimeConfig::default(),
-            IndexMap::default(),
             ComHub::create(
                 Endpoint::default(),
                 OwnEndpointKeys::stub(),

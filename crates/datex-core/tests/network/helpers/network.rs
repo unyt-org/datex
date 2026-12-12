@@ -467,7 +467,6 @@ impl Network {
             info!("creating runtime for endpoint {}", node.endpoint);
             let runtime_runner = RuntimeRunner::new(
                 RuntimeConfig::new_with_endpoint(node.endpoint.clone()),
-                IndexMap::default(),
                 CustomRuntimeInfo::default(),
             )
             .await;

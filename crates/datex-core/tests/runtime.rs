@@ -9,7 +9,6 @@ use indexmap::IndexMap;
 pub async fn init_runtime() {
     RuntimeRunner::new(
         RuntimeConfig::new_with_endpoint(Endpoint::new("@test")),
-        IndexMap::default(),
         CustomRuntimeInfo::default(),
     )
     .await

@@ -143,6 +143,8 @@ pub mod crypto {
 
 /// Vault implementations selection based on target architecture and features.
 pub mod vault {
+    pub use datex_facades::vault::Vault;
+
     cfg_if::cfg_if! {
         if #[cfg(any(feature = "target_native", test))] {
             pub use datex_impls_native::vault::VaultNative as VaultImpl;
