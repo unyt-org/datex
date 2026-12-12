@@ -66,7 +66,11 @@ macro_rules! derive_prelude {
                 core_value::CoreValue,
                 core_value::borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut},
                 core_values::{
-                    callable::{Callable, CallableBody},
+                    callable::{
+                        Callable, CallableBody,
+                        arg_conversion::{ArgConverter, ConvertArgDowncast, ConvertArgWithParts},
+                        error::CallableError,
+                    },
                     list::List,
                     map::Map,
                     native::{DatexNative, DatexNativeOps},

@@ -8,7 +8,15 @@ pub enum CallableError {
     RuntimeOnlyCallable,
     HiddenCallable,
     ExecutionError(ExecutionError),
-    LostBorrowedArguments { expected: usize, actual: usize },
+    LostBorrowedArguments {
+        expected: usize,
+        actual: usize,
+    },
+    InvalidArgument {
+        index: usize,
+        parameter: &'static str,
+        expected_type: &'static str,
+    },
 }
 impl Display for CallableError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -27,6 +35,17 @@ impl Display for CallableError {
             }
             CallableError::LostBorrowedArguments { expected, actual } => {
                 write!(f, "Lost borrowed arguments: expected {}, but got {}", expected, actual)
+            }
+            CallableError::InvalidArgument {
+                index,
+                parameter,
+                expected_type,
+            } => {
+                write!(
+                    f,
+                    "Invalid argument {} ('{}'): can not convert value to {}",
+                    index, parameter, expected_type
+                )
             }
         }
     }

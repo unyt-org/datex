@@ -183,6 +183,21 @@ pub fn generate_native_callable(
                 let var_ident_container =
                     syn::Ident::new(&format!("arg_container_{}", index), proc_macro2::Span::call_site());
                 let var_ident = syn::Ident::new(&format!("arg_{}", index), proc_macro2::Span::call_site());
+                let param_name = match arg {
+                    syn::FnArg::Receiver(_) => "self".to_string(),
+                    syn::FnArg::Typed(pat_type) => {
+                        let pat = &pat_type.pat;
+                        quote!(#pat).to_string()
+                    }
+                };
+                let type_name = quote!(#ty).to_string();
+                let invalid_argument = quote! {
+                    return Err(CallableError::InvalidArgument {
+                        index: #index,
+                        parameter: #param_name,
+                        expected_type: #type_name,
+                    })
+                };
                 let is_borrowed = match arg {
                     syn::FnArg::Receiver(receiver) => {
                         matches!(receiver.kind, syn::ReceiverKind::Reference(..))
@@ -205,9 +220,9 @@ pub fn generate_native_callable(
                             let #var_ident = if let Ok(mut inner) = <#ty as ConvertValueContainer>::try_borrow_mut_from_value_container(core::ops::DerefMut::deref_mut(&mut value_sheep)) {
                                 inner
                             } else {
-                                // fallback: handle serde conversion
-                                todo!()
-                                //&mut (<#ty as #datex_core_crate_name::datex_proxy::DatexValueContainerProxyDeserialize>::try_from_value_container(value_sheep.clone()).unwrap())
+                                // the value is not a native #ty (e.g. it was sent by a
+                                // remote endpoint)
+                                #invalid_argument
                             };
                         }
                     }
@@ -215,11 +230,12 @@ pub fn generate_native_callable(
                     else {
                         quote! {
                         // try to get stored native value from the value container
-                        let #var_ident = match <#ty as ConvertValueContainer>::try_from_value_container(#var_ident_container.value) {
+                        // downcast if the value is a native #ty, otherwise convert
+                        // structurally from map/list parts
+                        let #var_ident = match (&ArgConverter::<#ty>::new()).convert_arg(#var_ident_container.value) {
                             Ok(inner) => inner,
-                            Err(value) => {
-                                // fallback: handle serde conversion
-                                todo!()
+                            Err(()) => {
+                                #invalid_argument
                             }
                         };
                     }
