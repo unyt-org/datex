@@ -11,7 +11,7 @@ pub struct ComHubOptions {
 impl Default for ComHubOptions {
     fn default() -> Self {
         ComHubOptions {
-            default_receive_timeout: Duration::from_secs(5),
+            default_receive_timeout: Duration::from_secs(15),
             max_concurrent_incoming_blocks: if cfg!(feature = "embassy_runtime") { 4 } else { 64 },
         }
     }
