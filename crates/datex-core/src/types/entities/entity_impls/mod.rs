@@ -1,4 +1,5 @@
 pub mod serde_dif;
+pub mod to_instructions;
 
 use crate::prelude::*;
 use crate::types::type_definition::callable::CallableTypeDefinition;
@@ -57,7 +58,7 @@ pub struct EntityImplMethod {
     /// locally on the current caller endpoint.
     pub call_on_owner: bool,
     /// The callable that implements the method.
-    pub callable: Callable,
+    pub callable: Callable, // FIXME: use Rc here for cheaper clones
 }
 impl EntityImplMethod {
     pub fn new(call_on_owner: bool, callable: Callable) -> Self {

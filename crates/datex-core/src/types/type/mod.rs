@@ -8,7 +8,7 @@ use crate::ast::expressions::NormalExpressionData;
 use crate::libs::core::type_id::CoreLibTypeId;
 use crate::prelude::*;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
-use crate::shared_values::{ReferenceMutability, SharedContainerMutability, SharedContainerOwnership};
+use crate::shared_values::{ReferenceMutability, SharedContainer, SharedContainerMutability, SharedContainerOwnership};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
 use crate::types::entity_type::EntityType;
 use crate::types::literal_type_definition::LiteralTypeDefinition;
@@ -64,6 +64,14 @@ impl Type {
     /// Creates a new core type
     pub fn core(id: impl Into<CoreLibTypeId>) -> Type {
         Type::Definition(TypeDefinition::core(id).into())
+    }
+
+    /// Appends all referenced shared containers to the provided `out` vector.
+    pub fn collect_referenced_shared_containers(&self, out: &mut Vec<SharedContainer>) {
+        match self {
+            Type::Entity(entity) => out.push(entity.deref().clone()),
+            Type::Definition(d) => d.definition.collect_referenced_shared_containers(out),
+        }
     }
 
     /// Checks if the type is a simple alias to a core library type with default

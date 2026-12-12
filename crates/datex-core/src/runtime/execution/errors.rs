@@ -29,6 +29,7 @@ pub enum InvalidProgramError {
     InvalidCoreLibId(CoreLibIdIndex),
     InvalidInstructionFormat,
     InvalidType,
+    UninitializedSharedValue,
 }
 
 impl Display for InvalidProgramError {
@@ -69,6 +70,9 @@ impl Display for InvalidProgramError {
             }
             InvalidProgramError::InvalidType => {
                 core::write!(f, "Invalid type")
+            }
+            InvalidProgramError::UninitializedSharedValue => {
+                core::write!(f, "Uninitialized shared value")
             }
         }
     }

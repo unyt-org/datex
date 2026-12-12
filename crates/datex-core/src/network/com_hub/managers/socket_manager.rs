@@ -1,9 +1,9 @@
+use crate::channel::oneshot;
 use crate::collections::{HashMap, HashSet};
 use crate::network::com_hub::{ComHubError, InterfacePriority, SocketEndpointRegistrationError};
 use crate::network::com_interfaces::com_interface::socket::ComInterfaceSocketUUID;
 use core::cell::{Ref, RefCell, RefMut};
 use datex_macros_internal::Datex;
-use futures::channel::oneshot;
 use futures_util::future::join_all;
 use itertools::Itertools;
 use log::{debug, error, info};

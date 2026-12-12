@@ -46,8 +46,7 @@ impl ExecutionLoopState {
             caller_metadata,
             shared_value_cache: SharedValuesCache::new(shared_values),
         };
-        // TODO #641: optimize, don't clone the whole DXB body every time here
-        let dxb_rc = Rc::new(RefCell::new(dxb_body.to_vec()));
+        let dxb_rc = Rc::new(RefCell::new(dxb_body));
         let interrupt_provider = InterruptProvider::new();
         ExecutionLoopState {
             dxb_body: dxb_rc.clone(),
@@ -272,6 +271,16 @@ impl RuntimeExecutionStack {
                     return Err(ExecutionError::StackRestoreMismatch);
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Ensures that no value pushed at or after `from` is a shared container
+    /// that still holds an `UNINITIALIZED` placeholder (due to invalid program
+    /// with self references not properly resolved).
+    pub(crate) fn ensure_initialized_from(&self, from: StackIndex) -> Result<(), ExecutionError> {
+        for value in self.values.iter().skip(from.0 as usize).flatten() {
+            value.ensure_initialized()?;
         }
         Ok(())
     }

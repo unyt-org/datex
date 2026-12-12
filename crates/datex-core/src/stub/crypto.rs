@@ -1,6 +1,6 @@
 use crate::prelude::*;
-use core::sync::atomic::{AtomicU32, Ordering};
 use datex_facades::crypto::{AsyncCryptoResult, Crypto};
+use portable_atomic::{AtomicU32, Ordering};
 
 pub struct CryptoStub;
 

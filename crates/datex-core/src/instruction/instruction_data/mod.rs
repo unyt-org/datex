@@ -23,6 +23,7 @@ use modular_bitfield::prelude::B4;
 mod disassembler_instruction_data;
 use crate::libs::core::core_lib_id::CoreLibIdIndex;
 use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId, CoreLibVariantTypeId};
+use crate::types::entities::entity_impls::EntityImpl;
 use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
 #[cfg(feature = "disassembler")]
 pub use disassembler_instruction_data::*;
@@ -204,7 +205,7 @@ pub struct ShortTextDataRaw {
     #[br(count = length)]
     pub text: Vec<u8>,
 }
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct ShortTextData(pub String);
 impl ShortTextData {
     pub fn new(text: impl Into<String>) -> Self {
@@ -335,6 +336,52 @@ pub struct CallableDeclarationData {
 #[brw(little)]
 pub struct EntityTypeDefinitionData {
     pub name: ShortTextData,
+    pub impl_count: u32,
+    #[br(count = impl_count)]
+    pub impls: Vec<EntityImplData>,
+}
+
+#[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
+#[brw(little)]
+pub struct EntityImplData {
+    pub method_count: u32,
+    #[br(count = method_count)]
+    pub method_data: Vec<ImplMethodData>,
+    pub static_method_count: u32,
+}
+
+impl EntityImplData {
+    pub fn total_method_count(&self) -> u32 {
+        self.method_count + self.static_method_count
+    }
+}
+
+#[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
+#[brw(little)]
+pub struct ImplMethodData {
+    #[br(map = |x: u8| x != 0)]
+    #[bw(map = |b: &bool| if *b { 1u8 } else { 0u8 })]
+    pub call_on_owner: bool,
+}
+
+impl From<&EntityImpl> for EntityImplData {
+    fn from(entity_impl: &EntityImpl) -> Self {
+        let method_data = entity_impl
+            .methods
+            .iter()
+            .map(|method| ImplMethodData {
+                call_on_owner: method.call_on_owner,
+            })
+            .collect::<Vec<_>>();
+
+        let static_method_count = entity_impl.static_methods.len() as u32;
+
+        Self {
+            method_count: method_data.len() as u32,
+            method_data,
+            static_method_count,
+        }
+    }
 }
 
 #[derive(BinRead, BinWrite, Clone, Debug, PartialEq)]
@@ -399,14 +446,15 @@ pub struct CallableDataBody {
     pub length: u32, // if length is 0, the body has a native implementation
     #[br(count = length)]
     pub body: Vec<u8>,
+    pub docs: TextData, // empty string if no docs
 }
 
 impl Display for CallableDataBody {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "[length: {}, injected_value_count: {}]",
-            self.length, self.injected_value_count,
+            "[length: {}, injected_value_count: {}, docs: {}]",
+            self.length, self.injected_value_count, self.docs.0,
         )
     }
 }
@@ -419,7 +467,7 @@ pub struct TextDataRaw {
     pub text: Vec<u8>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct TextData(pub String);
 
 impl From<String> for TextData {

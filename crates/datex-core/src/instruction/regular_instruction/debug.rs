@@ -1,4 +1,3 @@
-use crate::disassembler::{InnerInstructions, InstructionTree};
 use crate::dxb_parser::body::{DXBParserError, InstructionWithSpan};
 use crate::instruction::NestedInstructionResolutionStrategy;
 use crate::instruction::instruction_codes::InstructionCode;
@@ -7,6 +6,7 @@ use crate::instruction::instruction_data::{
     CallableDataDebugTree, CallableDeclarationData, CallableDeclarationDataDebugFlat, CallableDeclarationDataDebugTree,
     InstructionBlockData, InstructionBlockDataDebugFlat, InstructionBlockDataDebugTree,
 };
+use crate::instruction::instruction_tree::{InnerInstructions, InstructionTree};
 use crate::instruction::regular_instruction::RegularInstruction;
 use crate::prelude::*;
 
@@ -84,6 +84,7 @@ impl RegularInstruction {
                     length: tree.body.length,
                     injected_value_count: tree.body.injected_value_count,
                     body: instructions,
+                    docs: tree.body.docs.clone(),
                 },
             })),
             _ => None,
@@ -117,6 +118,7 @@ impl RegularInstruction {
                     length: tree.body.length,
                     injected_value_count: tree.body.injected_value_count,
                     body: instructions,
+                    docs: tree.body.docs.clone(),
                 },
             })),
             _ => None,
@@ -169,6 +171,7 @@ impl RegularInstruction {
                     length: tree.body.length,
                     injected_value_count: tree.body.injected_value_count,
                     body: self.inner_instructions().unwrap().to_vec(),
+                    docs: tree.body.docs.clone(),
                 },
             })),
             RegularInstruction::_CallableDebugFlat(tree) => Some(RegularInstruction::Callable(CallableData {
@@ -177,6 +180,7 @@ impl RegularInstruction {
                     length: tree.body.length,
                     injected_value_count: tree.body.injected_value_count,
                     body: self.inner_instructions().unwrap().to_vec(),
+                    docs: tree.body.docs.clone(),
                 },
             })),
             _ => None,
@@ -211,6 +215,7 @@ impl RegularInstruction {
                         length: tree.body.length,
                         injected_value_count: tree.body.injected_value_count,
                         body: tree.body.body.flatten_instructions(),
+                        docs: tree.body.docs,
                     },
                 }))
             }

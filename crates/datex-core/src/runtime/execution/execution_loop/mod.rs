@@ -11,7 +11,7 @@ mod runtime_value;
 pub mod state;
 use crate::core_compiler::core_compilation_context::{CompileInput, DXBWithSharedValues};
 use crate::core_compiler::injected_values::compile_injected_values;
-use crate::dxb_parser::body::{DXBParserError, SeekRequest, iterate_instructions_with_seek};
+use crate::dxb_parser::body::{DXBParserError, InstructionWithSpan, SeekRequest, iterate_instructions_with_seek};
 use crate::dxb_parser::instruction_collector::{
     CollectionResultsPopper, FullOrPartialResult, InstructionCollector, LastUnboundedResultCollector, ResultCollector,
     StatementResultCollectionStrategy,
@@ -73,6 +73,7 @@ use crate::values::value_container::ValueContainer;
 use crate::values::value_container::error::ValueError;
 use alloc::rc::Rc;
 use core::cell::RefCell;
+use core::iter::repeat_n;
 use core::ops::DerefMut;
 
 mod collected_execution_result;
@@ -80,7 +81,9 @@ use crate::instruction::instruction_data::{CallMethodData, CallableSignatureData
 use crate::libs::core::core_lib_id::CoreLibIdIndex;
 use crate::libs::core::type_id::CoreLibVariantTypeId;
 use crate::runtime::execution::macros::interrupt_with_borrowed_args_and_maybe_result;
+use crate::shared_values::traits::SharedContainerCommon;
 use crate::traits::apply::{ApplyArgument, into_apply_arguments_with_stack_indices};
+use crate::types::entities::entity_impls::{EntityImpl, EntityImplMethod};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
 use crate::types::entity_type::EntityType;
 use crate::types::type_definition::callable::CallableTypeDefinition;
@@ -105,7 +108,10 @@ pub fn execution_loop(
     gen move {
         let mut active_value: Option<ValueContainer> = None;
 
-        for interrupt in inner_execution_loop(dxb_body, interrupt_provider.clone(), state) {
+        // Boxed to split heap allocation into smaller allocations
+        let inner: Box<dyn Iterator<Item = Result<ExecutionInterrupt, ExecutionError>>> =
+            Box::new(inner_execution_loop(dxb_body, interrupt_provider.clone(), state));
+        for interrupt in inner {
             match interrupt {
                 Ok(interrupt) => match interrupt {
                     ExecutionInterrupt::External(external_interrupt) => {
@@ -149,11 +155,14 @@ pub gen fn inner_execution_loop(
 
     let seek_request: SeekRequest = Rc::new(RefCell::new(None));
 
-    for instruction_result in iterate_instructions_with_seek(
-        dxb_body,
-        NestedInstructionResolutionStrategy::None,
-        Some(seek_request.clone()),
-    ) {
+    // Boxed to split heap allocations
+    let instructions: Box<dyn Iterator<Item = Result<InstructionWithSpan, DXBParserError>>> =
+        Box::new(iterate_instructions_with_seek(
+            dxb_body,
+            NestedInstructionResolutionStrategy::None,
+            Some(seek_request.clone()),
+        ));
+    for instruction_result in instructions {
         let instruction = match instruction_result {
             Ok(instruction) => instruction,
             Err(DXBParserError::ExpectingMoreInstructions(stack)) => {
@@ -480,6 +489,7 @@ pub gen fn inner_execution_loop(
                                 | RegularInstruction::Increment
                                 | RegularInstruction::Decrement
                                 | RegularInstruction::SetSharedContainerValue
+                                | RegularInstruction::InitSharedContainerValue
                                 | RegularInstruction::Unbox
                                 | RegularInstruction::RemoteExecution(_)
                                 | RegularInstruction::MoveWithValue(_)
@@ -828,19 +838,73 @@ pub gen fn inner_execution_loop(
                                             })
                                         },
                                         creator: state.caller_metadata.endpoint.clone(),
-                                        docs: None,
+                                        docs: if callable_data.body.docs.0.is_empty() {
+                                            None
+                                        } else {
+                                            Some(callable_data.body.docs.0)
+                                        },
                                     })
                                     .into()
                                 }
 
                                 RegularInstruction::EntityTypeDefinition(data) => {
+                                    let impls = data
+                                        .impls
+                                        .iter()
+                                        .rev()
+                                        .map(|impl_data| {
+                                            let mut static_methods =
+                                                repeat_n((), impl_data.static_method_count as usize)
+                                                    .map(|_| {
+                                                        collected_results
+                                                            .try_pop_runtime_value()?
+                                                            .into_value_container(&mut state)?
+                                                            .try_into_value::<Callable>()
+                                                            .map_err(|_| {
+                                                                ExecutionError::invalid_program(
+                                                                    InvalidProgramError::InvalidType,
+                                                                )
+                                                            })
+                                                    })
+                                                    .collect::<Result<Vec<_>, ExecutionError>>()?;
+                                            static_methods.reverse();
+
+                                            let mut methods = impl_data
+                                                .method_data
+                                                .iter()
+                                                .rev()
+                                                .map(|method_data| {
+                                                    Ok(EntityImplMethod {
+                                                        callable: collected_results
+                                                            .try_pop_runtime_value()?
+                                                            .into_value_container(&mut state)?
+                                                            .try_into_value::<Callable>()
+                                                            .map_err(|_| {
+                                                                ExecutionError::invalid_program(
+                                                                    InvalidProgramError::InvalidType,
+                                                                )
+                                                            })?,
+                                                        call_on_owner: method_data.call_on_owner,
+                                                    })
+                                                })
+                                                .collect::<Result<Vec<_>, ExecutionError>>()?;
+                                            methods.reverse();
+
+                                            Ok(EntityImpl {
+                                                methods,
+                                                static_methods,
+                                            })
+                                        })
+                                        .collect::<Result<Vec<_>, ExecutionError>>()?;
+
                                     let definition = collected_results.pop_type_definition();
-                                    // TODO: missing fields
+
                                     ValueContainer::from(CoreValue::EntityTypeDefinition(EntityTypeDefinition {
                                         definition,
                                         name: data.name.0,
+                                        // TODO: allowed_variants
                                         allowed_variants: vec![],
-                                        impls: vec![],
+                                        impls,
                                         deserialize_from_dif: None,
                                     }))
                                     .into()
@@ -920,6 +984,33 @@ pub gen fn inner_execution_loop(
                                         source_id,
                                         state.runtime.shared_references_cache_refcell(),
                                     )?;
+                                    None.into()
+                                }
+
+                                RegularInstruction::InitSharedContainerValue => {
+                                    let source_id = state.source_id_cloned();
+                                    let mut target = collected_results.try_pop_runtime_value()?;
+                                    let new_value = collected_results
+                                        .try_pop_runtime_value()?
+                                        .into_value_container(&mut state)?;
+                                    let target = target.as_value_container_mut(&mut state.stack)?;
+
+                                    let is_uninitialized = match &*target {
+                                        ValueContainer::Shared(shared) => shared.is_uninitialized(),
+                                        _ => return yield Err(ExecutionError::ExpectedSharedValue),
+                                    };
+
+                                    // only fill if uninitialized, if the
+                                    // container is already resolved on this
+                                    // endpoint, keep the existing value
+                                    if is_uninitialized {
+                                        try_set_shared_container_value(
+                                            target,
+                                            new_value,
+                                            source_id,
+                                            state.runtime.shared_references_cache_refcell(),
+                                        )?;
+                                    }
                                     None.into()
                                 }
 
@@ -1090,6 +1181,7 @@ pub gen fn inner_execution_loop(
                                             ..
                                         })) => {
                                             for value in list {
+                                                value.ensure_initialized()?;
                                                 state.stack.push(value);
                                             }
                                         }
@@ -1686,6 +1778,9 @@ pub gen fn inner_execution_loop(
                         result: collected_result,
                         previous_stack_index,
                     } => {
+                        // all uninitialized placeholders pushed in this scope
+                        // must have been filled at this point
+                        state.stack.ensure_initialized_from(previous_stack_index)?;
                         // reset stack index
                         state.stack.truncate(previous_stack_index);
 

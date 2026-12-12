@@ -3,7 +3,7 @@ use crate::collections::HashMap;
 use crate::core_compiler::core_compilation_context::DXBWithSharedValues;
 use crate::core_compiler::core_compile;
 use crate::core_compiler::instruction_input::InstructionInput;
-use crate::datex_registry::{all_datex_types, get_all_modules};
+use crate::datex_registry::{all_datex_types, get_all_functions, get_all_modules};
 use crate::dif::dif_interface::DIFInterface;
 use crate::disassembler::options::DisassemblerOptions;
 use crate::disassembler::print_disassembled_with_options;
@@ -167,6 +167,16 @@ impl RuntimeInternal {
         let modules = get_all_modules(cache);
         for (name, value) in modules {
             self.register_endpoint_property(&name, value.into());
+        }
+
+        // register all top-level #[datex] functions as datex endpoint
+        // properties
+        let functions = get_all_functions(cache);
+        for (name, value) in functions {
+            if self.endpoint_properties.borrow().contains_key(&name) {
+                panic!("#[datex] function '{name}' conflicts with an existing endpoint property of the same name");
+            }
+            self.register_endpoint_property(&name, value);
         }
 
         // register all types in cache

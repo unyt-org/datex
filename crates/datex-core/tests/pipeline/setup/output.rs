@@ -2,13 +2,12 @@ use crate::pipeline::setup::{Defined, Undefined};
 use core::marker::PhantomData;
 #[cfg(feature = "ast")]
 use datex_core::ast::expressions::NormalExpression;
-use datex_core::disassembler::InstructionTree;
 use datex_core::dxb_parser::body::InstructionWithSpan;
-use datex_core::traits::convert_value_container::ConvertValueContainer;
-use datex_core::values::value_container::ValueContainer;
 
 #[cfg(feature = "compiler")]
 use datex_core::compiler::precompiler::precompiled_ast::RichAst;
+#[cfg(feature = "disassembler")]
+use datex_core::instruction::instruction_tree::InstructionTree;
 #[cfg(feature = "parser")]
 use datex_core::parser::lexer::Token;
 
@@ -70,6 +69,7 @@ pub struct PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instr
     pub(crate) ast: Option<NormalExpression>,
     #[cfg(feature = "ast")]
     pub(crate) rich_ast: Option<RichAst>,
+    #[cfg(feature = "disassembler")]
     pub(crate) instructions: Option<InstructionTree<InstructionWithSpan>>,
     pub(crate) source_code: Option<SameAsInputOrCustom<String>>,
     pub(crate) expected_value: Option<SameAsInputOrCustom<&'a T>>,
@@ -102,6 +102,7 @@ impl<'a, T, InputValue, Tokens, Ast, Instructions, Value>
             ast: self.ast,
             #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
+            #[cfg(feature = "disassembler")]
             instructions: self.instructions,
             source_code: Some(SameAsInputOrCustom::SameAsInput),
             expected_value: self.expected_value,
@@ -126,6 +127,7 @@ impl<'a, T, InputSourceCode, Tokens, Ast, Instructions, SourceCode>
             ast: self.ast,
             #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
+            #[cfg(feature = "disassembler")]
             instructions: self.instructions,
             source_code: self.source_code,
             expected_value: Some(SameAsInputOrCustom::SameAsInput),
@@ -152,6 +154,7 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instructions, Value>
             ast: self.ast,
             #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
+            #[cfg(feature = "disassembler")]
             instructions: self.instructions,
             source_code: Some(SameAsInputOrCustom::Custom(source.into())),
             expected_value: self.expected_value,
@@ -177,6 +180,7 @@ impl<'a, InputSourceCode, InputValue, Tokens, Ast, Instructions, SourceCode>
             ast: self.ast,
             #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
+            #[cfg(feature = "disassembler")]
             instructions: self.instructions,
             source_code: self.source_code,
             expected_value: value.map(SameAsInputOrCustom::Custom),
@@ -202,6 +206,7 @@ impl<'a, T, InputSourceCode, InputValue, Ast, Instructions, SourceCode, Value>
             ast: self.ast,
             #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
+            #[cfg(feature = "disassembler")]
             instructions: self.instructions,
             source_code: self.source_code,
             expected_value: self.expected_value,
@@ -228,6 +233,7 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Instructions, SourceCode, Value
             ast: Some(ast.into()),
             #[cfg(feature = "ast")]
             rich_ast: self.rich_ast,
+            #[cfg(feature = "disassembler")]
             instructions: self.instructions,
             source_code: self.source_code,
             expected_value: self.expected_value,
@@ -237,7 +243,7 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Instructions, SourceCode, Value
     }
 }
 
-#[cfg(feature = "ast")]
+#[cfg(feature = "disassembler")]
 impl<'a, T, InputSourceCode, InputValue, Tokens, Ast, SourceCode, Value>
     PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Undefined, SourceCode, Value>
 {
@@ -272,6 +278,7 @@ pub fn output<'a, InputSourceCode, InputValue>()
         ast: None,
         #[cfg(feature = "ast")]
         rich_ast: None,
+        #[cfg(feature = "disassembler")]
         instructions: None,
         source_code: None,
         expected_value: None,

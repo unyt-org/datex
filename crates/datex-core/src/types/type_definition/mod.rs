@@ -10,7 +10,7 @@ use strum::AsRefStr;
 pub mod binrw;
 use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
 use crate::prelude::*;
-use crate::shared_values::PointerAddress;
+use crate::shared_values::{PointerAddress, SharedContainer};
 use crate::types::literal_type_definition::LiteralTypeDefinition;
 use crate::types::shared_container_containing_type::SharedContainerContainingType;
 use crate::types::r#type::Type;
@@ -130,6 +130,18 @@ impl TypeDefinition {
         match self {
             TypeDefinition::Box(boxed) => Some(boxed),
             _ => None,
+        }
+    }
+
+    /// Appends all referenced shared containers to the provided `out` vector.
+    pub fn collect_referenced_shared_containers(&self, out: &mut Vec<SharedContainer>) {
+        match self {
+            TypeDefinition::Shared(s) => out.push(s.deref().clone()),
+            TypeDefinition::Box(t) => t.collect_referenced_shared_containers(out),
+            TypeDefinition::Callable(sig) => sig.collect_referenced_shared_containers(out),
+            // TODO: List / Map / Collection / Union / Intersection /
+            // ImplMarkers
+            _ => {}
         }
     }
 }
