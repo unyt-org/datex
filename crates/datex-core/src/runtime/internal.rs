@@ -95,6 +95,7 @@ pub struct RuntimeInternal {
     pointer_address_provider: Rc<RefCell<SelfOwnedPointerAddressProvider>>,
     com_hub: Rc<ComHub>,
     config: UnsafeCell<RuntimeConfig>,
+    env: IndexMap<String, String, RandomState>,
 
     /// Public endpoint interface properties
     endpoint_properties: RefCell<IndexMap<String, ValueContainer, RandomState>>,
@@ -126,6 +127,7 @@ impl RuntimeInternal {
         shared_references_cache: RefCell<SharedReferencesCache>,
         pointer_address_provider: Rc<RefCell<SelfOwnedPointerAddressProvider>>,
         config: RuntimeConfig,
+        env: IndexMap<String, String, RandomState>,
         com_hub: Rc<ComHub>,
         task_manager: TaskManager,
         info: CustomRuntimeInfo,
@@ -142,6 +144,7 @@ impl RuntimeInternal {
             shared_references_cache,
             pointer_address_provider,
             config: UnsafeCell::new(config),
+            env,
             com_hub,
             task_manager,
             endpoint_properties: RefCell::new(IndexMap::default()),
@@ -200,6 +203,10 @@ impl RuntimeInternal {
 
     pub fn config(&self) -> &RuntimeConfig {
         unsafe { &*self.config.get() }
+    }
+
+    pub fn env(&self) -> &IndexMap<String, String, RandomState> {
+        &self.env
     }
 
     /// Updates the runtime config.
@@ -306,6 +313,7 @@ impl RuntimeInternal {
             RefCell::new(SharedReferencesCache::default()),
             Rc::new(RefCell::new(SelfOwnedPointerAddressProvider::new(Endpoint::default()))),
             RuntimeConfig::default(),
+            IndexMap::default(),
             ComHub::create(
                 Endpoint::default(),
                 OwnEndpointKeys::stub(),
@@ -794,10 +802,6 @@ impl RuntimeInternal {
         }
 
         Ok(())
-    }
-
-    pub fn get_env(&self) -> IndexMap<String, String, RandomState> {
-        self.config().env.clone().unwrap_or_default()
     }
 
     /// Get the human-readable name of the endpoint (can be provided in config)

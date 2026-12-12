@@ -87,6 +87,8 @@ pub use linkme;
 
 pub use serde;
 
+pub use indexmap;
+
 #[cfg(feature = "debug_dhat")]
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;

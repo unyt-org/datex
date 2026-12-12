@@ -4,6 +4,7 @@ use crate::network::block_handler::{BlockHandler, create_incoming_sections_chann
 use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 use crate::network::com_hub::{ComHub, ComInterfaceReconnectRequest};
 use crate::prelude::*;
+use crate::random::RandomState;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeInternal};
@@ -15,6 +16,7 @@ use core::cell::RefCell;
 use core::pin::Pin;
 use futures_util::future::{Join, join};
 use futures_util::{future, join};
+use indexmap::IndexMap;
 use log::info;
 
 pub struct RuntimeRunner {
@@ -26,10 +28,14 @@ impl RuntimeRunner {
     /// Creates a new runtime instance with the given configuration and global
     /// context. Note: If the endpoint is not specified in the config, a random
     /// endpoint will be generated.
-    pub async fn new(mut config: RuntimeConfig, info: CustomRuntimeInfo) -> RuntimeRunner {
+    pub async fn new(
+        mut config: RuntimeConfig,
+        env: IndexMap<String, String, RandomState>,
+        info: CustomRuntimeInfo,
+    ) -> RuntimeRunner {
         let (endpoint, keys) = config.get_or_create_endpoint_and_keys().await;
 
-        Self::new_inner(endpoint, keys, config, info)
+        Self::new_inner(endpoint, keys, config, env, info)
     }
 
     /// Creates a new runtime instance with the given configuration and global
@@ -40,6 +46,7 @@ impl RuntimeRunner {
             Endpoint::default(),
             OwnEndpointKeys::stub(),
             RuntimeConfig::default(),
+            IndexMap::default(),
             info,
         )
     }
@@ -48,6 +55,7 @@ impl RuntimeRunner {
         endpoint: Endpoint,
         keys: OwnEndpointKeys,
         config: RuntimeConfig,
+        env: IndexMap<String, String, RandomState>,
         info: CustomRuntimeInfo,
     ) -> RuntimeRunner {
         let (task_manager, runtime_task_future) = TaskManager::create();
@@ -73,6 +81,7 @@ impl RuntimeRunner {
             memory,
             pointer_address_provider,
             config,
+            env,
             com_hub.clone(),
             task_manager,
             info,
@@ -188,7 +197,12 @@ mod tests {
 
     #[tokio::test]
     async fn runtime_runner() {
-        let runner = RuntimeRunner::new(RuntimeConfig::default(), CustomRuntimeInfo::default()).await;
+        let runner = RuntimeRunner::new(
+            RuntimeConfig::default(),
+            IndexMap::default(),
+            CustomRuntimeInfo::default(),
+        )
+        .await;
         let mut runtime = None;
         runner
             .run(async |runtime_inner| {

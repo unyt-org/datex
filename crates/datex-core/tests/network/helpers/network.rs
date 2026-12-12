@@ -11,6 +11,7 @@ use datex_core::network::com_interfaces::com_interface::properties::{ComInterfac
 use datex_core::runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner};
 use datex_core::task::sleep;
 use datex_core::values::core_values::endpoint::Endpoint;
+use indexmap::IndexMap;
 use log::info;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -466,6 +467,7 @@ impl Network {
             info!("creating runtime for endpoint {}", node.endpoint);
             let runtime_runner = RuntimeRunner::new(
                 RuntimeConfig::new_with_endpoint(node.endpoint.clone()),
+                IndexMap::default(),
                 CustomRuntimeInfo::default(),
             )
             .await;

@@ -1,5 +1,6 @@
 use datex_core::runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner};
 use datex_core::values::core_values::endpoint::Endpoint;
+use indexmap::IndexMap;
 
 /**
  * test if the DATEX Runtime is initialized correctly
@@ -8,6 +9,7 @@ use datex_core::values::core_values::endpoint::Endpoint;
 pub async fn init_runtime() {
     RuntimeRunner::new(
         RuntimeConfig::new_with_endpoint(Endpoint::new("@test")),
+        IndexMap::default(),
         CustomRuntimeInfo::default(),
     )
     .await

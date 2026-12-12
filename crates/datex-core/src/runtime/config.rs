@@ -1,14 +1,12 @@
 use crate::network::com_hub::InterfacePriority;
 use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 use crate::prelude::*;
-use crate::random::RandomState;
 use crate::traits::datex_native_structural::DatexNativeStructural;
 use crate::values::core_values::endpoint::Endpoint;
 use crate::values::value::Value;
 use crate::vault::VaultImpl;
 use datex_facades::vault::Vault;
 use datex_macros_internal::Datex;
-use indexmap::IndexMap;
 
 pub fn is_priority_none(v: &InterfacePriority) -> bool {
     matches!(v, InterfacePriority::None)
@@ -64,8 +62,6 @@ pub struct RuntimeConfig {
     pub keys: Option<OwnEndpointKeys>,
     /// Optional list of interfaces to be created for the runtime.
     pub interfaces: Option<Vec<RuntimeConfigInterface>>,
-    /// Optional environment variables to be set for the runtime.
-    pub env: Option<IndexMap<String, String, RandomState>>,
     /// The location of the vault for storing keys and other sensitive data.
     /// If not provided, the vault will not be used and keys will not be
     /// persisted.
@@ -79,7 +75,6 @@ impl RuntimeConfig {
             name: None,
             keys: None,
             interfaces: None,
-            env: None,
             vault_location: None,
         }
     }
@@ -101,41 +96,6 @@ impl RuntimeConfig {
         } else {
             self.interfaces = Some(vec![interface]);
         }
-    }
-
-    /// Adds a single environment variable to the runtime's custom environment
-    /// variables.
-    pub fn add_env_var(&mut self, key: String, value: String) {
-        self.env.get_or_insert_with(IndexMap::default).insert(key, value);
-    }
-
-    /// Adds multiple environment variables to the runtime's custom environment
-    /// variables.
-    pub fn add_env_vars(&mut self, vars: IndexMap<String, String, RandomState>) {
-        self.env.get_or_insert_with(IndexMap::default).extend(vars);
-    }
-
-    #[cfg(feature = "target_native")]
-    /// Adds all host environment variables to the runtime's custom environment
-    /// variables.
-    pub fn load_host_env_vars(&mut self) {
-        // add all host environment variables to the runtime's custom
-        // environment variables
-        for (key, value) in std::env::vars() {
-            self.env.get_or_insert_with(IndexMap::new).insert(key, value);
-        }
-    }
-
-    #[cfg(feature = "target_native")]
-    /// Adds all environment variables from a .env file to the runtime's custom
-    /// environment variables.
-    pub fn add_env_vars_from_file(&mut self, path: &std::path::PathBuf) -> Result<(), dotenvy::Error> {
-        let loader1 = dotenvy::from_path_iter(path)?;
-        for item in loader1 {
-            let (key, val) = item?;
-            self.env.get_or_insert_with(IndexMap::new).insert(key, val);
-        }
-        Ok(())
     }
 
     /// Provides or creates the endpoint and own keys.
@@ -235,14 +195,6 @@ pub mod tests {
     struct MySetupData {
         field1: String,
         field2: i32,
-    }
-
-    #[test]
-    fn add_env_var() {
-        let mut config = RuntimeConfig::default();
-        config.add_env_var("KEY1".to_string(), "VALUE1".to_string());
-        let env_vars = config.env.unwrap();
-        assert_eq!(env_vars.get("KEY1"), Some(&"VALUE1".to_string()));
     }
 
     #[test]
@@ -372,7 +324,6 @@ pub mod tests {
                     config: Map::from(vec![("url", "wss://example.unyt.land".into())]).into(),
                     priority: InterfacePriority::Priority(0),
                 }]),
-                env: None,
                 vault_location: Some("./vault".to_string()),
             })
         );
