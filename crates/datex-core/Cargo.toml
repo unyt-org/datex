@@ -148,7 +148,6 @@ syntect = { version = "5.2.0", default-features = false, optional = true, featur
 ] }
 pretty = { version = "0.12.5", optional = true }
 logos = { version = "0.16.1", optional = true } # , features = ["debug"]
-stacker = { version = "0.1.24", optional = true }
 
 # crypto facade crates (optional)
 datex-facades = { path = "../datex-facades", version = "0.0.1" }
@@ -175,6 +174,10 @@ futures-util = { version = "0.3.34", default-features = false, features = ["port
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 inventory = "0.3.25"
+
+# stacker is not supported on watchOS
+[target.'cfg(not(target_os = "watchos"))'.dependencies]
+stacker = { version = "0.1.24", optional = true }
 
 ### dev dependencies (for benchmarks and tests)
 [dev-dependencies]
