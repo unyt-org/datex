@@ -17,7 +17,13 @@ crate-type = ["lib"]
 rand = { version = "0.10.2" }
 datex-facades = { path = "../datex-facades", version = "0.0.1" }
 uuid = { version = "1.15.1", features = ["v4"] }
-openssl = { version = "0.10.73" }
+sha2 = "0.10"
+hkdf = "0.12"
+aes = "0.8"
+ctr = "0.9"
+aes-kw = "0.2"
+ed25519-dalek = "2.2"
+x25519-dalek = { version = "2.0", features = ["static_secrets"] }
 
 [dev-dependencies]
 tokio = { version = "1.43.0", features = [
