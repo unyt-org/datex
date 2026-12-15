@@ -46,7 +46,7 @@ pub struct AcceptAddress {
 /// If no protocol is specified, it defaults to `ws` or `wss` based on the
 /// `secure` parameter.
 #[cfg(feature = "url")]
-pub fn parse_url(address: &str) -> Result<Url, URLError> {
+pub fn parse_websocket_url(address: &str) -> Result<Url, URLError> {
     let mut url = Url::parse(address).map_err(|_| URLError::InvalidURL)?;
     match url.scheme() {
         "https" => url.set_scheme("wss").unwrap(),
@@ -59,10 +59,10 @@ pub fn parse_url(address: &str) -> Result<Url, URLError> {
 
 /// Validates a WebSocket URL without the `url` crate (e.g. on targets without
 /// atomics). Only checks the scheme and that a host part is present.
-pub fn validate_url(address: &str) -> Result<(), URLError> {
+pub fn validate_websocket_url(address: &str) -> Result<(), URLError> {
     #[cfg(feature = "url")]
     {
-        parse_url(address).map(|_| ())
+        parse_websocket_url(address).map(|_| ())
     }
     #[cfg(not(feature = "url"))]
     {
@@ -76,6 +76,15 @@ pub fn validate_url(address: &str) -> Result<(), URLError> {
             return Err(URLError::InvalidURL);
         }
         Ok(())
+    }
+}
+
+#[cfg(feature = "url")]
+pub fn parse_http_url(address: &str) -> Result<Url, URLError> {
+    let url = Url::parse(address).map_err(|_| URLError::InvalidURL)?;
+    match url.scheme() {
+        "http" | "https" => Ok(url),
+        _ => Err(URLError::InvalidScheme),
     }
 }
 
@@ -102,7 +111,7 @@ pub fn get_clients_setup_data<T: DatexNativeStructural>(
                         address
                     );
                     // parse and validate URL
-                    validate_url(&url).map_err(|_| {
+                    validate_websocket_url(&url).map_err(|_| {
                         ComInterfaceCreateError::invalid_setup_data(format!(
                             "Invalid URL for WebSocket connection: {url}"
                         ))
