@@ -1229,6 +1229,12 @@ impl ComHub {
             // responses
             missing_response_count -= failed_receivers.len();
 
+            // all receivers already failed (-> no socket available), just
+            // return directly
+            if missing_response_count == 0 {
+                return responses.into_values().collect::<Vec<_>>();
+            }
+
             info!(
                 "Waiting for responses from receivers {}",
                 receiver_endpoints
