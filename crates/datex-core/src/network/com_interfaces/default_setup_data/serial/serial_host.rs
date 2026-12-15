@@ -5,15 +5,15 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Datex, Clone, Serialize, Deserialize)]
 #[datex(structural)]
-pub struct SerialClientInterfaceSetupData {
+pub struct SerialHostInterfaceSetupData {
     pub port_name: Option<String>,
     pub baud_rate: u32,
 }
 
-impl SerialClientInterfaceSetupData {
+impl SerialHostInterfaceSetupData {
     pub fn get_default_properties() -> ComInterfaceProperties {
         ComInterfaceProperties {
-            interface_type: "serial".to_string(),
+            interface_type: "serial-host".to_string(),
             channel: "serial".to_string(),
             round_trip_time: 40,
             max_bandwidth: 100,
