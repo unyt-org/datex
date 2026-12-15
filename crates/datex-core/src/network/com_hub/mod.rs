@@ -632,7 +632,7 @@ impl ComHub {
         }
 
         if let Some(closed_sender) = closed_sender {
-            closed_sender.send(()).unwrap();
+            let _ = closed_sender.send(());
         }
     }
 
