@@ -3,14 +3,19 @@ pub mod value_visitor;
 use crate::global::stack_index::StackIndex;
 use crate::prelude::*;
 use crate::random::RandomState;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_availability_lookup::PointerAvailabilityLookup;
 use crate::shared_values::SharedContainer;
 use crate::shared_values::traits::SharedContainerCommon;
+use crate::traits::classification::Classification;
 use crate::traits::iter_parts::IterParts;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
 use crate::values::core_values::endpoint::Endpoint;
+use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
 use crate::values::value_container::borrowed_value_container::BorrowedValueContainerMut;
-use core::ops::DerefMut;
+use core::ops::{Deref, DerefMut};
 use indexmap::IndexMap;
 
 #[derive(Debug)]
@@ -144,10 +149,15 @@ impl<'a> SharedValueTracking<'a> {
 
     /// Registers a new shared value. Returns a stack index that can be used to
     /// access this value
-    pub fn register_shared_value(&mut self, shared_container: &SharedContainer) -> StackIndex {
+    pub fn register_shared_value(
+        &mut self,
+        shared_container: &SharedContainer,
+        cache: &mut SharedReferencesCache,
+    ) -> StackIndex {
         self.register_shared_value_with_parents(
             shared_container.clone_with_move_indicator_if_owned(),
             &mut HashSet::new(),
+            cache,
         );
 
         // ensure tracked value is a top level tracked value with stack index
@@ -177,6 +187,7 @@ impl<'a> SharedValueTracking<'a> {
         &mut self,
         shared_container: SharedContainer,
         parents: &mut HashSet<SharedContainer>,
+        cache: &mut SharedReferencesCache,
     ) {
         // if already in parents list, this is a self-referencing value
         let is_self_referencing = !parents.insert(shared_container.clone());
@@ -209,16 +220,31 @@ impl<'a> SharedValueTracking<'a> {
                 let mut inner_container = container_clone.value_container_mut();
                 match inner_container.deref_mut() {
                     ValueContainer::Shared(inner_shared) => {
-                        self.register_child(parent_moved, inner_shared, parents);
+                        self.register_child(parent_moved, inner_shared, parents, cache);
                     }
                     _ => {
+                        // FIXME: simplify this tree walk stuff
+                        let type_children = match inner_container.deref() {
+                            ValueContainer::Local(Value::Core(CoreValueWithClassification {
+                                inner: CoreValue::EntityTypeDefinition(def),
+                                ..
+                            })) => def.referenced_shared_containers(),
+                            local => Classification::entity_type(local, cache)
+                                .map(|ty| vec![ty.shared_container().clone()])
+                                .unwrap_or_default(),
+                        };
+
                         let mut value = inner_container.collapsed_value_mut();
                         if let Some(children) = value.borrow_mut().iter_list_parts_mut() {
                             for child in children {
                                 if let BorrowedValueContainerMut::Shared(mut child) = child {
-                                    self.register_child(parent_moved, &mut child, parents);
+                                    self.register_child(parent_moved, &mut child, parents, cache);
                                 }
                             }
+                        }
+
+                        for mut child in type_children {
+                            self.register_child(parent_moved, &mut child.downgrade_to_reference(), parents, cache);
                         }
                     }
                 }
@@ -233,6 +259,7 @@ impl<'a> SharedValueTracking<'a> {
         parent_moved: bool,
         child: &mut SharedContainer,
         parents: &mut HashSet<SharedContainer>,
+        cache: &mut SharedReferencesCache,
     ) {
         // If the parent is moved and the child is owned, we must also move the
         // child if parent is not moved, the child is also not moved, even if it
@@ -243,6 +270,7 @@ impl<'a> SharedValueTracking<'a> {
                 // was already a ref, so the child can never be owned
                 child.downgrade_to_reference(),
                 parents,
+                cache,
             );
         } else {
             self.register_shared_value_with_parents(
@@ -250,6 +278,7 @@ impl<'a> SharedValueTracking<'a> {
                 // was already a ref, so the child can never be owned
                 child.clone(),
                 parents,
+                cache,
             );
         }
     }
@@ -268,6 +297,7 @@ mod tests {
     use crate::core_compiler::shared_value_tracking::{SharedValueTracking, TrackedValueMetadata, default_tracking};
     use crate::global::stack_index::StackIndex;
     use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
     use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
     use crate::shared_values::{PointerAddress, ReferenceMutability, SharedContainer, SharedContainerMutability};
     use crate::values::core_value::CoreValue;
@@ -332,10 +362,11 @@ mod tests {
     fn single_toplevel() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
         let (container, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
+        let cache = &mut SharedReferencesCache::default();
 
         let mut tracking = tracking();
 
-        let index = tracking.register_shared_value(&container);
+        let index = tracking.register_shared_value(&container, cache);
 
         assert_eq!(index, StackIndex(0));
         assert_eq!(tracking.tracked_values.len(), 1);
@@ -348,9 +379,10 @@ mod tests {
         let mut tracking = tracking();
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
         let (container, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
+        let cache = &mut SharedReferencesCache::default();
 
-        let first_index = tracking.register_shared_value(&container);
-        let second_index = tracking.register_shared_value(&container);
+        let first_index = tracking.register_shared_value(&container, cache);
+        let second_index = tracking.register_shared_value(&container, cache);
         assert_eq!(first_index, StackIndex(0));
         assert_eq!(second_index, StackIndex(0));
         assert_eq!(tracking.tracked_values.len(), 1);
@@ -369,8 +401,9 @@ mod tests {
         // #1 = second
         let (second, _) = owned_shared(address_provider, 2, SharedContainerMutability::Immutable);
 
-        let first_index = tracking.register_shared_value(&first);
-        let second_index = tracking.register_shared_value(&second);
+        let cache = &mut SharedReferencesCache::default();
+        let first_index = tracking.register_shared_value(&first, cache);
+        let second_index = tracking.register_shared_value(&second, cache);
 
         assert_eq!(first_index, StackIndex(0));
         assert_eq!(second_index, StackIndex(1));
@@ -396,7 +429,8 @@ mod tests {
         );
 
         let mut tracking = tracking();
-        let parent_index = tracking.register_shared_value(&parent);
+        let cache = &mut SharedReferencesCache::default();
+        let parent_index = tracking.register_shared_value(&parent, cache);
 
         assert_eq!(parent_index, StackIndex(0));
         assert_eq!(tracking.tracked_values.len(), 2);
@@ -423,7 +457,8 @@ mod tests {
         let parent_clone = parent.clone();
 
         let mut tracking = tracking();
-        let parent_index = tracking.register_shared_value(&parent);
+        let cache = &mut SharedReferencesCache::default();
+        let parent_index = tracking.register_shared_value(&parent, cache);
 
         assert_eq!(parent_index, StackIndex(0));
         assert_eq!(tracking.tracked_values.len(), 2);
@@ -448,8 +483,9 @@ mod tests {
             SharedContainerMutability::Immutable,
         );
 
-        let parent_index = tracking.register_shared_value(&parent);
-        let child_index = tracking.register_shared_value(&child);
+        let cache = &mut SharedReferencesCache::default();
+        let parent_index = tracking.register_shared_value(&parent, cache);
+        let child_index = tracking.register_shared_value(&child, cache);
 
         assert_eq!(parent_index, StackIndex(0));
         assert_eq!(child_index, StackIndex(1));
@@ -483,8 +519,9 @@ mod tests {
             SharedContainerMutability::Immutable,
         );
 
-        let first_parent_index = tracking.register_shared_value(&first_parent);
-        let second_parent_index = tracking.register_shared_value(&second_parent);
+        let cache = &mut SharedReferencesCache::default();
+        let first_parent_index = tracking.register_shared_value(&first_parent, cache);
+        let second_parent_index = tracking.register_shared_value(&second_parent, cache);
 
         assert_eq!(first_parent_index, StackIndex(0));
         assert_eq!(second_parent_index, StackIndex(1));
@@ -515,7 +552,8 @@ mod tests {
             }
         }
 
-        let parent_index = tracking.register_shared_value(&parent);
+        let cache = &mut SharedReferencesCache::default();
+        let parent_index = tracking.register_shared_value(&parent, cache);
 
         assert_eq!(tracking.tracked_values.len(), 1);
 

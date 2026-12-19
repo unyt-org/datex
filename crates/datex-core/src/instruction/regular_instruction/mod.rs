@@ -1,8 +1,6 @@
 #[cfg(feature = "disassembler")]
 pub mod debug;
 
-#[cfg(feature = "disassembler")]
-use crate::disassembler::InnerInstructions;
 use crate::dxb_parser::body::DXBParserError;
 use crate::global::operators::binary::{ArithmeticOperator, RangeOperator};
 use crate::global::operators::{
@@ -14,12 +12,14 @@ use crate::global::stack_index::StackIndex;
 use crate::instruction::NextExpectedInstructions;
 use crate::instruction::instruction_codes::InstructionCode;
 use crate::instruction::instruction_data::{
-    ApplyData, ClassifiedValueData, Float32Data, Float64Data, FloatAsInt16Data, FloatAsInt32Data, InstantData,
-    InstructionBlockData, Int8Data, Int16Data, Int32Data, Int64Data, Int128Data, JumpData, JumpWithValueData, ListData,
-    MapData, MoveWithValue, SharedRef, SharedRefWithValue, ShortListData, ShortMapData, ShortStatementsData,
-    ShortTextData, SpliceData, StatementsData, TextData, UInt8Data, UInt16Data, UInt32Data, UInt64Data, UInt128Data,
-    UnboundedStatementsData,
+    ApplyData, ClassifiedValueData, EntityImplData, Float32Data, Float64Data, FloatAsInt16Data, FloatAsInt32Data,
+    InstantData, InstructionBlockData, Int8Data, Int16Data, Int32Data, Int64Data, Int128Data, JumpData,
+    JumpWithValueData, ListData, MapData, MoveWithValue, SharedRef, SharedRefWithValue, ShortListData, ShortMapData,
+    ShortStatementsData, ShortTextData, SpliceData, StatementsData, TextData, UInt8Data, UInt16Data, UInt32Data,
+    UInt64Data, UInt128Data, UnboundedStatementsData,
 };
+#[cfg(feature = "disassembler")]
+use crate::instruction::instruction_tree::InnerInstructions;
 use crate::libs::core::core_lib_id::CoreLibIdIndex;
 use crate::prelude::*;
 use crate::shared_values::{PointerAddress, ReferenceMutability, RemotePointerAddress, SelfOwnedPointerAddress};
@@ -96,9 +96,11 @@ impl RegularInstruction {
         RegularInstruction::Instant(InstantData(value))
     }
 
-    pub fn entity_type_definition(name: String) -> Self {
+    pub fn entity_type_definition(name: String, impls_data: Vec<EntityImplData>) -> Self {
         RegularInstruction::EntityTypeDefinition(EntityTypeDefinitionData {
             name: ShortTextData(name),
+            impl_count: impls_data.len() as u32,
+            impls: impls_data,
         })
     }
 
@@ -381,6 +383,9 @@ impl RegularInstruction {
     }
     pub fn set_shared_container_value() -> Self {
         RegularInstruction::SetSharedContainerValue
+    }
+    pub fn init_shared_container_value() -> Self {
+        RegularInstruction::InitSharedContainerValue
     }
     pub fn take_entry_text(key: String) -> Self {
         RegularInstruction::TakeEntryText(ShortTextData(key))
@@ -725,6 +730,12 @@ pub enum RegularInstruction {
     #[magic(InstructionCode::SET_SHARED_CONTAINER_VALUE)]
     SetSharedContainerValue,
 
+    /// This instruction initializes a shared container value that was
+    /// previously uninitialized. Skipped if the container is already resolved
+    /// on the endpoint.
+    #[magic(InstructionCode::INIT_SHARED_CONTAINER_VALUE)]
+    InitSharedContainerValue,
+
     // UpdateOperation::AppendEntry
     #[magic(InstructionCode::APPEND_ENTRY)]
     AppendEntry,
@@ -907,8 +918,9 @@ impl RegularInstruction {
             RegularInstruction::SpliceDynamic => NextExpectedInstructions::Regular(4),
 
             RegularInstruction::SetSharedContainerValue => NextExpectedInstructions::Regular(2), /* container to set */
-            // value on + new
-            // value
+            // + value
+            RegularInstruction::InitSharedContainerValue => NextExpectedInstructions::Regular(2), /* container to */
+            // set + value
             RegularInstruction::KeyValueDynamic => NextExpectedInstructions::Regular(2), // key + value
 
             RegularInstruction::KeyValueShortText(_) => NextExpectedInstructions::Regular(1), // value
@@ -973,7 +985,10 @@ impl RegularInstruction {
                 data.signature.total_type_count(),
             ),
 
-            RegularInstruction::EntityTypeDefinition(_) => NextExpectedInstructions::Type(1),
+            RegularInstruction::EntityTypeDefinition(data) => NextExpectedInstructions::RegularAndType(
+                data.impls.iter().map(|impl_data| impl_data.total_method_count()).sum(),
+                1,
+            ),
 
             _ => NextExpectedInstructions::None,
         }
@@ -1161,7 +1176,16 @@ impl RegularInstruction {
                 write!(string, "[endpoint: {}, address:{}]", address.endpoint(), address)
             }
             RegularInstruction::EntityTypeDefinition(data) => {
-                write!(string, "[name: {}]", data.name.0,)
+                write!(
+                    string,
+                    "[name: {}, impl_data: [{}]]",
+                    data.name.0,
+                    data.impls
+                        .iter()
+                        .map(|impl_data| format!("{:?}", impl_data))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
             }
             RegularInstruction::RequestRemoteSharedRefMut(address) => {
                 write!(string, "[endpoint: {}, address:{}]", address.endpoint(), address)

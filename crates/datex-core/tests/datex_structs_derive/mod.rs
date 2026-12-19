@@ -1,7 +1,9 @@
 pub mod dif;
 mod impls;
+mod native_fn_args;
 #[cfg(feature = "ast")]
 mod to_datex_expression_data;
+mod top_level_fns;
 
 #[cfg(feature = "disassembler")]
 mod to_instructions;

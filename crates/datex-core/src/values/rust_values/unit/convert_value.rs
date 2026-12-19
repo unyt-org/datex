@@ -77,67 +77,54 @@ mod tests {
     #[test]
     fn try_from_null_value() {
         let value = ().to_value();
-
         assert_eq!(<()>::try_from_value(value), Ok(()));
     }
 
     #[test]
     fn try_from_native_unit_value() {
-        let value = ().to_value();
-
-        // Explicitly construct a native unit value if your
-        // Value API supports it.
         let native: Value = ().into();
-
         assert_eq!(<()>::try_from_value(native), Ok(()));
     }
 
     #[test]
     fn try_from_non_null_value_fails() {
         let value = TypedInteger::from(42).into();
-
         assert!(<()>::try_from_value(value).is_err());
     }
 
     #[test]
     fn try_from_ref_null_value() {
         let value = ().to_value();
-
         assert!(<()>::try_from(&value).is_ok());
     }
 
     #[test]
     fn try_from_ref_non_null_value_fails() {
         let value = TypedInteger::from(42).into();
-
         assert!(<()>::try_from(&value).is_err());
     }
 
     #[test]
     fn try_from_mut_ref_null_value() {
         let mut value = ().to_value();
-
         assert!(<()>::try_from(&mut value).is_ok());
     }
 
     #[test]
     fn try_from_mut_ref_non_null_value_fails() {
         let mut value = TypedInteger::from(42).into();
-
         assert!(<()>::try_from(&mut value).is_err());
     }
 
     #[test]
     fn try_borrow_from_value_fails() {
         let value = ().to_value();
-
         assert!(<()>::try_borrow_from_value(&value).is_err());
     }
 
     #[test]
     fn try_borrow_mut_from_value_fails() {
         let mut value = ().to_value();
-
         assert!(<()>::try_borrow_mut_from_value(&mut value).is_err());
     }
 }

@@ -134,46 +134,64 @@ pub(super) fn append_injected_values_preamble(
             }
         }
         for (tracked_value, metadata) in tracked_values.into_iter() {
-            if let TrackedValueMetadata::Root {
-                index,
-                is_self_referencing,
-                is_known,
-            } = metadata
-            {
-                let new_index = if is_self_referencing {
-                    let uninitialized_index = *context
-                        .self_referencing_containers
-                        .get(&tracked_value)
-                        .expect("Self referencing container should have been inserted");
+            match metadata {
+                TrackedValueMetadata::Root {
+                    index,
+                    is_self_referencing,
+                    is_known,
+                } => {
+                    let new_index = if is_self_referencing {
+                        let uninitialized_index = *context.self_referencing_containers.get(&tracked_value).unwrap();
+                        if has_uninitialized_placeholder(&tracked_value, is_known) {
+                            for instruction in append_self_referencing_shared_container_to_stack(
+                                context,
+                                cache,
+                                &tracked_value,
+                                inner_statement_count,
+                                uninitialized_index,
+                            )
+                            .collect::<Vec<crate::instruction::Instruction>>()
+                            {
+                                instruction.write(&mut cursor).unwrap();
+                            }
+                        }
+                        uninitialized_index
+                    } else {
+                        let index = context.get_next_stack_index();
+                        for instruction in append_shared_container_to_stack(
+                            context,
+                            cache,
+                            &tracked_value,
+                            is_known,
+                            inner_statement_count,
+                        )
+                        .collect::<Vec<crate::instruction::Instruction>>()
+                        {
+                            instruction.write(&mut cursor).unwrap();
+                        }
+                        index
+                    };
+                    root_containers.push(tracked_value);
+                    root_container_stack_indices[index.0 as usize] = Some(new_index);
+                }
+                TrackedValueMetadata::Child {
+                    is_self_referencing: true,
+                    is_known,
+                } if has_uninitialized_placeholder(&tracked_value, is_known) => {
+                    let idx = *context.self_referencing_containers.get(&tracked_value).unwrap();
                     for instruction in append_self_referencing_shared_container_to_stack(
                         context,
                         cache,
                         &tracked_value,
                         inner_statement_count,
-                        uninitialized_index,
+                        idx,
                     )
-                    .collect::<Vec<crate::instruction::Instruction>>()
+                    .collect::<Vec<_>>()
                     {
                         instruction.write(&mut cursor).unwrap();
                     }
-                    uninitialized_index
-                } else {
-                    let index = context.get_next_stack_index();
-                    for instruction in append_shared_container_to_stack(
-                        context,
-                        cache,
-                        &tracked_value,
-                        is_known,
-                        inner_statement_count,
-                    )
-                    .collect::<Vec<crate::instruction::Instruction>>()
-                    {
-                        instruction.write(&mut cursor).unwrap();
-                    }
-                    index
-                };
-                root_containers.push(tracked_value);
-                root_container_stack_indices[index.0 as usize] = Some(new_index);
+                }
+                _ => {}
             }
         }
 
@@ -224,6 +242,18 @@ pub(super) fn append_injected_values_preamble(
     // append body
     byte_cursor.write_all(&body).unwrap();
     (byte_cursor.into_inner(), root_containers)
+}
+
+/// True if [append_uninitialized_shared_container] emitted a
+/// [RegularInstruction::Uninitialized] placeholder for this container, i.e. its
+/// value must be set later.
+fn has_uninitialized_placeholder(container: &SharedContainer, is_known: bool) -> bool {
+    match container {
+        SharedContainer::Owned(_) => true,
+        SharedContainer::Referenced(r) => {
+            r.treat_as_move() || (!is_known && matches!(r.pointer_address(), PointerAddress::SelfOwned(_)))
+        }
+    }
 }
 
 gen fn append_uninitialized_shared_container(
@@ -286,7 +316,7 @@ gen fn append_self_referencing_shared_container_to_stack(
     uninitialized_index: StackIndex,
 ) -> crate::instruction::Instruction {
     *statements_count += 1;
-    yield RegularInstruction::set_shared_container_value().into();
+    yield RegularInstruction::init_shared_container_value().into();
     yield_all_collected!(container.value_container().deref().to_instructions(context, cache));
     yield RegularInstruction::borrow_stack_value(uninitialized_index).into();
 }
@@ -456,13 +486,13 @@ mod tests {
     use crate::core_compiler::core_compilation_context::ByteCursor;
     use crate::core_compiler::preamble::append_injected_values_preamble;
     use crate::core_compiler::shared_value_tracking::{TrackedValueCollection, TrackedValueMetadata};
-    use crate::disassembler::InstructionTree;
     use crate::disassembler::assertions::{assert_instructions_equal, instructions};
     use crate::global::stack_index::StackIndex;
     use crate::instruction::Instruction;
     use crate::instruction::instruction_data::{
         Int32Data, MoveWithValue, SharedRefWithValue, ShortListData, ShortMapData, ShortTextData,
     };
+    use crate::instruction::instruction_tree::InstructionTree;
     use crate::instruction::regular_instruction::RegularInstruction;
     use crate::prelude::*;
     use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
@@ -650,7 +680,7 @@ mod tests {
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
                             // *a = ['mut a];
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortList(ShortListData { element_count: 1 }).with_children(
                                     instructions!(RegularInstruction::GetStackValueSharedRefMut(StackIndex(0)))
                                 ),
@@ -715,7 +745,7 @@ mod tests {
                                 previous_address: address.clone(),
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortMap(ShortMapData {
                                     element_count: 1,
                                     allow_only_text_keys: false,
@@ -862,7 +892,35 @@ mod tests {
                                 previous_address: address_a.clone(),
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            // c = {a: &mut #2}
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
+                                RegularInstruction::ShortMap(ShortMapData {
+                                    element_count: 1,
+                                    allow_only_text_keys: false
+                                })
+                                .with_children(instructions!(
+                                    RegularInstruction::KeyValueShortText(ShortTextData("a".to_string()))
+                                        .with_children(instructions!(RegularInstruction::GetStackValueSharedRefMut(
+                                            StackIndex(2)
+                                        )))
+                                )),
+                                RegularInstruction::BorrowStackValue(StackIndex(0))
+                            )),
+                            // b = {c: &mut #0}
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
+                                RegularInstruction::ShortMap(ShortMapData {
+                                    element_count: 1,
+                                    allow_only_text_keys: false
+                                })
+                                .with_children(instructions!(
+                                    RegularInstruction::KeyValueShortText(ShortTextData("c".to_string()))
+                                        .with_children(instructions!(RegularInstruction::GetStackValueSharedRefMut(
+                                            StackIndex(0)
+                                        )))
+                                )),
+                                RegularInstruction::BorrowStackValue(StackIndex(1))
+                            )),
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::ShortMap(ShortMapData {
                                     element_count: 1,
                                     allow_only_text_keys: false

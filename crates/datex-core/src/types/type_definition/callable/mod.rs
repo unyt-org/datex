@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub mod serde_dif;
 mod to_instructions;
 use crate::prelude::*;
+use crate::shared_values::SharedContainer;
 use crate::traits::apply::ApplyArgument;
 use crate::types::traits::type_match::TypeSatisfiesValueContainer;
 
@@ -120,6 +121,23 @@ impl CallableTypeDefinition {
         }
 
         Ok(())
+    }
+
+    /// Appends all shared containers referenced by the callable's parameters,
+    /// rest parameter, return type, and yeet type to the provided `out` vector.
+    pub fn collect_referenced_shared_containers(&self, out: &mut Vec<SharedContainer>) {
+        for (_, ty) in &self.parameters {
+            ty.collect_referenced_shared_containers(out);
+        }
+        if let Some((_, ty)) = &self.rest_parameter {
+            ty.collect_referenced_shared_containers(out);
+        }
+        if let Some(ty) = &self.return_type {
+            ty.collect_referenced_shared_containers(out);
+        }
+        if let Some(ty) = &self.yeet_type {
+            ty.collect_referenced_shared_containers(out);
+        }
     }
 }
 

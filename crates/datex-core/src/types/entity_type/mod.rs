@@ -102,21 +102,32 @@ impl EntityType {
 impl TryFrom<SharedContainer> for EntityType {
     type Error = ();
     fn try_from(value: SharedContainer) -> Result<Self, Self::Error> {
-        // container must be immutable and contain nominal type
-        if value.container_mutability() == SharedContainerMutability::Immutable {
-            let is_nominal = {
-                let val = value.collapsed_value();
-                let val_sheep = val.borrow();
-                matches!(
-                    *val_sheep,
-                    Value::Core(CoreValueWithClassification {
-                        inner: CoreValue::EntityTypeDefinition(_),
-                        ..
-                    })
-                )
-            };
+        // entity types are always immutable
+        if value.container_mutability() != SharedContainerMutability::Immutable {
+            return Err(());
+        }
 
-            if is_nominal { Ok(EntityType(value)) } else { Err(()) }
+        // placeholder from a self-referencing preamble, will be initialized
+        // later
+        if value.is_uninitialized() {
+            return Ok(EntityType(value));
+        }
+
+        // must contain a entity type definition
+        let is_type_definition = {
+            let collapsed = value.collapsed_value();
+            let inner = collapsed.borrow();
+            matches!(
+                *inner,
+                Value::Core(CoreValueWithClassification {
+                    inner: CoreValue::EntityTypeDefinition(_),
+                    ..
+                })
+            )
+        };
+
+        if is_type_definition {
+            Ok(EntityType(value))
         } else {
             Err(())
         }

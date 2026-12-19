@@ -43,6 +43,8 @@ pub mod test_utils;
 
 use strum_macros::Display;
 
+use crate::channel::oneshot;
+use crate::channel::oneshot::Sender;
 use crate::collections::HashSet;
 use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
@@ -76,8 +78,6 @@ use crate::utils::uuid::UUID;
 use crate::values::value::Value;
 use async_select::select;
 use datex_macros_internal::Datex;
-use futures::channel::oneshot;
-use futures::channel::oneshot::Sender;
 use futures_util::FutureExt;
 
 /// Represents the direction of a block, either incoming or outgoing, used in
@@ -632,7 +632,7 @@ impl ComHub {
         }
 
         if let Some(closed_sender) = closed_sender {
-            closed_sender.send(()).unwrap();
+            let _ = closed_sender.send(());
         }
     }
 
@@ -1228,6 +1228,12 @@ impl ComHub {
             // directly subtract number of already failed endpoints from missing
             // responses
             missing_response_count -= failed_receivers.len();
+
+            // all receivers already failed (-> no socket available), just
+            // return directly
+            if missing_response_count == 0 {
+                return responses.into_values().collect::<Vec<_>>();
+            }
 
             info!(
                 "Waiting for responses from receivers {}",

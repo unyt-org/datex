@@ -24,15 +24,17 @@ impl<K: ConvertValueContainer, V: ConvertValueContainer> IntoParts for IndexMap<
     }
 }
 
-impl<K: ConvertValueContainer + Eq + Hash, V: ConvertValueContainer> FromParts for IndexMap<K, V, RandomState> {
+impl<K: ConvertValueContainer + FromParts + Eq + Hash, V: ConvertValueContainer + FromParts> FromParts
+    for IndexMap<K, V, RandomState>
+{
     fn try_from_map_parts_with_tag(parts: Map, _tag: Option<&str>) -> Result<Self, ()>
     where
         Self: Sized,
     {
         let mut index_map = IndexMap::default();
         for (key, value) in parts {
-            let key = K::try_from_value_container(key).map_err(|_| ())?;
-            let value = V::try_from_value_container(value).map_err(|_| ())?;
+            let key = K::try_convert_from_value_container(key)?;
+            let value = V::try_convert_from_value_container(value)?;
             index_map.insert(key, value);
         }
         Ok(index_map)

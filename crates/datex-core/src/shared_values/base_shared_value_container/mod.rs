@@ -159,7 +159,9 @@ impl BaseSharedValueContainer {
     }
 
     pub fn assert_can_mutate(&self) -> Result<(), UpdateError> {
-        if !self.is_mutable() {
+        // an uninitialized placeholder can be initialized once, even if
+        // immutable
+        if !self.is_mutable() && !self.value_container.is_uninitialized() {
             return Err(UpdateError::ImmutableValue);
         }
         Ok(())

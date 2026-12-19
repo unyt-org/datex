@@ -1,6 +1,8 @@
+use crate::traits::convert_parts::{HasPartsKind, PartsKind};
 use crate::types::traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset};
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition::collection::CollectionTypeDefinition;
 use crate::values::value_container::ValueContainer;
 
 impl TypeSuperset<Type> for TypeDefinition {
@@ -66,9 +68,14 @@ impl TypeSatisfiesValueContainer for TypeDefinition {
                 .iter()
                 .any(|definition| definition.satisfies_value_container(value)),
             TypeDefinition::CoreType(definition) => definition.satisfies_value_container(value),
-            _ => {
-                unimplemented!("satisfies_value_container not implemented for {self:?} >= {value:?}")
+            // collection types: only the shape is checked here, the element
+            // types are validated when converted later
+            TypeDefinition::Collection(CollectionTypeDefinition::Map(_)) => value.parts_kind() == PartsKind::Map,
+            TypeDefinition::Collection(CollectionTypeDefinition::List(_))
+            | TypeDefinition::Collection(CollectionTypeDefinition::ListSlice(_)) => {
+                value.parts_kind() == PartsKind::List
             }
+            _ => unimplemented!("satisfies_value_container not implemented for {self:?} >= {value:?}"),
         }
     }
 }

@@ -1,227 +1,13 @@
 use crate::disassembler::options::DisassemblerOptions;
 use crate::dxb_parser::body::{DXBParserError, InstructionWithSpan, iterate_instructions};
+use crate::instruction::instruction_tree::{DetailedInstructionTree, InnerInstructions, InstructionTree};
 use crate::instruction::regular_instruction::RegularInstruction;
-use crate::instruction::type_instruction::TypeInstruction;
 use crate::instruction::{CountOrUnbounded, Instruction, NestedInstructionResolutionStrategy};
 use crate::prelude::*;
 use crate::utils::ansi_colors::{AnsiColor, AnsiWrite};
 use alloc::rc::Rc;
-use alloc::vec::IntoIter;
 use core::cell::RefCell;
-use core::fmt::{Debug, Write};
-use serde::Serialize;
-
-/// A generic tree structure for instructions with child instructions.
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct InstructionTree<T>
-where
-    T: Debug + Clone + PartialEq,
-{
-    instruction: Box<T>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    children: Vec<InstructionTree<T>>,
-}
-impl Default for InstructionTree<Instruction> {
-    fn default() -> Self {
-        InstructionTree::new(Instruction::Regular(RegularInstruction::UnboundedStatements))
-    }
-}
-
-impl<T> From<T> for InstructionTree<T>
-where
-    T: Debug + Clone + PartialEq,
-{
-    fn from(instruction: T) -> Self {
-        InstructionTree::new(instruction)
-    }
-}
-
-impl From<RegularInstruction> for InstructionTree<Instruction> {
-    fn from(instruction: RegularInstruction) -> Self {
-        InstructionTree::new(Instruction::Regular(instruction))
-    }
-}
-
-impl From<TypeInstruction> for InstructionTree<Instruction> {
-    fn from(instruction: TypeInstruction) -> Self {
-        InstructionTree::new(Instruction::Type(instruction))
-    }
-}
-
-impl From<RegularInstruction> for InstructionTree<InstructionWithSpan> {
-    fn from(instruction: RegularInstruction) -> Self {
-        InstructionTree::new(InstructionWithSpan::from(Instruction::Regular(instruction)))
-    }
-}
-
-impl From<TypeInstruction> for InstructionTree<InstructionWithSpan> {
-    fn from(instruction: TypeInstruction) -> Self {
-        InstructionTree::new(InstructionWithSpan::from(Instruction::Type(instruction)))
-    }
-}
-
-impl From<Instruction> for InstructionTree<InstructionWithSpan> {
-    fn from(instruction: Instruction) -> Self {
-        InstructionTree::new(InstructionWithSpan::from(instruction))
-    }
-}
-
-impl From<Vec<InstructionTree<Instruction>>> for InstructionTree<Instruction> {
-    fn from(mut instruction_trees: Vec<InstructionTree<Instruction>>) -> Self {
-        if instruction_trees.len() == 1 {
-            instruction_trees.remove(0)
-        } else {
-            fn visit_next_child(
-                parent: &mut InstructionTree<Instruction>,
-                iterator: &mut IntoIter<InstructionTree<Instruction>>,
-            ) -> bool {
-                let mut current = match iterator.next() {
-                    Some(next) => next,
-                    None => return false,
-                };
-
-                // if instruction with next expected instructions, skip the next
-                // n instructions
-                if current.children().is_empty()
-                    && let Some(child_count) = current.instruction().get_next_expected_instructions().total_count()
-                    && let CountOrUnbounded::Count(child_count) = child_count
-                {
-                    for _ in 0..child_count {
-                        if !visit_next_child(&mut current, iterator) {
-                            panic!(
-                                "Expected {} children for instruction {:?}, but got fewer",
-                                child_count,
-                                current.instruction()
-                            );
-                        }
-                    }
-                }
-
-                parent.children.push(current);
-
-                true
-            }
-
-            let mut iterator = instruction_trees.into_iter();
-
-            let mut root: InstructionTree<Instruction> = iterator.next().unwrap();
-            if !root.children().is_empty() {
-                panic!("Multiple root nodes found in instruction tree.");
-            }
-
-            while visit_next_child(&mut root, &mut iterator) {}
-
-            root
-        }
-    }
-}
-
-impl InstructionTree<InstructionWithSpan> {
-    /// Flattens the tree into a list of instructions,
-    /// also recursively flattens instructions like
-    /// [RegularInstruction::_RemoteExecutionDebugTree]
-    /// into [RegularInstruction::_RemoteExecutionDebugFlat]
-    pub fn flatten_instructions(self) -> Vec<InstructionWithSpan> {
-        let mut result = if let Instruction::Regular(instruction) = &self.instruction.instruction
-            && let Some(flattened) = instruction.clone().flatten_instruction()
-        {
-            vec![InstructionWithSpan {
-                instruction: Instruction::Regular(flattened),
-                span: self.instruction.span,
-            }]
-        } else {
-            vec![*self.instruction]
-        };
-
-        for child in self.children {
-            result.extend(child.flatten_instructions());
-        }
-        result
-    }
-}
-
-impl InstructionTree<Instruction> {
-    /// Flattens the tree into a list of instructions,
-    pub fn flatten_instructions(self) -> Vec<Instruction> {
-        InstructionTree::<InstructionWithSpan>::from(self)
-            .flatten_instructions()
-            .into_iter()
-            .map(Instruction::from)
-            .collect()
-    }
-}
-
-impl<T> InstructionTree<T>
-where
-    T: Debug + Clone + PartialEq,
-{
-    /// Create a new tree with a root instruction
-    pub fn new(instruction: T) -> Self {
-        Self {
-            instruction: Box::new(instruction),
-            children: Vec::new(),
-        }
-    }
-
-    /// Create a new tree with a root instruction and children
-    pub fn new_with_children(instruction: T, children: Vec<InstructionTree<T>>) -> Self {
-        Self {
-            instruction: Box::new(instruction),
-            children,
-        }
-    }
-
-    /// Flattens the tree into a list of instructions
-    pub fn flatten(&self) -> Vec<T> {
-        let mut result = vec![*self.instruction.clone()];
-        for child in &self.children {
-            result.extend(child.flatten());
-        }
-        result
-    }
-
-    /// Maps a tree to an instruction tree with a different generic type with a
-    /// mapping function, preserving the structure
-    pub fn map<N: Debug + Clone + PartialEq>(self, f: impl Fn(T) -> N + Clone) -> InstructionTree<N> {
-        InstructionTree {
-            instruction: Box::new(f(*self.instruction)),
-            children: self.children.into_iter().map(|child| child.map(f.clone())).collect(),
-        }
-    }
-
-    pub fn children(&self) -> &Vec<InstructionTree<T>> {
-        &self.children
-    }
-
-    pub fn instruction(&self) -> &T {
-        &self.instruction
-    }
-}
-
-/// An instruction tree containing an optional detailed instruction tree inside
-/// each node
-#[derive(Debug, Clone, PartialEq)]
-struct DetailedInstructionTree(pub InstructionTree<(InstructionWithSpan, Option<Box<DetailedInstructionTree>>)>);
-
-#[derive(Default, Clone, Debug, PartialEq)]
-pub enum InnerInstructions<'a> {
-    #[default]
-    None,
-    Flat(&'a Vec<InstructionWithSpan>),
-    Tree(&'a InstructionTree<InstructionWithSpan>),
-}
-
-impl From<InstructionTree<InstructionWithSpan>> for InstructionTree<Instruction> {
-    fn from(value: InstructionTree<InstructionWithSpan>) -> Self {
-        value.map(|i| i.instruction)
-    }
-}
-
-impl From<InstructionTree<Instruction>> for InstructionTree<InstructionWithSpan> {
-    fn from(value: InstructionTree<Instruction>) -> Self {
-        value.map(InstructionWithSpan::from)
-    }
-}
+use core::fmt::Write;
 
 /// Converts a raw DXB body in to human-readable disassembled instructions
 /// string
@@ -362,9 +148,11 @@ fn disassemble_body_to_string_inner(
     level: u32,
 ) {
     let indent = " ".repeat(indent_width * 3);
-    let children_len = instructions.0.children.len();
+    let children_len = instructions.tree().child_count();
+    let tree = instructions.into_tree();
+    let (instructions, childrens) = tree.into_parts();
 
-    let (main, inner) = *instructions.0.instruction;
+    let (main, inner) = instructions;
 
     write!(
         output,
@@ -397,7 +185,7 @@ fn disassemble_body_to_string_inner(
         );
     }
 
-    for (i, child) in instructions.0.children.into_iter().enumerate() {
+    for (i, child) in childrens.into_iter().enumerate() {
         disassemble_body_to_string_inner(
             output,
             DetailedInstructionTree(child),
@@ -456,7 +244,7 @@ fn disassemble_body_inner(
                         let err = match next_expected_count {
                             Some(next_expected_count) => match next_expected_count {
                                 CountOrUnbounded::UnboundedEnd => {
-                                    parent.children.push(tree);
+                                    parent.add_child(tree);
                                     return None;
                                 }
                                 _ => disassemble_body_inner(iterator, &mut tree, next_expected_count, false),
@@ -468,7 +256,7 @@ fn disassemble_body_inner(
                         if is_root {
                             *parent = tree;
                         } else {
-                            parent.children.push(tree);
+                            parent.add_child(tree);
                         }
 
                         if let Some(err) = err {
@@ -477,7 +265,7 @@ fn disassemble_body_inner(
 
                         // all expected children collected
                         if let CountOrUnbounded::Count(expected_count) = count_or_unbounded
-                            && parent.children.len() as u32 >= expected_count
+                            && parent.child_count() as u32 >= expected_count
                         {
                             break;
                         }
@@ -524,13 +312,10 @@ mod tests {
             Instruction::Regular(RegularInstruction::True),
             Instruction::Regular(RegularInstruction::False),
         ],
-        InstructionTree {
-            instruction: Box::new(Instruction::Regular(RegularInstruction::Statements(StatementsData {statements_count: 2, terminated: true}))),
-            children: vec![
-                InstructionTree::new(Instruction::Regular(RegularInstruction::True)),
-                InstructionTree::new(Instruction::Regular(RegularInstruction::False)),
-            ]
-        },
+        InstructionTree::new_with_children(Instruction::Regular(RegularInstruction::Statements(StatementsData {statements_count: 2, terminated: true})), vec![
+            InstructionTree::new(Instruction::Regular(RegularInstruction::True)),
+            InstructionTree::new(Instruction::Regular(RegularInstruction::False)),
+        ]),
         None
          ; "simple statements"
     )]
@@ -541,14 +326,11 @@ mod tests {
             Instruction::Regular(RegularInstruction::False),
             Instruction::Regular(RegularInstruction::UnboundedStatementsEnd(UnboundedStatementsData {terminated: false})),
         ],
-        InstructionTree {
-            instruction: Box::new(Instruction::Regular(RegularInstruction::UnboundedStatements)),
-            children: vec![
-                InstructionTree::new(Instruction::Regular(RegularInstruction::True)),
-                InstructionTree::new(Instruction::Regular(RegularInstruction::False)),
-                InstructionTree::new(Instruction::Regular(RegularInstruction::UnboundedStatementsEnd(UnboundedStatementsData {terminated: false})))
-            ]
-        },
+        InstructionTree::new_with_children(Instruction::Regular(RegularInstruction::UnboundedStatements), vec![
+            InstructionTree::new(Instruction::Regular(RegularInstruction::True)),
+            InstructionTree::new(Instruction::Regular(RegularInstruction::False)),
+            InstructionTree::new(Instruction::Regular(RegularInstruction::UnboundedStatementsEnd(UnboundedStatementsData {terminated: false})))
+        ]),
         None
          ; "unbounded statements"
     )]
@@ -561,20 +343,20 @@ mod tests {
             Instruction::Regular(RegularInstruction::UnboundedStatementsEnd(UnboundedStatementsData {terminated: false})),
             Instruction::Regular(RegularInstruction::Null),
         ],
-        InstructionTree {
-            instruction: Box::new(Instruction::Regular(RegularInstruction::Statements(StatementsData {statements_count: 2, terminated: true}))),
-            children: vec![
-                InstructionTree {
-                    instruction: Box::new(Instruction::Regular(RegularInstruction::UnboundedStatements)),
-                    children: vec![
+        InstructionTree::new_with_children(
+            Instruction::Regular(RegularInstruction::Statements(StatementsData {statements_count: 2, terminated: true})),
+            vec![
+                InstructionTree::new_with_children(
+                    Instruction::Regular(RegularInstruction::UnboundedStatements),
+                    vec![
                         InstructionTree::new(Instruction::Regular(RegularInstruction::True)),
                         InstructionTree::new(Instruction::Regular(RegularInstruction::False)),
                         InstructionTree::new(Instruction::Regular(RegularInstruction::UnboundedStatementsEnd(UnboundedStatementsData {terminated: false})))
                     ]
-                },
+                ),
                 InstructionTree::new(Instruction::Regular(RegularInstruction::Null)),
             ]
-        },
+        ),
         None
         ; "normal and unbounded statements"
     )]
@@ -591,12 +373,12 @@ mod tests {
             Instruction::Regular(RegularInstruction::Statements(StatementsData {statements_count: 2, terminated: true})),
             Instruction::Regular(RegularInstruction::True),
         ],
-        InstructionTree {
-            instruction: Box::new(Instruction::Regular(RegularInstruction::Statements(StatementsData {statements_count: 2, terminated: true}))),
-            children: vec![
+        InstructionTree::new_with_children(
+            Instruction::Regular(RegularInstruction::Statements(StatementsData {statements_count: 2, terminated: true})),
+            vec![
                 InstructionTree::new(Instruction::Regular(RegularInstruction::True)),
             ]
-        },
+        ),
         Some(DXBParserError::ExpectingMoreInstructions(NextInstructionsStack(vec![NextScopeInstruction::Regular(1)])))
         ; "statements with missing instructions"
     )]
@@ -613,8 +395,8 @@ mod tests {
             })),
             Instruction::Regular(RegularInstruction::True)
         ],
-        InstructionTree {
-            instruction: Box::new(Instruction::Regular(RegularInstruction::RemoteExecution(InstructionBlockData {
+        InstructionTree::new_with_children(
+            Instruction::Regular(RegularInstruction::RemoteExecution(InstructionBlockData {
                 length: 2,
                 injected_value_count: 0,
                 injected_values: vec![],
@@ -622,11 +404,11 @@ mod tests {
                     InstructionCode::UINT_8 as u8,
                     42,
                 ]
-            }))),
-            children: vec![
+            })),
+            vec![
                 InstructionTree::new(Instruction::Regular(RegularInstruction::True)),
             ]
-        },
+        ),
         None
         ; "remote execution"
     )]
@@ -666,8 +448,8 @@ mod tests {
         assert_eq!(err, None);
         assert_eq!(
             InstructionTree::<Instruction>::from(tree),
-            InstructionTree {
-                instruction: Box::new(Instruction::Regular(RegularInstruction::_RemoteExecutionDebugFlat(
+            InstructionTree::new_with_children(
+                Instruction::Regular(RegularInstruction::_RemoteExecutionDebugFlat(
                     InstructionBlockDataDebugFlat {
                         length: 5,
                         injected_variable_count: 0,
@@ -678,9 +460,9 @@ mod tests {
                             Instruction::Regular(RegularInstruction::UInt8(UInt8Data(43))),
                         )
                     }
-                ))),
-                children: vec![InstructionTree::new(Instruction::Regular(RegularInstruction::True)),]
-            }
+                )),
+                vec![InstructionTree::new(Instruction::Regular(RegularInstruction::True)),]
+            )
         );
     }
 
@@ -707,24 +489,24 @@ mod tests {
         assert_eq!(err, None);
         assert_eq!(
             InstructionTree::<Instruction>::from(tree),
-            InstructionTree {
-                instruction: Box::new(Instruction::Regular(RegularInstruction::_RemoteExecutionDebugTree(
+            InstructionTree::new_with_children(
+                Instruction::Regular(RegularInstruction::_RemoteExecutionDebugTree(
                     InstructionBlockDataDebugTree {
                         length: 5,
                         injected_variable_count: 0,
                         injected_values: vec![],
-                        body: InstructionTree {
-                            instruction: Box::new(Instruction::Regular(RegularInstruction::Add)),
-                            children: vec![
+                        body: InstructionTree::new_with_children(
+                            Instruction::Regular(RegularInstruction::Add),
+                            vec![
                                 InstructionTree::new(Instruction::Regular(RegularInstruction::UInt8(UInt8Data(42)))),
                                 InstructionTree::new(Instruction::Regular(RegularInstruction::UInt8(UInt8Data(43)))),
                             ]
-                        }
+                        )
                         .into()
                     }
-                ))),
-                children: vec![InstructionTree::new(Instruction::Regular(RegularInstruction::True)),]
-            }
+                )),
+                vec![InstructionTree::new(Instruction::Regular(RegularInstruction::True)),]
+            )
         );
     }
 

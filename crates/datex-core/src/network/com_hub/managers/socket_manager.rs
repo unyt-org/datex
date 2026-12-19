@@ -1,9 +1,9 @@
+use crate::channel::oneshot;
 use crate::collections::{HashMap, HashSet};
 use crate::network::com_hub::{ComHubError, InterfacePriority, SocketEndpointRegistrationError};
 use crate::network::com_interfaces::com_interface::socket::ComInterfaceSocketUUID;
 use core::cell::{Ref, RefCell, RefMut};
 use datex_macros_internal::Datex;
-use futures::channel::oneshot;
 use futures_util::future::join_all;
 use itertools::Itertools;
 use log::{debug, error, info};
@@ -159,17 +159,56 @@ impl ComInterfaceSocketManager {
 
         // if direct endpoint, send socket ready signal
         if is_direct {
-            let mut socket = self.get_socket_by_uuid_mut(&socket_uuid);
-            if let Some(sender) = socket.socket_ready_sender.take() {
-                info!(
-                    "Socket {} is fully connected with direct endpoint {}, sending ready signal",
-                    socket_uuid, endpoint
-                );
-                let _ = sender.send(Ok(()));
+            {
+                let mut socket = self.get_socket_by_uuid_mut(&socket_uuid);
+                if let Some(sender) = socket.socket_ready_sender.take() {
+                    info!(
+                        "Socket {} is fully connected with direct endpoint {}, sending ready signal",
+                        socket_uuid, endpoint
+                    );
+                    let _ = sender.send(Ok(()));
+                }
             }
+
+            self.cleanup_ghost_sockets(&socket_uuid, &endpoint);
         }
 
         Ok(())
+    }
+
+    /// Remove older sockets on the same interface for the same endpoint
+    fn cleanup_ghost_sockets(&self, socket_uuid: &ComInterfaceSocketUUID, endpoint: &Endpoint) {
+        for ghost in self.find_duplicate_direct_sockets(socket_uuid, endpoint) {
+            info!("Removing ghost socket {ghost} for endpoint {endpoint} (replaced by {socket_uuid})");
+            drop(self.trigger_remove_socket(&ghost));
+        }
+    }
+
+    /// Returns all other sockets on the same interface that have the same
+    /// direct endpoint as `socket_uuid`
+    fn find_duplicate_direct_sockets(
+        &self,
+        socket_uuid: &ComInterfaceSocketUUID,
+        endpoint: &Endpoint,
+    ) -> Vec<ComInterfaceSocketUUID> {
+        let sockets = self.sockets.borrow();
+        let Some(interface_uuid) = sockets.get(socket_uuid).map(|s| s.interface_uuid.clone()) else {
+            return vec![];
+        };
+        self.socket_uuids_by_interface_uuid
+            .borrow()
+            .get(&interface_uuid)
+            .into_iter()
+            .flatten()
+            .filter(|uuid| *uuid != socket_uuid)
+            .filter(|uuid| {
+                sockets
+                    .get(*uuid)
+                    .and_then(|s| s.socket_properties.direct_endpoint.as_ref())
+                    == Some(endpoint)
+            })
+            .cloned()
+            .collect()
     }
 
     /// Adds a socket to the socket list for a specific endpoint,
@@ -430,7 +469,10 @@ impl ComInterfaceSocketManager {
         let (closed_sender, closed_receiver) = oneshot::channel();
         {
             let mut socket_data = self.get_socket_by_uuid_mut(socket_uuid);
-            socket_data.close_sender.take().unwrap().send(closed_sender).unwrap();
+            if let Some(close_sender) = socket_data.close_sender.take() {
+                // ignore, receiver may be gone (out only sockets)
+                let _ = close_sender.send(closed_sender);
+            }
         }
         self.cleanup_socket(socket_uuid);
 
@@ -597,7 +639,10 @@ impl ComInterfaceSocketManager {
         // otherwise, return the highest priority socket that is not excluded
         else {
             for (socket_uuid, _, _) in self.fallback_sockets.borrow().iter() {
-                let socket = self.get_socket_by_uuid(socket_uuid).unwrap();
+                let Some(socket) = self.get_socket_by_uuid(socket_uuid) else {
+                    error!("fallback socket {socket_uuid} missing from socket list, skipping");
+                    continue;
+                };
                 info!(
                     "{}: Find best for {}: {} ({}); excluded:{}",
                     local_endpoint,

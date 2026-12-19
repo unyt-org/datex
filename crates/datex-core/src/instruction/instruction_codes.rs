@@ -115,6 +115,8 @@ pub enum InstructionCode {
 
     SET_SHARED_CONTAINER_VALUE, // *x = 10;
 
+    INIT_SHARED_CONTAINER_VALUE,
+
     UNBOX, // *x
 
     /// value with entity classification

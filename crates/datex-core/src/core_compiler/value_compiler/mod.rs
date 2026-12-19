@@ -97,7 +97,7 @@ mod tests {
     use crate::instruction::Instruction;
     use crate::instruction::instruction_data::{
         CallableData, CallableDataBody, CallableSignatureData, ClassifiedValueData, Int32Data, MoveWithValue,
-        SharedRefWithValue, ShortTextData,
+        SharedRefWithValue, ShortTextData, TextData,
     };
     use crate::instruction::regular_instruction::RegularInstruction;
     use crate::instruction::type_instruction::TypeInstruction;
@@ -692,7 +692,7 @@ mod tests {
                             })
                             .with_children(instructions!(RegularInstruction::Uninitialized)),
                             // *x = ['mut x]
-                            RegularInstruction::SetSharedContainerValue.with_children(instructions!(
+                            RegularInstruction::InitSharedContainerValue.with_children(instructions!(
                                 RegularInstruction::list_with_children(instructions!(
                                     RegularInstruction::GetStackValueSharedRefMut(StackIndex(0)),
                                 )),
@@ -751,7 +751,8 @@ mod tests {
                 body: CallableDataBody {
                     length: 0,
                     injected_value_count: 0,
-                    body: vec![]
+                    body: vec![],
+                    docs: TextData("".to_string()),
                 },
             }),)
         );
@@ -807,7 +808,8 @@ mod tests {
                 body: CallableDataBody {
                     length: 0,
                     injected_value_count: 0,
-                    body: vec![]
+                    body: vec![],
+                    docs: TextData("".to_string()),
                 },
                 // body: CallableDataBodyDebugFlat {
                 //     injected_value_count: 0,

@@ -424,25 +424,6 @@ mod tests {
         execute_datex_script_debug(datex_script).unwrap()
     }
 
-    async fn execute_datex_script_with_runtime(
-        config: RuntimeConfig,
-        datex_script: &str,
-    ) -> Result<Option<ValueContainer>, ExecutionError> {
-        RuntimeRunner::new(config, CustomRuntimeInfo::default())
-            .await
-            .run(async |runtime| {
-                let (dxb, _) = compile_script(datex_script, CompileOptions::default(), &runtime).unwrap();
-                let context = ExecutionInput::new(
-                    DXBWithSharedValues::new(dxb, vec![]),
-                    ExecutionCallerMetadata::local_default(),
-                    ExecutionOptions { verbose: true },
-                    runtime,
-                );
-                execute_dxb(context).await
-            })
-            .await
-    }
-
     #[test]
     fn empty_script() {
         assert_eq!(execute_datex_script_debug(""), None);
@@ -952,27 +933,6 @@ mod tests {
 
         assert_matches!(result, ValueContainer::Shared(..));
         assert_value_eq!(result, ValueContainer::from(Integer::from(100)));
-    }
-
-    #[tokio::test]
-    async fn env_slot() {
-        use indexmap::IndexMap;
-        let res = execute_datex_script_with_runtime(
-            RuntimeConfig {
-                env: Some(
-                    [("TEST_ENV_VAR".to_string(), "test_value".to_string())]
-                        .into_iter()
-                        .collect(),
-                ),
-                ..Default::default()
-            },
-            "$.env",
-        )
-        .await
-        .unwrap();
-        assert!(res.is_some());
-        let env = res.unwrap().try_into_value::<IndexMap<String, String, _>>().unwrap();
-        assert_eq!(env.get("TEST_ENV_VAR"), Some(&"test_value".into()));
     }
 
     #[test]

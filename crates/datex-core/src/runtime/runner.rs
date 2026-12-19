@@ -1,4 +1,5 @@
 use crate::channel::mpsc::create_unbounded_channel;
+use crate::channel::oneshot;
 use crate::network::block_handler::{BlockHandler, create_incoming_sections_channel};
 use crate::network::com_hub::key_manager::own_endpoint_keys::OwnEndpointKeys;
 use crate::network::com_hub::{ComHub, ComInterfaceReconnectRequest};
@@ -12,7 +13,6 @@ use crate::values::core_values::endpoint::Endpoint;
 use async_select::select;
 use core::cell::RefCell;
 use core::pin::Pin;
-use futures::channel::oneshot;
 use futures_util::future::{Join, join};
 use futures_util::{future, join};
 use log::info;

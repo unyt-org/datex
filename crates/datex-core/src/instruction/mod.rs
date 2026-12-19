@@ -16,6 +16,8 @@ use core::fmt::Display;
 mod bytecode_item;
 pub use bytecode_item::{BytecodeItem, Label};
 
+pub mod instruction_tree;
+
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "disassembler", derive(serde::Serialize))]
 #[cfg_attr(feature = "disassembler", serde(untagged))]

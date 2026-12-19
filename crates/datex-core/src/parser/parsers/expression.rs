@@ -37,7 +37,11 @@ impl Parser {
 
         self.expression_depth += 1;
 
-        let result = stacker::maybe_grow(64 * 1024, 1024 * 1024, || self.parse_expression_inner(min_bp));
+        let result = cfg_select! {
+            // stacker is not suppoerted on watchOS
+            target_os = "watchos" => self.parse_expression_inner(min_bp),
+            _ => stacker::maybe_grow(64 * 1024, 1024 * 1024, || self.parse_expression_inner(min_bp)),
+        };
 
         self.expression_depth -= 1;
 

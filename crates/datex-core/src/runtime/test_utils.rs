@@ -3,6 +3,7 @@ use crate::runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner};
 use crate::values::core_values::endpoint::Endpoint;
 use alloc::rc::Rc;
 use core::cell::Cell;
+use indexmap::IndexMap;
 
 /// Helper function to set up two connected runtimes with the provided endpoints
 /// and run the provided application logic
