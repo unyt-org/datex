@@ -639,7 +639,10 @@ impl ComInterfaceSocketManager {
         // otherwise, return the highest priority socket that is not excluded
         else {
             for (socket_uuid, _, _) in self.fallback_sockets.borrow().iter() {
-                let socket = self.get_socket_by_uuid(socket_uuid).unwrap();
+                let Some(socket) = self.get_socket_by_uuid(socket_uuid) else {
+                    error!("fallback socket {socket_uuid} missing from socket list, skipping");
+                    continue;
+                };
                 info!(
                     "{}: Find best for {}: {} ({}); excluded:{}",
                     local_endpoint,
