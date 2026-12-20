@@ -42,6 +42,7 @@ use crate::shared_values::{
     PointerAddress, ReferenceMutability, ReferencedSharedContainer, RemotePointerAddress, SharedContainer,
     SharedContainerMutability, SharedContainerOwnership,
 };
+use crate::traits::convert_value::ConvertValue;
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
 use crate::types::type_definition::collection::CollectionTypeDefinition;
@@ -277,13 +278,43 @@ pub gen fn inner_execution_loop(
 
                                 // compact lists
                                 RegularInstruction::CompactList(list_data) => {
+                                    macro decode_compact_list {
+                                        ($($ty:ty => $variant:ident),* $(,)?) => {
+                                            $(
+                                                if list_data.core_lib_type
+                                                    == CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::$variant))
+                                                {
+                                                    let values: Vec<$ty> = list_data
+                                                        .elements
+                                                        .chunks_exact(core::mem::size_of::<$ty>())
+                                                        .map(|bytes| <$ty>::from_le_bytes(bytes.try_into().unwrap()))
+                                                        .collect();
+                                                    Some(ValueContainer::from(values).into())
+                                                } else
+                                            )*
+                                            {
+                                                return yield Err(ExecutionError::invalid_program(InvalidProgramError::InvalidType));
+                                            }
+                                        }
+                                    }
+
                                     // u8 list can just be passed through
                                     if list_data.core_lib_type
                                         == CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
                                     {
                                         Some(ValueContainer::from(list_data.elements).into())
                                     } else {
-                                        todo!()
+                                        decode_compact_list!(
+                                            u16 => U16,
+                                            u32 => U32,
+                                            u64 => U64,
+                                            u128 => U128,
+                                            i8 => I8,
+                                            i16 => I16,
+                                            i32 => I32,
+                                            i64 => I64,
+                                            i128 => I128,
+                                        )
                                     }
                                 }
 
@@ -730,6 +761,24 @@ pub gen fn inner_execution_loop(
                                     match &mut value_container {
                                         ValueContainer::Local(Value::Core(value)) => {
                                             value.classification = classification;
+                                        }
+                                        ValueContainer::Local(value @ Value::Native(_)) => {
+                                            match ValueContainerReceiver::try_from_value(core::mem::replace(
+                                                value,
+                                                Value::null(),
+                                            )) {
+                                                Ok(receiver) => {
+                                                    *value = Value::core_with_classification(
+                                                        CoreValue::Receiver(receiver),
+                                                        classification,
+                                                    );
+                                                }
+                                                Err(_) => {
+                                                    return yield Err(ExecutionError::invalid_program(
+                                                        InvalidProgramError::InvalidType,
+                                                    ));
+                                                }
+                                            }
                                         }
                                         _ => {
                                             return yield Err(ExecutionError::invalid_program(

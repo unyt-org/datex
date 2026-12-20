@@ -91,10 +91,14 @@ impl DIFInterface {
         impls: Vec<PointerAddress>,
     ) -> SelfOwnedPointerAddress {
         let shared_base = BaseSharedValueContainer::try_new(
-            ValueContainer::from(Value::core_with_classification(
-                CoreValue::Receiver(receiver),
-                ValueClassification::new_with_impls(impls),
-            )),
+            if impls.is_empty() {
+                ValueContainer::from(receiver)
+            } else {
+                ValueContainer::from(Value::core_with_classification(
+                    CoreValue::Receiver(receiver),
+                    ValueClassification::new_with_impls(impls),
+                ))
+            },
             TypeDefinition::core(CoreLibBaseTypeId::Receiver),
             SharedContainerMutability::Mutable,
         )

@@ -174,23 +174,44 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
 
                                 // compact lists
                                 RegularInstruction::CompactList(list_data) => {
-                                    // u8 list can just be mapped directly
-                                    if list_data.core_lib_type
-                                        == CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
-                                    {
-                                        NormalExpressionData::List(List::new(
-                                            list_data
-                                                .elements
-                                                .iter()
-                                                .map(|b| {
-                                                    NormalExpressionData::TypedInteger(TypedInteger::from(*b))
-                                                        .with_default_span()
-                                                })
-                                                .collect(),
-                                        ))
-                                    } else {
-                                        todo!()
+                                    macro decode_compact_list {
+                                        ($($ty:ty => $variant:ident),* $(,)?) => {
+                                            $(
+                                                if list_data.core_lib_type
+                                                    == CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::$variant))
+                                                {
+                                                    NormalExpressionData::List(List::new(
+                                                        list_data
+                                                            .elements
+                                                            .chunks_exact(core::mem::size_of::<$ty>())
+                                                            .map(|bytes| {
+                                                                NormalExpressionData::TypedInteger(TypedInteger::from(
+                                                                    <$ty>::from_le_bytes(bytes.try_into().unwrap()),
+                                                                ))
+                                                                .with_default_span()
+                                                            })
+                                                            .collect(),
+                                                    ))
+                                                } else
+                                            )*
+                                            {
+                                                unimplemented!("Compact list type not supported: {}", list_data.core_lib_type)
+                                            }
+                                        }
                                     }
+
+                                    decode_compact_list!(
+                                        u8 => U8,
+                                        u16 => U16,
+                                        u32 => U32,
+                                        u64 => U64,
+                                        u128 => U128,
+                                        i8 => I8,
+                                        i16 => I16,
+                                        i32 => I32,
+                                        i64 => I64,
+                                        i128 => I128,
+                                    )
                                 }
 
                                 RegularInstruction::Range => {
