@@ -159,6 +159,7 @@ impl RuntimeInternal {
                 RemoteExecutionOptions {
                     is_end_of_context: true,
                     mark_as_debug,
+                    expects_response: false,
                 },
             )
             .await
@@ -230,29 +231,21 @@ impl RuntimeInternal {
 
         let mark_as_debug = container.base_shared_container().is_debug();
 
-        let self_clone = self.clone();
-
-        let responses = {
-            let target = RemoteExecutionTarget::new(receiver_endpoints);
-
-            self_clone
-                .execute_remote(
-                    &target,
-                    update_dxb,
-                    RemoteExecutionOptions {
-                        is_end_of_context: true,
-                        mark_as_debug,
-                    },
-                )
-                .await
-                .expect("Failed to execute remote update block")
-        };
-
-        // TODO: decide for which errors subscriber should be removed
-        for (response, endpoint) in responses {
-            if response.is_err() {
-                warn!("Got error response {:?} from subscriber {:?}", response, endpoint);
-            }
+        let target = RemoteExecutionTarget::new(receiver_endpoints);
+        if let Err(err) = self
+            .execute_remote(
+                &target,
+                update_dxb,
+                RemoteExecutionOptions {
+                    is_end_of_context: true,
+                    mark_as_debug,
+                    expects_response: false,
+                },
+            )
+            .await
+        {
+            // TODO: decide for which errors subscriber should be removed
+            warn!("Failed to send update block to subscribers: {err}");
         }
     }
 }

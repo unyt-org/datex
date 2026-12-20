@@ -90,8 +90,9 @@ pub struct FlagsAndTimestamp {
     /// Indicates if the block is a debug block. Debug blocks should be hidden
     /// e.g. in the Inspector
     pub is_debug_block: bool,
-    #[allow(unused)]
-    unused_2: bool,
+    /// Indicates that the sender does not expect a response block (e.g. for
+    /// value updates).
+    pub expects_no_response: bool,
     #[allow(unused)]
     unused_3: bool,
     #[allow(unused)]

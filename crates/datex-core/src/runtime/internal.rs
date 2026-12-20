@@ -47,7 +47,7 @@ use core::pin::Pin;
 use datex_macros_internal::Datex;
 use futures_util::future::join_all;
 use indexmap::IndexMap;
-use log::{error, info};
+use log::{debug, error, warn};
 
 pub type RemoteExecutionResult = Result<Option<ValueContainer>, ExecutionError>;
 
@@ -457,6 +457,7 @@ impl RuntimeInternal {
                         RemoteExecutionOptions {
                             is_end_of_context,
                             mark_as_debug,
+                            expects_response: true,
                         },
                     )
                     .await
@@ -545,6 +546,7 @@ impl RuntimeInternal {
             .with_is_end_of_section(true)
             .with_is_end_of_context(options.is_end_of_context)
             .with_is_debug_block(options.mark_as_debug)
+            .with_expects_no_response(!options.expects_response)
             .with_body(&input.dxb)
             .enable_signature(sig_key) // TODO: enable encryption
             .build_for_receivers(remote_execution_target.endpoints())
@@ -557,6 +559,13 @@ impl RuntimeInternal {
                 &(remote_execution_target.endpoints().iter().collect::<Vec<_>>()),
                 input.shared_values,
             )?;
+        }
+
+        if !options.expects_response {
+            if let Err(err) = self.com_hub.send_own_block_async(&block, receivers).await {
+                warn!("Failed to send block without response: {err:?}");
+            }
+            return Ok(vec![]);
         }
 
         let responses = self
@@ -618,6 +627,7 @@ impl RuntimeInternal {
             RemoteExecutionOptions {
                 mark_as_debug,
                 is_end_of_context: true,
+                expects_response: true,
             },
         )
         .await
@@ -645,12 +655,13 @@ impl RuntimeInternal {
         OutgoingContextId,
         OutgoingSectionIndex,
         bool,
+        bool,
     ) {
         let section_context_id = incoming_section.get_section_context_id().clone();
         let endpoint_context_id = section_context_id.endpoint_context_id.clone();
 
         let mut context = Self::take_or_create_execution_context(self.clone(), &endpoint_context_id, &incoming_section);
-        info!(
+        debug!(
             "Executing incoming section with index: {}",
             incoming_section.get_section_index()
         );
@@ -686,6 +697,7 @@ impl RuntimeInternal {
                         block.block_id().context_id,
                         block.block_id().section_index,
                         block.block_header().flags_and_timestamp.is_debug_block(),
+                        block.block_header().flags_and_timestamp.expects_no_response(),
                     );
                 }
                 result = res.unwrap();
@@ -704,6 +716,7 @@ impl RuntimeInternal {
         let section_index = last_block.block_id().section_index;
         let is_end_of_context = last_block.block_header().flags_and_timestamp.is_end_of_context();
         let is_debug = last_block.block_header().flags_and_timestamp.is_debug_block();
+        let expects_no_response = last_block.block_header().flags_and_timestamp.expects_no_response();
 
         // insert the context back into the map for future use if not end of
         // context
@@ -713,7 +726,14 @@ impl RuntimeInternal {
                 .insert(endpoint_context_id, context);
         }
 
-        (Ok(result), sender_endpoint, context_id, section_index, is_debug)
+        (
+            Ok(result),
+            sender_endpoint,
+            context_id,
+            section_index,
+            is_debug,
+            expects_no_response,
+        )
     }
 
     async fn execute_dxb_block_local(
@@ -733,9 +753,10 @@ impl RuntimeInternal {
         let _end_execution = block.block_header().flags_and_timestamp.is_end_of_section();
 
         let dxb = block.into_body();
-        info!("executing on {}:\n", self.endpoint());
-
-        print_disassembled_with_options(&dxb, DisassemblerOptions::default());
+        if log::log_enabled!(log::Level::Debug) {
+            debug!("executing on {}:", self.endpoint());
+            print_disassembled_with_options(&dxb, DisassemblerOptions::default());
+        }
 
         RuntimeInternal::execute_dxb(
             self,

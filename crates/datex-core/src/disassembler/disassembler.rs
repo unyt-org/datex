@@ -12,6 +12,9 @@ use core::fmt::Write;
 /// Converts a raw DXB body in to human-readable disassembled instructions
 /// string
 pub(super) fn disassemble_body_to_string(body: &[u8], options: DisassemblerOptions) -> String {
+    if body.is_empty() {
+        return "<empty>\n".to_string();
+    }
     let (instructions, err) = disassemble_body(body, options.nested_instructions_resolution_strategy());
     disassemble_instruction_tree_to_string(instructions, err, options)
 }

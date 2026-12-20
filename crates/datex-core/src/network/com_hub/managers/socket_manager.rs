@@ -643,7 +643,7 @@ impl ComInterfaceSocketManager {
                     error!("fallback socket {socket_uuid} missing from socket list, skipping");
                     continue;
                 };
-                info!(
+                debug!(
                     "{}: Find best for {}: {} ({}); excluded:{}",
                     local_endpoint,
                     endpoint,

@@ -765,7 +765,7 @@ impl ComHub {
         socket_uuid: &ComInterfaceSocketUUID,
         block: RawDXBBlock,
     ) -> Result<ReceiveBlockPreprocessResult, DXBBlockParseError> {
-        info!("{} received block: {}", self.endpoint(), block);
+        debug!("{} received block: {}", self.endpoint(), block);
 
         if !self.block_interceptors.borrow().is_empty() {
             let bytes = block.to_bytes();
@@ -1235,7 +1235,7 @@ impl ComHub {
                 return responses.into_values().collect::<Vec<_>>();
             }
 
-            info!(
+            debug!(
                 "Waiting for responses from receivers {}",
                 receiver_endpoints
                     .iter()
@@ -1256,7 +1256,7 @@ impl ComHub {
                         if response.is_err() {
                             *response = Ok(Response::ExactResponse(sender.clone(), section));
                             missing_response_count -= 1;
-                            info!("Received expected response from {sender}");
+                            debug!("Received expected response from {sender}");
                             received_response = true;
                         }
                         // already received a response from this exact sender - this should not happen
@@ -1267,7 +1267,7 @@ impl ComHub {
                     // add to response for matching endpoint
                     else if let Some(matches_endpoint) = self.try_match_sender(&mut responses, &sender) {
                         let response = responses.get_mut(&matches_endpoint).unwrap();
-                        info!(
+                        debug!(
                             "Received resolved response from {} -> {}",
                             sender,
                             sender.any_instance()
@@ -1282,7 +1282,7 @@ impl ComHub {
                         }
                         // already received a response from a matching endpoint - ignore
                         else {
-                            info!("Received multiple resolved responses from the {}", sender);
+                            debug!("Received multiple resolved responses from the {}", sender);
                         }
                     }
                     // response from unexpected sender
@@ -1330,7 +1330,7 @@ impl ComHub {
                 while let Some(section) = rx.next().await {
                     // get sender
                     let sender = section.get_sender();
-                    info!("Received response from {sender}");
+                    debug!("Received response from {sender}");
                     // add to response for exactly matching endpoint instance
                     responses.push(Ok(Response::UnspecifiedResponse(section)));
 
@@ -1555,7 +1555,7 @@ impl ComHub {
                     BlockDirection::Outgoing,
                 );
             }
-            info!(
+            debug!(
                 "Sending block to socket {} ({})",
                 socket_uuid,
                 receiver_endpoints.iter().map(|e| e.to_string()).join(", ")

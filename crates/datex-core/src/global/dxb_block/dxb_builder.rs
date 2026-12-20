@@ -46,6 +46,7 @@ pub struct DXBBlockBuilder<'a> {
     is_debug_block: bool,
     has_only_data: bool,
     has_side_effects: bool,
+    expects_no_response: bool,
     body: &'a [u8],
 }
 
@@ -75,6 +76,7 @@ impl<'a> DXBBlockBuilder<'a> {
             is_debug_block: false,
             has_only_data: false,
             has_side_effects: false,
+            expects_no_response: false,
             body: &[],
         }
     }
@@ -163,6 +165,13 @@ impl<'a> DXBBlockBuilder<'a> {
         self
     }
 
+    /// Sets the expects no response flag for the block. The receiver does not
+    /// send a response block back.
+    pub fn with_expects_no_response(mut self, expects_no_response: bool) -> DXBBlockBuilder<'a> {
+        self.expects_no_response = expects_no_response;
+        self
+    }
+
     /// Builds the (potentially) encrypted part of the DXB block, which includes
     /// the encrypted header and the body. The returned bytes are not encrypted
     /// yet.
@@ -197,7 +206,8 @@ impl<'a> DXBBlockBuilder<'a> {
                 .with_is_debug_block(self.is_debug_block)
                 .with_has_iv(iv.is_some())
                 .with_has_side_effects(self.has_side_effects)
-                .with_has_only_data(self.has_only_data),
+                .with_has_only_data(self.has_only_data)
+                .with_expects_no_response(self.expects_no_response),
             skip_after_block: None,
             lifetime: None,
             represented_by: None,
