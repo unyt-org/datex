@@ -169,7 +169,7 @@ impl RuntimeInternal {
         // register all registered rust modules as datex endpoint properties
         let modules = get_all_modules(cache);
         for (name, value) in modules {
-            self.register_endpoint_property(&name, value.into());
+            self.set_endpoint_property(&name, value.into());
         }
 
         // register all top-level #[datex] functions as datex endpoint
@@ -179,7 +179,7 @@ impl RuntimeInternal {
             if self.endpoint_properties.borrow().contains_key(&name) {
                 panic!("#[datex] function '{name}' conflicts with an existing endpoint property of the same name");
             }
-            self.register_endpoint_property(&name, value);
+            self.set_endpoint_property(&name, value);
         }
 
         // register all types in cache
@@ -263,7 +263,7 @@ impl RuntimeInternal {
         RefMut::filter_map(self.endpoint_properties.borrow_mut(), |props| props.get_mut(key)).ok()
     }
 
-    pub fn register_endpoint_property(&self, name: &str, value: ValueContainer) {
+    pub fn set_endpoint_property(&self, name: &str, value: ValueContainer) {
         self.endpoint_properties_mut().insert(name.to_string(), value);
     }
 
