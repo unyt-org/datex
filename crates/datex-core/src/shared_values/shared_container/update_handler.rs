@@ -2,6 +2,7 @@ use core::cell::RefCell;
 
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::shared_values::SharedContainer;
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::value_updates::errors::UpdateError;
 use crate::value_updates::update_data::Update;
@@ -9,8 +10,13 @@ use crate::value_updates::update_handler::{UpdateHandler, UpdateResult};
 
 impl UpdateHandler for SharedContainer {
     fn try_handle_update(&mut self, update: Update, cache: &RefCell<SharedReferencesCache>) -> UpdateResult {
+        let is_owner_update = matches!(
+            update.source_id(),
+            TransceiverId::Remote(endpoint) if *endpoint == self.pointer_address().endpoint()
+        );
         if let SharedContainer::Referenced(referenced) = self
             && !referenced.can_mutate()
+            && !is_owner_update
         {
             return Err(UpdateError::ImmutableReference);
         }

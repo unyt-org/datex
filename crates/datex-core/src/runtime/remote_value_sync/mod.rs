@@ -248,20 +248,10 @@ impl RuntimeInternal {
                 .expect("Failed to execute remote update block")
         };
 
-        // Remove endpoint from shared contaienr subscriber list if we get an
-        // error from the update TODO: Decide for which errors that should
-        // happen (like out of range value update no, crypto error yes)
-        let mut subscriptions = self.synced_value_data_mut();
+        // TODO: decide for which errors subscriber should be removed
         for (response, endpoint) in responses {
-            if response.is_err()
-                && let Some(subscriber) = subscriptions.get_subscribers_mut(&container)
-            {
-                // remove subscriber
-                warn!(
-                    "Got error response {:?} from endpoint {:?}, removing from subscribers",
-                    response, endpoint
-                );
-                subscriber.remove_subscriber(&endpoint);
+            if response.is_err() {
+                warn!("Got error response {:?} from subscriber {:?}", response, endpoint);
             }
         }
     }
