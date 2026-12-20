@@ -26,10 +26,10 @@ use crate::values::value_container::ValueContainer;
 /// reference, only from owned value
 #[derive(Debug)]
 pub enum Receiver<T> {
-    LocalSender {
+    FromLocalChannel {
         receiver: mpsc::UnboundedReceiver<T>,
     },
-    RemoteSender {
+    FromDatexUpdates {
         sender: mpsc::UnboundedSender<T>,
         receiver: mpsc::UnboundedReceiver<T>,
     },
@@ -37,18 +37,18 @@ pub enum Receiver<T> {
 
 impl<T> Receiver<T> {
     pub fn new_with_local_sender(receiver: mpsc::UnboundedReceiver<T>) -> Self {
-        Receiver::LocalSender { receiver }
+        Receiver::FromLocalChannel { receiver }
     }
 
-    pub fn new_with_remote_sender() -> Self {
+    pub fn new_with_datex_updates() -> Self {
         let (sender, receiver) = create_unbounded_channel();
-        Receiver::RemoteSender { sender, receiver }
+        Receiver::FromDatexUpdates { sender, receiver }
     }
 
     pub fn receiver(&mut self) -> &mut mpsc::UnboundedReceiver<T> {
         match self {
-            Receiver::LocalSender { receiver } => receiver,
-            Receiver::RemoteSender { receiver, .. } => receiver,
+            Receiver::FromLocalChannel { receiver } => receiver,
+            Receiver::FromDatexUpdates { receiver, .. } => receiver,
         }
     }
 }

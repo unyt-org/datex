@@ -207,7 +207,7 @@ pub gen fn inner_execution_loop(
                                 RegularInstruction::False => Some(ValueContainer::from(false).into()),
 
                                 RegularInstruction::Receiver => {
-                                    Some(ValueContainer::from(ValueContainerReceiver::new_with_remote_sender()).into())
+                                    Some(ValueContainer::from(ValueContainerReceiver::new_with_datex_updates()).into())
                                 }
 
                                 // integers

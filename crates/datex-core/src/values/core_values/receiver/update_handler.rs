@@ -13,7 +13,7 @@ impl<T: DatexNativeBase + 'static> UpdateHandlerImpl for Receiver<T> {
         data: AppendEntryUpdateData,
         _cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
-        if let Receiver::RemoteSender { sender, .. } = self {
+        if let Receiver::FromDatexUpdates { sender, .. } = self {
             sender
                 .start_send(T::try_convert_from_value_container(data.value).map_err(|_| UpdateError::InvalidUpdate)?)
                 .map_err(|_| UpdateError::InvalidUpdate)

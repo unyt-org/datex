@@ -70,7 +70,10 @@ impl AstNodeToInstructions for ValueAccessType {
                                         shared_container.to_instructions(compilation_context, cache)
                                     );
                                 }
-                                _ => return yield Err(CompilerError::InvalidConversionFromRefToOwnedValue),
+                                // FIXME: can we do this here? only tmp fix
+                                SharedContainer::Referenced(reference) => {
+                                    yield_all_ok_collected!(reference.to_instructions(compilation_context, cache));
+                                }
                             },
                             ValueAccessType::Clone => {
                                 let cloned = shared_container
