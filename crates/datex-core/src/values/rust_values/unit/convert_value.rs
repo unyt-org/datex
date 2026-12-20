@@ -15,7 +15,7 @@ impl ConvertValue for () {
                 inner: CoreValue::Null, ..
             }) => Ok(()),
             // native "None" value
-            Value::Native(NativeCoreValue { value }) if value.as_any().is::<()>() => Ok(()),
+            Value::Native(NativeCoreValue { value, .. }) if value.as_any().is::<()>() => Ok(()),
             _ => Err(value),
         }
     }

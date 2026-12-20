@@ -119,7 +119,9 @@ impl ComInterfaceSocketManager {
         endpoint: Endpoint,
         distance: i8,
     ) -> Result<(), SocketEndpointRegistrationError> {
-        let socket = self.get_socket_by_uuid_mut(&socket_uuid);
+        let Some(socket) = self.get_socket_by_uuid_mut(&socket_uuid) else {
+            return Err(SocketEndpointRegistrationError::SocketNotFound);
+        };
 
         // check if the socket is already registered for the endpoint
         if let Some(entries) = self.endpoint_sockets.borrow().get(&endpoint)
@@ -160,8 +162,9 @@ impl ComInterfaceSocketManager {
         // if direct endpoint, send socket ready signal
         if is_direct {
             {
-                let mut socket = self.get_socket_by_uuid_mut(&socket_uuid);
-                if let Some(sender) = socket.socket_ready_sender.take() {
+                if let Some(mut socket) = self.get_socket_by_uuid_mut(&socket_uuid)
+                    && let Some(sender) = socket.socket_ready_sender.take()
+                {
                     info!(
                         "Socket {} is fully connected with direct endpoint {}, sending ready signal",
                         socket_uuid, endpoint
@@ -314,11 +317,9 @@ impl ComInterfaceSocketManager {
 
     /// Returns a mutable reference to the socket for a given UUID
     /// Applicable for TI
-    pub fn get_socket_by_uuid_mut(&self, socket_uuid: &ComInterfaceSocketUUID) -> RefMut<'_, SocketData> {
+    pub fn get_socket_by_uuid_mut(&self, socket_uuid: &ComInterfaceSocketUUID) -> Option<RefMut<'_, SocketData>> {
         let sockets = self.sockets.borrow_mut();
-        RefMut::map(sockets, |sockets| {
-            sockets.get_mut(socket_uuid).expect("No socket data found for socket")
-        })
+        RefMut::filter_map(sockets, |sockets| sockets.get_mut(socket_uuid)).ok()
     }
 
     /// Checks if a socket with the given UUID exists in the manager
@@ -409,15 +410,15 @@ impl ComInterfaceSocketManager {
         // never receive any blocks from the peer endpoint or if direct endpoint
         // is already explicitly set, assuming that no hello blocks might be
         // sent
-        if !can_receive {
-            let mut socket = self.get_socket_by_uuid_mut(&socket_uuid);
-            if let Some(sender) = socket.socket_ready_sender.take() {
-                info!(
-                    "Sending ready signal immediately for socket {} since it cannot receive or has direct endpoint already set",
-                    socket_uuid
-                );
-                let _ = sender.send(Ok(()));
-            }
+        if !can_receive
+            && let Some(mut socket) = self.get_socket_by_uuid_mut(&socket_uuid)
+            && let Some(sender) = socket.socket_ready_sender.take()
+        {
+            info!(
+                "Sending ready signal immediately for socket {} since it cannot receive or has direct endpoint already set",
+                socket_uuid
+            );
+            let _ = sender.send(Ok(()));
         }
 
         Ok(())
@@ -468,8 +469,9 @@ impl ComInterfaceSocketManager {
     pub fn trigger_remove_socket(&self, socket_uuid: &ComInterfaceSocketUUID) -> oneshot::Receiver<()> {
         let (closed_sender, closed_receiver) = oneshot::channel();
         {
-            let mut socket_data = self.get_socket_by_uuid_mut(socket_uuid);
-            if let Some(close_sender) = socket_data.close_sender.take() {
+            if let Some(mut socket_data) = self.get_socket_by_uuid_mut(socket_uuid)
+                && let Some(close_sender) = socket_data.close_sender.take()
+            {
                 // ignore, receiver may be gone (out only sockets)
                 let _ = close_sender.send(closed_sender);
             }

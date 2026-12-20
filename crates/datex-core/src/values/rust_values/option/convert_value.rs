@@ -21,7 +21,7 @@ where
                 inner: CoreValue::Null, ..
             }) => Ok(None),
             // native "None" value
-            Value::Native(NativeCoreValue { value })
+            Value::Native(NativeCoreValue { value, .. })
                 if value.as_any().is::<Option<T>>()
                     && value.as_any().downcast_ref::<Option<T>>().unwrap().is_none() =>
             {

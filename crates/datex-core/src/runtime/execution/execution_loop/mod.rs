@@ -42,7 +42,6 @@ use crate::shared_values::{
     PointerAddress, ReferenceMutability, ReferencedSharedContainer, RemotePointerAddress, SharedContainer,
     SharedContainerMutability, SharedContainerOwnership,
 };
-use crate::traits::convert_value::ConvertValue;
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
 use crate::types::type_definition::collection::CollectionTypeDefinition;
@@ -762,23 +761,8 @@ pub gen fn inner_execution_loop(
                                         ValueContainer::Local(Value::Core(value)) => {
                                             value.classification = classification;
                                         }
-                                        ValueContainer::Local(value @ Value::Native(_)) => {
-                                            match ValueContainerReceiver::try_from_value(core::mem::replace(
-                                                value,
-                                                Value::null(),
-                                            )) {
-                                                Ok(receiver) => {
-                                                    *value = Value::core_with_classification(
-                                                        CoreValue::Receiver(receiver),
-                                                        classification,
-                                                    );
-                                                }
-                                                Err(_) => {
-                                                    return yield Err(ExecutionError::invalid_program(
-                                                        InvalidProgramError::InvalidType,
-                                                    ));
-                                                }
-                                            }
+                                        ValueContainer::Local(Value::Native(native)) => {
+                                            native.classification = classification;
                                         }
                                         _ => {
                                             return yield Err(ExecutionError::invalid_program(

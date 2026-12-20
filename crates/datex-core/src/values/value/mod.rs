@@ -80,7 +80,7 @@ impl Value {
         Value::Native(NativeCoreValue::new(value))
     }
     pub fn native_boxed(value: Box<dyn DatexNative>) -> Value {
-        Value::Native(NativeCoreValue { value })
+        Value::Native(NativeCoreValue::from_boxed(value))
     }
 
     pub fn core(inner: impl Into<CoreValueWithClassification>) -> Self {

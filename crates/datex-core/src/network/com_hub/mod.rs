@@ -956,7 +956,10 @@ impl ComHub {
     /// Registers the socket endpoint from an incoming block
     /// if the endpoint is not already registered for the socket
     fn register_socket_endpoint_from_incoming_block(&self, socket_uuid: ComInterfaceSocketUUID, block: &RawDXBBlock) {
-        let mut socket = self.socket_manager.get_socket_by_uuid_mut(&socket_uuid);
+        let Some(mut socket) = self.socket_manager.get_socket_by_uuid_mut(&socket_uuid) else {
+            debug!("Ignoring block from already removed socket {socket_uuid}");
+            return;
+        };
 
         let distance = block.routing_header.distance;
         let sender = block.routing_header.sender.clone();
@@ -980,6 +983,9 @@ impl ComHub {
         {
             Err(SocketEndpointRegistrationError::SocketEndpointAlreadyRegistered) => {
                 debug!("Socket already registered for endpoint {sender}",);
+            }
+            Err(SocketEndpointRegistrationError::SocketNotFound) => {
+                debug!("Socket was removed before endpoint {sender} could be registered");
             }
             Ok(_) => {}
         }

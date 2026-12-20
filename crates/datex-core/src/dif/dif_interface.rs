@@ -19,8 +19,8 @@ use crate::types::type_definition::TypeDefinition;
 use crate::types::type_definition::callable::CallableTypeDefinition;
 use crate::value_updates::UpdateReturn;
 use crate::value_updates::update_data::Update;
-use crate::values::core_value::CoreValue;
 use crate::values::core_values::callable::{Callable, CallableBody, NativeCallable};
+use crate::values::core_values::native::NativeCoreValue;
 use crate::values::core_values::receiver::ValueContainerReceiver;
 use crate::values::value::Value;
 use crate::values::value::value_classification::ValueClassification;
@@ -91,14 +91,10 @@ impl DIFInterface {
         impls: Vec<PointerAddress>,
     ) -> SelfOwnedPointerAddress {
         let shared_base = BaseSharedValueContainer::try_new(
-            if impls.is_empty() {
-                ValueContainer::from(receiver)
-            } else {
-                ValueContainer::from(Value::core_with_classification(
-                    CoreValue::Receiver(receiver),
-                    ValueClassification::new_with_impls(impls),
-                ))
-            },
+            ValueContainer::from(Value::Native(NativeCoreValue {
+                classification: ValueClassification::new_with_impls(impls),
+                ..NativeCoreValue::new(receiver)
+            })),
             TypeDefinition::core(CoreLibBaseTypeId::Receiver),
             SharedContainerMutability::Mutable,
         )

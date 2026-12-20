@@ -10,7 +10,7 @@ impl Add for &NativeCoreValue {
         // println!("rhs: {}", rhs.value.type_name());
 
         let value = self.value.add_native(&*rhs.value)?;
-        Some(NativeCoreValue { value })
+        Some(NativeCoreValue::from_boxed(value))
     }
 }
 
