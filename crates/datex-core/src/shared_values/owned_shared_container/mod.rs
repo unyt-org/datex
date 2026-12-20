@@ -74,6 +74,7 @@ impl OwnedSharedContainer {
         value_container: T,
         mutability: SharedContainerMutability,
         address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
     ) -> Self {
         // Note: address provider guarantees new unique address
         unsafe {
@@ -81,6 +82,7 @@ impl OwnedSharedContainer {
                 value_container.into(),
                 mutability,
                 address_provider.get_new_self_owned_address(),
+                cache,
             )
         }
     }
@@ -120,10 +122,11 @@ impl OwnedSharedContainer {
         value_container: ValueContainer,
         mutability: SharedContainerMutability,
         address: SelfOwnedPointerAddress,
+        cache: &mut SharedReferencesCache,
     ) -> Self {
         unsafe {
             Self::new_from_base_shared_container_unsafe(
-                BaseSharedValueContainer::new_with_inferred_allowed_type(value_container, mutability),
+                BaseSharedValueContainer::new_with_inferred_allowed_type(value_container, mutability, cache),
                 address,
             )
         }

@@ -35,6 +35,7 @@ pub mod value_classification;
 use crate::shared_values::errors::AccessError;
 use crate::traits::classification::Classification;
 use crate::traits::convert_parts::FromParts;
+use crate::traits::get_allowed_type::GetAllowedType;
 use crate::traits::value_access::ValueAccess;
 use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
 use crate::value_updates::update_handler::InternalMutabilityUpdateHandler;
@@ -314,10 +315,10 @@ impl Value {
     }
 
     /// Returns the actual current [TypeDefinition] of the value
-    pub fn actual_type(&self) -> TypeDefinition {
+    pub fn actual_type(&self, cache: &mut SharedReferencesCache) -> TypeDefinition {
         match self {
             Value::Core(core_value_with_classification) => core_value_with_classification.actual_type(),
-            Value::Native(_native) => todo!(),
+            Value::Native(native) => native.allowed_type(cache), // FIXME: actual type, not allowed type
         }
     }
 }

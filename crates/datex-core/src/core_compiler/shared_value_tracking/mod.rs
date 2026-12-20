@@ -309,10 +309,12 @@ mod tests {
 
     fn owned_shared(
         address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
         value: impl Into<ValueContainer>,
         mutability: SharedContainerMutability,
     ) -> (SharedContainer, PointerAddress) {
-        let container = SharedContainer::new_owned_with_inferred_allowed_type(value, mutability, address_provider);
+        let container =
+            SharedContainer::new_owned_with_inferred_allowed_type(value, mutability, address_provider, cache);
         let address = container.pointer_address();
         (container, address)
     }
@@ -361,8 +363,8 @@ mod tests {
     #[test]
     fn single_toplevel() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
-        let (container, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
         let cache = &mut SharedReferencesCache::default();
+        let (container, _) = owned_shared(address_provider, cache, 42, SharedContainerMutability::Immutable);
 
         let mut tracking = tracking();
 
@@ -378,8 +380,8 @@ mod tests {
     fn top_level_reuse_index() {
         let mut tracking = tracking();
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
-        let (container, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
         let cache = &mut SharedReferencesCache::default();
+        let (container, _) = owned_shared(address_provider, cache, 42, SharedContainerMutability::Immutable);
 
         let first_index = tracking.register_shared_value(&container, cache);
         let second_index = tracking.register_shared_value(&container, cache);
@@ -394,14 +396,14 @@ mod tests {
     fn two_toplevel() {
         let mut tracking = tracking();
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         // #0 = first
-        let (first, _) = owned_shared(address_provider, 1, SharedContainerMutability::Immutable);
+        let (first, _) = owned_shared(address_provider, cache, 1, SharedContainerMutability::Immutable);
 
         // #1 = second
-        let (second, _) = owned_shared(address_provider, 2, SharedContainerMutability::Immutable);
+        let (second, _) = owned_shared(address_provider, cache, 2, SharedContainerMutability::Immutable);
 
-        let cache = &mut SharedReferencesCache::default();
         let first_index = tracking.register_shared_value(&first, cache);
         let second_index = tracking.register_shared_value(&second, cache);
 
@@ -416,20 +418,21 @@ mod tests {
     #[test]
     fn direct_shared_child_list() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         // child
-        let (child, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
+        let (child, _) = owned_shared(address_provider, cache, 42, SharedContainerMutability::Immutable);
         let child = referenced_shared(&child, ReferenceMutability::Immutable);
 
         // parent = [child]
         let (parent, _) = owned_shared(
             address_provider,
+            cache,
             List::from(vec![ValueContainer::Shared(child.clone())]),
             SharedContainerMutability::Immutable,
         );
 
         let mut tracking = tracking();
-        let cache = &mut SharedReferencesCache::default();
         let parent_index = tracking.register_shared_value(&parent, cache);
 
         assert_eq!(parent_index, StackIndex(0));
@@ -442,22 +445,23 @@ mod tests {
     #[test]
     fn direct_shared_child() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         // child
-        let (child, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
+        let (child, _) = owned_shared(address_provider, cache, 42, SharedContainerMutability::Immutable);
 
         let child_clone = child.clone();
 
         // parent = shared child
         let (parent, _) = owned_shared(
             address_provider,
+            cache,
             ValueContainer::Shared(child),
             SharedContainerMutability::Immutable,
         );
         let parent_clone = parent.clone();
 
         let mut tracking = tracking();
-        let cache = &mut SharedReferencesCache::default();
         let parent_index = tracking.register_shared_value(&parent, cache);
 
         assert_eq!(parent_index, StackIndex(0));
@@ -471,19 +475,20 @@ mod tests {
     fn child_get_top_level() {
         let mut tracking = tracking();
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         // child
-        let (child, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
+        let (child, _) = owned_shared(address_provider, cache, 42, SharedContainerMutability::Immutable);
         let child = referenced_shared(&child, ReferenceMutability::Immutable);
 
         // parent = [child]
         let (parent, _) = owned_shared(
             address_provider,
+            cache,
             List::from(vec![ValueContainer::Shared(child.clone())]),
             SharedContainerMutability::Immutable,
         );
 
-        let cache = &mut SharedReferencesCache::default();
         let parent_index = tracking.register_shared_value(&parent, cache);
         let child_index = tracking.register_shared_value(&child, cache);
 
@@ -500,14 +505,16 @@ mod tests {
         let mut tracking = tracking();
 
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         // child
-        let (child, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
+        let (child, _) = owned_shared(address_provider, cache, 42, SharedContainerMutability::Immutable);
         let child = referenced_shared(&child, ReferenceMutability::Immutable);
 
         // first parent = [child]
         let (first_parent, _) = owned_shared(
             address_provider,
+            cache,
             List::from(vec![ValueContainer::Shared(child.clone())]),
             SharedContainerMutability::Immutable,
         );
@@ -515,11 +522,11 @@ mod tests {
         // second parent = [child]
         let (second_parent, _) = owned_shared(
             address_provider,
+            cache,
             List::from(vec![ValueContainer::Shared(child.clone())]),
             SharedContainerMutability::Immutable,
         );
 
-        let cache = &mut SharedReferencesCache::default();
         let first_parent_index = tracking.register_shared_value(&first_parent, cache);
         let second_parent_index = tracking.register_shared_value(&second_parent, cache);
 
@@ -536,9 +543,10 @@ mod tests {
     fn self_referencing() {
         let mut tracking = tracking();
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         // parent = [parent]
-        let (parent, _) = owned_shared(address_provider, 42, SharedContainerMutability::Immutable);
+        let (parent, _) = owned_shared(address_provider, cache, 42, SharedContainerMutability::Immutable);
         let parent = referenced_shared(&parent, ReferenceMutability::Immutable);
 
         {
@@ -552,7 +560,6 @@ mod tests {
             }
         }
 
-        let cache = &mut SharedReferencesCache::default();
         let parent_index = tracking.register_shared_value(&parent, cache);
 
         assert_eq!(tracking.tracked_values.len(), 1);

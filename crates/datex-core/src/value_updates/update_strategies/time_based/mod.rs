@@ -189,7 +189,11 @@ mod tests {
     use crate::value_updates::update_data::{Update, UpdateData, UpdateOperation};
     use crate::values::core_values::endpoint::Endpoint;
     use crate::values::value::Value;
-    fn shared<T>(value: T, provider: &mut SelfOwnedPointerAddressProvider) -> SharedContainer
+    fn shared<T>(
+        value: T,
+        provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
+    ) -> SharedContainer
     where
         T: Into<ValueContainer>,
     {
@@ -197,11 +201,12 @@ mod tests {
             value.into(),
             SharedContainerMutability::Mutable,
             provider,
+            cache,
         )
     }
 
     fn empty_value(provider: &mut SelfOwnedPointerAddressProvider) -> SharedContainer {
-        shared(Value::null(), provider)
+        shared(Value::null(), provider, &mut SharedReferencesCache::default()) // cache not needed for core values
     }
 
     fn entry(timestamp: u64, value: ValueContainer) -> UpdateHistoryEntry {

@@ -202,10 +202,12 @@ mod tests {
     #[test]
     fn shared_value_compilation() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
+        let mut cache = SharedReferencesCache::default();
         let owned_shared = SharedContainer::new_owned_with_inferred_allowed_type(
             CoreValue::Null,
             SharedContainerMutability::Immutable,
             &mut provider,
+            &mut cache,
         );
         let owned_shared_clone = owned_shared.clone();
 
@@ -264,10 +266,19 @@ mod tests {
     #[test]
     fn shared_value_nested_multiple_children() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
-        let inner_a_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(1, SharedContainerMutability::Mutable, &mut provider);
-        let inner_b_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(2, SharedContainerMutability::Mutable, &mut provider);
+        let mut cache = SharedReferencesCache::default();
+        let inner_a_shared = SharedContainer::new_owned_with_inferred_allowed_type(
+            1,
+            SharedContainerMutability::Mutable,
+            &mut provider,
+            &mut cache,
+        );
+        let inner_b_shared = SharedContainer::new_owned_with_inferred_allowed_type(
+            2,
+            SharedContainerMutability::Mutable,
+            &mut provider,
+            &mut cache,
+        );
         let inner_b_shared_clone = inner_b_shared.clone();
 
         let outer_shared = SharedContainer::new_owned_with_inferred_allowed_type(
@@ -279,6 +290,7 @@ mod tests {
             ]),
             SharedContainerMutability::Immutable,
             &mut provider,
+            &mut cache,
         );
         let outer_shared_clone = outer_shared.clone();
 
@@ -379,14 +391,20 @@ mod tests {
     #[test]
     fn shared_value_nested_direct() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
-        let inner_shared =
-            SharedContainer::new_owned_with_inferred_allowed_type(1, SharedContainerMutability::Mutable, &mut provider);
+        let mut cache = SharedReferencesCache::default();
+        let inner_shared = SharedContainer::new_owned_with_inferred_allowed_type(
+            1,
+            SharedContainerMutability::Mutable,
+            &mut provider,
+            &mut cache,
+        );
         let inner_shared_clone = inner_shared.clone();
 
         let outer_shared = SharedContainer::new_owned_with_inferred_allowed_type(
             ValueContainer::Shared(inner_shared),
             SharedContainerMutability::Immutable,
             &mut provider,
+            &mut cache,
         );
         let outer_shared_clone = outer_shared.clone();
 
@@ -465,11 +483,13 @@ mod tests {
     #[test]
     fn shared_ref() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
+        let mut cache = SharedReferencesCache::default();
         let reference = SharedContainer::Referenced(
             SharedContainer::new_owned_with_inferred_allowed_type(
                 5,
                 SharedContainerMutability::Immutable,
                 &mut provider,
+                &mut cache,
             )
             .derive_immutable_reference(),
         );
@@ -529,10 +549,12 @@ mod tests {
     #[test]
     fn local_nested() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
+        let mut cache = SharedReferencesCache::default();
         let a_shared = SharedContainer::new_owned_with_inferred_allowed_type(
             1,
             SharedContainerMutability::Immutable,
             &mut provider,
+            &mut cache,
         );
         let a_shared_clone = a_shared.clone();
         let a_pointer_address = match &a_shared {
@@ -544,6 +566,7 @@ mod tests {
             2,
             SharedContainerMutability::Immutable,
             &mut provider,
+            &mut cache,
         );
         let b_shared_clone = b_shared.clone();
         let b_pointer_address = match &b_shared {
@@ -634,10 +657,12 @@ mod tests {
     #[test]
     fn self_referencing_shared_container() {
         let mut provider = SelfOwnedPointerAddressProvider::default();
+        let mut cache = SharedReferencesCache::default();
         let shared = SharedContainer::new_owned_with_inferred_allowed_type(
             List::default(),
             SharedContainerMutability::Mutable,
             &mut provider,
+            &mut cache,
         );
 
         // *x = ['mut x]

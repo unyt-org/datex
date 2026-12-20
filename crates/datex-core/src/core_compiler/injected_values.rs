@@ -201,6 +201,7 @@ mod tests {
             42,
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         );
         let owned_address = owned_container.pointer_address().clone();
 
@@ -273,6 +274,7 @@ mod tests {
                 42,
                 SharedContainerMutability::Immutable,
                 address_provider,
+                cache,
             )
             .derive_reference_with_max_mutability(),
         );
@@ -281,6 +283,7 @@ mod tests {
                 100,
                 SharedContainerMutability::Mutable,
                 address_provider,
+                cache,
             )
             .derive_reference_with_max_mutability(),
         );
@@ -378,6 +381,7 @@ mod tests {
             42,
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         );
 
         let owned_address = match shared_value.pointer_address().clone() {
@@ -445,6 +449,7 @@ mod tests {
             42,
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         );
 
         let shared_value1_address = match shared_value1.pointer_address().clone() {
@@ -456,6 +461,7 @@ mod tests {
             100,
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         );
 
         let shared_value2_address = match shared_value2.pointer_address().clone() {

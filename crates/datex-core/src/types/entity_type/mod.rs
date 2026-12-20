@@ -4,6 +4,7 @@ pub mod to_instructions;
 mod to_type_expression_data;
 mod value_access;
 
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::traits::{_ExposeRcInternal, SharedContainerCommon};
 use crate::shared_values::{PointerAddress, SharedContainer, SharedContainerMutability};
@@ -44,11 +45,13 @@ impl EntityType {
     pub fn new_from_definition(
         definition: EntityTypeDefinition,
         address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
     ) -> EntityType {
         EntityType(SharedContainer::new_owned_with_inferred_allowed_type(
             CoreValue::EntityTypeDefinition(definition),
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         ))
     }
 

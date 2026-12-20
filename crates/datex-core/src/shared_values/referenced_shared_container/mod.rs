@@ -7,6 +7,7 @@ mod to_datex_expression_data;
 mod to_instructions;
 
 use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
 use crate::shared_values::base_shared_value_container::observers::ObserverData;
 use crate::shared_values::errors::{SharedValueCreationError, UnexpectedImmutableReferenceError};
@@ -139,12 +140,14 @@ impl ReferencedSharedContainer {
     pub(crate) unsafe fn new_immutable_external_with_inferred_allowed_type(
         value_container: ValueContainer,
         address: RemotePointerAddress,
+        cache: &mut SharedReferencesCache,
     ) -> Self {
         unsafe {
             ReferencedSharedContainer::try_new_remote_from_base_container(
                 BaseSharedValueContainer::new_with_inferred_allowed_type(
                     value_container,
                     SharedContainerMutability::Immutable,
+                    cache,
                 ),
                 address,
                 ReferenceMutability::Immutable,

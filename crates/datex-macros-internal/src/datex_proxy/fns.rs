@@ -49,6 +49,7 @@ pub fn generate_fn_glue_code(args: Option<TokenStream>, _input: TokenStream, mut
                                 BaseSharedValueContainer::new_with_inferred_allowed_type(
                                     #callable,
                                     SharedContainerMutability::Immutable,
+                                    cache,
                                 ),
                                 #ptr_address_init,
                             )

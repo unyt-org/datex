@@ -81,6 +81,7 @@ fn map_to_datex_item(item: &mut Item, mod_name: &str) -> Option<TokenStream> {
                                 BaseSharedValueContainer::new_with_inferred_allowed_type(
                                     #mapped,
                                     SharedContainerMutability::Immutable,
+                                    cache,
                                 ),
                                 #ptr_address_init,
                             )

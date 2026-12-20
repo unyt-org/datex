@@ -531,10 +531,17 @@ mod tests {
 
     fn generate_shared_owned_value(
         address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
         value: impl Into<ValueContainer>,
         mutability: SharedContainerMutability,
     ) -> (OwnedSharedContainer, SelfOwnedPointerAddress) {
-        match generate_shared_value(address_provider, value, SharedContainerOwnership::Owned, mutability) {
+        match generate_shared_value(
+            address_provider,
+            cache,
+            value,
+            SharedContainerOwnership::Owned,
+            mutability,
+        ) {
             (SharedContainer::Owned(owned_container), address) => (owned_container, address),
             _ => unreachable!(),
         }
@@ -542,12 +549,14 @@ mod tests {
 
     fn generate_shared_referenced_value(
         address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
         value: impl Into<ValueContainer>,
         reference_mutability: ReferenceMutability,
         mutability: SharedContainerMutability,
     ) -> (ReferencedSharedContainer, SelfOwnedPointerAddress) {
         match generate_shared_value(
             address_provider,
+            cache,
             value,
             SharedContainerOwnership::Referenced(reference_mutability),
             mutability,
@@ -559,13 +568,14 @@ mod tests {
 
     fn generate_shared_value(
         address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
         value: impl Into<ValueContainer>,
         ownership: SharedContainerOwnership,
         mutability: SharedContainerMutability,
     ) -> (SharedContainer, SelfOwnedPointerAddress) {
         let value_container = value.into();
         let mut shared_container =
-            SharedContainer::new_owned_with_inferred_allowed_type(value_container, mutability, address_provider);
+            SharedContainer::new_owned_with_inferred_allowed_type(value_container, mutability, address_provider, cache);
         let address = match &shared_container {
             SharedContainer::Owned(owned_container) => owned_container.pointer_address().clone(),
             _ => unreachable!(),
@@ -590,8 +600,10 @@ mod tests {
     #[test]
     fn preamble_single_non_referencing_ref() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
         let (reference, address) = generate_shared_referenced_value(
             address_provider,
+            cache,
             42,
             ReferenceMutability::Immutable,
             SharedContainerMutability::Immutable,
@@ -640,8 +652,10 @@ mod tests {
         // a.0 = 'a;
 
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
         let (owned, address) = generate_shared_owned_value(
             address_provider,
+            cache,
             ValueContainer::Local(List::default().into()),
             SharedContainerMutability::Mutable,
         );
@@ -704,8 +718,10 @@ mod tests {
         // x.a.b = 'x;
 
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
         let (owned, address) = generate_shared_owned_value(
             address_provider,
+            cache,
             ValueContainer::Local(Map::default().into()),
             SharedContainerMutability::Mutable,
         );
@@ -788,18 +804,22 @@ mod tests {
         // b.c = 'mut c;
 
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
         let (owned_container_a, address_a) = generate_shared_owned_value(
             address_provider,
+            cache,
             ValueContainer::Local(Map::default().into()),
             SharedContainerMutability::Mutable,
         );
         let (owned_container_b, address_b) = generate_shared_owned_value(
             address_provider,
+            cache,
             ValueContainer::Local(Map::default().into()),
             SharedContainerMutability::Mutable,
         );
         let (owned_container_c, address_c) = generate_shared_owned_value(
             address_provider,
+            cache,
             ValueContainer::Local(
                 Map::from(vec![(
                     ValueContainer::from("a"),

@@ -930,6 +930,7 @@ pub gen fn inner_execution_loop(
                                         value,
                                         mutability,
                                         state.runtime.pointer_address_provider_mut().deref_mut(),
+                                        state.runtime.shared_references_cache_mut().deref_mut(),
                                     )
                                     .into()
                                 }
@@ -1370,6 +1371,7 @@ pub gen fn inner_execution_loop(
                                             value,
                                             move_with_value.mutability,
                                             state.runtime.pointer_address_provider_mut().deref_mut(),
+                                            state.runtime.shared_references_cache_mut().deref_mut(),
                                         );
                                         // TODO: confirm move
 

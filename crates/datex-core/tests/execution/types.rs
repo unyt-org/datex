@@ -148,6 +148,7 @@ fn shared_reference() {
                     ValueContainer::Local(Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()).into()),
                     SharedContainerMutability::Immutable,
                     &mut runtime.pointer_address_provider_mut(),
+                    &mut runtime.shared_references_cache_mut(),
                 )
                 .derive_immutable_reference(),
             ))

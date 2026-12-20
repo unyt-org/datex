@@ -7,6 +7,7 @@
 use crate::ast::expressions::NormalExpressionData;
 use crate::libs::core::type_id::CoreLibTypeId;
 use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::{ReferenceMutability, SharedContainer, SharedContainerMutability, SharedContainerOwnership};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
@@ -21,6 +22,7 @@ use crate::values::value_container::ValueContainer;
 use core::fmt::Display;
 use core::hash::Hash;
 use core::ops::Deref;
+
 mod to_instructions;
 pub mod type_match;
 
@@ -57,8 +59,12 @@ impl Type {
         }
     }
 
-    pub fn entity(definition: EntityTypeDefinition, address_provider: &mut SelfOwnedPointerAddressProvider) -> Type {
-        Type::Entity(EntityType::new_from_definition(definition, address_provider))
+    pub fn entity(
+        definition: EntityTypeDefinition,
+        address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
+    ) -> Type {
+        Type::Entity(EntityType::new_from_definition(definition, address_provider, cache))
     }
 
     /// Creates a new core type

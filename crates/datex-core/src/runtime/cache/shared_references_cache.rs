@@ -185,6 +185,7 @@ impl SharedReferencesCache {
                 CoreValue::EntityTypeDefinition(entity_type_definition),
                 SharedContainerMutability::Immutable,
                 address,
+                self,
             ))
         };
 
@@ -251,6 +252,7 @@ impl SharedReferencesCache {
                     CoreValue::Uninitialized,
                     SharedContainerMutability::Immutable,
                     self_owned_address,
+                    self,
                 )
             },
             // used for builtin type references only
@@ -267,6 +269,7 @@ impl SharedReferencesCache {
                             BaseSharedValueContainer::new_with_inferred_allowed_type(
                                 CoreValue::Uninitialized,
                                 SharedContainerMutability::Immutable,
+                                self,
                             ),
                             remote_address,
                             ReferenceMutability::Immutable,

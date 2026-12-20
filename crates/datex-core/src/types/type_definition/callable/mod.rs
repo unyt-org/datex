@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub mod serde_dif;
 mod to_instructions;
 use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::shared_values::SharedContainer;
 use crate::traits::apply::ApplyArgument;
 use crate::types::traits::type_match::TypeSatisfiesValueContainer;
@@ -77,7 +78,11 @@ impl Display for InvalidArgumentError {
 impl CallableTypeDefinition {
     /// Validates the provided arguments against the callable's parameter
     /// definitions.
-    pub fn validate_arguments(&self, args: &[ApplyArgument]) -> Result<(), InvalidArgumentError> {
+    pub fn validate_arguments(
+        &self,
+        args: &[ApplyArgument],
+        cache: &mut SharedReferencesCache,
+    ) -> Result<(), InvalidArgumentError> {
         let expected_count = self.parameters.len();
 
         // too many or too few arguments provided
@@ -101,7 +106,7 @@ impl CallableTypeDefinition {
                 return Err(InvalidArgumentError::InvalidType {
                     arg_name: param_name.clone().unwrap_or_else(|| format!("arg_{}", i)),
                     expected: param_type.clone(),
-                    provided: Type::Definition(arg.value.actual_container_type()),
+                    provided: Type::Definition(arg.value.actual_container_type(cache)),
                 });
             }
         }
@@ -114,7 +119,7 @@ impl CallableTypeDefinition {
                     return Err(InvalidArgumentError::InvalidType {
                         arg_name: rest_param_name.clone().unwrap_or_else(|| format!("rest_arg_{}", i)),
                         expected: *rest_param_type.clone(),
-                        provided: Type::Definition(arg.value.actual_container_type()),
+                        provided: Type::Definition(arg.value.actual_container_type(cache)),
                     });
                 }
             }

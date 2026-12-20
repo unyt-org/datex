@@ -272,6 +272,7 @@ impl<'a> Precompiler<'a> {
                 )),
                 SharedContainerMutability::Immutable,
                 self.runtime.pointer_address_provider_mut().deref_mut(),
+                self.runtime.shared_references_cache_mut().deref_mut(),
             ))
         });
 
@@ -299,6 +300,7 @@ impl<'a> Precompiler<'a> {
                     Type::core(CoreLibBaseTypeId::Any),
                     SharedContainerMutability::Mutable,
                     self.runtime.pointer_address_provider_mut().deref_mut(),
+                    self.runtime.shared_references_cache_mut().deref_mut(),
                 ))
             })
             .into(),

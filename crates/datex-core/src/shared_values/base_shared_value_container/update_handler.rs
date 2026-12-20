@@ -21,7 +21,10 @@ impl BaseSharedValueContainer {
 
         // Validate while borrowing `update`.
         if let UpdateOperation::Replace(replace) = operation {
-            if !self.allowed_type().is_superset_of(&replace.value.actual_type()) {
+            if !self
+                .allowed_type()
+                .is_superset_of(&replace.value.actual_type(&mut cache.borrow_mut()))
+            {
                 // FIXE type check
 
                 // return Err(UpdateError::type_error(

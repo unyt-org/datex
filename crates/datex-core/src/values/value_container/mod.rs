@@ -21,6 +21,7 @@ pub mod borrowed_value_container;
 mod apply;
 mod update_handler;
 use crate::runtime::Runtime;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::execution::{ExecutionError, InvalidProgramError};
 use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
 use crate::shared_values::traits::SharedContainerCommon;
@@ -187,22 +188,22 @@ impl ValueContainer {
 
     /// Returns the actual type of the contained value, resolving shared values
     /// if necessary.
-    pub fn actual_type(&self) -> TypeDefinition {
+    pub fn actual_type(&self, cache: &mut SharedReferencesCache) -> TypeDefinition {
         match self {
-            ValueContainer::Local(local) => local.actual_type(),
-            ValueContainer::Shared(shared) => shared.actual_type(),
+            ValueContainer::Local(local) => local.actual_type(cache),
+            ValueContainer::Shared(shared) => shared.actual_type(cache),
         }
     }
 
     /// Returns the actual type that describes the value container (e.g. integer
     /// or 'mut shared mut integer).
-    pub fn actual_container_type(&self) -> TypeDefinitionWithMetadata {
+    pub fn actual_container_type(&self, cache: &mut SharedReferencesCache) -> TypeDefinitionWithMetadata {
         match self {
             ValueContainer::Local(value) => {
-                TypeDefinitionWithMetadata::new(value.actual_type(), TypeMetadata::default())
+                TypeDefinitionWithMetadata::new(value.actual_type(cache), TypeMetadata::default())
             }
             ValueContainer::Shared(shared) => {
-                let inner_type = shared.value_container().actual_container_type();
+                let inner_type = shared.value_container().actual_container_type(cache);
                 TypeDefinitionWithMetadata::new(
                     TypeDefinition::Box(Box::new(Type::from(inner_type))),
                     TypeMetadata::Shared {
@@ -228,9 +229,9 @@ impl ValueContainer {
 
     /// For local values, returns the actual type of the value container
     /// For shared values, returns the allowed type of the value container
-    pub fn allowed_or_actual_type(&self) -> Sheep<'_, TypeDefinition> {
+    pub fn allowed_or_actual_type(&self, cache: &mut SharedReferencesCache) -> Sheep<'_, TypeDefinition> {
         match self {
-            ValueContainer::Local(value) => Sheep::Owned(value.actual_type()),
+            ValueContainer::Local(value) => Sheep::Owned(value.actual_type(cache)),
             ValueContainer::Shared(shared) => Sheep::Ref(shared.allowed_type()),
         }
     }

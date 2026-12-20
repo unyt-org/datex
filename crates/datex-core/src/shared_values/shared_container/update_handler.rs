@@ -50,11 +50,13 @@ mod tests {
         val: impl Into<ValueContainer>,
     ) -> (SharedContainer, Rc<RefCell<Vec<Update>>>) {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         let shared = SharedContainer::new_owned_with_inferred_allowed_type(
             val,
             SharedContainerMutability::Mutable,
             address_provider,
+            cache,
         );
 
         let updates = Rc::new(RefCell::new(Vec::new()));

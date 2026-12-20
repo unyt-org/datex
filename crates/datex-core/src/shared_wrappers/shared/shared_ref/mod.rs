@@ -1,6 +1,7 @@
 mod convert_value_container;
 mod get_datex_type;
 
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, ReferencedSharedContainer, SharedContainerMutability};
@@ -47,13 +48,18 @@ impl<T: DatexNative> SharedRef<T> {
 }
 
 impl<T: DatexNative + 'static> SharedRef<T> {
-    pub fn new(value: T, address_provider: &mut SelfOwnedPointerAddressProvider) -> Self {
+    pub fn new(
+        value: T,
+        address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
+    ) -> Self {
         let value_container = ValueContainer::from(Value::native(value));
         Self {
             container: OwnedSharedContainer::new_with_inferred_allowed_type(
                 value_container,
                 SharedContainerMutability::Mutable,
                 address_provider,
+                cache,
             )
             .derive_with_max_mutability(),
             _phantom_t: core::marker::PhantomData,
@@ -99,6 +105,7 @@ mod test {
     use crate::shared_values::SharedContainerMutability;
 
     use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
     use crate::shared_values::OwnedSharedContainer;
     use crate::shared_wrappers::shared::shared_ref::SharedRef;
     use crate::values::value::Value;
@@ -106,11 +113,13 @@ mod test {
     #[test]
     fn string_shared() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         let shared_container = OwnedSharedContainer::new_with_inferred_allowed_type(
             Value::from("Hello DATEX".to_string()),
             SharedContainerMutability::Mutable,
             address_provider,
+            cache,
         );
 
         let mut shared_string: SharedRef<String> = SharedRef::try_from(shared_container).unwrap();

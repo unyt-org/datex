@@ -86,6 +86,7 @@ mod tests {
             ValueContainer::from(42),
             SharedContainerMutability::Immutable,
             &mut SelfOwnedPointerAddressProvider::default(),
+            shared_references_cache.borrow_mut().deref_mut(),
         )
         .derive_immutable_reference();
         let address = owned_shared_container.pointer_address();
@@ -105,6 +106,7 @@ mod tests {
             ValueContainer::from(42),
             SharedContainerMutability::Mutable,
             address_provider,
+            shared_references_cache.borrow_mut().deref_mut(),
         );
 
         let serialized = context.serialize_to_json(&owned_container);
@@ -119,6 +121,7 @@ mod tests {
     use crate::runtime::cache::shared_values_cache::{CacheValueRetrievalError, SharedValuesCache};
     use core::assert_matches;
     use core::cell::RefCell;
+    use core::ops::DerefMut;
 
     #[test]
     fn deserialize_owned_pointer_address_to_shared_container() {
@@ -130,6 +133,7 @@ mod tests {
             ValueContainer::from(42),
             SharedContainerMutability::Immutable,
             &mut SelfOwnedPointerAddressProvider::default(),
+            shared_references_cache.borrow_mut().deref_mut(),
         );
         let pointer_address = owned_shared_container.pointer_address().clone();
         shared_values_cache
@@ -157,6 +161,7 @@ mod tests {
             ValueContainer::from(42),
             SharedContainerMutability::Mutable,
             address_provider,
+            shared_references_cache.borrow_mut().deref_mut(),
         );
         let ptr_address = owned_container.pointer_address();
         let ptr_address_hex = ptr_address.to_string();

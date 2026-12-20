@@ -524,6 +524,7 @@ fn struct_with_serde_infallible_to_value_container() {
 #[test]
 fn struct_with_value_container() {
     let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+    let cache = &mut SharedReferencesCache::default();
 
     #[derive(Datex, Debug, PartialEq, Clone)]
     #[datex(structural)]
@@ -554,6 +555,7 @@ fn struct_with_value_container() {
         42,
         SharedContainerMutability::Mutable,
         address_provider,
+        cache,
     ));
     let example_shared = ExampleWithValueContainer {
         a: 42u8,
@@ -579,6 +581,7 @@ fn struct_with_value_container() {
 #[test]
 fn struct_with_owned_shared_value_container() {
     let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+    let cache = &mut SharedReferencesCache::default();
 
     #[derive(Datex, Debug, PartialEq)]
     #[datex(structural)]
@@ -586,8 +589,12 @@ fn struct_with_owned_shared_value_container() {
         owned: OwnedSharedContainer,
     }
 
-    let owned_container =
-        OwnedSharedContainer::new_with_inferred_allowed_type(42, SharedContainerMutability::Mutable, address_provider);
+    let owned_container = OwnedSharedContainer::new_with_inferred_allowed_type(
+        42,
+        SharedContainerMutability::Mutable,
+        address_provider,
+        cache,
+    );
     let address = owned_container.pointer_address().clone();
     let example = ExampleWithOwnedContainer { owned: owned_container };
 
