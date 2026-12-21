@@ -13,6 +13,6 @@ pub mod list;
 pub mod map;
 pub mod native;
 pub mod range;
-pub mod receiver;
-pub mod sender;
+pub mod stream_sink;
+pub mod stream_source;
 pub mod text;

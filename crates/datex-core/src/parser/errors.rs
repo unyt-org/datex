@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::global::operators::UnaryOperator;
 use crate::parser::lexer::Token;
 use crate::values::core_values::endpoint::InvalidEndpointError;
@@ -37,7 +37,7 @@ pub enum ParserError {
 
 #[derive(Debug)]
 pub struct DetailedParserErrorsWithAst {
-    pub ast: NormalExpression, // TODO #657: rename to DatexAstNode
+    pub ast: RegularExpression, // TODO #657: rename to DatexAstNode
     pub errors: Vec<SpannedParserError>,
 }
 

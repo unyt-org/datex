@@ -5,7 +5,7 @@ use datex_core::values::core_values::integer::typed_integer::TypedInteger;
 use datex_core::values::value_container::ValueContainer;
 use datex_core::{self};
 
-use datex_core::ast::expressions::NormalExpressionData;
+use datex_core::ast::expressions::RegularExpressionData;
 use datex_core::parser::lexer::Token;
 
 #[test]
@@ -23,7 +23,7 @@ fn integer_u8() {
         input().source_code("42u8").value(TypedInteger::U8(42)),
         output()
             .tokens(&[Token::IntegerLiteral("42u8".to_string())])
-            .ast(NormalExpressionData::TypedInteger(TypedInteger::U8(42)))
+            .ast(RegularExpressionData::TypedInteger(TypedInteger::U8(42)))
             .instructions(RegularInstruction::UInt8(UInt8Data(42)))
             .source_code_same_as_input()
             .value_same_as_input(),

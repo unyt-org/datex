@@ -1,6 +1,6 @@
 //! This module defines the representation for comparison operation expressions
 //! in the AST.
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::global::operators::ComparisonOperator;
 
 #[cfg(feature = "compiler")]
@@ -11,7 +11,7 @@ pub struct ComparisonOperation {
     /// The operator of the comparison operation.
     pub operator: ComparisonOperator,
     /// The left operand of the comparison operation.
-    pub left: NormalExpression,
+    pub left: RegularExpression,
     /// The right operand of the comparison operation.
-    pub right: NormalExpression,
+    pub right: RegularExpression,
 }

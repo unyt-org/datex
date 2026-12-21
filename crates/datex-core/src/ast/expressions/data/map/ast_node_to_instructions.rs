@@ -1,4 +1,4 @@
-use crate::ast::expressions::{Map, NormalExpressionData};
+use crate::ast::expressions::{Map, RegularExpressionData};
 use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
 use crate::compiler::context::CompilationContext;
 use crate::compiler::error::CompilerError;
@@ -21,13 +21,13 @@ impl AstNodeToInstructions for Map {
             let has_only_text_keys = self
                 .entries
                 .iter()
-                .all(|(key, _)| matches!(&*key.data, NormalExpressionData::Text(_)));
+                .all(|(key, _)| matches!(&*key.data, RegularExpressionData::Text(_)));
 
             yield Ok(RegularInstruction::map(self.entries.len() as u32, has_only_text_keys).into());
             for (key, value) in &self.entries {
                 match &*key.data {
                     // text -> insert key string
-                    NormalExpressionData::Text(text) => {
+                    RegularExpressionData::Text(text) => {
                         if text.len() < 256 {
                             yield Ok(RegularInstruction::key_value_short_text(text.as_string()).into());
                         } else {

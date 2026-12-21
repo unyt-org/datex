@@ -12,7 +12,7 @@ use crate::shared_values::traits::SharedContainerCommon;
 use crate::utils::yield_unwrap::yield_unwrap;
 use crate::values::value_container::ValueContainer;
 
-/// implementation used for [NormalExpressionData::Placeholder]
+/// implementation used for [RegularExpressionData::Placeholder]
 impl AstNodeToInstructions for ValueAccessType {
     fn ast_node_to_instructions<'a>(
         &'a self,

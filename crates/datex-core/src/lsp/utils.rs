@@ -1,5 +1,5 @@
 use crate::ast::expressions::{
-    List, Map, NormalExpression, NormalExpressionData, Statements, VariableAccess, VariableAssignment,
+    List, Map, RegularExpression, RegularExpressionData, Statements, VariableAccess, VariableAssignment,
     VariableDeclaration,
 };
 use crate::compiler::error::DetailedCompilerErrors;
@@ -205,15 +205,15 @@ impl LanguageServerBackend {
         last_word.to_string()
     }
 
-    /// Retrieves the NormalExpression AST node at the given byte offset.
-    pub fn get_expression_at_position(&self, position: &TextDocumentPositionParams) -> Option<NormalExpression> {
+    /// Retrieves the RegularExpression AST node at the given byte offset.
+    pub fn get_expression_at_position(&self, position: &TextDocumentPositionParams) -> Option<RegularExpression> {
         let byte_offset = self.position_to_byte_offset(position);
         let mut workspace = self.compiler_workspace.borrow_mut();
         if let Some(rich_ast) = &mut workspace.get_file_mut(&position.text_document.uri).unwrap().rich_ast {
             let ast = &mut rich_ast.ast;
             let mut finder = ExpressionFinder::new(byte_offset);
             finder.visit_datex_expression(ast);
-            finder.found_expr.map(|e| NormalExpression {
+            finder.found_expr.map(|e| RegularExpression {
                 span: e.1,
                 data: Box::new(e.0),
                 ty: None,
@@ -251,12 +251,12 @@ impl LanguageServerBackend {
     }
 }
 
-/// Visitor that finds the most specific NormalExpression containing a given
+/// Visitor that finds the most specific RegularExpression containing a given
 /// byte position. If multiple expressions contain the position, the one with
 /// the smallest span is chosen.
 struct ExpressionFinder {
     pub search_pos: usize,
-    pub found_expr: Option<(NormalExpressionData, core::ops::Range<usize>)>,
+    pub found_expr: Option<(RegularExpressionData, core::ops::Range<usize>)>,
 }
 
 impl ExpressionFinder {
@@ -274,8 +274,8 @@ impl ExpressionFinder {
     fn match_span(
         &mut self,
         span: &core::ops::Range<usize>,
-        expr_data: NormalExpressionData,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
+        expr_data: RegularExpressionData,
+    ) -> Result<VisitAction<RegularExpression>, ()> {
         if span.start <= self.search_pos && self.search_pos <= span.end {
             // If we already found an expression, only replace it if this one is
             // smaller (more specific)
@@ -300,107 +300,107 @@ impl ExpressionVisitor<()> for ExpressionFinder {
         &mut self,
         stmts: &mut Statements,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::Statements(stmts.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::Statements(stmts.clone()))
     }
 
     fn visit_variable_declaration(
         &mut self,
         var_decl: &mut VariableDeclaration,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::VariableDeclaration(var_decl.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::VariableDeclaration(var_decl.clone()))
     }
 
     fn visit_variable_assignment(
         &mut self,
         var_assign: &mut VariableAssignment,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::VariableAssignment(var_assign.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::VariableAssignment(var_assign.clone()))
     }
 
     fn visit_variable_access(
         &mut self,
         var_access: &mut VariableAccess,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::VariableAccess(var_access.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::VariableAccess(var_access.clone()))
     }
 
     fn visit_list(
         &mut self,
         list: &mut List,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::List(list.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::List(list.clone()))
     }
 
     fn visit_map(
         &mut self,
         map: &mut Map,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::Map(map.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::Map(map.clone()))
     }
 
     fn visit_integer(
         &mut self,
         value: &mut Integer,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::Integer(value.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::Integer(value.clone()))
     }
 
     fn visit_typed_integer(
         &mut self,
         value: &mut TypedInteger,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::TypedInteger(value.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::TypedInteger(value.clone()))
     }
 
     fn visit_decimal(
         &mut self,
         value: &mut Decimal,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::Decimal(value.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::Decimal(value.clone()))
     }
 
     fn visit_typed_decimal(
         &mut self,
         value: &mut TypedDecimal,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::TypedDecimal(value.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::TypedDecimal(value.clone()))
     }
 
     fn visit_text(
         &mut self,
         value: &mut Text,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::Text(value.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::Text(value.clone()))
     }
 
     fn visit_boolean(
         &mut self,
         value: &mut Boolean,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::Boolean(value.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::Boolean(value.clone()))
     }
 
     fn visit_endpoint(
         &mut self,
         value: &mut Endpoint,
         span: &core::ops::Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::Endpoint(value.clone()))
+    ) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::Endpoint(value.clone()))
     }
 
-    fn visit_null(&mut self, span: &core::ops::Range<usize>) -> Result<VisitAction<NormalExpression>, ()> {
-        self.match_span(span, NormalExpressionData::Null)
+    fn visit_null(&mut self, span: &core::ops::Range<usize>) -> Result<VisitAction<RegularExpression>, ()> {
+        self.match_span(span, RegularExpressionData::Null)
     }
 }

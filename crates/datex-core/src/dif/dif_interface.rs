@@ -21,7 +21,7 @@ use crate::value_updates::UpdateReturn;
 use crate::value_updates::update_data::Update;
 use crate::values::core_values::callable::{Callable, CallableBody, NativeCallable};
 use crate::values::core_values::native::NativeCoreValue;
-use crate::values::core_values::receiver::ValueContainerReceiver;
+use crate::values::core_values::stream_source::ValueContainerReceiver;
 use crate::values::value::Value;
 use crate::values::value::value_classification::ValueClassification;
 use crate::values::value_container::ValueContainer;

@@ -2,7 +2,7 @@ use strum::{AsRefStr, EnumString, VariantNames};
 pub mod type_definition;
 use crate::types::type_definition::collection::type_definition::{
     ListCollectionTypeDefinition, ListSliceCollectionTypeDefinition, MapCollectionTypeDefinition,
-    ReceiverTypeDefinition, SenderTypeDefinition,
+    StreamSinkTypeDefinition, StreamSourceTypeDefinition,
 };
 use crate::types::type_definition::range::RangeTypeDefinition;
 use core::fmt::Display;
@@ -22,10 +22,10 @@ pub enum CollectionTypeDefinition {
     Map(MapCollectionTypeDefinition),
     Range(RangeTypeDefinition),
 
-    // Sender<T>
-    Sender(SenderTypeDefinition),
-    // Receiver<T>
-    Receiver(ReceiverTypeDefinition),
+    // StreamSink<T>
+    StreamSink(StreamSinkTypeDefinition),
+    // StreamSource<T>
+    StreamSource(StreamSourceTypeDefinition),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, AsRefStr, EnumString, VariantNames)]
@@ -35,8 +35,8 @@ pub enum CollectionTypeDefinitionKind {
     ListSlice,
     Map,
     Range,
-    Sender,
-    Receiver,
+    StreamSink,
+    StreamSource,
 }
 
 impl Display for CollectionTypeDefinition {
@@ -50,8 +50,8 @@ impl Display for CollectionTypeDefinition {
             CollectionTypeDefinition::Range(range) => {
                 core::write!(f, "{}", range)
             }
-            CollectionTypeDefinition::Sender(ty) => core::write!(f, "{}", ty),
-            CollectionTypeDefinition::Receiver(ty) => core::write!(f, "{}", ty),
+            CollectionTypeDefinition::StreamSink(ty) => core::write!(f, "{}", ty),
+            CollectionTypeDefinition::StreamSource(ty) => core::write!(f, "{}", ty),
         }
     }
 }

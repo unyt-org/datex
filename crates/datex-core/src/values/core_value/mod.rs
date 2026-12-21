@@ -19,8 +19,8 @@ use crate::values::core_values::integer::typed_integer::{IntegerTypeVariant, Typ
 use crate::values::core_values::list::List;
 use crate::values::core_values::map::Map;
 use crate::values::core_values::range::Range;
-use crate::values::core_values::receiver::ValueContainerReceiver;
-use crate::values::core_values::sender::ValueContainerSender;
+use crate::values::core_values::stream_sink::ValueContainerSender;
+use crate::values::core_values::stream_source::ValueContainerReceiver;
 use crate::values::core_values::text::Text;
 use crate::values::value_container::ValueContainer;
 use core::fmt::{Debug, Display, Formatter};

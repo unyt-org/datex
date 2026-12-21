@@ -9,7 +9,7 @@ use crate::types::type_definition::callable::CallableTypeDefinition;
 use crate::types::type_definition::collection::CollectionTypeDefinition;
 use crate::types::type_definition::collection::type_definition::{
     ListCollectionTypeDefinition, ListSliceCollectionTypeDefinition, MapCollectionTypeDefinition,
-    ReceiverTypeDefinition, SenderTypeDefinition,
+    StreamSinkTypeDefinition, StreamSourceTypeDefinition,
 };
 use crate::types::type_definition::impl_type::ImplMarkers;
 use crate::types::type_definition::intersection::IntersectionTypeDefinition;
@@ -129,11 +129,11 @@ where
                 let item = fold_type(folder, list.0.as_ref())?;
                 folder.fold_list_collection(list, item)
             }
-            CollectionTypeDefinition::Sender(sender) => {
+            CollectionTypeDefinition::StreamSink(sender) => {
                 let item = fold_type(folder, sender.0.as_ref())?;
                 folder.fold_sender(sender, item)
             }
-            CollectionTypeDefinition::Receiver(receiver) => {
+            CollectionTypeDefinition::StreamSource(receiver) => {
                 let item = fold_type(folder, receiver.0.as_ref())?;
                 folder.fold_receiver(receiver, item)
             }
@@ -303,13 +303,17 @@ pub trait TypeFolder {
 
     /// Called when a sender type definition is encountered. The folded item
     /// type is provided as an argument.
-    fn fold_sender(&mut self, source: &SenderTypeDefinition, item: Self::Output) -> Result<Self::Output, Self::Error>;
+    fn fold_sender(
+        &mut self,
+        source: &StreamSinkTypeDefinition,
+        item: Self::Output,
+    ) -> Result<Self::Output, Self::Error>;
 
     /// Called when a receiver type definition is encountered. The folded item
     /// type is provided as an argument.
     fn fold_receiver(
         &mut self,
-        source: &ReceiverTypeDefinition,
+        source: &StreamSourceTypeDefinition,
         item: Self::Output,
     ) -> Result<Self::Output, Self::Error>;
 }

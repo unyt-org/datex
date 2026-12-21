@@ -133,7 +133,9 @@ impl OwnedSharedContainer {
     }
 
     /// Creates a new [OwnedSharedContainer] from a [BaseSharedValueContainer]
-    /// and a [SelfOwnedPointerAddress]. # Safety
+    /// and a [SelfOwnedPointerAddress].
+    ///
+    /// # Safety
     /// The caller must ensure that the address is not used anywhere else.
     unsafe fn new_from_base_shared_container_unsafe(
         base_shared_container: BaseSharedValueContainer,
@@ -236,6 +238,7 @@ impl OwnedSharedContainer {
     /// Moves an owned shared container by converting it to a
     /// [ReferencedSharedContainer] with a [RemotePointerAddress] pointing to
     /// the given remote address. Drops the original owned shared container
+    ///
     /// # Safety
     /// The caller must ensure that the [RemotePointerAddress] does not yet
     /// exist in the [SharedReferencesCache]

@@ -67,7 +67,9 @@ impl EntityType {
     }
 
     /// Creates a new [EntityType] from a [SharedContainer] without checking the
-    /// constraint. # Safety
+    /// constraint.
+    ///
+    /// # Safety
     /// The caller must ensure that the constraint for [EntityType] is satisfied
     /// (i.e. the allowed type of the container is a [Type::Nominal])
     pub unsafe fn new_unchecked(container: SharedContainer) -> Self {

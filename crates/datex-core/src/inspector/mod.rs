@@ -16,7 +16,7 @@ mod datex_inspector {
     use crate::shared_wrappers::shared::shared_ref::SharedRef;
     use crate::shared_wrappers::shared::to_shared::ToShared;
     use crate::values::core_values::channel::create_channel;
-    use crate::values::core_values::receiver::Receiver;
+    use crate::values::core_values::stream_source::StreamSource;
     use core::cell::RefCell;
 
     #[derive(Datex, Debug, Clone)]
@@ -42,7 +42,7 @@ mod datex_inspector {
     #[datex]
     impl Inspector {
         /// Returns a stream of all global log messages of the endpoint.
-        pub fn logs(&self, #[runtime] runtime: &Runtime) -> SharedRef<Receiver<LogMessage>> {
+        pub fn logs(&self, #[runtime] runtime: &Runtime) -> SharedRef<StreamSource<LogMessage>> {
             let (sender, receiver) = create_channel(runtime);
             register_log_sender(sender);
             receiver.mark_debug(true);
@@ -51,7 +51,7 @@ mod datex_inspector {
 
         /// Returns a stream of all incoming and outgoing blocks on the endpoint
         /// (excluding debug blocks).
-        pub fn blocks(&self, #[runtime] runtime: &Runtime) -> SharedRef<Receiver<CapturedBlockData>> {
+        pub fn blocks(&self, #[runtime] runtime: &Runtime) -> SharedRef<StreamSource<CapturedBlockData>> {
             let (mut sender, receiver) = create_channel(runtime);
 
             let uuid = Rc::new(RefCell::new(None));

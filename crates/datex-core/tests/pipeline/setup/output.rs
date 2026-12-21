@@ -1,7 +1,7 @@
 use crate::pipeline::setup::{Defined, Undefined};
 use core::marker::PhantomData;
 #[cfg(feature = "ast")]
-use datex_core::ast::expressions::NormalExpression;
+use datex_core::ast::expressions::RegularExpression;
 use datex_core::dxb_parser::body::InstructionWithSpan;
 
 #[cfg(feature = "compiler")]
@@ -66,7 +66,7 @@ pub struct PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Ast, Instr
     #[cfg(feature = "parser")]
     pub(crate) tokens: Option<&'a [Token]>,
     #[cfg(feature = "ast")]
-    pub(crate) ast: Option<NormalExpression>,
+    pub(crate) ast: Option<RegularExpression>,
     #[cfg(feature = "ast")]
     pub(crate) rich_ast: Option<RichAst>,
     #[cfg(feature = "disassembler")]
@@ -224,7 +224,7 @@ impl<'a, T, InputSourceCode, InputValue, Tokens, Instructions, SourceCode, Value
     /// inputs.
     pub fn ast(
         self,
-        ast: impl Into<NormalExpression>,
+        ast: impl Into<RegularExpression>,
     ) -> PipelineOutput<'a, T, InputSourceCode, InputValue, Tokens, Defined, Instructions, SourceCode, Value> {
         PipelineOutput {
             #[cfg(feature = "parser")]

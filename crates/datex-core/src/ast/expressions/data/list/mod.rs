@@ -1,5 +1,5 @@
 //! This module defines the representation for list expressions in the AST.
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
@@ -8,17 +8,17 @@ mod ast_node_to_instructions;
 #[derive(Clone, Debug, PartialEq)]
 pub struct List {
     /// The items in the list expression.
-    pub items: Vec<NormalExpression>,
+    pub items: Vec<RegularExpression>,
 }
 
 impl List {
-    pub fn new(items: Vec<NormalExpression>) -> Self {
+    pub fn new(items: Vec<RegularExpression>) -> Self {
         List { items }
     }
 }
 
-impl FromIterator<NormalExpression> for List {
-    fn from_iter<T: IntoIterator<Item = NormalExpression>>(iter: T) -> Self {
+impl FromIterator<RegularExpression> for List {
+    fn from_iter<T: IntoIterator<Item = RegularExpression>>(iter: T) -> Self {
         let items = iter.into_iter().collect();
         List { items }
     }

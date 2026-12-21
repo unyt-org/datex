@@ -14,10 +14,11 @@ use crate::values::core_values::text::Text;
 use crate::ast::expressions::{
     Apply, BinaryOperation, CallableDeclaration, CallableTypeExpression, ComparisonOperation, Conditional,
     CreateShared, DeriveRef, DeriveSharedRef, EntityDeclarationExpression, FixedSizeList, GenericAccess,
-    GenericInstantiation, Intersection, List, Map, NormalExpression, NormalExpressionData, PropertyAccess,
-    PropertyAssignment, RangeDeclaration, RemoteExecution, RequestSharedRef, SliceList, StackAssignment, Statements,
-    StructuralList, StructuralMap, TypeDeclarationExpression, TypeExpression, TypeVariantAccess, UnaryOperation, Unbox,
-    UnboxAssignment, Union, ValueAccessType, VariableAccess, VariableAssignment, VariableDeclaration, VariantAccess,
+    GenericInstantiation, Intersection, List, Map, PropertyAccess, PropertyAssignment, RangeDeclaration,
+    RegularExpression, RegularExpressionData, RemoteExecution, RequestSharedRef, SliceList, StackAssignment,
+    Statements, StructuralList, StructuralMap, TypeDeclarationExpression, TypeExpression, TypeVariantAccess,
+    UnaryOperation, Unbox, UnboxAssignment, Union, ValueAccessType, VariableAccess, VariableAssignment,
+    VariableDeclaration, VariantAccess,
 };
 use crate::compiler::precompiler::precompiled_ast::{AstMetadata, RichAst};
 use crate::global::stack_index::StackIndex;
@@ -162,7 +163,7 @@ impl<'a> TypeInference<'a> {
 
     pub fn infer(
         &mut self,
-        ast: &mut NormalExpression,
+        ast: &mut RegularExpression,
         options: InferExpressionTypeOptions,
     ) -> Result<InferOutcome, SimpleOrDetailedTypeError> {
         // Enable error collection if needed
@@ -201,7 +202,7 @@ impl<'a> TypeInference<'a> {
         }
     }
 
-    fn infer_expression(&mut self, expr: &mut NormalExpression) -> Result<Type, SpannedTypeError> {
+    fn infer_expression(&mut self, expr: &mut RegularExpression) -> Result<Type, SpannedTypeError> {
         self.visit_datex_expression(expr)?;
         Ok(expr.ty.clone().unwrap_or_else(|| Type::core(CoreLibBaseTypeId::Never)))
     }
@@ -227,7 +228,7 @@ impl<'a> TypeInference<'a> {
             panic!("Variable metadata not found for id {}", id);
         }
     }
-    fn record_error(&mut self, error: SpannedTypeError) -> Result<VisitAction<NormalExpression>, SpannedTypeError> {
+    fn record_error(&mut self, error: SpannedTypeError) -> Result<VisitAction<RegularExpression>, SpannedTypeError> {
         if let Some(collected_errors) = &mut self.errors {
             let action = match *error.error {
                 TypeError::Unimplemented(_) => {
@@ -559,8 +560,8 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
     fn handle_expression_error(
         &mut self,
         error: SpannedTypeError,
-        _: &NormalExpression,
-    ) -> Result<VisitAction<NormalExpression>, SpannedTypeError> {
+        _: &RegularExpression,
+    ) -> Result<VisitAction<RegularExpression>, SpannedTypeError> {
         self.record_error(error)
     }
 
@@ -1071,9 +1072,9 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
             span: &Range<usize>,
         ) -> ExpressionVisitResult<SpannedTypeError> {
             // TODO implement variant access
-            // Ok(VisitAction::ReplaceRecurse(NormalExpression::new(
-            //         NormalExpressionData::RequestSharedRef(RequestSharedRef {
-            //             address,
+            // Ok(VisitAction::ReplaceRecurse(RegularExpression::new(
+            //         RegularExpressionData::RequestSharedRef(RequestSharedRef
+            // {             address,
             //             mutability: ReferenceMutability::Immutable,
             //         }),
             //         span.clone(),
@@ -1106,8 +1107,8 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
                 )
             })?;
 
-            Ok(VisitAction::ReplaceRecurse(NormalExpression::new(
-                NormalExpressionData::ResolveCoreLibId(CoreLibId::Type(variant_id.into())),
+            Ok(VisitAction::ReplaceRecurse(RegularExpression::new(
+                RegularExpressionData::ResolveCoreLibId(CoreLibId::Type(variant_id.into())),
                 span.clone(),
             )))
         }
@@ -1262,7 +1263,7 @@ impl<'a> ExpressionVisitor<SpannedTypeError> for TypeInference<'a> {
 #[allow(clippy::std_instead_of_core, clippy::std_instead_of_alloc)]
 mod tests {
     use crate::ast::expressions::{
-        BinaryOperation, List, Map, NormalExpression, NormalExpressionData, VariableDeclaration, VariableKind,
+        BinaryOperation, List, Map, RegularExpression, RegularExpressionData, VariableDeclaration, VariableKind,
     };
     use crate::ast::spanned::Spanned;
     use crate::compiler::precompiler::precompile_ast_simple_error;
@@ -1315,7 +1316,7 @@ mod tests {
 
     /// Infers type errors for the given expression.
     /// Panics if precompilation succeeds.
-    fn errors_for_expression(expr: &mut NormalExpression) -> Vec<SpannedTypeError> {
+    fn errors_for_expression(expr: &mut RegularExpression) -> Vec<SpannedTypeError> {
         let runtime = Runtime::stub();
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
@@ -1348,7 +1349,7 @@ mod tests {
 
     /// Infers the AST of the given expression.
     /// Panics if type inference fails.
-    fn ast_for_expression(expr: &mut NormalExpression) -> RichAst {
+    fn ast_for_expression(expr: &mut RegularExpression) -> RichAst {
         let runtime = Runtime::stub();
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
@@ -1382,7 +1383,7 @@ mod tests {
 
     /// Infers the type of the given expression.
     /// Panics if type inference fails.
-    fn infer_from_expression(expr: &mut NormalExpression) -> Type {
+    fn infer_from_expression(expr: &mut RegularExpression) -> Type {
         let runtime = Runtime::stub();
         let mut scope_stack = PrecompilerScopeStack::default();
         let ast_metadata = Rc::new(RefCell::new(AstMetadata::default()));
@@ -1487,30 +1488,30 @@ mod tests {
     #[test]
     fn infer_literal_types() {
         assert_eq!(
-            infer_from_expression(&mut NormalExpressionData::Boolean(true.into()).with_default_span()),
+            infer_from_expression(&mut RegularExpressionData::Boolean(true.into()).with_default_span()),
             Type::from(LiteralTypeDefinition::Boolean(true.into()),)
         );
 
         assert_eq!(
-            infer_from_expression(&mut NormalExpressionData::Boolean(false.into()).with_default_span()),
+            infer_from_expression(&mut RegularExpressionData::Boolean(false.into()).with_default_span()),
             Type::from(LiteralTypeDefinition::Boolean(false.into()),)
         );
 
         assert_eq!(
-            infer_from_expression(&mut NormalExpressionData::Decimal(Decimal::from(1.23)).with_default_span()),
+            infer_from_expression(&mut RegularExpressionData::Decimal(Decimal::from(1.23)).with_default_span()),
             Type::from(LiteralTypeDefinition::Decimal(Decimal::from(1.23)),)
         );
 
         assert_eq!(
-            infer_from_expression(&mut NormalExpressionData::Integer(Integer::from(42)).with_default_span()),
+            infer_from_expression(&mut RegularExpressionData::Integer(Integer::from(42)).with_default_span()),
             Type::from(LiteralTypeDefinition::Integer(Integer::from(42)),)
         );
         assert_eq!(
             infer_from_expression(
-                &mut NormalExpressionData::List(List::new(vec![
-                    NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(3)).with_default_span()
+                &mut RegularExpressionData::List(List::new(vec![
+                    RegularExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    RegularExpressionData::Integer(Integer::from(2)).with_default_span(),
+                    RegularExpressionData::Integer(Integer::from(3)).with_default_span()
                 ]))
                 .with_default_span()
             ),
@@ -1530,9 +1531,9 @@ mod tests {
 
         assert_eq!(
             infer_from_expression(
-                &mut NormalExpressionData::Map(Map::new(vec![(
-                    NormalExpressionData::Text("a".into()).with_default_span(),
-                    NormalExpressionData::Integer(Integer::from(1)).with_default_span()
+                &mut RegularExpressionData::Map(Map::new(vec![(
+                    RegularExpressionData::Text("a".into()).with_default_span(),
+                    RegularExpressionData::Integer(Integer::from(1)).with_default_span()
                 )]))
                 .with_default_span()
             ),
@@ -2084,12 +2085,12 @@ mod tests {
         /*
         const x = 10
         */
-        let mut expr = NormalExpressionData::VariableDeclaration(VariableDeclaration {
+        let mut expr = RegularExpressionData::VariableDeclaration(VariableDeclaration {
             id: None,
             kind: VariableKind::Const,
             name: "x".to_string(),
             type_annotation: None,
-            init_expression: (NormalExpressionData::Integer(Integer::from(10)).with_default_span()),
+            init_expression: (RegularExpressionData::Integer(Integer::from(10)).with_default_span()),
         })
         .with_default_span();
 
@@ -2110,10 +2111,10 @@ mod tests {
         let decimal = Type::core(CoreLibBaseTypeId::Decimal);
 
         // integer - integer = integer
-        let mut expr = NormalExpressionData::BinaryOperation(BinaryOperation {
+        let mut expr = RegularExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Subtract),
-            left: (NormalExpressionData::Integer(Integer::from(1)).with_default_span()),
-            right: (NormalExpressionData::Integer(Integer::from(2)).with_default_span()),
+            left: (RegularExpressionData::Integer(Integer::from(1)).with_default_span()),
+            right: (RegularExpressionData::Integer(Integer::from(2)).with_default_span()),
             ty: None,
         })
         .with_default_span();
@@ -2121,20 +2122,20 @@ mod tests {
         assert_eq!(infer_from_expression(&mut expr), integer);
 
         // decimal + decimal = decimal
-        let mut expr = NormalExpressionData::BinaryOperation(BinaryOperation {
+        let mut expr = RegularExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: (NormalExpressionData::Decimal(Decimal::from(1.0)).with_default_span()),
-            right: (NormalExpressionData::Decimal(Decimal::from(2.0)).with_default_span()),
+            left: (RegularExpressionData::Decimal(Decimal::from(1.0)).with_default_span()),
+            right: (RegularExpressionData::Decimal(Decimal::from(2.0)).with_default_span()),
             ty: None,
         })
         .with_default_span();
         assert_eq!(infer_from_expression(&mut expr), decimal);
 
         // integer + decimal = type error
-        let mut expr = NormalExpressionData::BinaryOperation(BinaryOperation {
+        let mut expr = RegularExpressionData::BinaryOperation(BinaryOperation {
             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-            left: (NormalExpressionData::Integer(Integer::from(1)).with_default_span()),
-            right: (NormalExpressionData::Decimal(Decimal::from(2.0)).with_default_span()),
+            left: (RegularExpressionData::Integer(Integer::from(1)).with_default_span()),
+            right: (RegularExpressionData::Decimal(Decimal::from(2.0)).with_default_span()),
             ty: None,
         })
         .with_default_span();

@@ -103,7 +103,9 @@ impl ReferencedSharedContainer {
     /// [SharedContainerInner::External] Returns an [Err] if the provided
     /// [ReferenceMutability] is [ReferenceMutability::Mutable] while
     /// the [SharedContainerMutability] of the container is
-    /// [SharedContainerMutability::Immutable] # Safety
+    /// [SharedContainerMutability::Immutable]
+    ///
+    /// # Safety
     /// The caller must ensure that the [RemotePointerAddress] does not yet
     /// exist in the [SharedReferencesCache]
     pub(crate) unsafe fn try_new_remote_from_base_container(
@@ -163,6 +165,7 @@ impl ReferencedSharedContainer {
     /// Sets the provided [SharedContainerMutability] and allowed
     /// [TypeDefinition]. If the allowed [TypeDefinition] is not a superset of
     /// the [ValueContainer]'s allowed type, an error is returned
+    ///
     /// # Safety
     /// The caller must ensure that the [RemotePointerAddress] does not yet
     /// exist in the [SharedReferencesCache]

@@ -4,7 +4,7 @@
 //! [EntityType].
 
 #[cfg(feature = "compiler")]
-use crate::ast::expressions::NormalExpressionData;
+use crate::ast::expressions::RegularExpressionData;
 use crate::libs::core::type_id::CoreLibTypeId;
 use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
@@ -431,26 +431,26 @@ impl Display for Type {
 // }
 
 #[cfg(feature = "compiler")]
-impl TryFrom<&NormalExpressionData> for LiteralTypeDefinition {
+impl TryFrom<&RegularExpressionData> for LiteralTypeDefinition {
     type Error = ();
 
-    fn try_from(expr: &NormalExpressionData) -> Result<Self, Self::Error> {
+    fn try_from(expr: &RegularExpressionData) -> Result<Self, Self::Error> {
         Ok(match expr {
-            NormalExpressionData::Boolean(b) => LiteralTypeDefinition::Boolean(b.clone()),
-            NormalExpressionData::Text(s) => LiteralTypeDefinition::Text(s.clone()),
-            NormalExpressionData::Decimal(d) => LiteralTypeDefinition::Decimal(d.clone()),
-            NormalExpressionData::Integer(i) => LiteralTypeDefinition::Integer(i.clone()),
-            NormalExpressionData::Endpoint(e) => LiteralTypeDefinition::Endpoint(e.clone()),
+            RegularExpressionData::Boolean(b) => LiteralTypeDefinition::Boolean(b.clone()),
+            RegularExpressionData::Text(s) => LiteralTypeDefinition::Text(s.clone()),
+            RegularExpressionData::Decimal(d) => LiteralTypeDefinition::Decimal(d.clone()),
+            RegularExpressionData::Integer(i) => LiteralTypeDefinition::Integer(i.clone()),
+            RegularExpressionData::Endpoint(e) => LiteralTypeDefinition::Endpoint(e.clone()),
             _ => return Err(()),
         })
     }
 }
 
 #[cfg(feature = "compiler")]
-impl TryFrom<&NormalExpressionData> for Type {
+impl TryFrom<&RegularExpressionData> for Type {
     type Error = ();
 
-    fn try_from(expr: &NormalExpressionData) -> Result<Self, Self::Error> {
+    fn try_from(expr: &RegularExpressionData) -> Result<Self, Self::Error> {
         Ok(Type::from(LiteralTypeDefinition::try_from(expr)?))
     }
 }

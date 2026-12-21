@@ -80,10 +80,10 @@ impl TypeSatisfiesValueContainer for TypeDefinition {
             | TypeDefinition::Collection(CollectionTypeDefinition::ListSlice(_)) => {
                 value.parts_kind() == PartsKind::List
             }
-            TypeDefinition::Collection(CollectionTypeDefinition::Receiver(_)) => {
+            TypeDefinition::Collection(CollectionTypeDefinition::StreamSource(_)) => {
                 has_core_lib_type(value, CoreLibBaseTypeId::Receiver)
             }
-            TypeDefinition::Collection(CollectionTypeDefinition::Sender(_)) => {
+            TypeDefinition::Collection(CollectionTypeDefinition::StreamSink(_)) => {
                 has_core_lib_type(value, CoreLibBaseTypeId::Sender)
             }
             // FIXME: not checked yet

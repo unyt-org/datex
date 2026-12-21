@@ -87,12 +87,14 @@ use crate::types::entities::entity_impls::{EntityImpl, EntityImplMethod};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
 use crate::types::entity_type::EntityType;
 use crate::types::type_definition::callable::CallableTypeDefinition;
-use crate::types::type_definition::collection::type_definition::{ReceiverTypeDefinition, SenderTypeDefinition};
+use crate::types::type_definition::collection::type_definition::{
+    StreamSinkTypeDefinition, StreamSourceTypeDefinition,
+};
 use crate::value_updates::update_data::{DecrementUpdateData, IncrementUpdateData, ListSpliceUpdateData};
 use crate::values::core_values::callable::DatexBytecodeCallable;
 use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
-use crate::values::core_values::receiver::ValueContainerReceiver;
-use crate::values::core_values::sender::Sender;
+use crate::values::core_values::stream_sink::StreamSink;
+use crate::values::core_values::stream_source::ValueContainerReceiver;
 use crate::values::value::value_classification::{ValueClassification, ValueTag};
 use crate::values::value_container::borrowed_value_container::BorrowedValueContainer;
 use collected_execution_result::CollectedExecutionResult;
@@ -206,7 +208,7 @@ pub gen fn inner_execution_loop(
                                 RegularInstruction::True => Some(ValueContainer::from(true).into()),
                                 RegularInstruction::False => Some(ValueContainer::from(false).into()),
 
-                                RegularInstruction::Receiver => {
+                                RegularInstruction::StreamSource => {
                                     Some(ValueContainer::from(ValueContainerReceiver::new_with_datex_updates()).into())
                                 }
 
@@ -497,7 +499,7 @@ pub gen fn inner_execution_loop(
                                 | RegularInstruction::SetEntryIndex(_)
                                 | RegularInstruction::SetEntryDynamic
                                 | RegularInstruction::Is
-                                | RegularInstruction::Sender
+                                | RegularInstruction::StreamSink
                                 | RegularInstruction::JumpIfFalse(_)
                                 | RegularInstruction::JumpWithValue(_)
                                 | RegularInstruction::Matches
@@ -639,8 +641,8 @@ pub gen fn inner_execution_loop(
                         | TypeInstruction::Union(_)
                         | TypeInstruction::Callable(_)
                         | TypeInstruction::EntityType
-                        | TypeInstruction::Sender
-                        | TypeInstruction::Receiver
+                        | TypeInstruction::StreamSink
+                        | TypeInstruction::StreamSource
                         | TypeInstruction::Map(_)
                         | TypeInstruction::DefinitionWithMetadata(_)
                         | TypeInstruction::Range
@@ -668,7 +670,7 @@ pub gen fn inner_execution_loop(
                     } => {
                         match instruction {
                             Instruction::Regular(regular_instruction) => match regular_instruction {
-                                RegularInstruction::Sender => {
+                                RegularInstruction::StreamSink => {
                                     let receiver_shared_container =
                                         collected_results.try_pop_value_container(&mut state)?;
                                     let receiver_shared_container = match receiver_shared_container {
@@ -677,7 +679,7 @@ pub gen fn inner_execution_loop(
                                     };
 
                                     RuntimeValue::ValueContainer(ValueContainer::from(
-                                        Sender::<ValueContainer>::try_from(
+                                        StreamSink::<ValueContainer>::try_from(
                                             &receiver_shared_container.derive_reference_with_max_mutability(),
                                         )
                                         .map_err(|_| ExecutionError::InvalidSharedValueType)?,
@@ -1769,17 +1771,17 @@ pub gen fn inner_execution_loop(
                                     ))
                                     .into()
                                 }
-                                TypeInstruction::Sender => {
+                                TypeInstruction::StreamSink => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::Sender(
-                                        SenderTypeDefinition::new(ty),
+                                    TypeDefinition::Collection(CollectionTypeDefinition::StreamSink(
+                                        StreamSinkTypeDefinition::new(ty),
                                     ))
                                     .into()
                                 }
-                                TypeInstruction::Receiver => {
+                                TypeInstruction::StreamSource => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::Receiver(
-                                        ReceiverTypeDefinition::new(ty),
+                                    TypeDefinition::Collection(CollectionTypeDefinition::StreamSource(
+                                        StreamSourceTypeDefinition::new(ty),
                                     ))
                                     .into()
                                 }

@@ -24,8 +24,8 @@ pub mod hash;
 mod to_datex_expression_data;
 
 use crate::values::core_value_with_classification::borrowed_core_value_with_classification::BorrowedCoreValueWithClassification;
-use crate::values::core_values::receiver::ValueContainerReceiver;
-use crate::values::core_values::sender::ValueContainerSender;
+use crate::values::core_values::stream_sink::ValueContainerSender;
+use crate::values::core_values::stream_source::ValueContainerReceiver;
 use core::ops::Deref;
 
 /// Similar to [CoreValue], but it is a potentially borrowed reference to a

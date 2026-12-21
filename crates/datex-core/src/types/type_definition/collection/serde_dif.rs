@@ -8,7 +8,7 @@ use crate::dif::value_with_serde_context::ValueWithSerdeContext;
 use crate::prelude::*;
 use crate::types::type_definition::collection::type_definition::{
     ListCollectionTypeDefinition, ListSliceCollectionTypeDefinition, MapCollectionTypeDefinition,
-    ReceiverTypeDefinition, SenderTypeDefinition,
+    StreamSinkTypeDefinition, StreamSourceTypeDefinition,
 };
 use crate::types::type_definition::collection::{CollectionTypeDefinition, CollectionTypeDefinitionKind};
 use crate::types::type_definition::range::RangeTypeDefinition;
@@ -26,8 +26,8 @@ impl SerializeWithSerdeContext for CollectionTypeDefinition {
             CollectionTypeDefinition::ListSlice(item) => obj.serialize_value(&ValueWithSerdeContext::new(item, ctx))?,
             CollectionTypeDefinition::Map(map) => obj.serialize_value(&ValueWithSerdeContext::new(map, ctx))?,
             CollectionTypeDefinition::Range(range) => obj.serialize_value(&ValueWithSerdeContext::new(range, ctx))?,
-            CollectionTypeDefinition::Sender(ty) => obj.serialize_value(&ValueWithSerdeContext::new(ty, ctx))?,
-            CollectionTypeDefinition::Receiver(ty) => obj.serialize_value(&ValueWithSerdeContext::new(ty, ctx))?,
+            CollectionTypeDefinition::StreamSink(ty) => obj.serialize_value(&ValueWithSerdeContext::new(ty, ctx))?,
+            CollectionTypeDefinition::StreamSource(ty) => obj.serialize_value(&ValueWithSerdeContext::new(ty, ctx))?,
         }
         obj.end()
     }
@@ -72,11 +72,11 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, Collectio
             CollectionTypeDefinitionKind::Range => Ok(CollectionTypeDefinition::Range(
                 map.next_value_seed(self.cast::<RangeTypeDefinition>())?,
             )),
-            CollectionTypeDefinitionKind::Sender => Ok(CollectionTypeDefinition::Sender(
-                map.next_value_seed(self.cast::<SenderTypeDefinition>())?,
+            CollectionTypeDefinitionKind::StreamSink => Ok(CollectionTypeDefinition::StreamSink(
+                map.next_value_seed(self.cast::<StreamSinkTypeDefinition>())?,
             )),
-            CollectionTypeDefinitionKind::Receiver => Ok(CollectionTypeDefinition::Receiver(
-                map.next_value_seed(self.cast::<ReceiverTypeDefinition>())?,
+            CollectionTypeDefinitionKind::StreamSource => Ok(CollectionTypeDefinition::StreamSource(
+                map.next_value_seed(self.cast::<StreamSourceTypeDefinition>())?,
             )),
         }
     }

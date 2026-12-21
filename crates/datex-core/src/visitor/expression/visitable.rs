@@ -2,16 +2,16 @@ use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
     Apply, BinaryOperation, CallableDeclaration, CallableSignature, CloneExpression, ComparisonOperation, Conditional,
     CreateMut, CreateShared, DeriveRef, DeriveSharedRef, EntityDeclarationExpression, EntityValueExpression,
-    GenericInstantiation, InterfaceMethodCall, List, Map, NormalExpression, NormalExpressionData, PropertyAccess,
-    PropertyAssignment, RangeDeclaration, RemoteExecution, StackAssignment, StackListAssignment, Statements, Tagged,
-    TypeDeclarationExpression, UnaryOperation, Unbox, UnboxAssignment, UnboxSlotAssignment, VariableAssignment,
+    GenericInstantiation, InterfaceMethodCall, List, Map, PropertyAccess, PropertyAssignment, RangeDeclaration,
+    RegularExpression, RegularExpressionData, RemoteExecution, StackAssignment, StackListAssignment, Statements,
+    Tagged, TypeDeclarationExpression, UnaryOperation, Unbox, UnboxAssignment, UnboxSlotAssignment, VariableAssignment,
     VariableDeclaration,
 };
 use crate::visitor::VisitAction;
 use crate::visitor::expression::ExpressionVisitor;
 use crate::visitor::type_expression::visitable::VisitableTypeExpression;
 
-pub type ExpressionVisitResult<E> = Result<VisitAction<NormalExpression>, E>;
+pub type ExpressionVisitResult<E> = Result<VisitAction<RegularExpression>, E>;
 
 pub trait VisitableExpression<E> {
     fn walk_children(&mut self, visitor: &mut impl ExpressionVisitor<E>) -> Result<(), E>;
@@ -276,82 +276,86 @@ impl<E> VisitableExpression<E> for PropertyAssignment {
     }
 }
 
-impl<E> VisitableExpression<E> for NormalExpression {
+impl<E> VisitableExpression<E> for RegularExpression {
     fn walk_children(&mut self, visitor: &mut impl ExpressionVisitor<E>) -> Result<(), E> {
         match self.data_mut() {
-            NormalExpressionData::PropertyAssignment(property_assignment) => property_assignment.walk_children(visitor),
-            NormalExpressionData::BinaryOperation(op) => op.walk_children(visitor),
-            NormalExpressionData::Statements(statements) => statements.walk_children(visitor),
-            NormalExpressionData::List(list) => list.walk_children(visitor),
-            NormalExpressionData::Map(map) => map.walk_children(visitor),
-            NormalExpressionData::Conditional(conditional) => conditional.walk_children(visitor),
-            NormalExpressionData::VariableDeclaration(variable_declaration) => {
+            RegularExpressionData::PropertyAssignment(property_assignment) => {
+                property_assignment.walk_children(visitor)
+            }
+            RegularExpressionData::BinaryOperation(op) => op.walk_children(visitor),
+            RegularExpressionData::Statements(statements) => statements.walk_children(visitor),
+            RegularExpressionData::List(list) => list.walk_children(visitor),
+            RegularExpressionData::Map(map) => map.walk_children(visitor),
+            RegularExpressionData::Conditional(conditional) => conditional.walk_children(visitor),
+            RegularExpressionData::VariableDeclaration(variable_declaration) => {
                 variable_declaration.walk_children(visitor)
             }
-            NormalExpressionData::VariableAssignment(variable_assignment) => variable_assignment.walk_children(visitor),
-            NormalExpressionData::TypeDeclaration(type_declaration) => type_declaration.walk_children(visitor),
-            NormalExpressionData::EntityDeclaration(entity_declaration) => entity_declaration.walk_children(visitor),
-            NormalExpressionData::TypeExpression(type_expression) => type_expression.walk_children(visitor),
-            NormalExpressionData::CallableDeclaration(function_declaration) => {
+            RegularExpressionData::VariableAssignment(variable_assignment) => {
+                variable_assignment.walk_children(visitor)
+            }
+            RegularExpressionData::TypeDeclaration(type_declaration) => type_declaration.walk_children(visitor),
+            RegularExpressionData::EntityDeclaration(entity_declaration) => entity_declaration.walk_children(visitor),
+            RegularExpressionData::TypeExpression(type_expression) => type_expression.walk_children(visitor),
+            RegularExpressionData::CallableDeclaration(function_declaration) => {
                 function_declaration.walk_children(visitor)
             }
-            NormalExpressionData::DeriveRef(create_ref) => create_ref.walk_children(visitor),
-            NormalExpressionData::DeriveSharedRef(create_shared_ref) => create_shared_ref.walk_children(visitor),
-            NormalExpressionData::CreateShared(create_ref) => create_ref.walk_children(visitor),
-            NormalExpressionData::CreateMut(create_mut) => create_mut.walk_children(visitor),
-            NormalExpressionData::Unbox(datex_expression) => datex_expression.walk_children(visitor),
-            NormalExpressionData::Clone(datex_expression) => datex_expression.walk_children(visitor),
-            NormalExpressionData::StackAssignment(stack_assignment) => stack_assignment.walk_children(visitor),
-            NormalExpressionData::StackListAssignment(stack_list_assignment) => {
+            RegularExpressionData::DeriveRef(create_ref) => create_ref.walk_children(visitor),
+            RegularExpressionData::DeriveSharedRef(create_shared_ref) => create_shared_ref.walk_children(visitor),
+            RegularExpressionData::CreateShared(create_ref) => create_ref.walk_children(visitor),
+            RegularExpressionData::CreateMut(create_mut) => create_mut.walk_children(visitor),
+            RegularExpressionData::Unbox(datex_expression) => datex_expression.walk_children(visitor),
+            RegularExpressionData::Clone(datex_expression) => datex_expression.walk_children(visitor),
+            RegularExpressionData::StackAssignment(stack_assignment) => stack_assignment.walk_children(visitor),
+            RegularExpressionData::StackListAssignment(stack_list_assignment) => {
                 stack_list_assignment.walk_children(visitor)
             }
-            NormalExpressionData::ComparisonOperation(comparison_operation) => {
+            RegularExpressionData::ComparisonOperation(comparison_operation) => {
                 comparison_operation.walk_children(visitor)
             }
-            NormalExpressionData::UnboxAssignment(unbox_assignment) => unbox_assignment.walk_children(visitor),
-            NormalExpressionData::UnboxSlotAssignment(unbox_slot_assignment) => {
+            RegularExpressionData::UnboxAssignment(unbox_assignment) => unbox_assignment.walk_children(visitor),
+            RegularExpressionData::UnboxSlotAssignment(unbox_slot_assignment) => {
                 unbox_slot_assignment.walk_children(visitor)
             }
-            NormalExpressionData::UnaryOperation(unary_operation) => unary_operation.walk_children(visitor),
-            NormalExpressionData::Apply(apply) => apply.walk_children(visitor),
-            NormalExpressionData::InterfaceMethodCall(call) => call.walk_children(visitor),
-            NormalExpressionData::PropertyAccess(property_access) => property_access.walk_children(visitor),
-            NormalExpressionData::GenericInstantiation(generic_instantiation) => {
+            RegularExpressionData::UnaryOperation(unary_operation) => unary_operation.walk_children(visitor),
+            RegularExpressionData::Apply(apply) => apply.walk_children(visitor),
+            RegularExpressionData::InterfaceMethodCall(call) => call.walk_children(visitor),
+            RegularExpressionData::PropertyAccess(property_access) => property_access.walk_children(visitor),
+            RegularExpressionData::GenericInstantiation(generic_instantiation) => {
                 generic_instantiation.walk_children(visitor)
             }
-            NormalExpressionData::RemoteExecution(remote_execution) => remote_execution.walk_children(visitor),
-            NormalExpressionData::Compile(compile_expression) => compile_expression.expression.walk_children(visitor),
+            RegularExpressionData::RemoteExecution(remote_execution) => remote_execution.walk_children(visitor),
+            RegularExpressionData::Compile(compile_expression) => compile_expression.expression.walk_children(visitor),
 
-            NormalExpressionData::Range(range) => range.walk_children(visitor),
+            RegularExpressionData::Range(range) => range.walk_children(visitor),
 
-            NormalExpressionData::Tag(tag) => tag.walk_children(visitor),
+            RegularExpressionData::Tag(tag) => tag.walk_children(visitor),
 
-            NormalExpressionData::EntityValue(entity_value) => entity_value.walk_children(visitor),
+            RegularExpressionData::EntityValue(entity_value) => entity_value.walk_children(visitor),
 
-            NormalExpressionData::Noop
-            | NormalExpressionData::OmitRecursive
-            | NormalExpressionData::NativeImplementationIndicator
-            | NormalExpressionData::VariantAccess(_)
-            | NormalExpressionData::VariableAccess(_)
-            | NormalExpressionData::RequestSharedRef(_)
-            | NormalExpressionData::StackIndex(_)
-            | NormalExpressionData::Placeholder(_)
-            | NormalExpressionData::Recover
-            | NormalExpressionData::Null
-            | NormalExpressionData::Boolean(_)
-            | NormalExpressionData::Text(_)
-            | NormalExpressionData::Decimal(_)
-            | NormalExpressionData::TypedDecimal(_)
-            | NormalExpressionData::Integer(_)
-            | NormalExpressionData::TypedInteger(_)
-            | NormalExpressionData::Identifier(_)
-            | NormalExpressionData::RootPropertyAccess(_)
-            | NormalExpressionData::ResolveCoreLibId(_)
-            | NormalExpressionData::Endpoint(_)
-            | NormalExpressionData::MoveSharedValue(_)
-            | NormalExpressionData::Sender
-            | NormalExpressionData::Receiver
-            | NormalExpressionData::Instant(_) => Ok(()),
+            RegularExpressionData::Noop
+            | RegularExpressionData::OmitRecursive
+            | RegularExpressionData::NativeImplementationIndicator
+            | RegularExpressionData::VariantAccess(_)
+            | RegularExpressionData::VariableAccess(_)
+            | RegularExpressionData::RequestSharedRef(_)
+            | RegularExpressionData::StackIndex(_)
+            | RegularExpressionData::Placeholder(_)
+            | RegularExpressionData::Recover
+            | RegularExpressionData::Null
+            | RegularExpressionData::Boolean(_)
+            | RegularExpressionData::Text(_)
+            | RegularExpressionData::Decimal(_)
+            | RegularExpressionData::TypedDecimal(_)
+            | RegularExpressionData::Integer(_)
+            | RegularExpressionData::TypedInteger(_)
+            | RegularExpressionData::Identifier(_)
+            | RegularExpressionData::RootPropertyAccess(_)
+            | RegularExpressionData::ResolveCoreLibId(_)
+            | RegularExpressionData::Endpoint(_)
+            | RegularExpressionData::MoveSharedValue(_)
+            | RegularExpressionData::StreamSink
+            | RegularExpressionData::StreamSource
+            | RegularExpressionData::Instant(_) => Ok(()),
         }
     }
 }

@@ -8,7 +8,7 @@ use core::cell::RefCell;
 use core::ops::DerefMut;
 
 #[cfg(feature = "ast")]
-use datex_core::ast::expressions::NormalExpression;
+use datex_core::ast::expressions::RegularExpression;
 
 use datex_core::core_compiler::core_compilation_context::CompileInput;
 use datex_core::core_compiler::value_compiler::compile_value_container;
@@ -218,8 +218,8 @@ pub fn lexer_stage(
 #[cfg(feature = "compiler")]
 pub fn parser_stage(
     tokens: Vec<SpannedToken>,
-    compare_ast: Option<&NormalExpression>,
-) -> Result<NormalExpression, ValidationError> {
+    compare_ast: Option<&RegularExpression>,
+) -> Result<RegularExpression, ValidationError> {
     let ast = Parser::parse_tokens(tokens, vec![], ParserOptions::default())?;
 
     if let Some(expected_ast) = compare_ast
@@ -236,7 +236,7 @@ pub fn parser_stage(
 /// Precompiler stage, converts AST to Rich AST
 #[cfg(feature = "ast")]
 pub fn precompiler_stage(
-    ast: NormalExpression,
+    ast: RegularExpression,
     compare_rich_ast: Option<&RichAst>,
 ) -> Result<RichAst, ValidationError> {
     let mut scope_stack = PrecompilerScopeStack::default();

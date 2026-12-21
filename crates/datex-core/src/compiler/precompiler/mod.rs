@@ -20,7 +20,7 @@ pub mod scope;
 pub mod scope_stack;
 use crate::ast::expressions::{
     BinaryOperation, CallableDeclaration, CloneExpression, DeriveRef, DeriveSharedRef, EntityDeclarationExpression,
-    NormalExpression, NormalExpressionData, PropertyAccess, PropertyAssignment, RemoteExecution, RequestSharedRef,
+    PropertyAccess, PropertyAssignment, RegularExpression, RegularExpressionData, RemoteExecution, RequestSharedRef,
     ResolvedVariable, Statements, TypeDeclarationExpression, TypeExpressionData, TypeVariantAccess, Unbox,
     UnboxAssignment, ValueAccessType, VariableAccess, VariableAssignment, VariableDeclaration, VariableKind,
     VariantAccess,
@@ -64,7 +64,7 @@ pub struct Precompiler<'a> {
 /// Precompile the AST by resolving variable references and collecting metadata.
 /// Exits early on first error encountered, returning a SpannedCompilerError.
 pub fn precompile_ast_simple_error(
-    ast: NormalExpression,
+    ast: RegularExpression,
     scope_stack: &mut PrecompilerScopeStack,
     ast_metadata: Rc<RefCell<AstMetadata>>,
     runtime: Runtime,
@@ -88,7 +88,7 @@ pub fn precompile_ast_simple_error(
 /// Collects all errors encountered, returning a
 /// DetailedCompilerErrorsWithRichAst.
 pub fn precompile_ast_detailed_errors(
-    ast: NormalExpression,
+    ast: RegularExpression,
     scope_stack: &mut PrecompilerScopeStack,
     ast_metadata: Rc<RefCell<AstMetadata>>,
     runtime: Runtime,
@@ -110,7 +110,7 @@ pub fn precompile_ast_detailed_errors(
 
 /// Precompile the AST by resolving variable references and collecting metadata.
 pub fn precompile_ast(
-    ast: NormalExpression,
+    ast: RegularExpression,
     scope_stack: &mut PrecompilerScopeStack,
     ast_metadata: Rc<RefCell<AstMetadata>>,
     options: PrecompilerOptions,
@@ -164,7 +164,7 @@ impl<'a> Precompiler<'a> {
     /// metadata.
     fn precompile(
         mut self,
-        mut ast: NormalExpression,
+        mut ast: RegularExpression,
         options: PrecompilerOptions,
     ) -> Result<RichAst, SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst> {
         if options.detailed_errors {
@@ -172,12 +172,12 @@ impl<'a> Precompiler<'a> {
         }
 
         // Hoist top-level type declaration if any
-        if let NormalExpressionData::TypeDeclaration(type_declaration) = ast.data_mut() {
+        if let RegularExpressionData::TypeDeclaration(type_declaration) = ast.data_mut() {
             self.hoist_type_variable(type_declaration);
         }
 
         // Hoist top-level entity declaration if any
-        if let NormalExpressionData::EntityDeclaration(entity_declaration) = ast.data_mut() {
+        if let RegularExpressionData::EntityDeclaration(entity_declaration) = ast.data_mut() {
             self.hoist_entity_variable(entity_declaration);
         }
 
@@ -246,9 +246,9 @@ impl<'a> Precompiler<'a> {
         }
     }
 
-    fn scope_type_for_expression(&mut self, expr: &NormalExpression) -> NewScopeType {
+    fn scope_type_for_expression(&mut self, expr: &RegularExpression) -> NewScopeType {
         match &expr.data() {
-            NormalExpressionData::RemoteExecution(_) => NewScopeType::None,
+            RegularExpressionData::RemoteExecution(_) => NewScopeType::None,
             _ => NewScopeType::NewScope,
         }
     }
@@ -392,24 +392,24 @@ impl Precompiler<'_> {
         identifier: &str,
         span: &Range<usize>,
         access_type: ValueAccessType,
-    ) -> Result<Option<NormalExpression>, SpannedCompilerError> {
+    ) -> Result<Option<RegularExpression>, SpannedCompilerError> {
         let result = self
             .resolve_variable(identifier)
             .map_err(|error| SpannedCompilerError::new_with_span(error, span.clone()));
         let action = self.collect_result(result)?;
         Ok(if let MaybeAction::Do(resolved_variable) = action {
             Some(match resolved_variable {
-                ResolvedVariable::VariableId(id) => NormalExpressionData::VariableAccess(VariableAccess {
+                ResolvedVariable::VariableId(id) => RegularExpressionData::VariableAccess(VariableAccess {
                     id,
                     name: identifier.to_owned(),
                     access_type,
                 })
                 .with_span(span.clone()),
                 ResolvedVariable::CoreLibId(core_lib_id) => {
-                    NormalExpressionData::ResolveCoreLibId(core_lib_id).with_span(span.clone())
+                    RegularExpressionData::ResolveCoreLibId(core_lib_id).with_span(span.clone())
                 }
                 ResolvedVariable::PointerAddress(pointer_address) => {
-                    NormalExpressionData::RequestSharedRef(RequestSharedRef {
+                    RegularExpressionData::RequestSharedRef(RequestSharedRef {
                         address: pointer_address,
                         mutability: ReferenceMutability::Immutable,
                     })
@@ -437,9 +437,9 @@ impl Precompiler<'_> {
 
     fn visit_child_realm(
         &mut self,
-        expression: &mut NormalExpression,
+        expression: &mut RegularExpression,
         vars: Vec<ParameterData>,
-    ) -> Result<(Result<Vec<NormalExpression>, VisitAction<NormalExpression>>, u32), SpannedCompilerError> {
+    ) -> Result<(Result<Vec<RegularExpression>, VisitAction<RegularExpression>>, u32), SpannedCompilerError> {
         self.scope_stack.push_scope();
         self.scope_stack.increment_realm_index();
 
@@ -469,12 +469,12 @@ impl Precompiler<'_> {
                 for (variable_id, access_type) in unresolved_variables {
                     let placeholder_var_name = "__placeholder".to_string();
                     statements.push(
-                        NormalExpressionData::VariableDeclaration(VariableDeclaration {
+                        RegularExpressionData::VariableDeclaration(VariableDeclaration {
                             id: Some(variable_id),
                             name: placeholder_var_name,
                             type_annotation: None,
                             kind: VariableKind::Const,
-                            init_expression: NormalExpressionData::Placeholder(access_type).with_default_span(),
+                            init_expression: RegularExpressionData::Placeholder(access_type).with_default_span(),
                         })
                         .with_default_span(),
                     );
@@ -498,8 +498,8 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
     fn handle_expression_error(
         &mut self,
         error: SpannedCompilerError,
-        _expression: &NormalExpression,
-    ) -> Result<VisitAction<NormalExpression>, SpannedCompilerError> {
+        _expression: &RegularExpression,
+    ) -> Result<VisitAction<RegularExpression>, SpannedCompilerError> {
         if let Some(collected_errors) = self.collected_errors.as_mut() {
             collected_errors.record_error(error);
             Ok(VisitAction::ContinueRecursion)
@@ -508,7 +508,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         }
     }
 
-    fn before_visit_datex_expression(&mut self, expr: &mut NormalExpression) {
+    fn before_visit_datex_expression(&mut self, expr: &mut RegularExpression) {
         match self.scope_type_for_expression(expr) {
             NewScopeType::NewScopeWithNewRealm => {
                 self.scope_stack.push_scope();
@@ -527,7 +527,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         self.is_first_level_expression = false;
     }
 
-    fn after_visit_datex_expression(&mut self, expr: &mut NormalExpression) {
+    fn after_visit_datex_expression(&mut self, expr: &mut RegularExpression) {
         match self.scope_type_for_expression(expr) {
             NewScopeType::NewScope | NewScopeType::NewScopeWithNewRealm
                 // always keep top level scope
@@ -562,11 +562,11 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         match result {
             Ok(mut statements) => {
                 statements.push(
-                    NormalExpressionData::callable_declaration(callable_declaration.clone()).with_span(span.clone()),
+                    RegularExpressionData::callable_declaration(callable_declaration.clone()).with_span(span.clone()),
                 );
 
                 Ok(VisitAction::Replace(
-                    NormalExpressionData::Statements(Statements {
+                    RegularExpressionData::Statements(Statements {
                         statements,
                         is_terminated: false,
                         unbounded: None,
@@ -591,10 +591,10 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         match result {
             Ok(mut statements) => {
                 statements
-                    .push(NormalExpressionData::RemoteExecution(remote_execution.clone()).with_span(span.clone()));
+                    .push(RegularExpressionData::RemoteExecution(remote_execution.clone()).with_span(span.clone()));
 
                 Ok(VisitAction::Replace(
-                    NormalExpressionData::Statements(Statements {
+                    RegularExpressionData::Statements(Statements {
                         statements,
                         is_terminated: false,
                         unbounded: None,
@@ -615,7 +615,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         property_assignment.walk_children(self)?;
 
         // if base is a variable access, change access type to Borrow
-        if let NormalExpressionData::VariableAccess(variable_access) = property_assignment.base.data_mut() {
+        if let RegularExpressionData::VariableAccess(variable_access) = property_assignment.base.data_mut() {
             variable_access.access_type = ValueAccessType::Borrow;
         }
         Ok(VisitAction::AbortRecursion)
@@ -629,7 +629,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         create_ref.walk_children(self)?;
 
         // for &x, access to x should be a borrow access
-        if let NormalExpressionData::VariableAccess(variable_access) = create_ref.expression.data_mut() {
+        if let RegularExpressionData::VariableAccess(variable_access) = create_ref.expression.data_mut() {
             variable_access.access_type = ValueAccessType::Borrow;
         }
 
@@ -644,7 +644,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         // if lhs is variable, access it as Borrow
         property_access.walk_children(self)?;
 
-        if let NormalExpressionData::VariableAccess(variable_access) = property_access.base.data_mut() {
+        if let RegularExpressionData::VariableAccess(variable_access) = property_access.base.data_mut() {
             variable_access.access_type = ValueAccessType::Borrow;
         }
 
@@ -661,7 +661,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         let statements_length = statements.statements.len();
         for (i, statement_expressions) in statements.statements.iter_mut().enumerate() {
             match statement_expressions.data_mut() {
-                NormalExpressionData::TypeDeclaration(type_declaration) => {
+                RegularExpressionData::TypeDeclaration(type_declaration) => {
                     let name = &type_declaration.name;
                     if registered_names.contains(name) {
                         self.collect_error(
@@ -672,7 +672,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
                     registered_names.insert(name.clone());
                     self.hoist_type_variable(type_declaration);
                 }
-                NormalExpressionData::EntityDeclaration(entity_declaration) => {
+                RegularExpressionData::EntityDeclaration(entity_declaration) => {
                     let name = &entity_declaration.name;
                     if registered_names.contains(name) {
                         self.collect_error(
@@ -684,16 +684,16 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
                     self.hoist_entity_variable(entity_declaration);
                 }
                 // also terminate execution block for remote execution if the result is not used
-                NormalExpressionData::RemoteExecution(remote_execution)
+                RegularExpressionData::RemoteExecution(remote_execution)
                     // if not last statement, or last statement and terminated
                     if (i != statements_length - 1 || is_terminated) => {
                         match remote_execution.right.data_mut() {
-                            NormalExpressionData::Statements(statements) => {
+                            RegularExpressionData::Statements(statements) => {
                                 statements.is_terminated = true;
                             }
                             _ => {
                                 remote_execution.right =
-                                    NormalExpressionData::Statements(
+                                    RegularExpressionData::Statements(
                                         Statements {
                                             is_terminated: true,
                                             unbounded: None,
@@ -760,12 +760,12 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
             let left = &mut binary_operation.left;
             let right = &mut binary_operation.right;
 
-            let lit_left = if let NormalExpressionData::Identifier(name) = left.data() {
+            let lit_left = if let RegularExpressionData::Identifier(name) = left.data() {
                 name.clone()
             } else {
                 return Ok(VisitAction::ContinueRecursion);
             };
-            let lit_right = if let NormalExpressionData::Identifier(name) = right.data() {
+            let lit_right = if let RegularExpressionData::Identifier(name) = right.data() {
                 name.clone()
             } else {
                 return Ok(VisitAction::ContinueRecursion);
@@ -787,8 +787,8 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
                     // is right is not defined, fallback to variant access
                     // could be divison though, where user misspelled rhs
                     // (unhandled, will throw)
-                    Ok(VisitAction::Replace(NormalExpression::new(
-                        NormalExpressionData::VariantAccess(VariantAccess {
+                    Ok(VisitAction::Replace(RegularExpression::new(
+                        RegularExpressionData::VariantAccess(VariantAccess {
                             base: left_var,
                             name: lit_left,
                             variant: lit_right,
@@ -862,15 +862,15 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedCompilerError> {
         // if expression is an identifier, set access type to shared (mut)
-        if let NormalExpressionData::Identifier(name) = get_shared_ref.expression.data() {
+        if let RegularExpressionData::Identifier(name) = get_shared_ref.expression.data() {
             let access_type = ValueAccessType::from(&get_shared_ref.mutability);
             self.visit_identifier_with_access_type(name, span, access_type)
         }
         // if expression is placeholder, set access type to shared (mut)
-        else if let NormalExpressionData::Placeholder(_access_type) = get_shared_ref.expression.data() {
+        else if let RegularExpressionData::Placeholder(_access_type) = get_shared_ref.expression.data() {
             let access_type = ValueAccessType::from(&get_shared_ref.mutability);
             Ok(VisitAction::ReplaceRecurse(
-                NormalExpressionData::Placeholder(access_type).with_span(span.clone()),
+                RegularExpressionData::Placeholder(access_type).with_span(span.clone()),
             ))
         } else {
             Ok(VisitAction::ContinueRecursion)
@@ -891,7 +891,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
                 ExternalVariable::UnresolvedPlaceholder(variable_id, placeholder_type.clone()),
             );
             Ok(VisitAction::Replace(
-                NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::VariableAccess(VariableAccess {
                     id: variable_id,
                     name: "__placeholder".to_string(),
                     access_type: placeholder_type.clone(),
@@ -909,13 +909,13 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedCompilerError> {
         // if expression is an identifier, set access type to clone
-        if let NormalExpressionData::Identifier(name) = &clone.expression.data() {
+        if let RegularExpressionData::Identifier(name) = &clone.expression.data() {
             self.visit_identifier_with_access_type(name, span, ValueAccessType::Clone)
         }
         // if expression is placeholder, set access type to clone
-        else if let NormalExpressionData::Placeholder(_access_type) = clone.expression.data() {
+        else if let RegularExpressionData::Placeholder(_access_type) = clone.expression.data() {
             Ok(VisitAction::Replace(
-                NormalExpressionData::Placeholder(ValueAccessType::Clone).with_span(span.clone()),
+                RegularExpressionData::Placeholder(ValueAccessType::Clone).with_span(span.clone()),
             ))
         } else {
             Ok(VisitAction::ContinueRecursion)
@@ -929,7 +929,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
     ) -> ExpressionVisitResult<SpannedCompilerError> {
         call.walk_children(self)?;
 
-        if let NormalExpressionData::VariableAccess(variable_access) = call.target.data_mut() {
+        if let RegularExpressionData::VariableAccess(variable_access) = call.target.data_mut() {
             variable_access.access_type = ValueAccessType::Borrow;
         };
 
@@ -938,20 +938,20 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
 
     fn visit_unbox(&mut self, unbox: &mut Unbox, span: &Range<usize>) -> ExpressionVisitResult<SpannedCompilerError> {
         // if expression is an identifier, set access type to clone
-        if let NormalExpressionData::Identifier(name) = &unbox.expression.data() {
+        if let RegularExpressionData::Identifier(name) = &unbox.expression.data() {
             let expression =
                 self.get_identifier_with_access_type(name, unbox.expression.span(), ValueAccessType::Borrow)?;
             match expression {
                 Some(expression) => Ok(VisitAction::ReplaceRecurse(
-                    NormalExpressionData::Unbox(Unbox { expression }).with_span(span.clone()),
+                    RegularExpressionData::Unbox(Unbox { expression }).with_span(span.clone()),
                 )),
                 None => Ok(VisitAction::AbortRecursion),
             }
         }
         // if expression is placeholder, set access type to clone
-        else if let NormalExpressionData::Placeholder(_access_type) = &unbox.expression.data() {
+        else if let RegularExpressionData::Placeholder(_access_type) = &unbox.expression.data() {
             Ok(VisitAction::Replace(
-                NormalExpressionData::Placeholder(ValueAccessType::Borrow).with_span(span.clone()),
+                RegularExpressionData::Placeholder(ValueAccessType::Borrow).with_span(span.clone()),
             ))
         } else {
             Ok(VisitAction::ContinueRecursion)
@@ -964,7 +964,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         span: &Range<usize>,
     ) -> ExpressionVisitResult<SpannedCompilerError> {
         // if expression is an identifier, set access type to clone
-        if let NormalExpressionData::Identifier(name) = unbox_assignment.unbox_expression.data() {
+        if let RegularExpressionData::Identifier(name) = unbox_assignment.unbox_expression.data() {
             let expression = self.get_identifier_with_access_type(
                 name,
                 unbox_assignment.unbox_expression.span(),
@@ -972,7 +972,7 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
             )?;
             match expression {
                 Some(expression) => Ok(VisitAction::ReplaceRecurse(
-                    NormalExpressionData::UnboxAssignment(UnboxAssignment {
+                    RegularExpressionData::UnboxAssignment(UnboxAssignment {
                         operator: unbox_assignment.operator,
                         unbox_expression: expression,
                         assigned_expression: unbox_assignment.assigned_expression.clone(),
@@ -994,13 +994,13 @@ impl<'a> ExpressionVisitor<SpannedCompilerError> for Precompiler<'a> {
         self.visit_datex_expression(&mut comparison_operation.left)?;
         self.visit_datex_expression(&mut comparison_operation.right)?;
 
-        if let NormalExpressionData::VariableAccess(VariableAccess { access_type, .. }) =
+        if let RegularExpressionData::VariableAccess(VariableAccess { access_type, .. }) =
             comparison_operation.left.data_mut()
         {
             *access_type = ValueAccessType::Borrow
         };
 
-        if let NormalExpressionData::VariableAccess(VariableAccess { access_type, .. }) =
+        if let RegularExpressionData::VariableAccess(VariableAccess { access_type, .. }) =
             comparison_operation.right.data_mut()
         {
             *access_type = ValueAccessType::Borrow
@@ -1023,8 +1023,8 @@ mod tests {
     use crate::ast::expressions::expression::Expression;
     use crate::ast::expressions::{
         BinaryOperation, CallableDeclaration, CallableSignature, ComparisonOperation, CreateShared, DeriveRef,
-        DeriveSharedRef, EntityDeclarationExpression, InterfaceMethodCall, Map, NormalExpression, NormalExpressionData,
-        PropertyAccess, PropertyAssignment, RemoteExecution, ResolvedVariable, Statements, StructuralMap,
+        DeriveSharedRef, EntityDeclarationExpression, InterfaceMethodCall, Map, PropertyAccess, PropertyAssignment,
+        RegularExpression, RegularExpressionData, RemoteExecution, ResolvedVariable, Statements, StructuralMap,
         TypeExpressionData, Unbox, ValueAccessType, VariableAccess, VariableDeclaration, VariableKind, VariantAccess,
     };
     use crate::ast::spanned::Spanned;
@@ -1053,7 +1053,7 @@ mod tests {
     use core::str::FromStr;
 
     fn precompile(
-        ast: NormalExpression,
+        ast: RegularExpression,
         options: PrecompilerOptions,
     ) -> Result<RichAst, SimpleCompilerErrorOrDetailedCompilerErrorWithRichAst> {
         let runtime = Runtime::stub();
@@ -1130,8 +1130,8 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+            RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                     id: Some(0),
                     name: "User".to_string(),
                     definition: TypeExpressionData::StructuralMap(StructuralMap(vec![(
@@ -1143,7 +1143,7 @@ mod tests {
                     hoisted: true,
                 })
                 .with_default_span(),
-                NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: "User".to_string(),
                     access_type: ValueAccessType::default(),
@@ -1174,8 +1174,8 @@ mod tests {
         assert_matches!(
             result,
             Ok(RichAst {
-                ast: NormalExpression {
-                    data: NormalExpressionData::ResolveCoreLibId(CoreLibId::Type(CoreLibTypeId::Base(
+                ast: RegularExpression {
+                    data: RegularExpressionData::ResolveCoreLibId(CoreLibId::Type(CoreLibTypeId::Base(
                         CoreLibBaseTypeId::Boolean,
                     )),),
                     ..
@@ -1187,8 +1187,8 @@ mod tests {
         assert_matches!(
             result,
             Ok(RichAst {
-                ast: NormalExpression {
-                    data: NormalExpressionData::ResolveCoreLibId(CoreLibId::Type(CoreLibTypeId::Base(
+                ast: RegularExpression {
+                    data: RegularExpressionData::ResolveCoreLibId(CoreLibId::Type(CoreLibTypeId::Base(
                         CoreLibBaseTypeId::Integer,
                     )),),
                     ..
@@ -1200,7 +1200,7 @@ mod tests {
         let result = parse_and_precompile("integer/u8");
         assert_eq!(
             result.unwrap().ast,
-            NormalExpressionData::VariantAccess(VariantAccess {
+            RegularExpressionData::VariantAccess(VariantAccess {
                 base: ResolvedVariable::CoreLibId(CoreLibId::Type(CoreLibBaseTypeId::Integer.into())),
                 name: "integer".to_string(),
                 variant: "u8".to_string(),
@@ -1215,7 +1215,7 @@ mod tests {
         let result = parse_and_precompile("integer/u8").expect("Precompilation failed");
         assert_eq!(
             result.ast,
-            NormalExpressionData::VariantAccess(VariantAccess {
+            RegularExpressionData::VariantAccess(VariantAccess {
                 base: ResolvedVariable::CoreLibId(CoreLibId::Type(CoreLibBaseTypeId::Integer.into())),
                 name: "integer".to_string(),
                 variant: "u8".to_string(),
@@ -1227,7 +1227,7 @@ mod tests {
         let result = parse_and_precompile("integer/invalid").unwrap();
         assert_eq!(
             result.ast,
-            NormalExpressionData::VariantAccess(VariantAccess {
+            RegularExpressionData::VariantAccess(VariantAccess {
                 base: ResolvedVariable::CoreLibId(CoreLibId::Type(CoreLibBaseTypeId::Integer.into())),
                 name: "integer".to_string(),
                 variant: "invalid".to_string(),
@@ -1241,22 +1241,22 @@ mod tests {
 
         // value shall be interpreted as division
         let result = parse_and_precompile("var a = 42; var b = 69; a/b").unwrap();
-        let statements = if let NormalExpressionData::Statements(stmts) = result.ast.data() {
+        let statements = if let RegularExpressionData::Statements(stmts) = result.ast.data() {
             stmts
         } else {
             panic!("Expected statements");
         };
         assert_eq!(
             *statements.statements.get(2).unwrap(),
-            NormalExpressionData::BinaryOperation(BinaryOperation {
+            RegularExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
-                left: (NormalExpressionData::VariableAccess(VariableAccess {
+                left: (RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: "a".to_string(),
                     access_type: ValueAccessType::MoveOrCopy,
                 })
                 .with_default_span()),
-                right: (NormalExpressionData::VariableAccess(VariableAccess {
+                right: (RegularExpressionData::VariableAccess(VariableAccess {
                     id: 1,
                     name: "b".to_string(),
                     access_type: ValueAccessType::MoveOrCopy,
@@ -1269,22 +1269,22 @@ mod tests {
 
         // type with value should be interpreted as division
         let result = parse_and_precompile("var a = 10; entity b = 42; a/b").unwrap();
-        let statements = if let NormalExpressionData::Statements(stmts) = result.ast.data() {
+        let statements = if let RegularExpressionData::Statements(stmts) = result.ast.data() {
             stmts
         } else {
             panic!("Expected statements");
         };
         assert_eq!(
             *statements.statements.get(2).unwrap(),
-            NormalExpressionData::BinaryOperation(BinaryOperation {
+            RegularExpressionData::BinaryOperation(BinaryOperation {
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Divide),
-                left: NormalExpressionData::VariableAccess(VariableAccess {
+                left: RegularExpressionData::VariableAccess(VariableAccess {
                     id: 1,
                     name: "a".to_string(),
                     access_type: ValueAccessType::MoveOrCopy,
                 })
                 .with_default_span(),
-                right: NormalExpressionData::VariableAccess(VariableAccess {
+                right: RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: "b".to_string(),
                     access_type: ValueAccessType::MoveOrCopy,
@@ -1303,20 +1303,20 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+            RegularExpressionData::Statements(Statements::new_terminated(vec![
+                RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                     id: Some(0),
                     name: "MyInt".to_string(),
                     definition: TypeExpressionData::Integer(Integer::from(1)).with_default_span(),
                     hoisted: true,
                 })
                 .with_default_span(),
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(1),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
                     // must refer to variable id 0
-                    init_expression: (NormalExpressionData::VariableAccess(VariableAccess {
+                    init_expression: (RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "MyInt".to_string(),
                         access_type: ValueAccessType::MoveOrCopy,
@@ -1337,13 +1337,13 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            RegularExpressionData::Statements(Statements::new_terminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(1),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
                     // must refer to variable id 0
-                    init_expression: (NormalExpressionData::VariableAccess(VariableAccess {
+                    init_expression: (RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "MyInt".to_string(),
                         access_type: ValueAccessType::MoveOrCopy,
@@ -1352,7 +1352,7 @@ mod tests {
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                     id: Some(0),
                     name: "MyInt".to_string(),
                     definition: TypeExpressionData::Integer(Integer::from(1)).with_default_span(),
@@ -1371,8 +1371,8 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+            RegularExpressionData::Statements(Statements::new_terminated(vec![
+                RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                     id: Some(0),
                     name: "x".to_string(),
                     definition: TypeExpressionData::VariableAccess(VariableAccess {
@@ -1384,7 +1384,7 @@ mod tests {
                     hoisted: true,
                 })
                 .with_default_span(),
-                NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                     id: Some(1),
                     name: "MyInt".to_string(),
                     definition: TypeExpressionData::VariableAccess(VariableAccess {
@@ -1414,17 +1414,17 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+            RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                     id: Some(0),
                     name: "x".to_string(),
                     definition: TypeExpressionData::Integer(Integer::from(10)).with_default_span(),
                     hoisted: true,
                 })
                 .with_default_span(),
-                NormalExpressionData::Statements(Statements::new_terminated(vec![
-                    NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
-                    NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                RegularExpressionData::Statements(Statements::new_terminated(vec![
+                    RegularExpressionData::Integer(Integer::from(1)).with_default_span(),
+                    RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                         id: Some(1),
                         name: "NestedVar".to_string(),
                         definition: TypeExpressionData::VariableAccess(VariableAccess {
@@ -1450,7 +1450,7 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+            RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                 id: Some(0),
                 name: "x".to_string(),
                 definition: TypeExpressionData::GetCoreLibType(CoreLibTypeId::Base(CoreLibBaseTypeId::Integer))
@@ -1468,21 +1468,21 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Const,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::DeriveRef(DeriveRef {
+                    init_expression: (RegularExpressionData::DeriveRef(DeriveRef {
                         mutability: LocalReferenceMutability::Immutable,
-                        expression: (NormalExpressionData::Integer(Integer::from(42)).with_default_span())
+                        expression: (RegularExpressionData::Integer(Integer::from(42)).with_default_span())
                     })
                     .with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::Unbox(Unbox {
-                    expression: (NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::Unbox(Unbox {
+                    expression: (RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "x".to_string(),
                         access_type: ValueAccessType::Borrow,
@@ -1502,15 +1502,15 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Const,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                    init_expression: (RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                         mutability: ReferenceMutability::Immutable,
-                        expression: (NormalExpressionData::CreateShared(CreateShared {
-                            expression: (NormalExpressionData::Integer(Integer::from(42)).with_default_span()),
+                        expression: (RegularExpressionData::CreateShared(CreateShared {
+                            expression: (RegularExpressionData::Integer(Integer::from(42)).with_default_span()),
                             mutability: SharedContainerMutability::Immutable,
                         })
                         .with_default_span())
@@ -1519,8 +1519,8 @@ mod tests {
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::Unbox(Unbox {
-                    expression: (NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::Unbox(Unbox {
+                    expression: (RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "x".to_string(),
                         access_type: ValueAccessType::Borrow,
@@ -1540,7 +1540,7 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Placeholder(ValueAccessType::MoveOrCopy).with_default_span()
+            RegularExpressionData::Placeholder(ValueAccessType::MoveOrCopy).with_default_span()
         );
     }
 
@@ -1551,7 +1551,7 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Placeholder(ValueAccessType::SharedRef).with_default_span()
+            RegularExpressionData::Placeholder(ValueAccessType::SharedRef).with_default_span()
         );
 
         let result = parse_and_precompile("'((?))");
@@ -1559,7 +1559,7 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Placeholder(ValueAccessType::SharedRef).with_default_span()
+            RegularExpressionData::Placeholder(ValueAccessType::SharedRef).with_default_span()
         );
     }
 
@@ -1570,7 +1570,7 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Placeholder(ValueAccessType::SharedRefMut).with_default_span()
+            RegularExpressionData::Placeholder(ValueAccessType::SharedRefMut).with_default_span()
         );
 
         let result = parse_and_precompile("'mut ((?))");
@@ -1578,7 +1578,7 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Placeholder(ValueAccessType::SharedRefMut).with_default_span()
+            RegularExpressionData::Placeholder(ValueAccessType::SharedRefMut).with_default_span()
         );
     }
 
@@ -1589,7 +1589,7 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Placeholder(ValueAccessType::Clone).with_default_span()
+            RegularExpressionData::Placeholder(ValueAccessType::Clone).with_default_span()
         );
 
         let result = parse_and_precompile("clone ((?))");
@@ -1597,7 +1597,7 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Placeholder(ValueAccessType::Clone).with_default_span()
+            RegularExpressionData::Placeholder(ValueAccessType::Clone).with_default_span()
         );
     }
 
@@ -1608,16 +1608,16 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(Integer::from(42)).with_default_span()),
+                    init_expression: (RegularExpressionData::Integer(Integer::from(42)).with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: "x".to_string(),
                     access_type: ValueAccessType::SharedRef,
@@ -1635,16 +1635,16 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(Integer::from(42)).with_default_span()),
+                    init_expression: (RegularExpressionData::Integer(Integer::from(42)).with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: "x".to_string(),
                     access_type: ValueAccessType::SharedRefMut,
@@ -1662,16 +1662,16 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(Integer::from(42)).with_default_span()),
+                    init_expression: (RegularExpressionData::Integer(Integer::from(42)).with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: "x".to_string(),
                     access_type: ValueAccessType::Clone,
@@ -1689,17 +1689,17 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast,
-            NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(Integer::from(42)).with_default_span()),
+                    init_expression: (RegularExpressionData::Integer(Integer::from(42)).with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::Unbox(Unbox {
-                    expression: NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::Unbox(Unbox {
+                    expression: RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "x".to_string(),
                         access_type: ValueAccessType::Borrow,
@@ -1719,11 +1719,12 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: (NormalExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span()),
-                    right: (NormalExpressionData::Statements(Statements::new_terminated(vec![
-                        NormalExpressionData::Integer(Integer::from(1)).with_default_span()
+            &RegularExpressionData::Statements(Statements::new_terminated(vec![
+                RegularExpressionData::RemoteExecution(RemoteExecution {
+                    left: (RegularExpressionData::Endpoint(Endpoint::from_str("@example").unwrap())
+                        .with_default_span()),
+                    right: (RegularExpressionData::Statements(Statements::new_terminated(vec![
+                        RegularExpressionData::Integer(Integer::from(1)).with_default_span()
                     ]))
                     .with_default_span()),
                     injected_variable_count: Some(0),
@@ -1740,17 +1741,17 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: NormalExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span(),
-                    right: NormalExpressionData::Statements(Statements::new_terminated(vec![
-                        NormalExpressionData::Integer(Integer::from(1)).with_default_span()
+            &RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::RemoteExecution(RemoteExecution {
+                    left: RegularExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span(),
+                    right: RegularExpressionData::Statements(Statements::new_terminated(vec![
+                        RegularExpressionData::Integer(Integer::from(1)).with_default_span()
                     ]))
                     .with_default_span(),
                     injected_variable_count: Some(0),
                 })
                 .with_default_span(),
-                NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+                RegularExpressionData::Integer(Integer::from(2)).with_default_span(),
             ]))
         )
     }
@@ -1762,12 +1763,12 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: NormalExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span(),
-                    right: NormalExpressionData::Statements(Statements::new_terminated(vec![
-                        NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
-                        NormalExpressionData::Integer(Integer::from(2)).with_default_span(),
+            &RegularExpressionData::Statements(Statements::new_terminated(vec![
+                RegularExpressionData::RemoteExecution(RemoteExecution {
+                    left: RegularExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span(),
+                    right: RegularExpressionData::Statements(Statements::new_terminated(vec![
+                        RegularExpressionData::Integer(Integer::from(1)).with_default_span(),
+                        RegularExpressionData::Integer(Integer::from(2)).with_default_span(),
                     ],))
                     .with_default_span(),
                     injected_variable_count: Some(0),
@@ -1784,18 +1785,18 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: NormalExpressionData::Integer(Integer::from(10)).with_default_span(),
+                    init_expression: RegularExpressionData::Integer(Integer::from(10)).with_default_span(),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: NormalExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span(),
-                    right: NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::RemoteExecution(RemoteExecution {
+                    left: RegularExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span(),
+                    right: RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "x".to_string(),
                         access_type: ValueAccessType::MoveOrCopy,
@@ -1815,16 +1816,16 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: NormalExpressionData::Integer(Integer::from(10)).with_default_span(),
+                    init_expression: RegularExpressionData::Integer(Integer::from(10)).with_default_span(),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::callable_declaration(CallableDeclaration {
+                RegularExpressionData::callable_declaration(CallableDeclaration {
                     signature: CallableSignature {
                         name: Some("y".to_string()),
                         kind: CallableKind::Function,
@@ -1834,7 +1835,7 @@ mod tests {
                         return_type: None,
                         yeet_type: None,
                     },
-                    body: NormalExpressionData::VariableAccess(VariableAccess {
+                    body: RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "x".to_string(),
                         access_type: ValueAccessType::MoveOrCopy,
@@ -1854,16 +1855,16 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: NormalExpressionData::Integer(Integer::from(10)).with_default_span(),
+                    init_expression: RegularExpressionData::Integer(Integer::from(10)).with_default_span(),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::callable_declaration(CallableDeclaration {
+                RegularExpressionData::callable_declaration(CallableDeclaration {
                     signature: CallableSignature {
                         name: Some("y".to_string()),
                         kind: CallableKind::Function,
@@ -1884,17 +1885,17 @@ mod tests {
                         return_type: None,
                         yeet_type: None,
                     },
-                    body: NormalExpressionData::BinaryOperation(BinaryOperation {
+                    body: RegularExpressionData::BinaryOperation(BinaryOperation {
                         operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                        left: NormalExpressionData::BinaryOperation(BinaryOperation {
+                        left: RegularExpressionData::BinaryOperation(BinaryOperation {
                             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                            left: NormalExpressionData::VariableAccess(VariableAccess {
+                            left: RegularExpressionData::VariableAccess(VariableAccess {
                                 id: 1,
                                 name: "a".to_string(),
                                 access_type: ValueAccessType::MoveOrCopy,
                             })
                             .with_default_span(),
-                            right: NormalExpressionData::VariableAccess(VariableAccess {
+                            right: RegularExpressionData::VariableAccess(VariableAccess {
                                 id: 2,
                                 name: "b".to_string(),
                                 access_type: ValueAccessType::MoveOrCopy,
@@ -1903,7 +1904,7 @@ mod tests {
                             ty: None,
                         })
                         .with_default_span(),
-                        right: NormalExpressionData::VariableAccess(VariableAccess {
+                        right: RegularExpressionData::VariableAccess(VariableAccess {
                             id: 0,
                             name: "x".to_string(),
                             access_type: ValueAccessType::MoveOrCopy,
@@ -1926,33 +1927,33 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::Statements(Statements::new_terminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: NormalExpressionData::Integer(Integer::from(10)).with_default_span(),
+                    init_expression: RegularExpressionData::Integer(Integer::from(10)).with_default_span(),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: NormalExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span(),
-                    right: NormalExpressionData::Statements(Statements::new_terminated(vec![
-                        NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::RemoteExecution(RemoteExecution {
+                    left: RegularExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span(),
+                    right: RegularExpressionData::Statements(Statements::new_terminated(vec![
+                        RegularExpressionData::VariableAccess(VariableAccess {
                             id: 0,
                             name: "x".to_string(),
                             access_type: ValueAccessType::MoveOrCopy,
                         })
                         .with_default_span(),
-                        NormalExpressionData::BinaryOperation(BinaryOperation {
+                        RegularExpressionData::BinaryOperation(BinaryOperation {
                             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                            left: NormalExpressionData::VariableAccess(VariableAccess {
+                            left: RegularExpressionData::VariableAccess(VariableAccess {
                                 id: 0,
                                 name: "x".to_string(),
                                 access_type: ValueAccessType::MoveOrCopy,
                             })
                             .with_default_span(),
-                            right: NormalExpressionData::Integer(Integer::from(1)).with_default_span(),
+                            right: RegularExpressionData::Integer(Integer::from(1)).with_default_span(),
                             ty: None
                         })
                         .with_default_span(),
@@ -1972,37 +1973,38 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::Statements(Statements::new_terminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: NormalExpressionData::Integer(Integer::from(10)).with_default_span(),
+                    init_expression: RegularExpressionData::Integer(Integer::from(10)).with_default_span(),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(1),
                     kind: VariableKind::Var,
                     name: "y".to_string(),
-                    init_expression: (NormalExpressionData::Integer(Integer::from(11)).with_default_span()),
+                    init_expression: (RegularExpressionData::Integer(Integer::from(11)).with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::RemoteExecution(RemoteExecution {
-                    left: (NormalExpressionData::Endpoint(Endpoint::from_str("@example").unwrap()).with_default_span()),
-                    right: (NormalExpressionData::Statements(Statements::new_terminated(vec![
-                        NormalExpressionData::VariableAccess(VariableAccess {
+                RegularExpressionData::RemoteExecution(RemoteExecution {
+                    left: (RegularExpressionData::Endpoint(Endpoint::from_str("@example").unwrap())
+                        .with_default_span()),
+                    right: (RegularExpressionData::Statements(Statements::new_terminated(vec![
+                        RegularExpressionData::VariableAccess(VariableAccess {
                             id: 0,
                             name: "x".to_string(),
                             access_type: ValueAccessType::MoveOrCopy,
                         })
                         .with_default_span(),
-                        NormalExpressionData::RemoteExecution(RemoteExecution {
-                            left: (NormalExpressionData::Endpoint(Endpoint::from_str("@example2").unwrap())
+                        RegularExpressionData::RemoteExecution(RemoteExecution {
+                            left: (RegularExpressionData::Endpoint(Endpoint::from_str("@example2").unwrap())
                                 .with_default_span()),
-                            right: (NormalExpressionData::Statements(Statements::new_terminated(vec![
-                                NormalExpressionData::VariableAccess(VariableAccess {
+                            right: (RegularExpressionData::Statements(Statements::new_terminated(vec![
+                                RegularExpressionData::VariableAccess(VariableAccess {
                                     id: 1,
                                     name: "y".to_string(),
                                     access_type: ValueAccessType::MoveOrCopy,
@@ -2030,18 +2032,18 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Integer(Integer::from(42)).with_default_span()),
+                    init_expression: (RegularExpressionData::Integer(Integer::from(42)).with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::DeriveRef(DeriveRef {
+                RegularExpressionData::DeriveRef(DeriveRef {
                     mutability: LocalReferenceMutability::Immutable,
-                    expression: (NormalExpressionData::VariableAccess(VariableAccess {
+                    expression: (RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "x".to_string(),
                         access_type: ValueAccessType::Borrow,
@@ -2061,31 +2063,31 @@ mod tests {
         let rich_ast = result.unwrap();
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_unterminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::Statements(Statements::new_unterminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Map(Map {
+                    init_expression: (RegularExpressionData::Map(Map {
                         entries: vec![(
-                            NormalExpressionData::Text("a".into()).with_default_span(),
-                            NormalExpressionData::Integer(Integer::from(42)).with_default_span()
+                            RegularExpressionData::Text("a".into()).with_default_span(),
+                            RegularExpressionData::Integer(Integer::from(42)).with_default_span()
                         )],
                     })
                     .with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::DeriveRef(DeriveRef {
+                RegularExpressionData::DeriveRef(DeriveRef {
                     mutability: LocalReferenceMutability::Immutable,
-                    expression: (NormalExpressionData::PropertyAccess(PropertyAccess {
-                        base: (NormalExpressionData::VariableAccess(VariableAccess {
+                    expression: (RegularExpressionData::PropertyAccess(PropertyAccess {
+                        base: (RegularExpressionData::VariableAccess(VariableAccess {
                             id: 0,
                             name: "x".to_string(),
                             access_type: ValueAccessType::Borrow,
                         })
                         .with_default_span()),
-                        property: (NormalExpressionData::Text("a".into()).with_default_span()),
+                        property: (RegularExpressionData::Text("a".into()).with_default_span()),
                     })
                     .with_default_span())
                 })
@@ -2103,31 +2105,31 @@ mod tests {
 
         assert_eq!(
             rich_ast.ast.data(),
-            &NormalExpressionData::Statements(Statements::new_terminated(vec![
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::Statements(Statements::new_terminated(vec![
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: Some(0),
                     kind: VariableKind::Var,
                     name: "x".to_string(),
-                    init_expression: (NormalExpressionData::Map(Map {
+                    init_expression: (RegularExpressionData::Map(Map {
                         entries: vec![(
-                            NormalExpressionData::Text("a".into()).with_default_span(),
-                            NormalExpressionData::Integer(Integer::from(42)).with_default_span()
+                            RegularExpressionData::Text("a".into()).with_default_span(),
+                            RegularExpressionData::Integer(Integer::from(42)).with_default_span()
                         )],
                     })
                     .with_default_span()),
                     type_annotation: None,
                 })
                 .with_default_span(),
-                NormalExpressionData::PropertyAssignment(PropertyAssignment {
+                RegularExpressionData::PropertyAssignment(PropertyAssignment {
                     operator: None,
-                    base: (NormalExpressionData::VariableAccess(VariableAccess {
+                    base: (RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "x".to_string(),
                         access_type: ValueAccessType::Borrow,
                     })
                     .with_default_span()),
-                    property: (NormalExpressionData::Text("a".into()).with_default_span()),
-                    assigned_expression: (NormalExpressionData::Integer(Integer::from(43)).with_default_span()),
+                    property: (RegularExpressionData::Text("a".into()).with_default_span()),
+                    assigned_expression: (RegularExpressionData::Integer(Integer::from(43)).with_default_span()),
                 })
                 .with_default_span(),
             ]))
@@ -2138,7 +2140,7 @@ mod tests {
     fn interface_method_call() {
         let result = parse_and_precompile("var x = 0; x->test()").unwrap();
 
-        let statements = if let NormalExpressionData::Statements(stmts) = result.ast.data() {
+        let statements = if let RegularExpressionData::Statements(stmts) = result.ast.data() {
             stmts
         } else {
             panic!("Expected statements");
@@ -2146,8 +2148,8 @@ mod tests {
 
         assert_eq!(
             *statements.statements.get(1).unwrap(),
-            NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall {
-                target: (NormalExpressionData::VariableAccess(VariableAccess {
+            RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall {
+                target: (RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: "x".to_string(),
                     access_type: ValueAccessType::Borrow,
@@ -2169,30 +2171,30 @@ mod tests {
             ",
         )
         .unwrap();
-        let statements = if let NormalExpressionData::Statements(stmts) = result.ast.data() {
+        let statements = if let RegularExpressionData::Statements(stmts) = result.ast.data() {
             stmts
         } else {
             panic!("Expected statements");
         };
         assert_eq!(
             *statements.statements.get(1).unwrap(),
-            NormalExpressionData::ComparisonOperation(ComparisonOperation {
+            RegularExpressionData::ComparisonOperation(ComparisonOperation {
                 operator: crate::global::operators::ComparisonOperator::StructuralEqual,
-                left: (NormalExpressionData::VariableAccess(VariableAccess {
+                left: (RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: "a".to_string(),
                     access_type: ValueAccessType::Borrow,
                 })
                 .with_default_span()),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
+                right: (RegularExpressionData::BinaryOperation(BinaryOperation {
                     operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                    left: (NormalExpressionData::VariableAccess(VariableAccess {
+                    left: (RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "a".to_string(),
                         access_type: ValueAccessType::MoveOrCopy,
                     })
                     .with_default_span()),
-                    right: (NormalExpressionData::VariableAccess(VariableAccess {
+                    right: (RegularExpressionData::VariableAccess(VariableAccess {
                         id: 0,
                         name: "a".to_string(),
                         access_type: ValueAccessType::MoveOrCopy,

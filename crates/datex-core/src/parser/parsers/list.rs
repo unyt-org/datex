@@ -1,11 +1,11 @@
-use crate::ast::expressions::{List, NormalExpression, NormalExpressionData};
+use crate::ast::expressions::{List, RegularExpression, RegularExpressionData};
 use crate::ast::spanned::Spanned;
 use crate::parser::lexer::Token;
 use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub fn parse_list(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse_list(&mut self) -> Result<RegularExpression, SpannedParserError> {
         let start = self.expect(Token::LeftBracket)?.span.start;
         let mut items = Vec::new();
 
@@ -20,7 +20,7 @@ impl Parser {
         }
 
         let end = self.expect(Token::RightBracket)?.span.end;
-        Ok(NormalExpressionData::List(List { items }).with_span(start..end))
+        Ok(RegularExpressionData::List(List { items }).with_span(start..end))
     }
 }
 
@@ -28,7 +28,7 @@ impl Parser {
 mod tests {
 
     use crate::ast::expressions::expression::Expression;
-    use crate::ast::expressions::{List, NormalExpressionData};
+    use crate::ast::expressions::{List, RegularExpressionData};
     use crate::ast::spanned::Spanned;
     use crate::parser::errors::ParserError;
     use crate::parser::lexer::Token;
@@ -40,7 +40,7 @@ mod tests {
     #[test]
     fn parse_empty_list() {
         let expr = parse("[]");
-        assert_eq!(expr.data(), &NormalExpressionData::List(List { items: vec![] }));
+        assert_eq!(expr.data(), &RegularExpressionData::List(List { items: vec![] }));
     }
 
     #[test]
@@ -48,11 +48,11 @@ mod tests {
         let expr = parse("[true, false, null]");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::List(List {
+            &RegularExpressionData::List(List {
                 items: vec![
-                    NormalExpressionData::Boolean(true.into()).with_default_span(),
-                    NormalExpressionData::Boolean(false.into()).with_default_span(),
-                    NormalExpressionData::Null.with_default_span(),
+                    RegularExpressionData::Boolean(true.into()).with_default_span(),
+                    RegularExpressionData::Boolean(false.into()).with_default_span(),
+                    RegularExpressionData::Null.with_default_span(),
                 ]
             })
         );
@@ -63,11 +63,11 @@ mod tests {
         let expr = parse("[true, false, null,]");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::List(List {
+            &RegularExpressionData::List(List {
                 items: vec![
-                    NormalExpressionData::Boolean(true.into()).with_default_span(),
-                    NormalExpressionData::Boolean(false.into()).with_default_span(),
-                    NormalExpressionData::Null.with_default_span(),
+                    RegularExpressionData::Boolean(true.into()).with_default_span(),
+                    RegularExpressionData::Boolean(false.into()).with_default_span(),
+                    RegularExpressionData::Null.with_default_span(),
                 ]
             })
         );
@@ -111,11 +111,11 @@ mod tests {
             );
             assert_eq!(
                 res.ast.data(),
-                &NormalExpressionData::List(List {
+                &RegularExpressionData::List(List {
                     items: vec![
-                        NormalExpressionData::Boolean(true.into()).with_default_span(),
-                        NormalExpressionData::Recover.with_default_span(),
-                        NormalExpressionData::Boolean(false.into()).with_default_span(),
+                        RegularExpressionData::Boolean(true.into()).with_default_span(),
+                        RegularExpressionData::Recover.with_default_span(),
+                        RegularExpressionData::Boolean(false.into()).with_default_span(),
                     ]
                 })
             );
@@ -137,10 +137,10 @@ mod tests {
             );
             assert_eq!(
                 res.ast.data(),
-                &NormalExpressionData::List(List {
+                &RegularExpressionData::List(List {
                     items: vec![
-                        NormalExpressionData::Boolean(true.into()).with_default_span(),
-                        NormalExpressionData::Recover.with_default_span(),
+                        RegularExpressionData::Boolean(true.into()).with_default_span(),
+                        RegularExpressionData::Recover.with_default_span(),
                     ]
                 })
             );

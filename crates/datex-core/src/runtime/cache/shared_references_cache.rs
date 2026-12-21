@@ -203,7 +203,9 @@ impl SharedReferencesCache {
     /// provided address and generation function. If the type is already
     /// registered in the cache, it returns the existing [EntityType].
     /// If not, it generates a new [EntityTypeDefinition] using the provided
-    /// closure and registers it in the cache. # Safety
+    /// closure and registers it in the cache.
+    ///
+    /// # Safety
     /// The caller must ensure that the address is unique.
     pub unsafe fn init_entity_type<T>(
         &mut self,

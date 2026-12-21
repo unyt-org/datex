@@ -1,4 +1,4 @@
-use crate::ast::expressions::{NormalExpression, VariableDeclaration};
+use crate::ast::expressions::{RegularExpression, VariableDeclaration};
 use crate::visitor::VisitAction;
 use crate::visitor::expression::ExpressionVisitor;
 use crate::visitor::type_expression::TypeExpressionVisitor;
@@ -26,7 +26,7 @@ impl ExpressionVisitor<()> for VariableDeclarationFinder {
         &mut self,
         var_decl: &mut VariableDeclaration,
         span: &Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
+    ) -> Result<VisitAction<RegularExpression>, ()> {
         if var_decl.id == Some(self.var_id) {
             self.variable_declaration_position = Some(span.clone());
             // early abort

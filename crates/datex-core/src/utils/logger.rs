@@ -1,5 +1,5 @@
 use crate::prelude::*;
-use crate::values::core_values::sender::Sender;
+use crate::values::core_values::stream_sink::StreamSink;
 use core::cell::RefCell;
 use datex_macros_internal::Datex;
 
@@ -51,10 +51,10 @@ struct SingleContext<T>(T);
 /// SAFETY: only works for single threaded
 unsafe impl<T> Sync for SingleContext<T> {}
 
-static SENDERS: SingleContext<RefCell<Vec<Sender<LogMessage>>>> = SingleContext(RefCell::new(Vec::new()));
+static SENDERS: SingleContext<RefCell<Vec<StreamSink<LogMessage>>>> = SingleContext(RefCell::new(Vec::new()));
 
 /// Registers a sender which is called for any global log
-pub fn register_log_sender(sender: Sender<LogMessage>) {
+pub fn register_log_sender(sender: StreamSink<LogMessage>) {
     SENDERS.0.borrow_mut().push(sender);
 }
 

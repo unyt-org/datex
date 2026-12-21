@@ -94,7 +94,7 @@ macro_rules! derive_prelude_ast {
         use $crate::{
             ast,
             ast::{
-                expressions::EntityValueExpression, expressions::NormalExpressionData, expressions::Statements,
+                expressions::EntityValueExpression, expressions::RegularExpressionData, expressions::Statements,
                 expressions::Tagged, spanned::Spanned,
             },
             traits::to_datex_expression_data::ToDatexExpressionData,

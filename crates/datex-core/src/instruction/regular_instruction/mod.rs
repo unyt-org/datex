@@ -771,11 +771,11 @@ pub enum RegularInstruction {
     #[magic(InstructionCode::SET_ENTRY_DYNAMIC)]
     SetEntryDynamic,
 
-    #[magic(InstructionCode::SENDER)]
-    Sender,
+    #[magic(InstructionCode::STREAM_SOURCE)]
+    StreamSink,
 
-    #[magic(InstructionCode::RECEIVER)]
-    Receiver,
+    #[magic(InstructionCode::STREAM_SINK)]
+    StreamSource,
 
     /// Debug variant for RemoteExecution, includes full remote execution
     /// instruction list (flat) instead of raw dxb This variant is only used by
@@ -907,9 +907,10 @@ impl RegularInstruction {
             // value
             RegularInstruction::Unbox => NextExpectedInstructions::Regular(1), // value to unbox
 
-            RegularInstruction::Sender => NextExpectedInstructions::Regular(1), /* contains a shared reference to */
+            RegularInstruction::StreamSink => NextExpectedInstructions::Regular(1), /* contains a shared reference
+                                                                                      * to */
             // the receiver
-            RegularInstruction::Receiver => NextExpectedInstructions::None,
+            RegularInstruction::StreamSource => NextExpectedInstructions::None,
 
             RegularInstruction::AppendEntry => NextExpectedInstructions::Regular(2),
             RegularInstruction::Splice(SpliceData { insert_count, .. }) => {

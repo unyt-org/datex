@@ -1,4 +1,4 @@
-use crate::ast::expressions::{NormalExpression, VariableDeclaration, VariableId};
+use crate::ast::expressions::{RegularExpression, VariableDeclaration, VariableId};
 use crate::visitor::VisitAction;
 use crate::visitor::expression::ExpressionVisitor;
 use crate::visitor::type_expression::TypeExpressionVisitor;
@@ -16,7 +16,7 @@ impl ExpressionVisitor<()> for TypeHintCollector {
         &mut self,
         var_decl: &mut VariableDeclaration,
         _span: &Range<usize>,
-    ) -> Result<VisitAction<NormalExpression>, ()> {
+    ) -> Result<VisitAction<RegularExpression>, ()> {
         if var_decl.type_annotation.is_none() {
             let expr_start = var_decl.init_expression.span.start;
             // TODO #677: improve

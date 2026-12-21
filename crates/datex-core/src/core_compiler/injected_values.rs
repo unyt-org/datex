@@ -64,7 +64,9 @@ pub fn compile_injected_values(
 }
 
 /// Compiles injected values into a DXB buffer with shared values, using the
-/// provided compilation context. # Safety
+/// provided compilation context.
+///
+/// # Safety
 /// The caller must ensure that minimum a single injected value is provided, as
 /// this function assumes that the injected values are not empty
 impl ToInstructions for InjectedValues {

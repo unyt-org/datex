@@ -15,8 +15,8 @@ impl ToInstructions for CollectionTypeDefinition {
             CollectionTypeDefinition::Map(map) => map.to_instructions(visitor, cache),
             CollectionTypeDefinition::ListSlice(list) => list.to_instructions(visitor, cache),
             CollectionTypeDefinition::Range(range) => range.to_instructions(visitor, cache),
-            CollectionTypeDefinition::Sender(sender) => sender.to_instructions(visitor, cache),
-            CollectionTypeDefinition::Receiver(receiver) => receiver.to_instructions(visitor, cache),
+            CollectionTypeDefinition::StreamSink(sender) => sender.to_instructions(visitor, cache),
+            CollectionTypeDefinition::StreamSource(receiver) => receiver.to_instructions(visitor, cache),
         }
     }
 }

@@ -1,6 +1,6 @@
 use core::ops::Range;
 
-use crate::ast::expressions::{NormalExpression, NormalExpressionData};
+use crate::ast::expressions::{RegularExpression, RegularExpressionData};
 use crate::ast::spanned::Spanned;
 use crate::parser::errors::ParserError;
 use crate::parser::lexer::Token;
@@ -38,7 +38,7 @@ impl Parser {
         Ok((string, self.advance()?.span))
     }
 
-    pub(crate) fn parse_key(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_key(&mut self) -> Result<RegularExpression, SpannedParserError> {
         Ok(match self.peek()?.token.clone() {
             // allow integers as keys
             Token::IntegerLiteral(value) => self.parse_integer_literal(value)?,
@@ -50,7 +50,7 @@ impl Parser {
 
             _ => self
                 .parse_identifier_string()
-                .map(|(string, span)| NormalExpressionData::Text(string.into()).with_span(span))
+                .map(|(string, span)| RegularExpressionData::Text(string.into()).with_span(span))
                 .map_err(|err| {
                     err.with_expected_tokens(vec![
                         Token::IntegerLiteral("".to_string()),

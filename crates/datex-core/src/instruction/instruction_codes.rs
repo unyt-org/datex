@@ -41,8 +41,8 @@ pub enum InstructionCode {
     SET_ENTRY_INDEX,   // set property with integer index
     SET_ENTRY_TEXT,    // set property with text key
 
-    SENDER,
-    RECEIVER,
+    STREAM_SINK,
+    STREAM_SOURCE,
 
     MATCHES, // matches
 
