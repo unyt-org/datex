@@ -6,11 +6,11 @@ use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, SharedContainerMutability};
+use crate::shared_wrappers::shared::ensure_native;
 use crate::values::core_values::native::DatexNative;
 use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
 use core::cell::{Ref, RefMut};
-use core::ops::Deref;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Shared<T: DatexNative + ?Sized> {
@@ -86,8 +86,9 @@ impl<T: DatexNative + 'static> TryFrom<OwnedSharedContainer> for Shared<T> {
     type Error = OwnedSharedContainer;
     fn try_from(container: OwnedSharedContainer) -> Result<Self, Self::Error> {
         // TODO: also check if the type only allows values that are of type T.
-        // check if the container contains a local value of type T
-        if T::try_borrow_from_value_container(container.value_container().deref()).is_err() {
+        // check if the container contains a local value of type T, convert
+        // it in place if possible
+        if !ensure_native::<T>(&mut container.value_container_mut()) {
             return Err(container);
         }
 
