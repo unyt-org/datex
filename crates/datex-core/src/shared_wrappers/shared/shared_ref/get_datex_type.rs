@@ -17,7 +17,7 @@ where
             TypeDefinition::Box(Box::new(T::datex_type(context))),
             TypeMetadata::Shared {
                 mutability: SharedContainerMutability::Mutable,
-                ownership: SharedContainerOwnership::Referenced(ReferenceMutability::Mutable), /* TODO: distinguish between mutable and immutable references */
+                ownership: SharedContainerOwnership::Referenced(ReferenceMutability::Immutable),
             },
         ))
     }
