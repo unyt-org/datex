@@ -60,8 +60,8 @@ impl SerializeWithSerdeContext for CoreValue {
             }
             CoreValue::Callable(callable) => callable.serialize_with_ctx(ctx, serializer),
             CoreValue::Box(inner) => inner.serialize_with_ctx(ctx, serializer),
-            CoreValue::Sender(sender) => sender.serialize_with_ctx(ctx, serializer),
-            CoreValue::Receiver(receiver) => receiver.serialize_with_ctx(ctx, serializer),
+            CoreValue::StreamSink(sender) => sender.serialize_with_ctx(ctx, serializer),
+            CoreValue::StreamSource(receiver) => receiver.serialize_with_ctx(ctx, serializer),
             CoreValue::Uninitialized => panic!("Uninitialized value"),
         }
     }

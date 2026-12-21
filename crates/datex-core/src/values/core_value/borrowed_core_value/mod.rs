@@ -76,7 +76,7 @@ impl<'a> BorrowedCoreValue<'a> {
             BorrowedCoreValue::Range(range) => CoreValue::Range(range.deref().clone()),
             BorrowedCoreValue::Box(boxed_value) => CoreValue::Box(boxed_value.deref().clone()),
             BorrowedCoreValue::Instant(instant) => CoreValue::Instant(*instant.deref()),
-            BorrowedCoreValue::Sender(sender) => CoreValue::Sender(sender.deref().clone()),
+            BorrowedCoreValue::Sender(sender) => CoreValue::StreamSink(sender.deref().clone()),
             BorrowedCoreValue::Receiver(_receiver) => {
                 todo!("cannot clone receiver")
             }
@@ -106,8 +106,8 @@ impl<'a> From<&'a CoreValue> for BorrowedCoreValue<'a> {
             CoreValue::Range(range) => BorrowedCoreValue::Range(Goat::Borrowed(range)),
             CoreValue::Box(boxed_value) => BorrowedCoreValue::Box(Goat::Borrowed(boxed_value)),
             CoreValue::Instant(instant) => BorrowedCoreValue::Instant(Goat::Borrowed(instant)),
-            CoreValue::Sender(sender) => BorrowedCoreValue::Sender(Goat::Borrowed(sender)),
-            CoreValue::Receiver(receiver) => BorrowedCoreValue::Receiver(Goat::Borrowed(receiver)),
+            CoreValue::StreamSink(sender) => BorrowedCoreValue::Sender(Goat::Borrowed(sender)),
+            CoreValue::StreamSource(receiver) => BorrowedCoreValue::Receiver(Goat::Borrowed(receiver)),
         }
     }
 }
@@ -171,7 +171,7 @@ impl<'a> BorrowedCoreValueMut<'a> {
             BorrowedCoreValueMut::Range(range) => Some(CoreValue::Range(range.deref().clone())),
             BorrowedCoreValueMut::Box(boxed_value) => Some(CoreValue::Box(boxed_value.deref().clone())),
             BorrowedCoreValueMut::Instant(instant) => Some(CoreValue::Instant(*instant.deref())),
-            BorrowedCoreValueMut::Sender(sender) => Some(CoreValue::Sender(sender.deref().clone())),
+            BorrowedCoreValueMut::Sender(sender) => Some(CoreValue::StreamSink(sender.deref().clone())),
             BorrowedCoreValueMut::Receiver(_receiver) => {
                 todo!("cannot clone receiver")
             }
@@ -210,8 +210,8 @@ impl<'a> TryFrom<&'a mut CoreValue> for BorrowedCoreValueMut<'a> {
             CoreValue::Range(range) => BorrowedCoreValueMut::Range(GoatMut::Borrowed(range)),
             CoreValue::Box(boxed_value) => BorrowedCoreValueMut::Box(GoatMut::Borrowed(boxed_value)),
             CoreValue::Instant(instant) => BorrowedCoreValueMut::Instant(GoatMut::Borrowed(instant)),
-            CoreValue::Sender(sender) => BorrowedCoreValueMut::Sender(GoatMut::Borrowed(sender)),
-            CoreValue::Receiver(receiver) => BorrowedCoreValueMut::Receiver(GoatMut::Borrowed(receiver)),
+            CoreValue::StreamSink(sender) => BorrowedCoreValueMut::Sender(GoatMut::Borrowed(sender)),
+            CoreValue::StreamSource(receiver) => BorrowedCoreValueMut::Receiver(GoatMut::Borrowed(receiver)),
         })
     }
 }

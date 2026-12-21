@@ -17,7 +17,7 @@ impl<T: SerializeWithSerdeContextDyn> SerializeWithSerdeContext for StreamSink<T
     ) -> Result<S::Ok, S::Error> {
         // [CoreLibBaseTypeId::Sender, null]
         let mut tuple = serializer.serialize_tuple(2)?;
-        tuple.serialize_element(&CoreLibIdIndex::from(CoreLibBaseTypeId::Sender).to_u16())?;
+        tuple.serialize_element(&CoreLibIdIndex::from(CoreLibBaseTypeId::StreamSink).to_u16())?;
         tuple.serialize_element(&())?;
         tuple.end()
     }

@@ -1,6 +1,8 @@
 use crate::traits::convert_value::ConvertValue;
 use crate::utils::goat::Goat;
 use crate::utils::goat_mut::GoatMut;
+use crate::values::core_value::CoreValue;
+use crate::values::core_value_with_classification::CoreValueWithClassification;
 use crate::values::core_values::native::DatexNativeBase;
 use crate::values::core_values::stream_source::StreamSource;
 use crate::values::value::Value;
@@ -12,6 +14,13 @@ impl<T: DatexNativeBase + 'static> ConvertValue for StreamSource<T> {
     fn try_from_value(value: Value) -> Result<Self, Value> {
         match value {
             Value::Native(native) => native.try_into_value().map_err(Value::Native),
+            // Replace an existing StreamSource<ValueContainer> with a new
+            // StreamSource<T>. When the streamed values are not T, this is
+            // noticed as soon as the first value is received
+            Value::Core(CoreValueWithClassification {
+                inner: CoreValue::StreamSource(_),
+                ..
+            }) => Ok(Self::new_with_datex_updates()),
             _ => Err(value),
         }
     }

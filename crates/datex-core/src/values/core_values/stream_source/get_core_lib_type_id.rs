@@ -4,6 +4,6 @@ use crate::values::core_values::stream_source::StreamSource;
 
 impl<T> GetCoreLibTypeId for StreamSource<T> {
     fn core_lib_type_id(&self) -> CoreLibTypeId {
-        CoreLibBaseTypeId::Receiver.into()
+        CoreLibBaseTypeId::StreamSource.into()
     }
 }

@@ -95,7 +95,7 @@ impl DIFInterface {
                 classification: ValueClassification::new_with_impls(impls),
                 ..NativeCoreValue::new(receiver)
             })),
-            TypeDefinition::core(CoreLibBaseTypeId::Receiver),
+            TypeDefinition::core(CoreLibBaseTypeId::StreamSource),
             SharedContainerMutability::Mutable,
         )
         .unwrap();
