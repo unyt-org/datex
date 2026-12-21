@@ -21,7 +21,7 @@ use crate::value_updates::UpdateReturn;
 use crate::value_updates::update_data::Update;
 use crate::values::core_values::callable::{Callable, CallableBody, NativeCallable};
 use crate::values::core_values::native::NativeCoreValue;
-use crate::values::core_values::stream_source::ValueContainerReceiver;
+use crate::values::core_values::stream_source::ValueContainerStreamSource;
 use crate::values::value::Value;
 use crate::values::value::value_classification::ValueClassification;
 use crate::values::value_container::ValueContainer;
@@ -85,9 +85,9 @@ impl DIFInterface {
         self.create_pointer(shared_base)
     }
 
-    pub fn register_receiver(
+    pub fn register_stream_source(
         &self,
-        receiver: ValueContainerReceiver,
+        receiver: ValueContainerStreamSource,
         impls: Vec<PointerAddress>,
     ) -> SelfOwnedPointerAddress {
         let shared_base = BaseSharedValueContainer::try_new(

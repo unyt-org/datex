@@ -24,8 +24,8 @@ pub mod hash;
 mod to_datex_expression_data;
 
 use crate::values::core_value_with_classification::borrowed_core_value_with_classification::BorrowedCoreValueWithClassification;
-use crate::values::core_values::stream_sink::ValueContainerSender;
-use crate::values::core_values::stream_source::ValueContainerReceiver;
+use crate::values::core_values::stream_sink::ValueContainerStreamSink;
+use crate::values::core_values::stream_source::ValueContainerStreamSource;
 use core::ops::Deref;
 
 /// Similar to [CoreValue], but it is a potentially borrowed reference to a
@@ -50,8 +50,8 @@ pub enum BorrowedCoreValue<'a> {
     Range(Goat<'a, Range>),
     Box(Goat<'a, Box<ValueContainer>>),
     Instant(Goat<'a, Instant>),
-    Sender(Goat<'a, ValueContainerSender>),
-    Receiver(Goat<'a, ValueContainerReceiver>),
+    Sender(Goat<'a, ValueContainerStreamSink>),
+    Receiver(Goat<'a, ValueContainerStreamSource>),
 }
 
 impl<'a> BorrowedCoreValue<'a> {
@@ -141,8 +141,8 @@ pub enum BorrowedCoreValueMut<'a> {
     Range(GoatMut<'a, Range>),
     Box(GoatMut<'a, Box<ValueContainer>>),
     Instant(GoatMut<'a, Instant>),
-    Sender(GoatMut<'a, ValueContainerSender>),
-    Receiver(GoatMut<'a, ValueContainerReceiver>),
+    Sender(GoatMut<'a, ValueContainerStreamSink>),
+    Receiver(GoatMut<'a, ValueContainerStreamSource>),
 }
 
 impl<'a> BorrowedCoreValueMut<'a> {

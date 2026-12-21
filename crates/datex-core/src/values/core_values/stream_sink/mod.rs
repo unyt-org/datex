@@ -96,4 +96,4 @@ impl<T: DatexNativeBase + 'static> TryFrom<&ReferencedSharedContainer> for Strea
     }
 }
 
-pub type ValueContainerSender = StreamSink<ValueContainer>;
+pub type ValueContainerStreamSink = StreamSink<ValueContainer>;

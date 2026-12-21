@@ -68,4 +68,4 @@ impl<T> Clone for StreamSource<T> {
     }
 }
 
-pub type ValueContainerReceiver = StreamSource<ValueContainer>;
+pub type ValueContainerStreamSource = StreamSource<ValueContainer>;

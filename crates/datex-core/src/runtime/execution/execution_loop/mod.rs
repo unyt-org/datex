@@ -94,7 +94,7 @@ use crate::value_updates::update_data::{DecrementUpdateData, IncrementUpdateData
 use crate::values::core_values::callable::DatexBytecodeCallable;
 use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
 use crate::values::core_values::stream_sink::StreamSink;
-use crate::values::core_values::stream_source::ValueContainerReceiver;
+use crate::values::core_values::stream_source::ValueContainerStreamSource;
 use crate::values::value::value_classification::{ValueClassification, ValueTag};
 use crate::values::value_container::borrowed_value_container::BorrowedValueContainer;
 use collected_execution_result::CollectedExecutionResult;
@@ -208,9 +208,9 @@ pub gen fn inner_execution_loop(
                                 RegularInstruction::True => Some(ValueContainer::from(true).into()),
                                 RegularInstruction::False => Some(ValueContainer::from(false).into()),
 
-                                RegularInstruction::StreamSource => {
-                                    Some(ValueContainer::from(ValueContainerReceiver::new_with_datex_updates()).into())
-                                }
+                                RegularInstruction::StreamSource => Some(
+                                    ValueContainer::from(ValueContainerStreamSource::new_with_datex_updates()).into(),
+                                ),
 
                                 // integers
                                 RegularInstruction::Int8(integer) => {
