@@ -678,20 +678,24 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<RegularExpression, DXBParserError
 
                             RegularInstruction::ClassifiedValue(ClassifiedValueData {
                                 tag,
+                                tag_value_is_empty,
                                 impls: _,
                                 is_entity,
                                 ..
                             }) => {
                                 // TODO: handle impls
-                                let value_expression = collected_results.pop_value();
                                 let inner_expression = if let Some(tag) = tag {
                                     RegularExpressionData::Tag(Tagged {
                                         tag: tag.0,
-                                        expression: Some(value_expression),
+                                        expression: if tag_value_is_empty {
+                                            None
+                                        } else {
+                                            Some(collected_results.pop_value())
+                                        },
                                     })
                                     .with_default_span()
                                 } else {
-                                    value_expression
+                                    collected_results.pop_value()
                                 };
 
                                 if is_entity {
@@ -1079,8 +1083,13 @@ mod tests {
     use super::*;
     use crate::ast::expressions::RegularExpressionData;
     use crate::ast::spanned::Spanned;
+    #[cfg(feature = "disassembler")]
+    use crate::disassembler::assertions::instructions;
     use crate::global::operators::binary::ArithmeticOperator;
+    #[cfg(feature = "disassembler")]
+    use crate::global::protocol_structures::serializable::Serializable;
     use crate::instruction::instruction_codes::InstructionCode;
+    use crate::instruction::instruction_data::ShortTextData;
     use crate::values::core_values::integer::typed_integer::TypedInteger;
 
     #[test]
@@ -1098,6 +1107,37 @@ mod tests {
         let bytecode: Vec<u8> = vec![InstructionCode::NULL as u8];
         let ast = ast_from_bytecode(&bytecode).unwrap();
         assert_eq!(ast, RegularExpressionData::Null.with_default_span());
+    }
+
+    #[cfg(feature = "disassembler")]
+    #[test]
+    fn ast_from_bytecode_empty_tag_with_entity() {
+        let bytecode = RegularInstruction::ClassifiedValue(ClassifiedValueData {
+            has_tag: true,
+            tag: Some(ShortTextData("A".to_string())),
+            tag_value_is_empty: true,
+            is_entity: true,
+            impl_count: 0,
+            impls: vec![],
+        })
+        .with_children(instructions!(RegularInstruction::Null,))
+        .flatten()
+        .to_bytes();
+
+        let ast = ast_from_bytecode(&bytecode).unwrap();
+        assert_eq!(
+            ast,
+            RegularExpressionData::EntityValue(EntityValueExpression {
+                entity_name: "TODO".to_string(),
+                entity_address: None,
+                value: RegularExpressionData::Tag(Tagged {
+                    tag: "A".to_string(),
+                    expression: None,
+                })
+                .with_default_span(),
+            })
+            .with_default_span()
+        );
     }
 
     #[test]
