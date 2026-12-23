@@ -1,37 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# cargo fix
-cargo fix \
-  -p datex-core \
-  --features "full,allow_unsigned_blocks" \
-  --allow-dirty \
-  --allow-staged
+staged() { git diff --cached --name-only --diff-filter=ACMR -z -- "$@"; }
 
-# clippy fix
-cargo clippy \
-  -p datex-core \
-  --features "full,allow_unsigned_blocks" \
-  --fix \
-  --allow-dirty \
-  --allow-staged
+# No Rust or Cargo files staged, skip
+[ "$(staged '*.rs' '*Cargo.toml' '*Cargo.lock' | wc -c)" -gt 0 ] || exit 0
 
-cargo clippy \
-  --workspace \
-  --exclude datex-core \
-  --exclude datex-impls-esp32 \
-  --fix \
-  --allow-dirty
+# Check first, only --fix if there are warnings
+lint() {
+  cargo clippy "$@" --all-targets -- -D warnings && return 0
+  cargo clippy "$@" --all-targets --fix --allow-dirty --allow-staged
+}
 
-cargo clippy \
-  -p datex-impls-esp32 \
-  --target riscv32imc-unknown-none-elf \
-  --no-default-features --features esp32c3 \
-  --fix \
-  --allow-dirty
+lint -p datex-core --features "full,allow_unsigned_blocks"
+lint --workspace --exclude datex-core --exclude datex-impls-esp32
+lint -p datex-impls-esp32 --target riscv32imc-unknown-none-elf \
+  --no-default-features --features esp32c3
 
-# cargo fmt
 cargo fmt --all
 
-# commit changes
-# git commit -a -m "fmt"
+if [ "$(staged '*.rs' | wc -c)" -gt 0 ]; then
+  staged '*.rs' | xargs -0 git add --
+fi
