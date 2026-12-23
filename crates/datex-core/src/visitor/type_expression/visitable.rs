@@ -58,7 +58,7 @@ impl<E> VisitableTypeExpression<E> for Union {
 
 impl<E> VisitableTypeExpression<E> for GenericAccess {
     fn walk_children(&mut self, visitor: &mut impl TypeExpressionVisitor<E>) -> Result<(), E> {
-        for arg in &mut self.access {
+        for arg in &mut self.parameters {
             visitor.visit_type_expression(arg)?;
         }
         Ok(())

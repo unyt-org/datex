@@ -8,6 +8,8 @@ use crate::types::type_definition::range::RangeTypeDefinition;
 use core::fmt::Display;
 pub mod serde_dif;
 mod to_instructions;
+pub mod to_type_expression_data;
+
 // TODO #377: Rename to Generic type definition?
 #[derive(Debug, Clone, PartialEq, Hash, Eq, AsRefStr)]
 #[strum(serialize_all = "snake_case")]

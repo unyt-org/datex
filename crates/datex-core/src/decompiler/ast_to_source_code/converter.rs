@@ -272,8 +272,18 @@ impl AstToSourceCodeConverter {
                     .collect();
                 self.wrap_union_elements(elements)
             }
-            TypeExpressionData::GenericAccess(_generic_access) => {
-                core::todo!("#474 Undescribed by author.")
+            TypeExpressionData::GenericAccess(generic_access) => {
+                ast_fmt!(
+                    &self,
+                    "{}<{}>",
+                    generic_access.base,
+                    generic_access
+                        .parameters
+                        .iter()
+                        .map(|arg| self.type_expression_to_source_code(arg))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
             }
             TypeExpressionData::Callable(CallableTypeExpression {
                 kind,
