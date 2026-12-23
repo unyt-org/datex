@@ -7,7 +7,7 @@ use datex_facades::{
 use aes::cipher::{KeyIvInit, StreamCipher};
 use aes_kw::KekAes256;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use esp_hal::sha::Sha256Context;
+use esp_hal::{aes::Aes, sha::Sha256Context};
 use hkdf::Hkdf;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
@@ -73,6 +73,45 @@ fn cached_verifying_key(key_bytes: &[u8; 32]) -> Option<VerifyingKey> {
 
 #[derive(Debug, Clone)]
 pub struct CryptoEsp32;
+
+impl<'a> CryptoEsp32 {
+    pub fn aes_ctr(
+        aes: &'a mut Aes<'_>,
+        key: &'a [u8; 32],
+        iv: &'a [u8; 16],
+        plaintext: &'a [u8],
+    ) -> AsyncCryptoResult<'a, Vec<u8>, <CryptoEsp32 as Crypto>::AesCtrError>
+    {
+        Box::pin(async move {
+            let mut msg = plaintext.to_vec();
+            let mut counter_block = *iv;
+            for chunk in msg.chunks_mut(16) {
+                let mut keystream = counter_block;
+                // aes-256 block encryption
+                aes.encrypt(&mut keystream, *key);
+
+                // XOR keystream with plaintext
+                for (byte, mask) in chunk.iter_mut().zip(keystream.iter()) {
+                    *byte ^= mask;
+                }
+
+                // Ctr64LE increments bytes 0..8 as little-endian u64
+                let mut carry = 1u8;
+                for byte in &mut counter_block[..8] {
+                    let (next, overflow) = byte.overflowing_add(carry);
+                    *byte = next;
+                    carry = u8::from(overflow);
+
+                    if carry == 0 {
+                        break;
+                    }
+                }
+            }
+
+            Ok(msg)
+        })
+    }
+}
 
 impl Crypto for CryptoEsp32 {
     fn create_uuid() -> String {
