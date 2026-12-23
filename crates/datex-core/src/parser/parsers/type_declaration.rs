@@ -1,5 +1,5 @@
 use crate::ast::expressions::{
-    EntityDeclarationExpression, NormalExpression, NormalExpressionData, TypeDeclarationExpression,
+    EntityDeclarationExpression, RegularExpression, RegularExpressionData, TypeDeclarationExpression,
 };
 use crate::ast::spanned::Spanned;
 use crate::parser::errors::ParserError;
@@ -7,7 +7,7 @@ use crate::parser::lexer::Token;
 use crate::parser::{Parser, SpannedParserError};
 use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_entity_declaration(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_entity_declaration(&mut self) -> Result<RegularExpression, SpannedParserError> {
         Ok(match self.advance()?.token {
             // handle var and const declarations
             Token::EntityTypeDeclaration => {
@@ -27,7 +27,7 @@ impl Parser {
                 // initializer expression
                 let definition = self.parse_type_expression(0)?;
 
-                NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+                RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                     id: None,
                     name,
                     definition,
@@ -48,7 +48,7 @@ impl Parser {
         })
     }
 
-    pub(crate) fn parse_type_declaration(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_type_declaration(&mut self) -> Result<RegularExpression, SpannedParserError> {
         Ok(match self.advance()?.token {
             // handle var and const declarations
             Token::TypeAlias => {
@@ -68,7 +68,7 @@ impl Parser {
                 // initializer expression
                 let definition = self.parse_type_expression(0)?;
 
-                NormalExpressionData::TypeDeclaration(TypeDeclarationExpression {
+                RegularExpressionData::TypeDeclaration(TypeDeclarationExpression {
                     id: None,
                     name,
                     definition,
@@ -94,7 +94,7 @@ impl Parser {
 mod tests {
     use crate::ast::expressions::expression::Expression;
     use crate::ast::expressions::{
-        EntityDeclarationExpression, NormalExpressionData, TypeDeclarationExpression, TypeExpressionData,
+        EntityDeclarationExpression, RegularExpressionData, TypeDeclarationExpression, TypeExpressionData,
     };
     use crate::ast::spanned::Spanned;
     use crate::parser::tests::parse;
@@ -105,7 +105,7 @@ mod tests {
         let expr = parse("entity myType = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+            &RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                 id: None,
                 name: "myType".to_string(),
                 definition: TypeExpressionData::Boolean(true.into()).with_default_span(),
@@ -119,7 +119,7 @@ mod tests {
         let expr = parse("type myAlias = false");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::TypeDeclaration(TypeDeclarationExpression {
+            &RegularExpressionData::TypeDeclaration(TypeDeclarationExpression {
                 id: None,
                 name: "myAlias".to_string(),
                 definition: TypeExpressionData::Boolean(false.into()).with_default_span(),
@@ -134,7 +134,7 @@ mod tests {
         let expr = parse("entity myType<T, U> = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::EntityDeclaration(EntityDeclarationExpression {
+            &RegularExpressionData::EntityDeclaration(EntityDeclarationExpression {
                 id: None,
                 name: "myType".to_string(),
                 definition: TypeExpressionData::Boolean(true.into()).with_default_span(),

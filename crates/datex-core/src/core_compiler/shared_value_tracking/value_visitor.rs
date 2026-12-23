@@ -11,10 +11,10 @@ impl<'ctx> ValueVisitor for SharedValueTracking<'ctx> {
     fn visit_shared_container<'a>(
         &'a mut self,
         shared_container: &'a SharedContainer,
-        _cache: &'a mut SharedReferencesCache,
+        cache: &'a mut SharedReferencesCache,
     ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
         let ownership = shared_container.ownership();
-        let index = self.register_shared_value(shared_container);
+        let index = self.register_shared_value(shared_container, cache);
 
         Box::new(gen move {
             yield match ownership {

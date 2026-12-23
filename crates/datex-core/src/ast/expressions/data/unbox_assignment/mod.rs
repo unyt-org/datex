@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::global::operators::ModificationOperator;
 
 #[cfg(feature = "compiler")]
@@ -10,7 +10,7 @@ pub struct UnboxAssignment {
     /// The operator used for the assignment, if any.
     pub operator: Option<ModificationOperator>,
     /// The unbox expression being assigned to.
-    pub unbox_expression: NormalExpression,
+    pub unbox_expression: RegularExpression,
     /// The expression being assigned.
-    pub assigned_expression: NormalExpression,
+    pub assigned_expression: RegularExpression,
 }

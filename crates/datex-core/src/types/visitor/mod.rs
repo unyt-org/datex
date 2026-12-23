@@ -6,10 +6,10 @@ use crate::types::shared_container_containing_type::SharedContainerContainingTyp
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
 use crate::types::type_definition::callable::CallableTypeDefinition;
-use crate::types::type_definition::collection::CollectionTypeDefinition;
-use crate::types::type_definition::collection::type_definition::{
+use crate::types::type_definition::generic::GenericTypeDefinition;
+use crate::types::type_definition::generic::type_definition::{
     ListCollectionTypeDefinition, ListSliceCollectionTypeDefinition, MapCollectionTypeDefinition,
-    ReceiverTypeDefinition, SenderTypeDefinition,
+    StreamSinkTypeDefinition, StreamSourceTypeDefinition,
 };
 use crate::types::type_definition::impl_type::ImplMarkers;
 use crate::types::type_definition::intersection::IntersectionTypeDefinition;
@@ -124,29 +124,29 @@ where
             let end = fold_type(folder, &range.end)?;
             folder.fold_range(range, start, end)
         }
-        TypeDefinition::Collection(collection) => match collection {
-            CollectionTypeDefinition::List(list) => {
+        TypeDefinition::Generic(collection) => match collection {
+            GenericTypeDefinition::List(list) => {
                 let item = fold_type(folder, list.0.as_ref())?;
                 folder.fold_list_collection(list, item)
             }
-            CollectionTypeDefinition::Sender(sender) => {
+            GenericTypeDefinition::StreamSink(sender) => {
                 let item = fold_type(folder, sender.0.as_ref())?;
                 folder.fold_sender(sender, item)
             }
-            CollectionTypeDefinition::Receiver(receiver) => {
+            GenericTypeDefinition::StreamSource(receiver) => {
                 let item = fold_type(folder, receiver.0.as_ref())?;
                 folder.fold_receiver(receiver, item)
             }
-            CollectionTypeDefinition::ListSlice(list_slice_collection_type_definition) => {
+            GenericTypeDefinition::ListSlice(list_slice_collection_type_definition) => {
                 let item = fold_type(folder, &list_slice_collection_type_definition.item_type)?;
                 folder.fold_list_slice_collection(list_slice_collection_type_definition, item)
             }
-            CollectionTypeDefinition::Map(map_collection_type_definition) => {
+            GenericTypeDefinition::Map(map_collection_type_definition) => {
                 let key = fold_type(folder, &map_collection_type_definition.key_type)?;
                 let value = fold_type(folder, &map_collection_type_definition.value_type)?;
                 folder.fold_map_collection(map_collection_type_definition, key, value)
             }
-            CollectionTypeDefinition::Range(range_type_definition) => {
+            GenericTypeDefinition::Range(range_type_definition) => {
                 let start = fold_type(folder, &range_type_definition.start)?;
                 let end = fold_type(folder, &range_type_definition.end)?;
                 folder.fold_range(range_type_definition, start, end)
@@ -303,13 +303,17 @@ pub trait TypeFolder {
 
     /// Called when a sender type definition is encountered. The folded item
     /// type is provided as an argument.
-    fn fold_sender(&mut self, source: &SenderTypeDefinition, item: Self::Output) -> Result<Self::Output, Self::Error>;
+    fn fold_sender(
+        &mut self,
+        source: &StreamSinkTypeDefinition,
+        item: Self::Output,
+    ) -> Result<Self::Output, Self::Error>;
 
     /// Called when a receiver type definition is encountered. The folded item
     /// type is provided as an argument.
     fn fold_receiver(
         &mut self,
-        source: &ReceiverTypeDefinition,
+        source: &StreamSourceTypeDefinition,
         item: Self::Output,
     ) -> Result<Self::Output, Self::Error>;
 }

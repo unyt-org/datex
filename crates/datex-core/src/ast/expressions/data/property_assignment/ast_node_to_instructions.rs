@@ -1,5 +1,5 @@
 use crate::ast::expressions::expression::Expression;
-use crate::ast::expressions::{NormalExpressionData, PropertyAssignment};
+use crate::ast::expressions::{PropertyAssignment, RegularExpressionData};
 use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
 use crate::compiler::context::CompilationContext;
 use crate::compiler::error::CompilerError;
@@ -30,11 +30,11 @@ impl AstNodeToInstructions for PropertyAssignment {
             // depending on the key, handle different property assignments
 
             match &property.data() {
-                NormalExpressionData::Text(key) if key.len() <= u8::MAX as usize => {
+                RegularExpressionData::Text(key) if key.len() <= u8::MAX as usize => {
                     yield Ok(RegularInstruction::set_entry_text(key.as_string()).into());
                 }
 
-                NormalExpressionData::Integer(index) if let Some(index) = index.as_u32() => {
+                RegularExpressionData::Integer(index) if let Some(index) = index.as_u32() => {
                     yield Ok(RegularInstruction::set_entry_index(index).into());
                 }
 

@@ -384,7 +384,7 @@ mod tests {
         // first instruction should be LIST
         let result = iterator.next().unwrap();
         assert_eq!(
-            result.map(|i| Instruction::from(i)),
+            result.map(Instruction::from),
             Ok(Instruction::Regular(RegularInstruction::list_default(2)))
         );
         // next instruction should error expecting more instructions
@@ -404,13 +404,13 @@ mod tests {
         // next instruction should be first UINT_8
         let result = iterator.next().unwrap();
         assert_eq!(
-            result.map(|i| Instruction::from(i)),
+            result.map(Instruction::from),
             Ok(Instruction::Regular(RegularInstruction::uint8(10)))
         );
         // next instruction should be second UINT_8
         let result = iterator.next().unwrap();
         assert_eq!(
-            result.map(|i| Instruction::from(i)),
+            result.map(Instruction::from),
             Ok(Instruction::Regular(RegularInstruction::uint8(20)))
         );
         // ensure no more instructions

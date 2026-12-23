@@ -1,4 +1,5 @@
 use crate::dif::error::{DIFObserveError, DIFUpdateError};
+use crate::libs::core::type_id::CoreLibBaseTypeId;
 use crate::prelude::*;
 use crate::runtime::Runtime;
 use crate::runtime::cache::shared_values_cache::{SharedValuesCache, ValueNotFoundInCacheError};
@@ -19,6 +20,10 @@ use crate::types::type_definition::callable::CallableTypeDefinition;
 use crate::value_updates::UpdateReturn;
 use crate::value_updates::update_data::Update;
 use crate::values::core_values::callable::{Callable, CallableBody, NativeCallable};
+use crate::values::core_values::native::NativeCoreValue;
+use crate::values::core_values::stream_source::ValueContainerStreamSource;
+use crate::values::value::Value;
+use crate::values::value::value_classification::ValueClassification;
 use crate::values::value_container::ValueContainer;
 use alloc::rc::Rc;
 use core::cell::RefCell;
@@ -75,6 +80,23 @@ impl DIFInterface {
             ValueContainer::from(callable),
             TypeDefinition::Callable(signature),
             SharedContainerMutability::Immutable,
+        )
+        .unwrap();
+        self.create_pointer(shared_base)
+    }
+
+    pub fn register_stream_source(
+        &self,
+        receiver: ValueContainerStreamSource,
+        impls: Vec<PointerAddress>,
+    ) -> SelfOwnedPointerAddress {
+        let shared_base = BaseSharedValueContainer::try_new(
+            ValueContainer::from(Value::Native(NativeCoreValue {
+                classification: ValueClassification::new_with_impls(impls),
+                ..NativeCoreValue::new(receiver)
+            })),
+            TypeDefinition::core(CoreLibBaseTypeId::StreamSource),
+            SharedContainerMutability::Mutable,
         )
         .unwrap();
         self.create_pointer(shared_base)

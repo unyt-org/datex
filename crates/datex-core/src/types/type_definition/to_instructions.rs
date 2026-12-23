@@ -29,7 +29,7 @@ impl ToInstructions for TypeDefinition {
                 TypeDefinition::Range(range_type_definition) => {
                     yield_all!(range_type_definition.to_instructions(visitor, cache));
                 }
-                TypeDefinition::Collection(collection_type_definition) => {
+                TypeDefinition::Generic(collection_type_definition) => {
                     yield_all!(collection_type_definition.to_instructions(visitor, cache));
                 }
                 TypeDefinition::Shared(shared_container_containing_type) => {

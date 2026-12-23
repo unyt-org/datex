@@ -1,5 +1,5 @@
 //! This module reexports various components of the abstract syntax tree (AST)
-//! for DATEX such as [expressions::NormalExpression] or
+//! for DATEX such as [expressions::RegularExpression] or
 //! [expressions::TypeExpression].
 
 pub mod expressions;

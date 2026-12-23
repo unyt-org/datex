@@ -23,6 +23,7 @@ impl SelfOwnedSharedContainer {
     }
 
     /// Creates a new [SelfOwnedSharedContainer]
+    ///
     /// # Safety
     /// The caller must ensure, that the address is not used by another
     /// [SelfOwnedSharedContainer]
@@ -54,9 +55,12 @@ impl SelfOwnedSharedContainer {
 
     /// Converts the [SelfOwnedSharedContainer] into an
     /// [ExternalSharedContainer], setting the provided [RemotePointerAddress]
+    ///
     /// # Safety
     /// The caller must ensure that the [RemotePointerAddress] does not yet
-    /// exist in the [SharedReferencesCache] # Safety
+    /// exist in the [SharedReferencesCache]
+    ///
+    /// # Safety
     /// TODO: handle subscriber transfer somewhere
     pub unsafe fn convert_to_external_container(self, remote_address: RemotePointerAddress) -> ExternalSharedContainer {
         unsafe { ExternalSharedContainer::new(self.value, remote_address) }

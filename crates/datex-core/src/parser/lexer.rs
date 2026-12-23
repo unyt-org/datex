@@ -468,7 +468,7 @@ mod tests {
         let res = lexer.next().unwrap();
         if let Ok(Token::IntegerLiteral(literal)) = res {
             assert_eq!(literal, "42u8".to_string());
-            assert_eq!(format!("{}", literal), "42u8".to_string());
+            assert_eq!(literal.to_string(), "42u8".to_string());
         } else {
             panic!("Expected DecimalIntegerLiteral with variant U8");
         }

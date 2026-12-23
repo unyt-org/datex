@@ -403,6 +403,7 @@ pub async fn test_remote_sync() {
             42,
             SharedContainerMutability::Mutable,
             runtime_a.pointer_address_provider_mut().deref_mut(),
+            runtime_a.shared_references_cache_mut().deref_mut(),
         );
 
         let reference = ValueContainer::Shared(SharedContainer::Referenced(

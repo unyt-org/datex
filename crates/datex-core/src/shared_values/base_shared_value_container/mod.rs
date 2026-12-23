@@ -12,6 +12,7 @@ use crate::value_updates::errors::UpdateError;
 pub mod observers;
 pub mod serde_dif;
 
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
 use core::fmt::{Debug, Display};
 use core::prelude::rust_2024::*;
@@ -42,6 +43,7 @@ impl BaseSharedValueContainer {
         Self::new_with_inferred_allowed_type(
             ValueContainer::Local(Value::new(CoreValue::Null)),
             SharedContainerMutability::Immutable,
+            &mut SharedReferencesCache::default(), // not needed for core values
         )
     }
 
@@ -71,9 +73,10 @@ impl BaseSharedValueContainer {
     pub fn new_with_inferred_allowed_type<T: Into<ValueContainer>>(
         value_container: T,
         mutability: SharedContainerMutability,
+        cache: &mut SharedReferencesCache,
     ) -> Self {
         let value_container = value_container.into();
-        let allowed_type = value_container.allowed_or_actual_type().into_owned();
+        let allowed_type = value_container.allowed_or_actual_type(cache).into_owned();
         BaseSharedValueContainer {
             value_container,
             allowed_type,
@@ -159,7 +162,9 @@ impl BaseSharedValueContainer {
     }
 
     pub fn assert_can_mutate(&self) -> Result<(), UpdateError> {
-        if !self.is_mutable() {
+        // an uninitialized placeholder can be initialized once, even if
+        // immutable
+        if !self.is_mutable() && !self.value_container.is_uninitialized() {
             return Err(UpdateError::ImmutableValue);
         }
         Ok(())

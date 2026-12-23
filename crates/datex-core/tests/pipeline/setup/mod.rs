@@ -8,11 +8,11 @@ use core::cell::RefCell;
 use core::ops::DerefMut;
 
 #[cfg(feature = "ast")]
-use datex_core::ast::expressions::NormalExpression;
+use datex_core::ast::expressions::RegularExpression;
 
 use datex_core::core_compiler::core_compilation_context::CompileInput;
 use datex_core::core_compiler::value_compiler::compile_value_container;
-
+use datex_core::instruction::instruction_tree::InstructionTree;
 #[cfg(feature = "compiler")]
 use datex_core::{
     compiler::{
@@ -33,7 +33,8 @@ use datex_core::{
 
 use alloc::rc::Rc;
 use datex_core::core_compiler::core_compilation_context::DXBWithSharedValues;
-use datex_core::disassembler::{InstructionTree, disassemble_body};
+#[cfg(feature = "disassembler")]
+use datex_core::disassembler::disassemble_body;
 use datex_core::dxb_parser::body::{DXBParserError, InstructionWithSpan};
 use datex_core::instruction::NestedInstructionResolutionStrategy;
 use datex_core::runtime::Runtime;
@@ -74,7 +75,7 @@ pub fn validate_pipeline<
     cfg_select! {
         feature = "compiler" => {
             if let Some(source_code) = &input.source_code {
-                validate_source_code_input(&runtime, value.as_ref(), &source_code, &output);
+                validate_source_code_input(&runtime, value.as_ref(), source_code, &output);
             }
         }
         _ => {}
@@ -116,7 +117,6 @@ pub fn validate_value_input<
             .map(|v| v.with_option_input(input_source_code)),
     )
     .expect("Execution stage failed");
-
     // TODO: additional end-to-end check: source code to final value
 }
 
@@ -218,8 +218,8 @@ pub fn lexer_stage(
 #[cfg(feature = "compiler")]
 pub fn parser_stage(
     tokens: Vec<SpannedToken>,
-    compare_ast: Option<&NormalExpression>,
-) -> Result<NormalExpression, ValidationError> {
+    compare_ast: Option<&RegularExpression>,
+) -> Result<RegularExpression, ValidationError> {
     let ast = Parser::parse_tokens(tokens, vec![], ParserOptions::default())?;
 
     if let Some(expected_ast) = compare_ast
@@ -236,7 +236,7 @@ pub fn parser_stage(
 /// Precompiler stage, converts AST to Rich AST
 #[cfg(feature = "ast")]
 pub fn precompiler_stage(
-    ast: NormalExpression,
+    ast: RegularExpression,
     compare_rich_ast: Option<&RichAst>,
 ) -> Result<RichAst, ValidationError> {
     let mut scope_stack = PrecompilerScopeStack::default();
@@ -286,12 +286,12 @@ pub fn compiler_stage(
     Ok(dxb_with_shared_values)
 }
 
-pub fn execution_stage<'a, T: ConvertValueContainer>(
+pub fn execution_stage<T: ConvertValueContainer>(
     runtime: &Runtime,
     dxb_with_shared_values: DXBWithSharedValues,
-    input_value: Option<&ValueContainer>,
-    expected_value: Option<&SameAsInputOrCustom<&'a T>>,
-    original_source_code: Option<&String>,
+    _input_value: Option<&ValueContainer>,
+    _expected_value: Option<&SameAsInputOrCustom<&T>>,
+    _original_source_code: Option<&String>,
 ) -> Result<Option<ValueContainer>, ValidationError> {
     let result = runtime
         .execute_dxb_sync(dxb_with_shared_values, None, Option::<ExecutionContext>::None)

@@ -29,7 +29,9 @@ impl Map {
 
     /// Removes a key from the map, returning the value if it existed.
     /// Also works for structural maps, but creates a map that no longer matches
-    /// the assumed type. # Safety
+    /// the assumed type.
+    ///
+    /// # Safety
     /// The map should no longer be used after this operation.
     pub unsafe fn try_delete_unchecked_with_source(
         &mut self,

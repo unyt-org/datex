@@ -1,4 +1,4 @@
-use crate::ast::expressions::{NormalExpression, NormalExpressionData, VariableDeclaration, VariableKind};
+use crate::ast::expressions::{RegularExpression, RegularExpressionData, VariableDeclaration, VariableKind};
 use crate::ast::spanned::Spanned;
 use crate::parser::errors::ParserError;
 use crate::parser::lexer::Token;
@@ -6,7 +6,7 @@ use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_variable_declaration(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_variable_declaration(&mut self) -> Result<RegularExpression, SpannedParserError> {
         Ok(match self.peek()?.token.clone() {
             // handle var and const declarations
             Token::Variable | Token::Const => {
@@ -33,7 +33,7 @@ impl Parser {
                 // initializer expression
                 let init_expression = self.parse_expression(0)?;
 
-                NormalExpressionData::VariableDeclaration(VariableDeclaration {
+                RegularExpressionData::VariableDeclaration(VariableDeclaration {
                     id: None,
                     kind,
                     name,
@@ -60,7 +60,9 @@ impl Parser {
 mod tests {
 
     use crate::ast::expressions::expression::Expression;
-    use crate::ast::expressions::{NormalExpressionData, TypeExpressionData, Union, VariableDeclaration, VariableKind};
+    use crate::ast::expressions::{
+        RegularExpressionData, TypeExpressionData, Union, VariableDeclaration, VariableKind,
+    };
     use crate::ast::spanned::Spanned;
     use crate::parser::tests::parse;
     use crate::prelude::*;
@@ -70,12 +72,12 @@ mod tests {
         let expr = parse("var myVar = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::VariableDeclaration(VariableDeclaration {
                 id: None,
                 kind: VariableKind::Var,
                 name: "myVar".to_string(),
                 type_annotation: None,
-                init_expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                init_expression: (RegularExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }
@@ -85,12 +87,12 @@ mod tests {
         let expr = parse("const myConst = false");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::VariableDeclaration(VariableDeclaration {
                 id: None,
                 kind: VariableKind::Const,
                 name: "myConst".to_string(),
                 type_annotation: None,
-                init_expression: (NormalExpressionData::Boolean(false.into()).with_default_span()),
+                init_expression: (RegularExpressionData::Boolean(false.into()).with_default_span()),
             })
         );
     }
@@ -100,12 +102,12 @@ mod tests {
         let expr = parse("var myVar: boolean = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::VariableDeclaration(VariableDeclaration {
                 id: None,
                 kind: VariableKind::Var,
                 name: "myVar".to_string(),
                 type_annotation: Some(TypeExpressionData::Identifier("boolean".to_string()).with_default_span()),
-                init_expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                init_expression: (RegularExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }
@@ -115,7 +117,7 @@ mod tests {
         let expr = parse("const myConst: integer|text = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            &RegularExpressionData::VariableDeclaration(VariableDeclaration {
                 id: None,
                 kind: VariableKind::Const,
                 name: "myConst".to_string(),
@@ -126,7 +128,7 @@ mod tests {
                     ]))
                     .with_default_span()
                 ),
-                init_expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                init_expression: (RegularExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }

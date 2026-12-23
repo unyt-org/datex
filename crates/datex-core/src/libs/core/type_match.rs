@@ -44,6 +44,10 @@ impl TypeSuperset<TypeDefinition> for CoreLibTypeId {
 
 impl TypeSatisfiesValueContainer for CoreLibTypeId {
     fn satisfies_value_container(&self, value: &ValueContainer) -> bool {
+        // Workaround (tmp): For now, any value (shared or local) matches Any.
+        if *self == CoreLibTypeId::Base(CoreLibBaseTypeId::Any) {
+            return true;
+        }
         match value {
             ValueContainer::Local(local_value) => self.is_superset_of(&local_value.core_lib_type_id()),
             ValueContainer::Shared(_shared_value) => false,

@@ -52,9 +52,9 @@ pub enum TypeInstruction {
     #[brw(magic = 0x11u8)]
     EntityType,
     #[brw(magic = 0x12u8)]
-    Sender,
+    StreamSink,
     #[brw(magic = 0x13u8)]
-    Receiver,
+    StreamSource,
 }
 
 /// Serializes TypeInstruction to tuple (instruction code as string, optional
@@ -104,8 +104,8 @@ impl TypeInstruction {
             TypeInstruction::DefinitionWithMetadata(_) => NextExpectedInstructions::Type(1),
             TypeInstruction::Range => NextExpectedInstructions::Type(2),
             TypeInstruction::EntityType => NextExpectedInstructions::Regular(1),
-            TypeInstruction::Sender => NextExpectedInstructions::Type(1),
-            TypeInstruction::Receiver => NextExpectedInstructions::Type(1),
+            TypeInstruction::StreamSink => NextExpectedInstructions::Type(1),
+            TypeInstruction::StreamSource => NextExpectedInstructions::Type(1),
             _ => NextExpectedInstructions::None,
         }
     }

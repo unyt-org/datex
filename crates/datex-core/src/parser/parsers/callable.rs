@@ -1,4 +1,4 @@
-use crate::ast::expressions::{CallableDeclaration, NormalExpression, NormalExpressionData, TypeExpression};
+use crate::ast::expressions::{CallableDeclaration, RegularExpression, RegularExpressionData, TypeExpression};
 use crate::ast::spanned::Spanned;
 use crate::parser::lexer::Token;
 use crate::parser::{Parser, SpannedParserError};
@@ -9,7 +9,7 @@ use crate::prelude::*;
 use crate::types::type_definition::callable::CallableKind;
 
 impl Parser {
-    pub(crate) fn parse_callable_definition(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_callable_definition(&mut self) -> Result<RegularExpression, SpannedParserError> {
         let start_pos = self.get_current_source_position();
 
         // first token must be Function or Procedure
@@ -46,7 +46,7 @@ impl Parser {
 
         // parse function body
         let body = self.parse_parenthesized_statements()?;
-        Ok(NormalExpressionData::callable_declaration(CallableDeclaration {
+        Ok(RegularExpressionData::callable_declaration(CallableDeclaration {
             signature: CallableSignature {
                 name,
                 kind,
@@ -93,7 +93,7 @@ mod tests {
 
     use crate::ast::expressions::expression::Expression;
     use crate::ast::expressions::{
-        BinaryOperation, CallableDeclaration, CallableSignature, NormalExpressionData, Statements, TypeExpressionData,
+        BinaryOperation, CallableDeclaration, CallableSignature, RegularExpressionData, Statements, TypeExpressionData,
     };
     use crate::ast::spanned::Spanned;
     use crate::global::operators::BinaryOperator;
@@ -107,7 +107,7 @@ mod tests {
         let expr = parse("function test() ()");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::callable_declaration(CallableDeclaration {
+            &RegularExpressionData::callable_declaration(CallableDeclaration {
                 signature: CallableSignature {
                     name: Some(String::from("test")),
                     kind: CallableKind::Function,
@@ -117,7 +117,7 @@ mod tests {
                     return_type: None,
                     yeet_type: None,
                 },
-                body: (NormalExpressionData::Statements(Statements {
+                body: (RegularExpressionData::Statements(Statements {
                     statements: vec![],
                     is_terminated: false,
                     unbounded: None,
@@ -133,7 +133,7 @@ mod tests {
         let expr = parse("function () ()");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::callable_declaration(CallableDeclaration {
+            &RegularExpressionData::callable_declaration(CallableDeclaration {
                 signature: CallableSignature {
                     name: None,
                     kind: CallableKind::Function,
@@ -143,7 +143,7 @@ mod tests {
                     return_type: None,
                     yeet_type: None,
                 },
-                body: (NormalExpressionData::Statements(Statements {
+                body: (RegularExpressionData::Statements(Statements {
                     statements: vec![],
                     is_terminated: false,
                     unbounded: None,
@@ -159,7 +159,7 @@ mod tests {
         let expr = parse("procedure doSomething() ()");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::callable_declaration(CallableDeclaration {
+            &RegularExpressionData::callable_declaration(CallableDeclaration {
                 signature: CallableSignature {
                     name: Some(String::from("doSomething")),
                     kind: CallableKind::Procedure,
@@ -169,7 +169,7 @@ mod tests {
                     return_type: None,
                     yeet_type: None,
                 },
-                body: (NormalExpressionData::Statements(Statements {
+                body: (RegularExpressionData::Statements(Statements {
                     statements: vec![],
                     is_terminated: false,
                     unbounded: None,
@@ -185,7 +185,7 @@ mod tests {
         let expr = parse("function add(a: integer, b: integer) -> integer ( )");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::callable_declaration(CallableDeclaration {
+            &RegularExpressionData::callable_declaration(CallableDeclaration {
                 signature: CallableSignature {
                     name: Some("add".to_string()),
                     kind: CallableKind::Function,
@@ -204,7 +204,7 @@ mod tests {
                     return_type: Some(TypeExpressionData::Identifier("integer".to_string()).with_default_span()),
                     yeet_type: None,
                 },
-                body: (NormalExpressionData::Statements(Statements {
+                body: (RegularExpressionData::Statements(Statements {
                     statements: vec![],
                     is_terminated: false,
                     unbounded: None,
@@ -220,7 +220,7 @@ mod tests {
         let expr = parse("function greet(name: text) -> text ( \"Hello, \" + name )");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::callable_declaration(CallableDeclaration {
+            &RegularExpressionData::callable_declaration(CallableDeclaration {
                 signature: CallableSignature {
                     name: Some("greet".to_string()),
                     kind: CallableKind::Function,
@@ -233,10 +233,10 @@ mod tests {
                     return_type: Some(TypeExpressionData::Identifier("text".to_string()).with_default_span()),
                     yeet_type: None,
                 },
-                body: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Text("Hello, ".into()).with_default_span()),
+                body: (RegularExpressionData::BinaryOperation(BinaryOperation {
+                    left: (RegularExpressionData::Text("Hello, ".into()).with_default_span()),
                     operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                    right: (NormalExpressionData::Identifier("name".to_string()).with_default_span()),
+                    right: (RegularExpressionData::Identifier("name".to_string()).with_default_span()),
                     ty: None,
                 })
                 .with_default_span()),

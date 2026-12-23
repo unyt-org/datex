@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpressionData;
+use crate::ast::expressions::RegularExpressionData;
 use crate::ast::spanned::Spanned;
 use crate::random::RandomState;
 use crate::traits::to_datex_expression_data::ToDatexExpressionData;
@@ -10,8 +10,8 @@ where
     K: ToDatexExpressionData + Eq + Hash,
     V: ToDatexExpressionData,
 {
-    fn to_datex_expression_data(&self) -> NormalExpressionData {
-        NormalExpressionData::Map(
+    fn to_datex_expression_data(&self) -> RegularExpressionData {
+        RegularExpressionData::Map(
             self.iter()
                 .map(|(k, v)| {
                     (

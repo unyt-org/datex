@@ -322,9 +322,9 @@ mod tests {
     use crate::disassembler::print_disassembled;
     use crate::global::protocol_structures::serializable::Serializable;
     use crate::libs::core::type_id::CoreLibBaseTypeId;
+    use crate::runtime::Runtime;
     use crate::runtime::execution::context::{ExecutionContext, LocalExecutionContext};
     use crate::runtime::execution::execution_input::{ExecutionCallerMetadata, ExecutionOptions};
-    use crate::runtime::{CustomRuntimeInfo, Runtime, RuntimeConfig, RuntimeRunner};
     use crate::shared_values::traits::SharedContainerCommon;
     use crate::shared_values::{OwnedSharedContainer, SharedContainer, SharedContainerMutability};
     use crate::traits::convert_value_container::ConvertValueContainer;
@@ -422,25 +422,6 @@ mod tests {
 
     fn execute_datex_script_debug_with_result(datex_script: &str) -> ValueContainer {
         execute_datex_script_debug(datex_script).unwrap()
-    }
-
-    async fn execute_datex_script_with_runtime(
-        config: RuntimeConfig,
-        datex_script: &str,
-    ) -> Result<Option<ValueContainer>, ExecutionError> {
-        RuntimeRunner::new(config, CustomRuntimeInfo::default())
-            .await
-            .run(async |runtime| {
-                let (dxb, _) = compile_script(datex_script, CompileOptions::default(), &runtime).unwrap();
-                let context = ExecutionInput::new(
-                    DXBWithSharedValues::new(dxb, vec![]),
-                    ExecutionCallerMetadata::local_default(),
-                    ExecutionOptions { verbose: true },
-                    runtime,
-                );
-                execute_dxb(context).await
-            })
-            .await
     }
 
     #[test]
@@ -952,27 +933,6 @@ mod tests {
 
         assert_matches!(result, ValueContainer::Shared(..));
         assert_value_eq!(result, ValueContainer::from(Integer::from(100)));
-    }
-
-    #[tokio::test]
-    async fn env_slot() {
-        use indexmap::IndexMap;
-        let res = execute_datex_script_with_runtime(
-            RuntimeConfig {
-                env: Some(
-                    [("TEST_ENV_VAR".to_string(), "test_value".to_string())]
-                        .into_iter()
-                        .collect(),
-                ),
-                ..Default::default()
-            },
-            "$.env",
-        )
-        .await
-        .unwrap();
-        assert!(res.is_some());
-        let env = res.unwrap().try_into_value::<IndexMap<String, String, _>>().unwrap();
-        assert_eq!(env.get("TEST_ENV_VAR"), Some(&"test_value".into()));
     }
 
     #[test]

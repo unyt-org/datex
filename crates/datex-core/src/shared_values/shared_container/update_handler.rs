@@ -2,6 +2,7 @@ use core::cell::RefCell;
 
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::shared_values::SharedContainer;
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::value_updates::errors::UpdateError;
 use crate::value_updates::update_data::Update;
@@ -9,8 +10,13 @@ use crate::value_updates::update_handler::{UpdateHandler, UpdateResult};
 
 impl UpdateHandler for SharedContainer {
     fn try_handle_update(&mut self, update: Update, cache: &RefCell<SharedReferencesCache>) -> UpdateResult {
+        let is_owner_update = matches!(
+            update.source_id(),
+            TransceiverId::Remote(endpoint) if *endpoint == self.pointer_address().endpoint()
+        );
         if let SharedContainer::Referenced(referenced) = self
             && !referenced.can_mutate()
+            && !is_owner_update
         {
             return Err(UpdateError::ImmutableReference);
         }
@@ -23,10 +29,6 @@ impl UpdateHandler for SharedContainer {
         let result = self
             .base_shared_container_mut()
             .try_handle_update(operation, path, cache)?;
-
-        // since we have assigned a new value to the shared container, we must
-        // unset the uninitialized flag
-        self.unset_uninitialized();
 
         // call observers
         for observer in observers {
@@ -54,11 +56,13 @@ mod tests {
         val: impl Into<ValueContainer>,
     ) -> (SharedContainer, Rc<RefCell<Vec<Update>>>) {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         let shared = SharedContainer::new_owned_with_inferred_allowed_type(
             val,
             SharedContainerMutability::Mutable,
             address_provider,
+            cache,
         );
 
         let updates = Rc::new(RefCell::new(Vec::new()));

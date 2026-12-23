@@ -1,14 +1,15 @@
 mod convert_value_container;
 mod get_datex_type;
 
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, ReferencedSharedContainer, SharedContainerMutability};
+use crate::shared_wrappers::shared::ensure_native;
 use crate::values::core_values::native::DatexNative;
 use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
 use core::cell::{Ref, RefMut};
-use core::ops::Deref;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct SharedRef<T: DatexNative + ?Sized> {
@@ -47,13 +48,18 @@ impl<T: DatexNative> SharedRef<T> {
 }
 
 impl<T: DatexNative + 'static> SharedRef<T> {
-    pub fn new(value: T, address_provider: &mut SelfOwnedPointerAddressProvider) -> Self {
+    pub fn new(
+        value: T,
+        address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
+    ) -> Self {
         let value_container = ValueContainer::from(Value::native(value));
         Self {
             container: OwnedSharedContainer::new_with_inferred_allowed_type(
                 value_container,
                 SharedContainerMutability::Mutable,
                 address_provider,
+                cache,
             )
             .derive_with_max_mutability(),
             _phantom_t: core::marker::PhantomData,
@@ -65,8 +71,9 @@ impl<T: DatexNative + 'static> TryFrom<ReferencedSharedContainer> for SharedRef<
     type Error = ReferencedSharedContainer;
     fn try_from(container: ReferencedSharedContainer) -> Result<Self, Self::Error> {
         // TODO: also check if the type only allows values that are of type T.
-        // check if the container contains a local value of type T
-        if T::try_borrow_from_value_container(container.value_container().deref()).is_err() {
+        // check if the container contains a local value of type T, convert
+        // it in place if possible
+        if !ensure_native::<T>(&mut container.value_container_mut()) {
             return Err(container);
         }
 
@@ -82,7 +89,7 @@ impl<T: DatexNative + 'static> TryFrom<OwnedSharedContainer> for SharedRef<T> {
     fn try_from(container: OwnedSharedContainer) -> Result<Self, Self::Error> {
         // TODO: also check if the type only allows values that are of type T.
         // check if the container contains a local value of type T
-        if T::try_borrow_from_value_container(container.value_container().deref()).is_err() {
+        if !ensure_native::<T>(&mut container.value_container_mut()) {
             return Err(container);
         }
 
@@ -99,6 +106,7 @@ mod test {
     use crate::shared_values::SharedContainerMutability;
 
     use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
     use crate::shared_values::OwnedSharedContainer;
     use crate::shared_wrappers::shared::shared_ref::SharedRef;
     use crate::values::value::Value;
@@ -106,11 +114,13 @@ mod test {
     #[test]
     fn string_shared() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
 
         let shared_container = OwnedSharedContainer::new_with_inferred_allowed_type(
             Value::from("Hello DATEX".to_string()),
             SharedContainerMutability::Mutable,
             address_provider,
+            cache,
         );
 
         let mut shared_string: SharedRef<String> = SharedRef::try_from(shared_container).unwrap();
@@ -118,5 +128,23 @@ mod test {
 
         *shared_string.borrow_mut() = "Hello DATEX!".to_string();
         assert_eq!(shared_string.borrow().as_str(), "Hello DATEX!");
+    }
+
+    #[test]
+    fn stream_source_in_place_conversion() {
+        use crate::values::core_values::stream_source::{StreamSource, ValueContainerStreamSource};
+        use crate::values::value_container::ValueContainer;
+        let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let cache = &mut SharedReferencesCache::default();
+        let owned = OwnedSharedContainer::new_with_inferred_allowed_type(
+            ValueContainer::from(ValueContainerStreamSource::new_with_datex_updates()),
+            SharedContainerMutability::Mutable,
+            address_provider,
+            cache,
+        );
+        let referenced = owned.derive_with_max_mutability();
+        let mut r: SharedRef<StreamSource<Vec<i16>>> = SharedRef::try_from(referenced).expect("conversion failed");
+        let _ = r.borrow_mut().receiver();
+        assert!(SharedRef::<String>::try_from(r.into_container()).is_err());
     }
 }

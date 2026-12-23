@@ -5,7 +5,7 @@ use core::ops::Range;
 
 use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
-    CallableTypeExpression, IdentifierWithPointerAddress, NormalExpression, TypeExpression, TypeExpressionData,
+    CallableTypeExpression, IdentifierWithPointerAddress, RegularExpression, TypeExpression, TypeExpressionData,
     TypeVariantAccess, VariableAccess,
 };
 use crate::compiler::precompiler::precompiled_ast::RichAst;
@@ -81,8 +81,8 @@ impl<'a> Formatter<'a> {
         self.render_expression(&self.ast.ast)
     }
 
-    /// Renders a NormalExpression into a source code string.
-    fn render_expression(&self, expr: &NormalExpression) -> String {
+    /// Renders a RegularExpression into a source code string.
+    fn render_expression(&self, expr: &RegularExpression) -> String {
         self.format_datex_expression(expr)
             .pretty(self.options.max_width)
             .to_string()
@@ -93,15 +93,15 @@ impl<'a> Formatter<'a> {
         self.options.indent as isize
     }
 
-    // Formats a NormalExpression into a DocBuilder for pretty printing.
-    fn format_datex_expression(&'a self, expr: &'a NormalExpression) -> Format<'a> {
+    // Formats a RegularExpression into a DocBuilder for pretty printing.
+    fn format_datex_expression(&'a self, expr: &'a RegularExpression) -> Format<'a> {
         self.format_datex_expression_with_parent(expr, None, false)
     }
 
-    /// Formats a NormalExpression into a DocBuilder for pretty printing.
+    /// Formats a RegularExpression into a DocBuilder for pretty printing.
     fn format_datex_expression_with_parent(
         &'a self,
-        expr: &'a NormalExpression,
+        expr: &'a RegularExpression,
         parent_ctx: Option<ParentContext<'a>>,
         is_left_child_of_parent: bool,
     ) -> Format<'a> {
@@ -209,6 +209,7 @@ impl<'a> Formatter<'a> {
             }
 
             TypeExpressionData::Recover => a.text("/*recover*/"),
+            TypeExpressionData::Tagged(_) => todo!(),
         }
     }
 

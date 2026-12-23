@@ -12,7 +12,7 @@ use crate::shared_values::traits::SharedContainerCommon;
 use crate::utils::yield_unwrap::yield_unwrap;
 use crate::values::value_container::ValueContainer;
 
-/// implementation used for [NormalExpressionData::Placeholder]
+/// implementation used for [RegularExpressionData::Placeholder]
 impl AstNodeToInstructions for ValueAccessType {
     fn ast_node_to_instructions<'a>(
         &'a self,
@@ -70,7 +70,10 @@ impl AstNodeToInstructions for ValueAccessType {
                                         shared_container.to_instructions(compilation_context, cache)
                                     );
                                 }
-                                _ => return yield Err(CompilerError::InvalidConversionFromRefToOwnedValue),
+                                // FIXME: can we do this here? only tmp fix
+                                SharedContainer::Referenced(reference) => {
+                                    yield_all_ok_collected!(reference.to_instructions(compilation_context, cache));
+                                }
                             },
                             ValueAccessType::Clone => {
                                 let cloned = shared_container

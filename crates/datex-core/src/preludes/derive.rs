@@ -66,7 +66,11 @@ macro_rules! derive_prelude {
                 core_value::CoreValue,
                 core_value::borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut},
                 core_values::{
-                    callable::{Callable, CallableBody},
+                    callable::{
+                        Callable, CallableBody,
+                        arg_conversion::{ArgConverter, ConvertArgDowncast, ConvertArgWithParts},
+                        error::CallableError,
+                    },
                     list::List,
                     map::Map,
                     native::{DatexNative, DatexNativeOps},
@@ -90,7 +94,7 @@ macro_rules! derive_prelude_ast {
         use $crate::{
             ast,
             ast::{
-                expressions::EntityValueExpression, expressions::NormalExpressionData, expressions::Statements,
+                expressions::EntityValueExpression, expressions::RegularExpressionData, expressions::Statements,
                 expressions::Tagged, spanned::Spanned,
             },
             traits::to_datex_expression_data::ToDatexExpressionData,

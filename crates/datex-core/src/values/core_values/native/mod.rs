@@ -2,6 +2,7 @@ use crate::prelude::*;
 use crate::utils::goat_mut::GoatMut;
 use crate::values::value::Value;
 use crate::values::value::borrowed_value::BorrowedValueMut;
+use crate::values::value::value_classification::ValueClassification;
 use crate::values::value_container::ValueContainer;
 use core::any::{Any, TypeId};
 use core::fmt::{Debug, Formatter};
@@ -85,6 +86,9 @@ impl<T: DatexNative + ConvertValue + Classification> ConvertValueContainer for T
 
 pub struct NativeCoreValue {
     pub value: Box<dyn DatexNative + 'static>,
+    /// per-instance classification (impls, tag), merged with the static
+    /// classification of the native type
+    pub classification: ValueClassification,
 }
 
 impl Deref for NativeCoreValue {
@@ -112,7 +116,14 @@ impl NativeCoreValue {
     where
         T: DatexNative + 'static,
     {
-        NativeCoreValue { value: Box::new(value) }
+        Self::from_boxed(Box::new(value))
+    }
+
+    pub fn from_boxed(value: Box<dyn DatexNative + 'static>) -> Self {
+        NativeCoreValue {
+            value,
+            classification: ValueClassification::default(),
+        }
     }
 
     pub fn as_any(&self) -> &dyn Any {
@@ -195,7 +206,10 @@ impl NativeCoreValue {
 impl Clone for NativeCoreValue {
     fn clone(&self) -> Self {
         match self.try_clone().unwrap() {
-            Value::Native(n) => n,
+            Value::Native(mut n) => {
+                n.classification = self.classification.clone();
+                n
+            }
             _ => unreachable!(),
         }
     }

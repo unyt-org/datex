@@ -9,14 +9,13 @@ use crate::network::com_interfaces::com_interface::socket::ComInterfaceSocketUUI
 use crate::random::RandomState;
 use alloc::rc::Weak;
 
-use crate::disassembler::print_disassembled;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use crate::global::dxb_block::dxb_raw::RawDXBBlock;
 use crate::global::protocol_structures::block_header::BlockId;
 use crate::prelude::*;
 use core::cell::RefCell;
 use core::fmt::Debug;
-use log::{info, warn};
+use log::{debug, warn};
 use ringmap::RingMap;
 
 // TODO #170: store scope memory
@@ -175,14 +174,13 @@ impl BlockHandler {
     /// Handles an incoming block by either putting it into the request queue
     /// or calling the observer for the block if it is a response block
     pub fn handle_incoming_block(&self, block: ParsedDXBBlock) {
-        info!("Handling incoming block...");
+        debug!("Handling incoming block...");
         let context_id = block.block_id().context_id;
         let section_index = block.block_id().section_index;
         let block_number = block.block_id().block_number;
         let is_response = block.block_header().flags_and_timestamp.block_type().is_response();
 
-        info!("Received block (context={context_id}, section={section_index}, block_nr={block_number})");
-        print_disassembled(block.body());
+        debug!("Received block (context={context_id}, section={section_index}, block_nr={block_number})");
 
         // handle observers if response block
         if is_response {
@@ -572,7 +570,7 @@ mod tests {
         // 1. Send first block
         block_handler.handle_incoming_block(blocks.next().unwrap());
 
-        info!("Checking incoming sections...");
+        debug!("Checking incoming sections...");
 
         // block must be in incoming_sections_queue
         let mut section = incoming_sections_receiver.next().await.unwrap();
@@ -760,7 +758,7 @@ mod tests {
         // IncomingSection must be a SingleBlock
         match response {
             IncomingSection::SingleBlock((Some(block), _)) => {
-                info!("section: {block:?}");
+                debug!("section: {block:?}");
                 assert_eq!(block.block_id().context_id, context_id);
                 assert_eq!(block.block_id().section_index, section_index);
             }

@@ -11,6 +11,7 @@ use crate::dif::serialize_with_serde_context::SerializeWithSerdeContext;
 use crate::prelude::*;
 use crate::values::core_value_with_classification::CoreValueWithClassification;
 use core::fmt;
+use erased_serde::__private::serde::de::Error;
 use serde::Deserializer;
 use serde::de::{MapAccess, Visitor};
 
@@ -141,6 +142,13 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, ValueCont
         Ok(ValueContainer::Local(self.cast::<Value>().visit_seq(seq)?))
     }
 
+    fn visit_byte_buf<E>(self, v: Vec<u8>) -> Result<Self::Value, E>
+    where
+        E: Error,
+    {
+        Ok(ValueContainer::Local(self.cast::<Value>().visit_byte_buf(v)?))
+    }
+
     fn visit_i128<E>(self, v: i128) -> Result<Self::Value, E>
     where
         E: serde::de::Error,
@@ -237,6 +245,7 @@ mod tests {
     use crate::values::core_value::CoreValue;
     use crate::values::core_values::list::List;
     use core::cell::RefCell;
+    use core::ops::DerefMut;
 
     #[test]
     fn pointer_address() {
@@ -246,7 +255,12 @@ mod tests {
         let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
         let value = ValueContainer::Shared(SharedContainer::Owned(
-            OwnedSharedContainer::new_with_inferred_allowed_type(42, SharedContainerMutability::Mutable, &mut provider),
+            OwnedSharedContainer::new_with_inferred_allowed_type(
+                42,
+                SharedContainerMutability::Mutable,
+                &mut provider,
+                shared_references_cache.borrow_mut().deref_mut(),
+            ),
         ));
         let serialized = context.serialize_to_json(&value);
 
@@ -265,7 +279,12 @@ mod tests {
         let mut context = SerdeContext::new(&shared_values_cache, &shared_references_cache);
 
         let value = ValueContainer::Shared(SharedContainer::Owned(
-            OwnedSharedContainer::new_with_inferred_allowed_type(42, SharedContainerMutability::Mutable, &mut provider),
+            OwnedSharedContainer::new_with_inferred_allowed_type(
+                42,
+                SharedContainerMutability::Mutable,
+                &mut provider,
+                shared_references_cache.borrow_mut().deref_mut(),
+            ),
         ));
         let serialized = context.serialize_to_json(&value);
 
@@ -291,6 +310,7 @@ mod tests {
             42,
             SharedContainerMutability::Mutable,
             &mut SelfOwnedPointerAddressProvider::default(),
+            shared_references_cache.borrow_mut().deref_mut(),
         );
         let referenced_container = SharedContainer::Referenced(owned_container.derive_immutable_reference());
         shared_values_cache
@@ -323,6 +343,7 @@ mod tests {
             42,
             SharedContainerMutability::Mutable,
             &mut SelfOwnedPointerAddressProvider::default(),
+            shared_references_cache.borrow_mut().deref_mut(),
         );
         let referenced_container = SharedContainer::Referenced(owned_container.derive_immutable_reference());
         let pointer_address = referenced_container.pointer_address();

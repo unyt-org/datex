@@ -1,9 +1,9 @@
 use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
     Apply, BinaryOperation, CloneExpression, ComparisonOperation, CreateMut, CreateShared, DeriveRef, DeriveSharedRef,
-    GenericInstantiation, InterfaceMethodCall, NormalExpression, NormalExpressionData, PropertyAccess,
-    PropertyAssignment, RangeDeclaration, RemoteExecution, RequestSharedRef, StackAssignment, UnaryOperation, Unbox,
-    UnboxAssignment, VariableAssignment,
+    GenericInstantiation, InterfaceMethodCall, PropertyAccess, PropertyAssignment, RangeDeclaration, RegularExpression,
+    RegularExpressionData, RemoteExecution, RequestSharedRef, StackAssignment, UnaryOperation, Unbox, UnboxAssignment,
+    VariableAssignment,
 };
 use crate::ast::spanned::Spanned;
 use crate::global::operators::binary::{ArithmeticOperator, BitwiseOperator, LogicalOperator};
@@ -23,7 +23,7 @@ pub static UNARY_BP: u8 = 29; // weaker than property access / apply, stronger t
 const MAX_EXPRESSION_DEPTH: usize = 64;
 
 impl Parser {
-    pub(crate) fn parse_expression(&mut self, min_bp: u8) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_expression(&mut self, min_bp: u8) -> Result<RegularExpression, SpannedParserError> {
         if self.expression_depth >= MAX_EXPRESSION_DEPTH {
             let span = match self.peek() {
                 Ok(token) => token.span.clone(),
@@ -37,14 +37,18 @@ impl Parser {
 
         self.expression_depth += 1;
 
-        let result = stacker::maybe_grow(64 * 1024, 1024 * 1024, || self.parse_expression_inner(min_bp));
+        let result = cfg_select! {
+            // stacker is not suppoerted on watchOS
+            target_os = "watchos" => self.parse_expression_inner(min_bp),
+            _ => stacker::maybe_grow(64 * 1024, 1024 * 1024, || self.parse_expression_inner(min_bp)),
+        };
 
         self.expression_depth -= 1;
 
         result
     }
 
-    pub(crate) fn parse_expression_inner(&mut self, min_bp: u8) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_expression_inner(&mut self, min_bp: u8) -> Result<RegularExpression, SpannedParserError> {
         let mut lhs = self.parse_prefix()?;
 
         while self.has_more_tokens() {
@@ -63,10 +67,10 @@ impl Parser {
 
     fn parse_binary_operation(
         &mut self,
-        lhs: NormalExpression,
+        lhs: RegularExpression,
         op: SpannedToken,
         r_bp: u8,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    ) -> Result<RegularExpression, SpannedParserError> {
         Ok(match op.token {
             Token::Arrow => {
                 self.advance()?; // consume the operator
@@ -74,7 +78,7 @@ impl Parser {
                 let method_name = self.parse_identifier_string()?.0;
                 let (rhs, end_token) = self.parse_apply_arguments()?;
                 let span = lhs.span.start..end_token;
-                NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall {
+                RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall {
                     target: lhs,
                     method_name,
                     arguments: rhs,
@@ -90,7 +94,7 @@ impl Parser {
 
                 let span = lhs.span.start..rhs.span.end;
 
-                NormalExpressionData::PropertyAccess(PropertyAccess {
+                RegularExpressionData::PropertyAccess(PropertyAccess {
                     base: (lhs),
                     property: (rhs),
                 })
@@ -110,7 +114,7 @@ impl Parser {
                 let rhs = self.parse_expression(r_bp)?;
                 let span = lhs.span.start..rhs.span.end;
 
-                NormalExpressionData::BinaryOperation(BinaryOperation {
+                RegularExpressionData::BinaryOperation(BinaryOperation {
                     left: (lhs),
                     operator: Parser::binary_operator_from_token(&op),
                     right: (rhs),
@@ -132,7 +136,7 @@ impl Parser {
                 let rhs = self.parse_expression(r_bp)?;
                 let span = lhs.span.start..rhs.span.end;
 
-                NormalExpressionData::ComparisonOperation(ComparisonOperation {
+                RegularExpressionData::ComparisonOperation(ComparisonOperation {
                     left: (lhs),
                     operator: Parser::comparison_operator_from_token(&op),
                     right: (rhs),
@@ -145,7 +149,7 @@ impl Parser {
                 match generic_params {
                     Ok((params, end_span)) => {
                         let span = lhs.span.start..end_span.end;
-                        NormalExpressionData::GenericInstantiation(GenericInstantiation {
+                        RegularExpressionData::GenericInstantiation(GenericInstantiation {
                             base: (lhs),
                             generic_arguments: params,
                         })
@@ -156,7 +160,7 @@ impl Parser {
                         let rhs = self.parse_expression(r_bp)?;
                         let span = lhs.span.start..rhs.span.end;
 
-                        NormalExpressionData::ComparisonOperation(ComparisonOperation {
+                        RegularExpressionData::ComparisonOperation(ComparisonOperation {
                             left: (lhs),
                             operator: ComparisonOperator::LessThan,
                             right: (rhs),
@@ -176,7 +180,7 @@ impl Parser {
                 self.advance()?; // consume the operator
                 let rhs = self.parse_expression(r_bp)?;
                 let span = lhs.span.start..rhs.span.end;
-                NormalExpressionData::RemoteExecution(RemoteExecution {
+                RegularExpressionData::RemoteExecution(RemoteExecution {
                     left: (lhs),
                     right: (rhs),
                     injected_variable_count: None,
@@ -186,7 +190,7 @@ impl Parser {
 
             Token::Range => {
                 self.advance()?; // consume the operator
-                if matches!(lhs.data(), &NormalExpressionData::Range(_)) {
+                if matches!(lhs.data(), &RegularExpressionData::Range(_)) {
                     return Err(SpannedParserError {
                         error: ParserError::InvalidToken,
                         span: lhs.span,
@@ -195,7 +199,7 @@ impl Parser {
 
                 let rhs = self.parse_expression(r_bp)?;
                 let span = lhs.span.start..rhs.span.end;
-                NormalExpressionData::Range(RangeDeclaration {
+                RegularExpressionData::Range(RangeDeclaration {
                     start: (lhs),
                     end: (rhs),
                 })
@@ -207,7 +211,7 @@ impl Parser {
                 let (args, end) = self.parse_apply_arguments()?;
                 let span = lhs.span.start..end;
 
-                NormalExpressionData::Apply(Apply {
+                RegularExpressionData::Apply(Apply {
                     base: (lhs),
                     arguments: args,
                 })
@@ -218,10 +222,10 @@ impl Parser {
 
     fn parse_assignment(
         &mut self,
-        lhs: NormalExpression,
+        lhs: RegularExpression,
         op: SpannedToken,
         r_bp: u8,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    ) -> Result<RegularExpression, SpannedParserError> {
         self.advance()?; // consume the operator
         let rhs = self.parse_expression(r_bp)?;
         let span = lhs.span.start..rhs.span.end;
@@ -237,15 +241,15 @@ impl Parser {
         // select assignment type based on lhs
         Ok(match *lhs.data {
             // variable assignment
-            NormalExpressionData::Identifier(name) => NormalExpressionData::VariableAssignment(VariableAssignment {
+            RegularExpressionData::Identifier(name) => RegularExpressionData::VariableAssignment(VariableAssignment {
                 id: None,
                 name,
                 operator: assignment_operator,
                 expression: (rhs),
             }),
             // property assignment
-            NormalExpressionData::PropertyAccess(prop_access) => {
-                NormalExpressionData::PropertyAssignment(PropertyAssignment {
+            RegularExpressionData::PropertyAccess(prop_access) => {
+                RegularExpressionData::PropertyAssignment(PropertyAssignment {
                     operator: assignment_operator,
                     base: prop_access.base,
                     property: prop_access.property,
@@ -253,13 +257,13 @@ impl Parser {
                 })
             }
             // unbox assignment
-            NormalExpressionData::Unbox(unbox) => NormalExpressionData::UnboxAssignment(UnboxAssignment {
+            RegularExpressionData::Unbox(unbox) => RegularExpressionData::UnboxAssignment(UnboxAssignment {
                 operator: assignment_operator,
                 unbox_expression: unbox.expression,
                 assigned_expression: (rhs),
             }),
             // slot assignment
-            NormalExpressionData::StackIndex(slot) => NormalExpressionData::StackAssignment(StackAssignment {
+            RegularExpressionData::StackIndex(slot) => RegularExpressionData::StackAssignment(StackAssignment {
                 index: slot,
                 expression: (rhs),
             }),
@@ -275,7 +279,7 @@ impl Parser {
     }
 
     // TODO #666: handle single value without parentheses as argument
-    fn parse_apply_arguments(&mut self) -> Result<(Vec<NormalExpression>, usize), SpannedParserError> {
+    fn parse_apply_arguments(&mut self) -> Result<(Vec<RegularExpression>, usize), SpannedParserError> {
         let op = self.peek()?.clone();
 
         match op.token {
@@ -349,7 +353,7 @@ impl Parser {
         }
     }
 
-    fn parse_prefix(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    fn parse_prefix(&mut self) -> Result<RegularExpression, SpannedParserError> {
         match self.peek()?.token {
             // minus:
             Token::Minus => {
@@ -360,10 +364,10 @@ impl Parser {
                 Ok(match *rhs.data {
                     // special case: if the rhs is a literal integer/decimal,
                     // parse it as negative literal
-                    NormalExpressionData::Integer(value) => NormalExpressionData::Integer(-value),
-                    NormalExpressionData::Decimal(value) => NormalExpressionData::Decimal(-value),
-                    NormalExpressionData::TypedInteger(value) => match -value {
-                        Ok(neg_value) => NormalExpressionData::TypedInteger(neg_value),
+                    RegularExpressionData::Integer(value) => RegularExpressionData::Integer(-value),
+                    RegularExpressionData::Decimal(value) => RegularExpressionData::Decimal(-value),
+                    RegularExpressionData::TypedInteger(value) => match -value {
+                        Ok(neg_value) => RegularExpressionData::TypedInteger(neg_value),
                         Err(_e) => {
                             return Err(SpannedParserError {
                                 error: ParserError::NumberParseError(NumberParseError::OutOfRange),
@@ -371,9 +375,9 @@ impl Parser {
                             });
                         }
                     },
-                    NormalExpressionData::TypedDecimal(value) => NormalExpressionData::TypedDecimal(-value),
+                    RegularExpressionData::TypedDecimal(value) => RegularExpressionData::TypedDecimal(-value),
                     // default case: unary minus operation
-                    _ => NormalExpressionData::UnaryOperation(UnaryOperation {
+                    _ => RegularExpressionData::UnaryOperation(UnaryOperation {
                         operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus),
                         expression: (rhs),
                     }),
@@ -388,12 +392,12 @@ impl Parser {
                 Ok(match *rhs.data {
                     // special case: unary plus is a no-op for integer and
                     // decimal literals
-                    NormalExpressionData::Integer(value) => NormalExpressionData::Integer(value),
-                    NormalExpressionData::Decimal(value) => NormalExpressionData::Decimal(value),
-                    NormalExpressionData::TypedInteger(value) => NormalExpressionData::TypedInteger(value),
-                    NormalExpressionData::TypedDecimal(value) => NormalExpressionData::TypedDecimal(value),
+                    RegularExpressionData::Integer(value) => RegularExpressionData::Integer(value),
+                    RegularExpressionData::Decimal(value) => RegularExpressionData::Decimal(value),
+                    RegularExpressionData::TypedInteger(value) => RegularExpressionData::TypedInteger(value),
+                    RegularExpressionData::TypedDecimal(value) => RegularExpressionData::TypedDecimal(value),
                     // default case: unary plus operation
-                    _ => NormalExpressionData::UnaryOperation(UnaryOperation {
+                    _ => RegularExpressionData::UnaryOperation(UnaryOperation {
                         operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Plus),
                         expression: (rhs),
                     }),
@@ -405,7 +409,7 @@ impl Parser {
                 let op = self.advance()?;
                 let rhs = self.parse_expression(UNARY_BP)?;
                 let span = op.span.start..rhs.span.end;
-                Ok(NormalExpressionData::UnaryOperation(UnaryOperation {
+                Ok(RegularExpressionData::UnaryOperation(UnaryOperation {
                     operator: UnaryOperator::Logical(LogicalUnaryOperator::Not),
                     expression: (rhs),
                 })
@@ -430,7 +434,7 @@ impl Parser {
                 let span_end = rhs.span.end;
 
                 let span = op.span.start..span_end;
-                Ok(NormalExpressionData::CreateShared(CreateShared {
+                Ok(RegularExpressionData::CreateShared(CreateShared {
                     mutability,
                     expression: (rhs),
                 })
@@ -441,21 +445,21 @@ impl Parser {
                 let op = self.advance()?;
                 let rhs = self.parse_expression(UNARY_BP)?;
                 let span = op.span.start..rhs.span.end;
-                Ok(NormalExpressionData::CreateMut(CreateMut { expression: (rhs) }).with_span(span))
+                Ok(RegularExpressionData::CreateMut(CreateMut { expression: (rhs) }).with_span(span))
             }
             // clone
             Token::Clone => {
                 let op = self.advance()?;
                 let rhs = self.parse_expression(UNARY_BP)?;
                 let span = op.span.start..rhs.span.end;
-                Ok(NormalExpressionData::Clone(CloneExpression { expression: (rhs) }).with_span(span))
+                Ok(RegularExpressionData::Clone(CloneExpression { expression: (rhs) }).with_span(span))
             }
             // ref (&)
             Token::Ampersand => {
                 let op = self.advance()?;
                 let rhs = self.parse_expression(UNARY_BP)?;
                 let span = op.span.start..rhs.span.end;
-                Ok(NormalExpressionData::DeriveRef(DeriveRef {
+                Ok(RegularExpressionData::DeriveRef(DeriveRef {
                     mutability: LocalReferenceMutability::Immutable,
                     expression: (rhs),
                 })
@@ -466,7 +470,7 @@ impl Parser {
                 let op = self.advance()?;
                 let rhs = self.parse_expression(UNARY_BP)?;
                 let span = op.span.start..rhs.span.end;
-                Ok(NormalExpressionData::DeriveRef(DeriveRef {
+                Ok(RegularExpressionData::DeriveRef(DeriveRef {
                     mutability: LocalReferenceMutability::Mutable,
                     expression: (rhs),
                 })
@@ -485,7 +489,7 @@ impl Parser {
                     let span = op.span.start..next.span.end;
                     self.advance()?; // consume pointer address
 
-                    Ok(NormalExpressionData::RequestSharedRef(RequestSharedRef {
+                    Ok(RegularExpressionData::RequestSharedRef(RequestSharedRef {
                         mutability: ReferenceMutability::Immutable,
                         address,
                     })
@@ -496,7 +500,7 @@ impl Parser {
                     let rhs = self.parse_expression(UNARY_BP)?;
                     let span = op.span.start..rhs.span.end;
 
-                    Ok(NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                    Ok(RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                         mutability: ReferenceMutability::Immutable,
                         expression: (rhs),
                     })
@@ -516,7 +520,7 @@ impl Parser {
                     let span = op.span.start..next.span.end;
                     self.advance()?; // consume pointer address
 
-                    Ok(NormalExpressionData::RequestSharedRef(RequestSharedRef {
+                    Ok(RegularExpressionData::RequestSharedRef(RequestSharedRef {
                         mutability: ReferenceMutability::Mutable,
                         address,
                     })
@@ -527,7 +531,7 @@ impl Parser {
                     let rhs = self.parse_expression(UNARY_BP)?;
                     let span = op.span.start..rhs.span.end;
 
-                    Ok(NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                    Ok(RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                         mutability: ReferenceMutability::Mutable,
                         expression: (rhs),
                     })
@@ -539,7 +543,7 @@ impl Parser {
                 let op = self.advance()?;
                 let rhs = self.parse_expression(UNARY_BP)?;
                 let span = op.span.start..rhs.span.end;
-                Ok(NormalExpressionData::Unbox(Unbox { expression: (rhs) }).with_span(span))
+                Ok(RegularExpressionData::Unbox(Unbox { expression: (rhs) }).with_span(span))
             }
 
             // everything else is an atom
@@ -609,7 +613,7 @@ mod tests {
     use crate::ast::expressions::expression::Expression;
     use crate::ast::expressions::{
         Apply, BinaryOperation, ComparisonOperation, CreateMut, CreateShared, DeriveRef, DeriveSharedRef,
-        GenericInstantiation, InterfaceMethodCall, NormalExpressionData, PropertyAccess, PropertyAssignment,
+        GenericInstantiation, InterfaceMethodCall, PropertyAccess, PropertyAssignment, RegularExpressionData,
         RemoteExecution, RequestSharedRef, StackAssignment, Statements, TypeExpressionData, UnaryOperation, Unbox,
         UnboxAssignment, VariableAssignment,
     };
@@ -633,10 +637,10 @@ mod tests {
         let expr = parse("true + false");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Boolean(true.into()).with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                right: (NormalExpressionData::Boolean(false.into()).with_default_span()),
+                right: (RegularExpressionData::Boolean(false.into()).with_default_span()),
                 ty: None,
             })
         );
@@ -647,13 +651,13 @@ mod tests {
         let expr = parse("true + false * null");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Boolean(true.into()).with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Boolean(false.into()).with_default_span()),
+                right: (RegularExpressionData::BinaryOperation(BinaryOperation {
+                    left: (RegularExpressionData::Boolean(false.into()).with_default_span()),
                     operator: BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
-                    right: (NormalExpressionData::Null.with_default_span()),
+                    right: (RegularExpressionData::Null.with_default_span()),
                     ty: None,
                 })
                 .with_default_span()),
@@ -667,9 +671,9 @@ mod tests {
         let expr = parse("-true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::UnaryOperation(UnaryOperation {
+            &RegularExpressionData::UnaryOperation(UnaryOperation {
                 operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus),
-                expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                expression: (RegularExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }
@@ -679,9 +683,9 @@ mod tests {
         let expr = parse("myObject.myProperty");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: (NormalExpressionData::Identifier("myObject".to_string()).with_default_span()),
-                property: (NormalExpressionData::Text("myProperty".into()).with_default_span()),
+            &RegularExpressionData::PropertyAccess(PropertyAccess {
+                base: (RegularExpressionData::Identifier("myObject".to_string()).with_default_span()),
+                property: (RegularExpressionData::Text("myProperty".into()).with_default_span()),
             })
         );
     }
@@ -691,9 +695,9 @@ mod tests {
         let expr = parse("myObject.if");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: (NormalExpressionData::Identifier("myObject".to_string()).with_default_span()),
-                property: (NormalExpressionData::Text("if".into()).with_default_span()),
+            &RegularExpressionData::PropertyAccess(PropertyAccess {
+                base: (RegularExpressionData::Identifier("myObject".to_string()).with_default_span()),
+                property: (RegularExpressionData::Text("if".into()).with_default_span()),
             })
         );
     }
@@ -703,13 +707,13 @@ mod tests {
         let expr = parse("myObject.innerObject.myProperty");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::PropertyAccess(PropertyAccess {
-                base: (NormalExpressionData::PropertyAccess(PropertyAccess {
-                    base: (NormalExpressionData::Identifier("myObject".to_string()).with_default_span()),
-                    property: (NormalExpressionData::Text("innerObject".into()).with_default_span()),
+            &RegularExpressionData::PropertyAccess(PropertyAccess {
+                base: (RegularExpressionData::PropertyAccess(PropertyAccess {
+                    base: (RegularExpressionData::Identifier("myObject".to_string()).with_default_span()),
+                    property: (RegularExpressionData::Text("innerObject".into()).with_default_span()),
                 })
                 .with_default_span()),
-                property: (NormalExpressionData::Text("myProperty".into()).with_default_span()),
+                property: (RegularExpressionData::Text("myProperty".into()).with_default_span()),
             })
         );
     }
@@ -719,25 +723,25 @@ mod tests {
         let expr = parse("-myObject.value1 + myObject.value2 * true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::UnaryOperation(UnaryOperation {
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::UnaryOperation(UnaryOperation {
                     operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus),
-                    expression: (NormalExpressionData::PropertyAccess(PropertyAccess {
-                        base: (NormalExpressionData::Identifier("myObject".to_string()).with_default_span()),
-                        property: (NormalExpressionData::Text("value1".into()).with_default_span()),
+                    expression: (RegularExpressionData::PropertyAccess(PropertyAccess {
+                        base: (RegularExpressionData::Identifier("myObject".to_string()).with_default_span()),
+                        property: (RegularExpressionData::Text("value1".into()).with_default_span()),
                     })
                     .with_default_span()),
                 })
                 .with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::PropertyAccess(PropertyAccess {
-                        base: (NormalExpressionData::Identifier("myObject".to_string()).with_default_span()),
-                        property: (NormalExpressionData::Text("value2".into()).with_default_span()),
+                right: (RegularExpressionData::BinaryOperation(BinaryOperation {
+                    left: (RegularExpressionData::PropertyAccess(PropertyAccess {
+                        base: (RegularExpressionData::Identifier("myObject".to_string()).with_default_span()),
+                        property: (RegularExpressionData::Text("value2".into()).with_default_span()),
                     })
                     .with_default_span()),
                     operator: BinaryOperator::Arithmetic(ArithmeticOperator::Multiply),
-                    right: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                    right: (RegularExpressionData::Boolean(true.into()).with_default_span()),
                     ty: None,
                 })
                 .with_default_span()),
@@ -751,11 +755,11 @@ mod tests {
         let expr = parse("myFunction(arg1, arg2)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Apply(Apply {
-                base: (NormalExpressionData::Identifier("myFunction".to_string()).with_default_span()),
+            &RegularExpressionData::Apply(Apply {
+                base: (RegularExpressionData::Identifier("myFunction".to_string()).with_default_span()),
                 arguments: vec![
-                    NormalExpressionData::Identifier("arg1".to_string()).with_default_span(),
-                    NormalExpressionData::Identifier("arg2".to_string()).with_default_span(),
+                    RegularExpressionData::Identifier("arg1".to_string()).with_default_span(),
+                    RegularExpressionData::Identifier("arg2".to_string()).with_default_span(),
                 ],
             })
         );
@@ -766,8 +770,8 @@ mod tests {
         let expr = parse("myFunction()");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Apply(Apply {
-                base: (NormalExpressionData::Identifier("myFunction".to_string()).with_default_span()),
+            &RegularExpressionData::Apply(Apply {
+                base: (RegularExpressionData::Identifier("myFunction".to_string()).with_default_span()),
                 arguments: vec![],
             })
         );
@@ -778,9 +782,9 @@ mod tests {
         let expr = parse("myFunction arg1");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Apply(Apply {
-                base: (NormalExpressionData::Identifier("myFunction".to_string()).with_default_span()),
-                arguments: vec![NormalExpressionData::Identifier("arg1".to_string()).with_default_span(),],
+            &RegularExpressionData::Apply(Apply {
+                base: (RegularExpressionData::Identifier("myFunction".to_string()).with_default_span()),
+                arguments: vec![RegularExpressionData::Identifier("arg1".to_string()).with_default_span(),],
             })
         );
     }
@@ -790,13 +794,13 @@ mod tests {
         let expr = parse("myObject.myFunction(arg1)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Apply(Apply {
-                base: (NormalExpressionData::PropertyAccess(PropertyAccess {
-                    base: (NormalExpressionData::Identifier("myObject".to_string()).with_default_span()),
-                    property: (NormalExpressionData::Text("myFunction".into()).with_default_span()),
+            &RegularExpressionData::Apply(Apply {
+                base: (RegularExpressionData::PropertyAccess(PropertyAccess {
+                    base: (RegularExpressionData::Identifier("myObject".to_string()).with_default_span()),
+                    property: (RegularExpressionData::Text("myFunction".into()).with_default_span()),
                 })
                 .with_default_span()),
-                arguments: vec![NormalExpressionData::Identifier("arg1".into()).with_default_span(),],
+                arguments: vec![RegularExpressionData::Identifier("arg1".into()).with_default_span(),],
             })
         );
     }
@@ -806,13 +810,13 @@ mod tests {
         let expr = parse("myFunction(arg1)(arg2)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Apply(Apply {
-                base: (NormalExpressionData::Apply(Apply {
-                    base: (NormalExpressionData::Identifier("myFunction".into()).with_default_span()),
-                    arguments: vec![NormalExpressionData::Identifier("arg1".into()).with_default_span(),],
+            &RegularExpressionData::Apply(Apply {
+                base: (RegularExpressionData::Apply(Apply {
+                    base: (RegularExpressionData::Identifier("myFunction".into()).with_default_span()),
+                    arguments: vec![RegularExpressionData::Identifier("arg1".into()).with_default_span(),],
                 })
                 .with_default_span()),
-                arguments: vec![NormalExpressionData::Identifier("arg2".into()).with_default_span(),],
+                arguments: vec![RegularExpressionData::Identifier("arg2".into()).with_default_span(),],
             })
         );
     }
@@ -822,9 +826,9 @@ mod tests {
         let expr = parse("endpoint::xy");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::RemoteExecution(RemoteExecution {
-                left: (NormalExpressionData::Identifier("endpoint".to_string()).with_default_span()),
-                right: (NormalExpressionData::Identifier("xy".to_string()).with_default_span()),
+            &RegularExpressionData::RemoteExecution(RemoteExecution {
+                left: (RegularExpressionData::Identifier("endpoint".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("xy".to_string()).with_default_span()),
                 injected_variable_count: None,
             })
         );
@@ -835,11 +839,11 @@ mod tests {
         let expr = parse("endpoint::remoteFunction(arg1)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::RemoteExecution(RemoteExecution {
-                left: (NormalExpressionData::Identifier("endpoint".to_string()).with_default_span()),
-                right: (NormalExpressionData::Apply(Apply {
-                    base: (NormalExpressionData::Identifier("remoteFunction".to_string()).with_default_span()),
-                    arguments: vec![NormalExpressionData::Identifier("arg1".to_string()).with_default_span(),],
+            &RegularExpressionData::RemoteExecution(RemoteExecution {
+                left: (RegularExpressionData::Identifier("endpoint".to_string()).with_default_span()),
+                right: (RegularExpressionData::Apply(Apply {
+                    base: (RegularExpressionData::Identifier("remoteFunction".to_string()).with_default_span()),
+                    arguments: vec![RegularExpressionData::Identifier("arg1".to_string()).with_default_span(),],
                 })
                 .with_default_span()),
                 injected_variable_count: None,
@@ -852,12 +856,12 @@ mod tests {
         let expr = parse("endpoint::(statement1; statement2)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::RemoteExecution(RemoteExecution {
-                left: (NormalExpressionData::Identifier("endpoint".to_string()).with_default_span()),
-                right: (NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::RemoteExecution(RemoteExecution {
+                left: (RegularExpressionData::Identifier("endpoint".to_string()).with_default_span()),
+                right: (RegularExpressionData::Statements(Statements {
                     statements: vec![
-                        NormalExpressionData::Identifier("statement1".to_string()).with_default_span(),
-                        NormalExpressionData::Identifier("statement2".to_string()).with_default_span(),
+                        RegularExpressionData::Identifier("statement1".to_string()).with_default_span(),
+                        RegularExpressionData::Identifier("statement2".to_string()).with_default_span(),
                     ],
                     is_terminated: false,
                     unbounded: None,
@@ -873,10 +877,10 @@ mod tests {
         let expr = parse("true and false");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Boolean(true.into()).with_default_span()),
                 operator: BinaryOperator::Logical(LogicalOperator::And),
-                right: (NormalExpressionData::Boolean(false.into()).with_default_span()),
+                right: (RegularExpressionData::Boolean(false.into()).with_default_span()),
                 ty: None,
             })
         );
@@ -887,10 +891,10 @@ mod tests {
         let expr = parse("true or false");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Boolean(true.into()).with_default_span()),
                 operator: BinaryOperator::Logical(LogicalOperator::Or),
-                right: (NormalExpressionData::Boolean(false.into()).with_default_span()),
+                right: (RegularExpressionData::Boolean(false.into()).with_default_span()),
                 ty: None,
             })
         );
@@ -901,10 +905,10 @@ mod tests {
         let expr = parse("1 & 2");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Integer(1.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Integer(1.into()).with_default_span()),
                 operator: BinaryOperator::Bitwise(BitwiseOperator::And),
-                right: (NormalExpressionData::Integer(2.into()).with_default_span()),
+                right: (RegularExpressionData::Integer(2.into()).with_default_span()),
                 ty: None,
             })
         );
@@ -915,10 +919,10 @@ mod tests {
         let expr = parse("1 | 2");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Integer(1.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Integer(1.into()).with_default_span()),
                 operator: BinaryOperator::Bitwise(BitwiseOperator::Or),
-                right: (NormalExpressionData::Integer(2.into()).with_default_span()),
+                right: (RegularExpressionData::Integer(2.into()).with_default_span()),
                 ty: None,
             })
         );
@@ -929,13 +933,13 @@ mod tests {
         let expr = parse("true or false and true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Boolean(true.into()).with_default_span()),
                 operator: BinaryOperator::Logical(LogicalOperator::Or),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Boolean(false.into()).with_default_span()),
+                right: (RegularExpressionData::BinaryOperation(BinaryOperation {
+                    left: (RegularExpressionData::Boolean(false.into()).with_default_span()),
                     operator: BinaryOperator::Logical(LogicalOperator::And),
-                    right: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                    right: (RegularExpressionData::Boolean(true.into()).with_default_span()),
                     ty: None,
                 })
                 .with_default_span()),
@@ -949,9 +953,9 @@ mod tests {
         let expr = parse("shared myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::CreateShared(CreateShared {
+            &RegularExpressionData::CreateShared(CreateShared {
                 mutability: SharedContainerMutability::Immutable,
-                expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
             })
         );
     }
@@ -961,8 +965,8 @@ mod tests {
         let expr = parse("mut myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::CreateMut(CreateMut {
-                expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+            &RegularExpressionData::CreateMut(CreateMut {
+                expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
             })
         );
     }
@@ -972,9 +976,9 @@ mod tests {
         let expr = parse("shared mut myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::CreateShared(CreateShared {
+            &RegularExpressionData::CreateShared(CreateShared {
                 mutability: SharedContainerMutability::Mutable,
-                expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
             })
         );
     }
@@ -984,9 +988,9 @@ mod tests {
         let expr = parse("&myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::DeriveRef(DeriveRef {
+            &RegularExpressionData::DeriveRef(DeriveRef {
                 mutability: LocalReferenceMutability::Immutable,
-                expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
             })
         );
     }
@@ -996,9 +1000,9 @@ mod tests {
         let expr = parse("'myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+            &RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                 mutability: ReferenceMutability::Immutable,
-                expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
             })
         );
     }
@@ -1008,9 +1012,9 @@ mod tests {
         let expr = parse("&mut myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::DeriveRef(DeriveRef {
+            &RegularExpressionData::DeriveRef(DeriveRef {
                 mutability: LocalReferenceMutability::Mutable,
-                expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
             })
         );
     }
@@ -1020,9 +1024,9 @@ mod tests {
         let expr = parse("'mut myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+            &RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                 mutability: ReferenceMutability::Mutable,
-                expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
             })
         );
     }
@@ -1032,11 +1036,11 @@ mod tests {
         let expr = parse("&myObject.myProperty");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::DeriveRef(DeriveRef {
+            &RegularExpressionData::DeriveRef(DeriveRef {
                 mutability: LocalReferenceMutability::Immutable,
-                expression: (NormalExpressionData::PropertyAccess(PropertyAccess {
-                    base: (NormalExpressionData::Identifier("myObject".to_string()).with_default_span()),
-                    property: (NormalExpressionData::Text("myProperty".into()).with_default_span()),
+                expression: (RegularExpressionData::PropertyAccess(PropertyAccess {
+                    base: (RegularExpressionData::Identifier("myObject".to_string()).with_default_span()),
+                    property: (RegularExpressionData::Text("myProperty".into()).with_default_span()),
                 })
                 .with_default_span()),
             })
@@ -1048,11 +1052,11 @@ mod tests {
         let expr = parse("'myObject.myProperty");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+            &RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                 mutability: ReferenceMutability::Immutable,
-                expression: (NormalExpressionData::PropertyAccess(PropertyAccess {
-                    base: (NormalExpressionData::Identifier("myObject".to_string()).with_default_span()),
-                    property: (NormalExpressionData::Text("myProperty".into()).with_default_span()),
+                expression: (RegularExpressionData::PropertyAccess(PropertyAccess {
+                    base: (RegularExpressionData::Identifier("myObject".to_string()).with_default_span()),
+                    property: (RegularExpressionData::Text("myProperty".into()).with_default_span()),
                 })
                 .with_default_span()),
             })
@@ -1064,11 +1068,11 @@ mod tests {
         let expr = parse("&mut &myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::DeriveRef(DeriveRef {
+            &RegularExpressionData::DeriveRef(DeriveRef {
                 mutability: LocalReferenceMutability::Mutable,
-                expression: (NormalExpressionData::DeriveRef(DeriveRef {
+                expression: (RegularExpressionData::DeriveRef(DeriveRef {
                     mutability: LocalReferenceMutability::Immutable,
-                    expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                    expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
                 })
                 .with_default_span()),
             })
@@ -1080,11 +1084,11 @@ mod tests {
         let expr = parse("'mut 'myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+            &RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                 mutability: ReferenceMutability::Mutable,
-                expression: (NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                expression: (RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                     mutability: ReferenceMutability::Immutable,
-                    expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                    expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
                 })
                 .with_default_span()),
             })
@@ -1096,8 +1100,8 @@ mod tests {
         let expr = parse("*myRef");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Unbox(Unbox {
-                expression: (NormalExpressionData::Identifier("myRef".to_string()).with_default_span()),
+            &RegularExpressionData::Unbox(Unbox {
+                expression: (RegularExpressionData::Identifier("myRef".to_string()).with_default_span()),
             })
         );
     }
@@ -1107,10 +1111,10 @@ mod tests {
         let expr = parse("*&myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Unbox(Unbox {
-                expression: (NormalExpressionData::DeriveRef(DeriveRef {
+            &RegularExpressionData::Unbox(Unbox {
+                expression: (RegularExpressionData::DeriveRef(DeriveRef {
                     mutability: LocalReferenceMutability::Immutable,
-                    expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                    expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
                 })
                 .with_default_span()),
             })
@@ -1122,10 +1126,10 @@ mod tests {
         let expr = parse("*'myVar");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Unbox(Unbox {
-                expression: (NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+            &RegularExpressionData::Unbox(Unbox {
+                expression: (RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                     mutability: ReferenceMutability::Immutable,
-                    expression: (NormalExpressionData::Identifier("myVar".to_string()).with_default_span()),
+                    expression: (RegularExpressionData::Identifier("myVar".to_string()).with_default_span()),
                 })
                 .with_default_span()),
             })
@@ -1137,9 +1141,9 @@ mod tests {
         let expr = parse("**myRef");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Unbox(Unbox {
-                expression: (NormalExpressionData::Unbox(Unbox {
-                    expression: (NormalExpressionData::Identifier("myRef".to_string()).with_default_span()),
+            &RegularExpressionData::Unbox(Unbox {
+                expression: (RegularExpressionData::Unbox(Unbox {
+                    expression: (RegularExpressionData::Identifier("myRef".to_string()).with_default_span()),
                 })
                 .with_default_span()),
             })
@@ -1151,14 +1155,14 @@ mod tests {
         let expr = parse("*myRef + *myRef2");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Unbox(Unbox {
-                    expression: (NormalExpressionData::Identifier("myRef".to_string()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Unbox(Unbox {
+                    expression: (RegularExpressionData::Identifier("myRef".to_string()).with_default_span()),
                 })
                 .with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                right: (NormalExpressionData::Unbox(Unbox {
-                    expression: (NormalExpressionData::Identifier("myRef2".to_string()).with_default_span()),
+                right: (RegularExpressionData::Unbox(Unbox {
+                    expression: (RegularExpressionData::Identifier("myRef2".to_string()).with_default_span()),
                 })
                 .with_default_span()),
                 ty: None,
@@ -1171,11 +1175,11 @@ mod tests {
         let expr = parse("x = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::VariableAssignment(VariableAssignment {
+            &RegularExpressionData::VariableAssignment(VariableAssignment {
                 id: None,
                 name: "x".to_string(),
                 operator: None,
-                expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                expression: (RegularExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }
@@ -1199,11 +1203,11 @@ mod tests {
         let expr = parse("obj.prop = true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::PropertyAssignment(PropertyAssignment {
+            &RegularExpressionData::PropertyAssignment(PropertyAssignment {
                 operator: None,
-                base: (NormalExpressionData::Identifier("obj".to_string()).with_default_span()),
-                property: (NormalExpressionData::Text("prop".into()).with_default_span()),
-                assigned_expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                base: (RegularExpressionData::Identifier("obj".to_string()).with_default_span()),
+                property: (RegularExpressionData::Text("prop".into()).with_default_span()),
+                assigned_expression: (RegularExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }
@@ -1213,11 +1217,11 @@ mod tests {
         let expr = parse("x += 42");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::VariableAssignment(VariableAssignment {
+            &RegularExpressionData::VariableAssignment(VariableAssignment {
                 id: None,
                 name: "x".to_string(),
                 operator: Some(ModificationOperator::AddAssign),
-                expression: (NormalExpressionData::Integer(42.into()).with_default_span()),
+                expression: (RegularExpressionData::Integer(42.into()).with_default_span()),
             })
         );
     }
@@ -1227,9 +1231,9 @@ mod tests {
         let expr = parse("\\2 = 100");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::StackAssignment(StackAssignment {
+            &RegularExpressionData::StackAssignment(StackAssignment {
                 index: StackIndex(2),
-                expression: (NormalExpressionData::Integer(100.into()).with_default_span()),
+                expression: (RegularExpressionData::Integer(100.into()).with_default_span()),
             })
         );
     }
@@ -1239,10 +1243,10 @@ mod tests {
         let expr = parse("*myRef = 200");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::UnboxAssignment(UnboxAssignment {
+            &RegularExpressionData::UnboxAssignment(UnboxAssignment {
                 operator: None,
-                unbox_expression: (NormalExpressionData::Identifier("myRef".to_string()).with_default_span()),
-                assigned_expression: (NormalExpressionData::Integer(200.into()).with_default_span()),
+                unbox_expression: (RegularExpressionData::Identifier("myRef".to_string()).with_default_span()),
+                assigned_expression: (RegularExpressionData::Integer(200.into()).with_default_span()),
             })
         );
     }
@@ -1252,13 +1256,13 @@ mod tests {
         let expr = parse("**myRef = 300");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::UnboxAssignment(UnboxAssignment {
+            &RegularExpressionData::UnboxAssignment(UnboxAssignment {
                 operator: None,
-                unbox_expression: (NormalExpressionData::Unbox(Unbox {
-                    expression: (NormalExpressionData::Identifier("myRef".to_string()).with_default_span()),
+                unbox_expression: (RegularExpressionData::Unbox(Unbox {
+                    expression: (RegularExpressionData::Identifier("myRef".to_string()).with_default_span()),
                 })
                 .with_default_span()),
-                assigned_expression: (NormalExpressionData::Integer(300.into()).with_default_span()),
+                assigned_expression: (RegularExpressionData::Integer(300.into()).with_default_span()),
             })
         );
     }
@@ -1268,10 +1272,10 @@ mod tests {
         let expr = parse("a == b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::StructuralEqual,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1281,10 +1285,10 @@ mod tests {
         let expr = parse("a is b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::Is,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1294,10 +1298,10 @@ mod tests {
         let expr = parse("a === b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::Equal,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1307,10 +1311,10 @@ mod tests {
         let expr = parse("a != b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::NotStructuralEqual,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1320,10 +1324,10 @@ mod tests {
         let expr = parse("a !== b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::NotEqual,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1333,10 +1337,10 @@ mod tests {
         let expr = parse("a < b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::LessThan,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1346,8 +1350,8 @@ mod tests {
         let expr = parse("MyType<Arg1>");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::GenericInstantiation(GenericInstantiation {
-                base: (NormalExpressionData::Identifier("MyType".to_string()).with_default_span()),
+            &RegularExpressionData::GenericInstantiation(GenericInstantiation {
+                base: (RegularExpressionData::Identifier("MyType".to_string()).with_default_span()),
                 generic_arguments: vec![TypeExpressionData::Identifier("Arg1".to_string()).with_default_span(),],
             })
         );
@@ -1358,8 +1362,8 @@ mod tests {
         let expr = parse("MyType<Arg1, Arg2>");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::GenericInstantiation(GenericInstantiation {
-                base: (NormalExpressionData::Identifier("MyType".to_string()).with_default_span()),
+            &RegularExpressionData::GenericInstantiation(GenericInstantiation {
+                base: (RegularExpressionData::Identifier("MyType".to_string()).with_default_span()),
                 generic_arguments: vec![
                     TypeExpressionData::Identifier("Arg1".to_string()).with_default_span(),
                     TypeExpressionData::Identifier("Arg2".to_string()).with_default_span(),
@@ -1373,13 +1377,13 @@ mod tests {
         let expr = parse("MyType<Arg1>(42)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Apply(Apply {
-                base: (NormalExpressionData::GenericInstantiation(GenericInstantiation {
-                    base: (NormalExpressionData::Identifier("MyType".to_string()).with_default_span()),
+            &RegularExpressionData::Apply(Apply {
+                base: (RegularExpressionData::GenericInstantiation(GenericInstantiation {
+                    base: (RegularExpressionData::Identifier("MyType".to_string()).with_default_span()),
                     generic_arguments: vec![TypeExpressionData::Identifier("Arg1".to_string()).with_default_span(),],
                 })
                 .with_default_span()),
-                arguments: vec![NormalExpressionData::Integer(42.into()).with_default_span(),],
+                arguments: vec![RegularExpressionData::Integer(42.into()).with_default_span(),],
             })
         );
     }
@@ -1389,10 +1393,10 @@ mod tests {
         let expr = parse("a > b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::GreaterThan,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1402,10 +1406,10 @@ mod tests {
         let expr = parse("a <= b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::LessThanOrEqual,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1415,10 +1419,10 @@ mod tests {
         let expr = parse("a >= b");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::GreaterThanOrEqual,
-                right: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
             })
         );
     }
@@ -1428,13 +1432,13 @@ mod tests {
         let expr = parse("a == b + c");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
-                left: (NormalExpressionData::Identifier("a".to_string()).with_default_span()),
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
+                left: (RegularExpressionData::Identifier("a".to_string()).with_default_span()),
                 operator: ComparisonOperator::StructuralEqual,
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Identifier("b".to_string()).with_default_span()),
+                right: (RegularExpressionData::BinaryOperation(BinaryOperation {
+                    left: (RegularExpressionData::Identifier("b".to_string()).with_default_span()),
                     operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                    right: (NormalExpressionData::Identifier("c".to_string()).with_default_span()),
+                    right: (RegularExpressionData::Identifier("c".to_string()).with_default_span()),
                     ty: None,
                 })
                 .with_default_span()),
@@ -1447,9 +1451,9 @@ mod tests {
         let expr = parse("!true");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::UnaryOperation(UnaryOperation {
+            &RegularExpressionData::UnaryOperation(UnaryOperation {
                 operator: UnaryOperator::Logical(LogicalUnaryOperator::Not),
-                expression: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                expression: (RegularExpressionData::Boolean(true.into()).with_default_span()),
             })
         );
     }
@@ -1457,7 +1461,7 @@ mod tests {
     #[test]
     fn parse_unary_plus_integer() {
         let expr = parse("+42");
-        assert_eq!(expr.data(), &NormalExpressionData::Integer(42.into()));
+        assert_eq!(expr.data(), &RegularExpressionData::Integer(42.into()));
     }
 
     #[test]
@@ -1465,9 +1469,9 @@ mod tests {
         let expr = parse("+x");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::UnaryOperation(UnaryOperation {
+            &RegularExpressionData::UnaryOperation(UnaryOperation {
                 operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Plus),
-                expression: (NormalExpressionData::Identifier("x".to_string()).with_default_span()),
+                expression: (RegularExpressionData::Identifier("x".to_string()).with_default_span()),
             })
         );
     }
@@ -1475,7 +1479,7 @@ mod tests {
     #[test]
     fn parse_unary_minus_integer() {
         let expr = parse("-42");
-        assert_eq!(expr.data(), &NormalExpressionData::Integer((-42).into()));
+        assert_eq!(expr.data(), &RegularExpressionData::Integer((-42).into()));
     }
 
     #[test]
@@ -1483,9 +1487,9 @@ mod tests {
         let expr = parse("-x");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::UnaryOperation(UnaryOperation {
+            &RegularExpressionData::UnaryOperation(UnaryOperation {
                 operator: UnaryOperator::Arithmetic(ArithmeticUnaryOperator::Minus),
-                expression: (NormalExpressionData::Identifier("x".to_string()).with_default_span()),
+                expression: (RegularExpressionData::Identifier("x".to_string()).with_default_span()),
             })
         );
     }
@@ -1495,10 +1499,10 @@ mod tests {
         let expr = parse("2 ^ 3");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Integer(2.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Integer(2.into()).with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Power),
-                right: (NormalExpressionData::Integer(3.into()).with_default_span()),
+                right: (RegularExpressionData::Integer(3.into()).with_default_span()),
                 ty: None,
             })
         );
@@ -1509,13 +1513,13 @@ mod tests {
         let expr = parse("2 ^ 3 ^ 4");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::Integer(2.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::Integer(2.into()).with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Power),
-                right: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Integer(3.into()).with_default_span()),
+                right: (RegularExpressionData::BinaryOperation(BinaryOperation {
+                    left: (RegularExpressionData::Integer(3.into()).with_default_span()),
                     operator: BinaryOperator::Arithmetic(ArithmeticOperator::Power),
-                    right: (NormalExpressionData::Integer(4.into()).with_default_span()),
+                    right: (RegularExpressionData::Integer(4.into()).with_default_span()),
                     ty: None,
                 })
                 .with_default_span()),
@@ -1529,16 +1533,16 @@ mod tests {
         let expr = parse("(2 ^ 3) ^ 4");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::BinaryOperation(BinaryOperation {
-                left: (NormalExpressionData::BinaryOperation(BinaryOperation {
-                    left: (NormalExpressionData::Integer(2.into()).with_default_span()),
+            &RegularExpressionData::BinaryOperation(BinaryOperation {
+                left: (RegularExpressionData::BinaryOperation(BinaryOperation {
+                    left: (RegularExpressionData::Integer(2.into()).with_default_span()),
                     operator: BinaryOperator::Arithmetic(ArithmeticOperator::Power),
-                    right: (NormalExpressionData::Integer(3.into()).with_default_span()),
+                    right: (RegularExpressionData::Integer(3.into()).with_default_span()),
                     ty: None,
                 })
                 .with_default_span()),
                 operator: BinaryOperator::Arithmetic(ArithmeticOperator::Power),
-                right: (NormalExpressionData::Integer(4.into()).with_default_span()),
+                right: (RegularExpressionData::Integer(4.into()).with_default_span()),
                 ty: None,
             })
         );
@@ -1549,7 +1553,7 @@ mod tests {
         let expr = parse("'$ABCDEFABCE");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::RequestSharedRef(RequestSharedRef {
+            &RegularExpressionData::RequestSharedRef(RequestSharedRef {
                 address: PointerAddress::try_from("ABCDEFABCE").unwrap(),
                 mutability: ReferenceMutability::Immutable,
             })
@@ -1561,7 +1565,7 @@ mod tests {
         let expr = parse("'mut $ABCDEFABCE");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::RequestSharedRef(RequestSharedRef {
+            &RegularExpressionData::RequestSharedRef(RequestSharedRef {
                 address: PointerAddress::try_from("ABCDEFABCE").unwrap(),
                 mutability: ReferenceMutability::Mutable,
             })
@@ -1580,30 +1584,30 @@ mod tests {
         let input = parse("hello->struct 4");
         assert_eq!(
             input.data(),
-            &NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall {
-                target: (NormalExpressionData::Identifier("hello".to_string()).with_default_span()),
+            &RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall {
+                target: (RegularExpressionData::Identifier("hello".to_string()).with_default_span()),
                 method_name: "struct".to_string(),
-                arguments: vec![NormalExpressionData::Integer(4.into()).with_default_span()],
+                arguments: vec![RegularExpressionData::Integer(4.into()).with_default_span()],
             })
         );
 
         let input = parse("hello->struct(5, 2)");
         assert_eq!(
             input.data(),
-            &NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall {
-                target: (NormalExpressionData::Identifier("hello".to_string()).with_default_span()),
+            &RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall {
+                target: (RegularExpressionData::Identifier("hello".to_string()).with_default_span()),
                 method_name: "struct".to_string(),
                 arguments: vec![
-                    NormalExpressionData::Integer(5.into()).with_default_span(),
-                    NormalExpressionData::Integer(2.into()).with_default_span()
+                    RegularExpressionData::Integer(5.into()).with_default_span(),
+                    RegularExpressionData::Integer(2.into()).with_default_span()
                 ],
             })
         );
         let input = parse("hello->struct()");
         assert_eq!(
             input.data(),
-            &NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall {
-                target: (NormalExpressionData::Identifier("hello".to_string()).with_default_span()),
+            &RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall {
+                target: (RegularExpressionData::Identifier("hello".to_string()).with_default_span()),
                 method_name: "struct".to_string(),
                 arguments: vec![],
             })

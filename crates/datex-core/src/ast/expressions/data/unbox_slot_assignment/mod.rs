@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::global::operators::ModificationOperator;
 use crate::global::stack_index::StackIndex;
 
@@ -12,5 +12,5 @@ pub struct UnboxSlotAssignment {
     /// The stack index of the unbox slot being assigned to.
     pub stack_index: StackIndex,
     /// The expression being assigned.
-    pub assigned_expression: NormalExpression,
+    pub assigned_expression: RegularExpression,
 }

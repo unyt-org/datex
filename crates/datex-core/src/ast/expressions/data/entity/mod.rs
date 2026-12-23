@@ -1,6 +1,6 @@
 //! This module defines the representation for entity value expressions in the
 //! AST.
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::prelude::*;
 use crate::shared_values::PointerAddress;
 
@@ -15,5 +15,5 @@ pub struct EntityValueExpression {
     /// The address of the entity, if any.
     pub entity_address: Option<PointerAddress>,
     /// The value of the entity.
-    pub value: NormalExpression,
+    pub value: RegularExpression,
 }

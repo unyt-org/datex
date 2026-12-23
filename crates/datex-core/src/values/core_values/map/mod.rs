@@ -301,7 +301,9 @@ impl Map {
 
     /// Removes a key from the map, returning the value if it existed.
     /// Also works for structural maps, but creates a map that no longer matches
-    /// the assumed type. # Safety
+    /// the assumed type.
+    ///
+    /// # Safety
     /// The map should no longer be used after this operation.
     /// FIXME: find a way to pass static str keys here
     pub unsafe fn try_delete_unchecked(&mut self, key: &ValueContainer) -> Result<ValueContainer, KeyNotFoundError> {
@@ -498,6 +500,7 @@ where
 #[cfg(test)]
 mod tests {
     use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
     use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
     use crate::shared_values::{SharedContainer, SharedContainerMutability};
     use crate::values::core_values::decimal::Decimal;
@@ -533,12 +536,14 @@ mod tests {
     #[test]
     fn ref_keys() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let mut cache = SharedReferencesCache::default();
 
         let mut map = Map::default();
         let key = ValueContainer::Shared(SharedContainer::new_owned_with_inferred_allowed_type(
             ValueContainer::from(42),
             SharedContainerMutability::Immutable,
             address_provider,
+            &mut cache,
         ));
 
         map.set_unchecked(key.clone(), "value".to_string());
@@ -552,6 +557,7 @@ mod tests {
             ValueContainer::from(42),
             SharedContainerMutability::Immutable,
             address_provider,
+            &mut cache,
         ));
         assert!(!map.has(&new_key));
         assert!(map.try_get(&new_key).is_err());

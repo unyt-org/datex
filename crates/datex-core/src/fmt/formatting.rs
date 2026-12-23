@@ -4,7 +4,7 @@ use pretty::DocAllocator;
 
 use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
-    BinaryOperation, List, Map, NormalExpression, NormalExpressionData, VariableAccess, VariableDeclaration,
+    BinaryOperation, List, Map, RegularExpression, RegularExpressionData, VariableAccess, VariableDeclaration,
 };
 use crate::fmt::options::{StatementFormatting, VariantFormatting};
 use crate::fmt::{Assoc, Format, Formatter, Operation, ParentContext};
@@ -15,35 +15,35 @@ use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
 use crate::values::core_values::integer::typed_integer::TypedInteger;
 
 impl<'a> Formatter<'a> {
-    pub fn datex_expression_to_source_code(&'a self, expr: &'a NormalExpression) -> Format<'a> {
+    pub fn datex_expression_to_source_code(&'a self, expr: &'a RegularExpression) -> Format<'a> {
         let a = &self.alloc;
         match expr.data() {
-            NormalExpressionData::Integer(i) => a.as_string(i),
-            NormalExpressionData::TypedInteger(ti) => self.typed_integer_to_source_code(ti, &expr.span),
-            NormalExpressionData::Decimal(d) => a.as_string(d),
-            NormalExpressionData::TypedDecimal(td) => self.typed_decimal_to_source_code(td, &expr.span),
-            NormalExpressionData::Boolean(b) => a.as_string(b),
-            NormalExpressionData::Text(t) => self.text_to_source_code(t.as_str()),
-            NormalExpressionData::Endpoint(e) => a.text(e.to_string()),
-            NormalExpressionData::Null => a.text("null"),
-            NormalExpressionData::Identifier(_l) => {
+            RegularExpressionData::Integer(i) => a.as_string(i),
+            RegularExpressionData::TypedInteger(ti) => self.typed_integer_to_source_code(ti, &expr.span),
+            RegularExpressionData::Decimal(d) => a.as_string(d),
+            RegularExpressionData::TypedDecimal(td) => self.typed_decimal_to_source_code(td, &expr.span),
+            RegularExpressionData::Boolean(b) => a.as_string(b),
+            RegularExpressionData::Text(t) => self.text_to_source_code(t.as_str()),
+            RegularExpressionData::Endpoint(e) => a.text(e.to_string()),
+            RegularExpressionData::Null => a.text("null"),
+            RegularExpressionData::Identifier(_l) => {
                 unreachable!("Identifiers should have been resolved before formatting")
             }
-            NormalExpressionData::Map(map) => self.map_to_source_code(map),
-            NormalExpressionData::List(list) => self.list_to_source_code(list),
-            NormalExpressionData::DeriveRef(create_ref) => {
+            RegularExpressionData::Map(map) => self.map_to_source_code(map),
+            RegularExpressionData::List(list) => self.list_to_source_code(list),
+            RegularExpressionData::DeriveRef(create_ref) => {
                 (match create_ref.mutability {
                     LocalReferenceMutability::Immutable => a.text("&"),
                     LocalReferenceMutability::Mutable => a.text("&mut "),
                 }) + self.format_datex_expression(&create_ref.expression)
             }
-            NormalExpressionData::DeriveSharedRef(create_shared_ref) => {
+            RegularExpressionData::DeriveSharedRef(create_shared_ref) => {
                 (match create_shared_ref.mutability {
                     ReferenceMutability::Immutable => a.text("'"),
                     ReferenceMutability::Mutable => a.text("'mut "),
                 }) + self.format_datex_expression(&create_shared_ref.expression)
             }
-            NormalExpressionData::BinaryOperation(BinaryOperation {
+            RegularExpressionData::BinaryOperation(BinaryOperation {
                 operator, left, right, ..
             }) => {
                 let (precedence, associativity, _is_assoc) = self.binary_operator_info(operator);
@@ -72,7 +72,7 @@ impl<'a> Formatter<'a> {
                 let a = &self.alloc;
                 (left_doc + self.operator_with_spaces(a.text(operator.to_string())) + right_doc).group()
             }
-            NormalExpressionData::Statements(statements) => {
+            RegularExpressionData::Statements(statements) => {
                 let is_terminated = statements.is_terminated;
                 let docs: Vec<_> = statements
                     .statements
@@ -105,7 +105,7 @@ impl<'a> Formatter<'a> {
                 );
                 joined.group()
             }
-            NormalExpressionData::VariableDeclaration(VariableDeclaration {
+            RegularExpressionData::VariableDeclaration(VariableDeclaration {
                 id: _,
                 init_expression,
                 kind,
@@ -124,12 +124,12 @@ impl<'a> Formatter<'a> {
                     + self.operator_with_spaces(a.text("="))
                     + self.format_datex_expression(init_expression)
             }
-            NormalExpressionData::TypeExpression(type_expr) => {
+            RegularExpressionData::TypeExpression(type_expr) => {
                 let a = &self.alloc;
                 let inner = self.format_type_expression(type_expr);
                 (a.text("type<") + a.line_() + inner + a.line_() + a.text(">")).group()
             }
-            NormalExpressionData::VariableAccess(VariableAccess { name, .. }) => a.text(name),
+            RegularExpressionData::VariableAccess(VariableAccess { name, .. }) => a.text(name),
             e => panic!("Formatter not implemented for {:?}", e),
         }
     }

@@ -1,6 +1,7 @@
 //! This module contains the implementation of functions that create new
 //! [ValueContainer]s
 use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::execution::ExecutionError;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
@@ -40,10 +41,11 @@ pub fn create_owned_shared_container(
     value: ValueContainer,
     mutability: SharedContainerMutability,
     provider: &mut SelfOwnedPointerAddressProvider,
+    cache: &mut SharedReferencesCache,
 ) -> ValueContainer {
     let shared_container = SharedContainer::Owned(OwnedSharedContainer::new_from_self_owned_container(
         SelfOwnedSharedContainer::new(
-            BaseSharedValueContainer::new_with_inferred_allowed_type(value, mutability),
+            BaseSharedValueContainer::new_with_inferred_allowed_type(value, mutability, cache),
             provider,
         ),
     ));

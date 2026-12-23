@@ -48,6 +48,7 @@ impl UpdateHandlerImpl for CoreValueWithClassification {
             CoreValue::Decimal(decimal) => decimal.try_update(operation, source_id, cache),
             CoreValue::TypedInteger(integer) => integer.try_update(operation, source_id, cache),
             CoreValue::TypedDecimal(decimal) => decimal.try_update(operation, source_id, cache),
+            CoreValue::StreamSource(receiver) => receiver.try_update(operation, source_id, cache),
             _ => Err(UpdateError::InvalidUpdate),
         }
     }

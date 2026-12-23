@@ -1,6 +1,6 @@
 //! This module defines the representation for interface method call expressions
 //! in the AST.
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
@@ -10,15 +10,15 @@ mod ast_node_to_instructions;
 #[derive(Clone, Debug, PartialEq)]
 pub struct InterfaceMethodCall {
     /// The target expression on which the method is called.
-    pub target: NormalExpression,
+    pub target: RegularExpression,
     /// The name of the method being called.
     pub method_name: String,
     /// The arguments passed to the method.
-    pub arguments: Vec<NormalExpression>,
+    pub arguments: Vec<RegularExpression>,
 }
 
 impl InterfaceMethodCall {
-    pub fn new(target: NormalExpression, method_name: String, arguments: Vec<NormalExpression>) -> Self {
+    pub fn new(target: RegularExpression, method_name: String, arguments: Vec<RegularExpression>) -> Self {
         InterfaceMethodCall {
             target,
             method_name,

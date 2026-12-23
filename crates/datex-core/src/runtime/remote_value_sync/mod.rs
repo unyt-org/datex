@@ -11,7 +11,8 @@ use crate::shared_values::base_shared_value_container::observers::{
 };
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{
-    PointerAddress, ReferenceMutability, ReferencedSharedContainer, SharedContainer, Subscribers,
+    PointerAddress, ReferenceMutability, ReferencedSharedContainer, SharedContainer, SharedContainerMutability,
+    Subscribers,
 };
 use crate::value_updates::update_data::Update;
 use crate::values::core_values::endpoint::Endpoint;
@@ -50,7 +51,12 @@ impl RuntimeInternal {
     /// Sends local value updates back to the owner of a (remote) shared
     /// container. If the container is not mutable, this function does nothing.
     pub fn sync_value_with_owner(self: Rc<Self>, shared_container: &SharedContainer) -> Result<(), SubscriberError> {
-        if shared_container.can_mutate() {
+        let is_mut_ref = match shared_container {
+            SharedContainer::Referenced(r) => r.reference_mutability() == ReferenceMutability::Mutable,
+            SharedContainer::Owned(_) => true,
+        };
+
+        if is_mut_ref && shared_container.container_mutability() == SharedContainerMutability::Mutable {
             // access as weak container so that the Rc can still be garbage
             // collected
             let weak_container = shared_container.derive_reference_with_max_mutability().downgrade();
@@ -153,6 +159,7 @@ impl RuntimeInternal {
                 RemoteExecutionOptions {
                     is_end_of_context: true,
                     mark_as_debug,
+                    expects_response: false,
                 },
             )
             .await
@@ -224,39 +231,21 @@ impl RuntimeInternal {
 
         let mark_as_debug = container.base_shared_container().is_debug();
 
-        let self_clone = self.clone();
-
-        let responses = {
-            let target = RemoteExecutionTarget::new(receiver_endpoints);
-
-            self_clone
-                .execute_remote(
-                    &target,
-                    update_dxb,
-                    RemoteExecutionOptions {
-                        is_end_of_context: true,
-                        mark_as_debug,
-                    },
-                )
-                .await
-                .expect("Failed to execute remote update block")
-        };
-
-        // Remove endpoint from shared contaienr subscriber list if we get an
-        // error from the update TODO: Decide for which errors that should
-        // happen (like out of range value update no, crypto error yes)
-        let mut subscriptions = self.synced_value_data_mut();
-        for (response, endpoint) in responses {
-            if response.is_err()
-                && let Some(subscriber) = subscriptions.get_subscribers_mut(&container)
-            {
-                // remove subscriber
-                warn!(
-                    "Got error response {:?} from endpoint {:?}, removing from subscribers",
-                    response, endpoint
-                );
-                subscriber.remove_subscriber(&endpoint);
-            }
+        let target = RemoteExecutionTarget::new(receiver_endpoints);
+        if let Err(err) = self
+            .execute_remote(
+                &target,
+                update_dxb,
+                RemoteExecutionOptions {
+                    is_end_of_context: true,
+                    mark_as_debug,
+                    expects_response: false,
+                },
+            )
+            .await
+        {
+            // TODO: decide for which errors subscriber should be removed
+            warn!("Failed to send update block to subscribers: {err}");
         }
     }
 }

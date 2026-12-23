@@ -13,6 +13,8 @@ use hkdf::Hkdf;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
 
+type Aes256Ctr = ctr::Ctr128BE<aes::Aes256>;
+
 mod hal {
     use esp_hal::peripherals::SHA;
     use esp_hal::rng::Rng;
@@ -173,10 +175,9 @@ impl Crypto for CryptoEsp32 {
         plaintext: &'a [u8],
     ) -> AsyncCryptoResult<'a, Vec<u8>, Self::AesCtrError> {
         Box::pin(async move {
-            type Aes128Ctr64LE = ctr::Ctr64LE<aes::Aes256>;
             let mut msg = plaintext.to_vec();
-            let mut cipher = Aes128Ctr64LE::new(key.into(), iv.into());
-            cipher.apply_keystream(msg.as_mut_slice());
+            let mut cipher = Aes256Ctr::new(key.into(), iv.into());
+            cipher.apply_keystream(&mut msg);
             Ok(msg)
         })
     }

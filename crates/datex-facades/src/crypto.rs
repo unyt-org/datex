@@ -146,7 +146,7 @@ mod tests {
             String::new()
         }
 
-        fn random_bytes(length: usize) -> Vec<u8> {
+        fn random_bytes(_length: usize) -> Vec<u8> {
             unimplemented!()
         }
 

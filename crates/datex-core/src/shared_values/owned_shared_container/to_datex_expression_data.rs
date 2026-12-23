@@ -1,15 +1,15 @@
-use crate::ast::expressions::{CreateShared, NormalExpressionData};
+use crate::ast::expressions::{CreateShared, RegularExpressionData};
 use crate::ast::spanned::Spanned;
 use crate::shared_values::OwnedSharedContainer;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::traits::to_datex_expression_data::ToDatexExpressionData;
 
 impl ToDatexExpressionData for OwnedSharedContainer {
-    fn to_datex_expression_data(&self) -> NormalExpressionData {
+    fn to_datex_expression_data(&self) -> RegularExpressionData {
         if self.is_borrowed() {
-            NormalExpressionData::OmitRecursive
+            RegularExpressionData::OmitRecursive
         } else {
-            NormalExpressionData::CreateShared(CreateShared {
+            RegularExpressionData::CreateShared(CreateShared {
                 mutability: self.container_mutability(),
                 expression: (*self.value_container()).to_datex_expression_data().with_default_span(),
             })

@@ -7,6 +7,7 @@ use crate::values::core_values::boolean::Boolean;
 use crate::values::core_values::text::Text;
 use core::ops::Range;
 
+use crate::ast::expressions::tagged::TaggedTypeExpression;
 use crate::ast::expressions::{
     CallableTypeExpression, FixedSizeList, GenericAccess, IdentifierWithPointerAddress, Intersection, SliceList,
     StructuralList, StructuralMap, TypeExpression, TypeExpressionData, TypeVariantAccess, Union, VariableAccess,
@@ -91,6 +92,7 @@ pub trait TypeExpressionVisitor<E>: Sized {
             TypeExpressionData::GetCoreLibType(core_lib_type_id) => {
                 self.visit_get_core_lib_type(core_lib_type_id, &span)
             }
+            TypeExpressionData::Tagged(tagged_type_expression) => self.visit_tagged_type(tagged_type_expression, &span),
         };
         let action = match visit_result {
             Ok(action) => action,
@@ -376,5 +378,15 @@ pub trait TypeExpressionVisitor<E>: Sized {
         let _ = span;
         let _ = core_lib_type_id;
         Ok(VisitAction::AbortRecursion)
+    }
+
+    fn visit_tagged_type(
+        &mut self,
+        tagged_type_expression: &mut TaggedTypeExpression,
+        span: &Range<usize>,
+    ) -> TypeExpressionVisitResult<E> {
+        let _ = span;
+        let _ = tagged_type_expression;
+        Ok(VisitAction::ContinueRecursion)
     }
 }

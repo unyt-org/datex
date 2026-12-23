@@ -42,8 +42,8 @@ impl StructuralEq for CoreValue {
                 a.start.structural_eq(&b.start) && a.end.structural_eq(&b.end)
             }
 
-            (CoreValue::Sender(s), CoreValue::Sender(t)) => s.structural_eq(t),
-            (CoreValue::Receiver(r), CoreValue::Receiver(t)) => r.structural_eq(t),
+            (CoreValue::StreamSink(s), CoreValue::StreamSink(t)) => s.structural_eq(t),
+            (CoreValue::StreamSource(r), CoreValue::StreamSource(t)) => r.structural_eq(t),
             _ => false,
         }
     }
@@ -109,8 +109,8 @@ impl CoreValue {
             CoreValue::Uninitialized => todo!(),
             CoreValue::EntityTypeDefinition(_entity_type_definition) => todo!(),
             CoreValue::Box(value_container) => value_container.dyn_eq(native), // FIXME
-            CoreValue::Sender(sender) => sender.dyn_eq(native),
-            CoreValue::Receiver(receiver) => receiver.dyn_eq(native),
+            CoreValue::StreamSink(sender) => sender.dyn_eq(native),
+            CoreValue::StreamSource(receiver) => receiver.dyn_eq(native),
         }
     }
 }

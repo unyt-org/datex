@@ -1,5 +1,5 @@
 use crate::ast::expressions::expression::Expression;
-use crate::ast::expressions::{NormalExpression, NormalExpressionData, Statements};
+use crate::ast::expressions::{RegularExpression, RegularExpressionData, Statements};
 use crate::ast::spanned::Spanned;
 use crate::parser::Parser;
 use crate::parser::errors::SpannedParserError;
@@ -7,7 +7,7 @@ use crate::parser::lexer::{SpannedToken, Token};
 
 use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_parenthesized_statements(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_parenthesized_statements(&mut self) -> Result<RegularExpression, SpannedParserError> {
         let start = self.expect(Token::LeftParen)?.span.start;
         let statements_data = self.parse_statements()?;
 
@@ -15,7 +15,7 @@ impl Parser {
         Ok(statements_data.data.with_span(start..end))
     }
 
-    pub(crate) fn parse_statements(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_statements(&mut self) -> Result<RegularExpression, SpannedParserError> {
         let mut statements = Vec::new();
         let mut is_terminated = false;
 
@@ -47,7 +47,7 @@ impl Parser {
         }
         // otherwise, return as statements
         else {
-            Ok(NormalExpressionData::Statements(Statements {
+            Ok(RegularExpressionData::Statements(Statements {
                 statements,
                 is_terminated,
                 unbounded: None,
@@ -56,7 +56,7 @@ impl Parser {
         }
     }
 
-    pub(crate) fn parse_top_level_statements(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_top_level_statements(&mut self) -> Result<RegularExpression, SpannedParserError> {
         // skip optional shebang line at the start
         if let Ok(SpannedToken {
             token: Token::Shebang(_),
@@ -70,7 +70,7 @@ impl Parser {
 
         Ok(match statements_data.data() {
             // if statements expression, set span correctly
-            NormalExpressionData::Statements(_) => {
+            RegularExpressionData::Statements(_) => {
                 let full_token_span = 0..self.tokens.last().map(|i| i.span.end).unwrap_or(0);
                 statements_data.data.with_span(full_token_span)
             }
@@ -79,7 +79,7 @@ impl Parser {
         })
     }
 
-    fn parse_statement(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    fn parse_statement(&mut self) -> Result<RegularExpression, SpannedParserError> {
         match self.peek()?.token {
             Token::Variable | Token::Const => self.parse_variable_declaration(),
             Token::TypeAlias => self.parse_type_declaration(),
@@ -93,7 +93,7 @@ impl Parser {
 mod tests {
 
     use crate::ast::expressions::expression::Expression;
-    use crate::ast::expressions::{NormalExpressionData, Statements};
+    use crate::ast::expressions::{RegularExpressionData, Statements};
     use crate::ast::spanned::Spanned;
     use crate::parser::tests::parse;
     use crate::prelude::*;
@@ -103,7 +103,7 @@ mod tests {
         let expr = parse("()");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::Statements(Statements {
                 statements: vec![],
                 is_terminated: false,
                 unbounded: None
@@ -116,11 +116,11 @@ mod tests {
         let expr = parse("(true; false; null;)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into()).with_default_span(),
-                    NormalExpressionData::Boolean(false.into()).with_default_span(),
-                    NormalExpressionData::Null.with_default_span(),
+                    RegularExpressionData::Boolean(true.into()).with_default_span(),
+                    RegularExpressionData::Boolean(false.into()).with_default_span(),
+                    RegularExpressionData::Null.with_default_span(),
                 ],
                 is_terminated: true,
                 unbounded: None,
@@ -133,11 +133,11 @@ mod tests {
         let expr = parse("(true; false; null)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into()).with_default_span(),
-                    NormalExpressionData::Boolean(false.into()).with_default_span(),
-                    NormalExpressionData::Null.with_default_span(),
+                    RegularExpressionData::Boolean(true.into()).with_default_span(),
+                    RegularExpressionData::Boolean(false.into()).with_default_span(),
+                    RegularExpressionData::Null.with_default_span(),
                 ],
                 is_terminated: false,
                 unbounded: None,
@@ -150,7 +150,7 @@ mod tests {
         let expr = parse("(;)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::Statements(Statements {
                 statements: vec![],
                 is_terminated: true,
                 unbounded: None,
@@ -163,11 +163,11 @@ mod tests {
         let expr = parse("(;;true;;; false;; ; null;)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into()).with_default_span(),
-                    NormalExpressionData::Boolean(false.into()).with_default_span(),
-                    NormalExpressionData::Null.with_default_span(),
+                    RegularExpressionData::Boolean(true.into()).with_default_span(),
+                    RegularExpressionData::Boolean(false.into()).with_default_span(),
+                    RegularExpressionData::Null.with_default_span(),
                 ],
                 is_terminated: true,
                 unbounded: None,
@@ -189,11 +189,11 @@ mod tests {
         let expr = parse("true; false; null;");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into()).with_default_span(),
-                    NormalExpressionData::Boolean(false.into()).with_default_span(),
-                    NormalExpressionData::Null.with_default_span(),
+                    RegularExpressionData::Boolean(true.into()).with_default_span(),
+                    RegularExpressionData::Boolean(false.into()).with_default_span(),
+                    RegularExpressionData::Null.with_default_span(),
                 ],
                 is_terminated: true,
                 unbounded: None,
@@ -204,7 +204,7 @@ mod tests {
     #[test]
     fn top_level_single_statement_unterminated() {
         let expr = parse("true");
-        assert_eq!(expr.data(), &NormalExpressionData::Boolean(true.into()));
+        assert_eq!(expr.data(), &RegularExpressionData::Boolean(true.into()));
     }
 
     #[test]
@@ -212,8 +212,8 @@ mod tests {
         let expr = parse("true;");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Statements(Statements {
-                statements: vec![NormalExpressionData::Boolean(true.into()).with_default_span(),],
+            &RegularExpressionData::Statements(Statements {
+                statements: vec![RegularExpressionData::Boolean(true.into()).with_default_span(),],
                 is_terminated: true,
                 unbounded: None,
             })
@@ -225,10 +225,10 @@ mod tests {
         let expr = parse("#!/usr/bin/env datex\ntrue; false;");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::Boolean(true.into()).with_default_span(),
-                    NormalExpressionData::Boolean(false.into()).with_default_span(),
+                    RegularExpressionData::Boolean(true.into()).with_default_span(),
+                    RegularExpressionData::Boolean(false.into()).with_default_span(),
                 ],
                 is_terminated: true,
                 unbounded: None,

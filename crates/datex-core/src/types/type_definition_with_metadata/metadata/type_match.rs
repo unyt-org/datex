@@ -1,5 +1,7 @@
 use crate::types::type_definition_with_metadata::metadata::TypeMetadata;
 
+use crate::shared_values::traits::SharedContainerCommon;
+use crate::shared_values::{ReferenceMutability, SharedContainer, SharedContainerMutability, SharedContainerOwnership};
 use crate::types::traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset};
 use crate::values::value_container::ValueContainer;
 
@@ -32,8 +34,33 @@ impl TypeSuperset<TypeMetadata> for TypeMetadata {
 }
 
 impl TypeSatisfiesValueContainer for TypeMetadata {
-    fn satisfies_value_container(&self, _value: &ValueContainer) -> bool {
-        unimplemented!()
+    fn satisfies_value_container(&self, value: &ValueContainer) -> bool {
+        match self {
+            // FIXME: no constraints for local metadata yet
+            TypeMetadata::Local { .. } => true,
+            TypeMetadata::Shared { mutability, ownership } => {
+                let ValueContainer::Shared(shared) = value else {
+                    return false;
+                };
+                if *mutability == SharedContainerMutability::Mutable
+                    && shared.container_mutability() != SharedContainerMutability::Mutable
+                {
+                    return false;
+                }
+                match (ownership, shared) {
+                    (SharedContainerOwnership::Owned, SharedContainer::Owned(_)) => true,
+                    (SharedContainerOwnership::Owned, SharedContainer::Referenced(_)) => false,
+                    (SharedContainerOwnership::Referenced(ReferenceMutability::Immutable), _) => true,
+                    (SharedContainerOwnership::Referenced(ReferenceMutability::Mutable), SharedContainer::Owned(_)) => {
+                        true
+                    }
+                    (
+                        SharedContainerOwnership::Referenced(ReferenceMutability::Mutable),
+                        SharedContainer::Referenced(r),
+                    ) => r.reference_mutability() == ReferenceMutability::Mutable,
+                }
+            }
+        }
     }
 }
 

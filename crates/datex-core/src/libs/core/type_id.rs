@@ -51,9 +51,9 @@ pub enum CoreLibBaseTypeId {
     #[strum(serialize = "EntityDefinition")]
     EntityTypeDefinition,
     #[strum(serialize = "Sender")]
-    Sender, // #core.Sender
+    StreamSink, // #core.Sender
     #[strum(serialize = "Receiver")]
-    Receiver, // #core.Receiver
+    StreamSource, // #core.Receiver
 }
 
 impl CoreLibBaseTypeId {

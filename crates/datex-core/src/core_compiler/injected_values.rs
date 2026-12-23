@@ -64,7 +64,9 @@ pub fn compile_injected_values(
 }
 
 /// Compiles injected values into a DXB buffer with shared values, using the
-/// provided compilation context. # Safety
+/// provided compilation context.
+///
+/// # Safety
 /// The caller must ensure that minimum a single injected value is provided, as
 /// this function assumes that the injected values are not empty
 impl ToInstructions for InjectedValues {
@@ -201,6 +203,7 @@ mod tests {
             42,
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         );
         let owned_address = owned_container.pointer_address().clone();
 
@@ -273,6 +276,7 @@ mod tests {
                 42,
                 SharedContainerMutability::Immutable,
                 address_provider,
+                cache,
             )
             .derive_reference_with_max_mutability(),
         );
@@ -281,6 +285,7 @@ mod tests {
                 100,
                 SharedContainerMutability::Mutable,
                 address_provider,
+                cache,
             )
             .derive_reference_with_max_mutability(),
         );
@@ -378,6 +383,7 @@ mod tests {
             42,
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         );
 
         let owned_address = match shared_value.pointer_address().clone() {
@@ -445,6 +451,7 @@ mod tests {
             42,
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         );
 
         let shared_value1_address = match shared_value1.pointer_address().clone() {
@@ -456,6 +463,7 @@ mod tests {
             100,
             SharedContainerMutability::Immutable,
             address_provider,
+            cache,
         );
 
         let shared_value2_address = match shared_value2.pointer_address().clone() {

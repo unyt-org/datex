@@ -20,10 +20,15 @@ pub mod borrowed_value_container;
 
 mod apply;
 mod update_handler;
+use crate::runtime::Runtime;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
+use crate::runtime::execution::{ExecutionError, InvalidProgramError};
 use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, ReferencedSharedContainer};
+use crate::traits::apply::ApplyArgument;
 use crate::traits::convert_parts::FromParts;
+use crate::types::type_definition::callable::CallableTypeDefinition;
 use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
 use crate::utils::sheep_mut::SheepMut;
 use crate::values::core_values::endpoint::Endpoint;
@@ -183,22 +188,22 @@ impl ValueContainer {
 
     /// Returns the actual type of the contained value, resolving shared values
     /// if necessary.
-    pub fn actual_type(&self) -> TypeDefinition {
+    pub fn actual_type(&self, cache: &mut SharedReferencesCache) -> TypeDefinition {
         match self {
-            ValueContainer::Local(local) => local.actual_type(),
-            ValueContainer::Shared(shared) => shared.actual_type(),
+            ValueContainer::Local(local) => local.actual_type(cache),
+            ValueContainer::Shared(shared) => shared.actual_type(cache),
         }
     }
 
     /// Returns the actual type that describes the value container (e.g. integer
     /// or 'mut shared mut integer).
-    pub fn actual_container_type(&self) -> TypeDefinitionWithMetadata {
+    pub fn actual_container_type(&self, cache: &mut SharedReferencesCache) -> TypeDefinitionWithMetadata {
         match self {
             ValueContainer::Local(value) => {
-                TypeDefinitionWithMetadata::new(value.actual_type(), TypeMetadata::default())
+                TypeDefinitionWithMetadata::new(value.actual_type(cache), TypeMetadata::default())
             }
             ValueContainer::Shared(shared) => {
-                let inner_type = shared.value_container().actual_container_type();
+                let inner_type = shared.value_container().actual_container_type(cache);
                 TypeDefinitionWithMetadata::new(
                     TypeDefinition::Box(Box::new(Type::from(inner_type))),
                     TypeMetadata::Shared {
@@ -210,11 +215,23 @@ impl ValueContainer {
         }
     }
 
+    /// Fails if self is a shared container whose value is still uninitialized.
+    pub fn ensure_initialized(&self) -> Result<(), ExecutionError> {
+        if let ValueContainer::Shared(shared) = self
+            && shared.value_container().is_uninitialized()
+        {
+            return Err(ExecutionError::invalid_program(
+                InvalidProgramError::UninitializedSharedValue,
+            ));
+        }
+        Ok(())
+    }
+
     /// For local values, returns the actual type of the value container
     /// For shared values, returns the allowed type of the value container
-    pub fn allowed_or_actual_type(&self) -> Sheep<'_, TypeDefinition> {
+    pub fn allowed_or_actual_type(&self, cache: &mut SharedReferencesCache) -> Sheep<'_, TypeDefinition> {
         match self {
-            ValueContainer::Local(value) => Sheep::Owned(value.actual_type()),
+            ValueContainer::Local(value) => Sheep::Owned(value.actual_type(cache)),
             ValueContainer::Shared(shared) => Sheep::Ref(shared.allowed_type()),
         }
     }
@@ -284,6 +301,14 @@ impl ValueContainer {
             ValueContainer::Local(value) => value.is_null(),
             ValueContainer::Shared(shared) => shared.value_container().is_null(),
         }
+    }
+
+    /// Returns the signature of the method `method_name` if this value is an
+    /// entity that has this method.
+    pub fn try_get_method_signature(&self, method_name: &str, runtime: &Runtime) -> Option<CallableTypeDefinition> {
+        let entity_type = ApplyArgument::try_get_entity_type(self.collapsed_value(), runtime).ok()?;
+        let method = ApplyArgument::try_get_method_data(&entity_type, method_name).ok()?;
+        Some(method.callable.signature.clone())
     }
 }
 

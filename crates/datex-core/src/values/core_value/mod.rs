@@ -19,8 +19,8 @@ use crate::values::core_values::integer::typed_integer::{IntegerTypeVariant, Typ
 use crate::values::core_values::list::List;
 use crate::values::core_values::map::Map;
 use crate::values::core_values::range::Range;
-use crate::values::core_values::receiver::ValueContainerReceiver;
-use crate::values::core_values::sender::ValueContainerSender;
+use crate::values::core_values::stream_sink::ValueContainerStreamSink;
+use crate::values::core_values::stream_source::ValueContainerStreamSource;
 use crate::values::core_values::text::Text;
 use crate::values::value_container::ValueContainer;
 use core::fmt::{Debug, Display, Formatter};
@@ -54,8 +54,8 @@ pub enum CoreValue {
     Callable(Callable),
     Range(Range),
     Instant(Instant),
-    Sender(ValueContainerSender),
-    Receiver(ValueContainerReceiver),
+    StreamSink(ValueContainerStreamSink),
+    StreamSource(ValueContainerStreamSource),
     /// Used for nested values, e.g. #Tagged (shared 42)
     Box(Box<ValueContainer>),
 }
@@ -91,8 +91,8 @@ impl From<&CoreValue> for CoreLibTypeId {
             CoreValue::Instant(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Instant),
             CoreValue::Uninitialized => CoreLibTypeId::Base(CoreLibBaseTypeId::Never),
             CoreValue::Box(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Box),
-            CoreValue::Sender(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Sender),
-            CoreValue::Receiver(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Receiver),
+            CoreValue::StreamSink(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::StreamSink),
+            CoreValue::StreamSource(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::StreamSource),
         }
     }
 }
@@ -244,8 +244,8 @@ impl Display for CoreValue {
             }
             CoreValue::Uninitialized => write!(f, "[[ uninitialized ]]"),
             CoreValue::Box(inner) => write!(f, "({})", inner),
-            CoreValue::Sender(_sender) => write!(f, "[[ sender ]]"),
-            CoreValue::Receiver(_receiver) => write!(f, "[[ receiver ]]"),
+            CoreValue::StreamSink(_sender) => write!(f, "[[ sender ]]"),
+            CoreValue::StreamSource(_receiver) => write!(f, "[[ receiver ]]"),
         }
     }
 }

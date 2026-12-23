@@ -1,7 +1,9 @@
 pub mod dif;
 mod impls;
+mod native_fn_args;
 #[cfg(feature = "ast")]
 mod to_datex_expression_data;
+mod top_level_fns;
 
 #[cfg(feature = "disassembler")]
 mod to_instructions;
@@ -454,7 +456,7 @@ fn struct_with_serde_to_value_container() {
     };
 
     // Note: uses try_into because of datex(serde)
-    let value_container: ValueContainer = serde_example.try_into().unwrap();
+    let value_container: ValueContainer = serde_example.into();
 
     let map: Map = Map::try_convert_from_value_container(value_container).unwrap();
     assert_eq!(
@@ -522,6 +524,7 @@ fn struct_with_serde_infallible_to_value_container() {
 #[test]
 fn struct_with_value_container() {
     let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+    let cache = &mut SharedReferencesCache::default();
 
     #[derive(Datex, Debug, PartialEq, Clone)]
     #[datex(structural)]
@@ -552,6 +555,7 @@ fn struct_with_value_container() {
         42,
         SharedContainerMutability::Mutable,
         address_provider,
+        cache,
     ));
     let example_shared = ExampleWithValueContainer {
         a: 42u8,
@@ -577,6 +581,7 @@ fn struct_with_value_container() {
 #[test]
 fn struct_with_owned_shared_value_container() {
     let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+    let cache = &mut SharedReferencesCache::default();
 
     #[derive(Datex, Debug, PartialEq)]
     #[datex(structural)]
@@ -584,8 +589,12 @@ fn struct_with_owned_shared_value_container() {
         owned: OwnedSharedContainer,
     }
 
-    let owned_container =
-        OwnedSharedContainer::new_with_inferred_allowed_type(42, SharedContainerMutability::Mutable, address_provider);
+    let owned_container = OwnedSharedContainer::new_with_inferred_allowed_type(
+        42,
+        SharedContainerMutability::Mutable,
+        address_provider,
+        cache,
+    );
     let address = owned_container.pointer_address().clone();
     let example = ExampleWithOwnedContainer { owned: owned_container };
 

@@ -2,7 +2,7 @@
 //! compilation to DXB bytecode.
 use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
-    NormalExpression, NormalExpressionData, Statements, UnboundedStatement, VariableId, VariableKind,
+    RegularExpression, RegularExpressionData, Statements, UnboundedStatement, VariableId, VariableKind,
 };
 use crate::compiler::compilation_result::CompilationResult;
 use crate::compiler::context::CompilationContext;
@@ -210,8 +210,8 @@ pub fn compile_script_or_return_static_value(
 
 /// Ensure that the root ast node is a statements node
 /// Returns if the initial ast was terminated
-fn ensure_statements(ast: &mut NormalExpression, unbounded_section: Option<UnboundedStatement>) -> bool {
-    if let NormalExpressionData::Statements(Statements {
+fn ensure_statements(ast: &mut RegularExpression, unbounded_section: Option<UnboundedStatement>) -> bool {
+    if let RegularExpressionData::Statements(Statements {
         is_terminated,
         unbounded,
         ..
@@ -222,7 +222,7 @@ fn ensure_statements(ast: &mut NormalExpression, unbounded_section: Option<Unbou
     } else {
         // wrap in statements
         let original_ast = ast.clone();
-        *ast.data_mut() = NormalExpressionData::Statements(Statements {
+        *ast.data_mut() = RegularExpressionData::Statements(Statements {
             statements: vec![original_ast],
             is_terminated: false,
             unbounded: unbounded_section,
@@ -264,7 +264,7 @@ pub fn parse_datex_script_to_rich_ast_simple_error(
     } else {
         matches!(
             valid_parse_result.data(),
-            &NormalExpressionData::Statements(Statements {
+            &RegularExpressionData::Statements(Statements {
                 is_terminated: true,
                 ..
             })
@@ -380,7 +380,7 @@ macro_rules! compile {
 
 /// Precompiles a DATEX expression AST into an AST with metadata.
 fn precompile_to_rich_ast(
-    valid_parse_result: NormalExpression,
+    valid_parse_result: RegularExpression,
     scope: &mut CompilationScope,
     precompiler_options: PrecompilerOptions,
     runtime: Runtime,
@@ -415,7 +415,7 @@ fn precompile_to_rich_ast(
 pub fn compile_child_realm_instructions(
     compilation_context: &mut CompilationContext,
     cache: &mut SharedReferencesCache,
-    ast: &NormalExpression,
+    ast: &RegularExpression,
     injected_variable_count: u32,
     metadata: &mut AstMetadata,
     existing_variables: Vec<Variable>,

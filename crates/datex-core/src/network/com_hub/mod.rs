@@ -43,6 +43,8 @@ pub mod test_utils;
 
 use strum_macros::Display;
 
+use crate::channel::oneshot;
+use crate::channel::oneshot::Sender;
 use crate::collections::HashSet;
 use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
@@ -76,8 +78,6 @@ use crate::utils::uuid::UUID;
 use crate::values::value::Value;
 use async_select::select;
 use datex_macros_internal::Datex;
-use futures::channel::oneshot;
-use futures::channel::oneshot::Sender;
 use futures_util::FutureExt;
 
 /// Represents the direction of a block, either incoming or outgoing, used in
@@ -632,7 +632,7 @@ impl ComHub {
         }
 
         if let Some(closed_sender) = closed_sender {
-            closed_sender.send(()).unwrap();
+            let _ = closed_sender.send(());
         }
     }
 
@@ -765,7 +765,7 @@ impl ComHub {
         socket_uuid: &ComInterfaceSocketUUID,
         block: RawDXBBlock,
     ) -> Result<ReceiveBlockPreprocessResult, DXBBlockParseError> {
-        info!("{} received block: {}", self.endpoint(), block);
+        debug!("{} received block: {}", self.endpoint(), block);
 
         if !self.block_interceptors.borrow().is_empty() {
             let bytes = block.to_bytes();
@@ -956,7 +956,10 @@ impl ComHub {
     /// Registers the socket endpoint from an incoming block
     /// if the endpoint is not already registered for the socket
     fn register_socket_endpoint_from_incoming_block(&self, socket_uuid: ComInterfaceSocketUUID, block: &RawDXBBlock) {
-        let mut socket = self.socket_manager.get_socket_by_uuid_mut(&socket_uuid);
+        let Some(mut socket) = self.socket_manager.get_socket_by_uuid_mut(&socket_uuid) else {
+            debug!("Ignoring block from already removed socket {socket_uuid}");
+            return;
+        };
 
         let distance = block.routing_header.distance;
         let sender = block.routing_header.sender.clone();
@@ -980,6 +983,9 @@ impl ComHub {
         {
             Err(SocketEndpointRegistrationError::SocketEndpointAlreadyRegistered) => {
                 debug!("Socket already registered for endpoint {sender}",);
+            }
+            Err(SocketEndpointRegistrationError::SocketNotFound) => {
+                debug!("Socket was removed before endpoint {sender} could be registered");
             }
             Ok(_) => {}
         }
@@ -1229,7 +1235,13 @@ impl ComHub {
             // responses
             missing_response_count -= failed_receivers.len();
 
-            info!(
+            // all receivers already failed (-> no socket available), just
+            // return directly
+            if missing_response_count == 0 {
+                return responses.into_values().collect::<Vec<_>>();
+            }
+
+            debug!(
                 "Waiting for responses from receivers {}",
                 receiver_endpoints
                     .iter()
@@ -1250,7 +1262,7 @@ impl ComHub {
                         if response.is_err() {
                             *response = Ok(Response::ExactResponse(sender.clone(), section));
                             missing_response_count -= 1;
-                            info!("Received expected response from {sender}");
+                            debug!("Received expected response from {sender}");
                             received_response = true;
                         }
                         // already received a response from this exact sender - this should not happen
@@ -1261,7 +1273,7 @@ impl ComHub {
                     // add to response for matching endpoint
                     else if let Some(matches_endpoint) = self.try_match_sender(&mut responses, &sender) {
                         let response = responses.get_mut(&matches_endpoint).unwrap();
-                        info!(
+                        debug!(
                             "Received resolved response from {} -> {}",
                             sender,
                             sender.any_instance()
@@ -1276,7 +1288,7 @@ impl ComHub {
                         }
                         // already received a response from a matching endpoint - ignore
                         else {
-                            info!("Received multiple resolved responses from the {}", sender);
+                            debug!("Received multiple resolved responses from the {}", sender);
                         }
                     }
                     // response from unexpected sender
@@ -1324,7 +1336,7 @@ impl ComHub {
                 while let Some(section) = rx.next().await {
                     // get sender
                     let sender = section.get_sender();
-                    info!("Received response from {sender}");
+                    debug!("Received response from {sender}");
                     // add to response for exactly matching endpoint instance
                     responses.push(Ok(Response::UnspecifiedResponse(section)));
 
@@ -1549,7 +1561,7 @@ impl ComHub {
                     BlockDirection::Outgoing,
                 );
             }
-            info!(
+            debug!(
                 "Sending block to socket {} ({})",
                 socket_uuid,
                 receiver_endpoints.iter().map(|e| e.to_string()).join(", ")
@@ -1995,9 +2007,7 @@ pub mod tests {
     ) {
         for block in blocks {
             let block_bytes = block.build_addressed_block(EndpointReceivers::new(vec![endpoint.clone()]), 0, false);
-            incoming_data_sender
-                .start_send(block_bytes.as_slice().to_vec())
-                .unwrap();
+            incoming_data_sender.start_send(block_bytes.to_vec()).unwrap();
         }
     }
 

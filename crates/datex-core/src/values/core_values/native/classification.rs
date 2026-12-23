@@ -16,10 +16,12 @@ impl Classification for NativeCoreValue {
     }
 
     fn tag(&self) -> Option<ValueTag> {
-        self.value.tag()
+        self.classification.tag.clone().or_else(|| self.value.tag())
     }
 
     fn impls(&self) -> Vec<PointerAddress> {
-        self.value.impls()
+        let mut impls = self.value.impls();
+        impls.extend(self.classification.impls.iter().cloned());
+        impls
     }
 }

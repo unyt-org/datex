@@ -49,6 +49,9 @@ mod type_variant_access;
 pub use type_variant_access::*;
 
 mod range;
+pub mod tagged;
+
+use crate::ast::expressions::tagged::TaggedTypeExpression;
 pub use range::*;
 
 /// The different kinds of type expressions in the AST
@@ -114,6 +117,9 @@ pub enum TypeExpressionData {
     Mut(Box<TypeExpression>),
 
     VariantAccess(TypeVariantAccess),
+
+    // #Tagged or #Tagged(...)
+    Tagged(TaggedTypeExpression),
 }
 
 impl From<TypeExpressionData> for TypeExpression {

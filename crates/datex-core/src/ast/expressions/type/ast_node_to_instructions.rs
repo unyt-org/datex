@@ -181,6 +181,7 @@ impl AstNodeToInstructions for TypeExpressionData {
                 TypeExpressionData::GetReference(_pointer_address) => todo!(),
 
                 TypeExpressionData::Identifier(_) | TypeExpressionData::Recover => unreachable!(),
+                TypeExpressionData::Tagged(_) => todo!(),
             }
         })
     }

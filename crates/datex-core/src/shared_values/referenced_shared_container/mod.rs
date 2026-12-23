@@ -7,6 +7,7 @@ mod to_datex_expression_data;
 mod to_instructions;
 
 use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
 use crate::shared_values::base_shared_value_container::observers::ObserverData;
 use crate::shared_values::errors::{SharedValueCreationError, UnexpectedImmutableReferenceError};
@@ -44,13 +45,6 @@ pub struct ReferencedSharedContainer {
     /// Field used internally to indicate that this reference should be treated
     /// as a move in the context of the compiler
     pub(super) move_indicator: bool, // FIXME must this be omitted on clone?
-    /// Flag indicating that the inner value is uninitialized. This must get
-    /// reset to false when the inner value is updated. When set to true, an
-    /// update to the value is allowed even if the reference is immutable, since
-    /// the value is not yet initialized. TODO: better way to handle
-    /// uninitialized values, maybe don't store on top level, but this is more
-    /// efficient since we don't have to deref the inner value
-    pub(super) is_uninitialized: bool,
     /// Observer data (e.g. observer list) for this shared container. Can be
     /// borrowed separately from the [SharedContainerInner]
     pub(super) observer_data: Rc<RefCell<ObserverData>>,
@@ -71,7 +65,6 @@ impl ReferencedSharedContainer {
             reference_mutability: ReferenceMutability::Mutable,
             container_mutability: SharedContainerMutability::Mutable,
             move_indicator: false,
-            is_uninitialized: false,
             observer_data,
         }
     }
@@ -89,7 +82,6 @@ impl ReferencedSharedContainer {
             reference_mutability: ReferenceMutability::Immutable,
             container_mutability,
             move_indicator: false,
-            is_uninitialized: false,
             observer_data,
         }
     }
@@ -111,7 +103,9 @@ impl ReferencedSharedContainer {
     /// [SharedContainerInner::External] Returns an [Err] if the provided
     /// [ReferenceMutability] is [ReferenceMutability::Mutable] while
     /// the [SharedContainerMutability] of the container is
-    /// [SharedContainerMutability::Immutable] # Safety
+    /// [SharedContainerMutability::Immutable]
+    ///
+    /// # Safety
     /// The caller must ensure that the [RemotePointerAddress] does not yet
     /// exist in the [SharedReferencesCache]
     pub(crate) unsafe fn try_new_remote_from_base_container(
@@ -119,7 +113,6 @@ impl ReferencedSharedContainer {
         address: RemotePointerAddress,
         reference_mutability: ReferenceMutability,
     ) -> Result<Self, ()> {
-        let is_uninitialized = container.value_container().is_uninitialized();
         let container_mutability = *container.mutability();
         // invalid reference mutability
         if reference_mutability == ReferenceMutability::Mutable
@@ -135,7 +128,6 @@ impl ReferencedSharedContainer {
             reference_mutability,
             container_mutability,
             move_indicator: false,
-            is_uninitialized,
             observer_data: Rc::new(RefCell::new(ObserverData::default())),
         })
     }
@@ -150,12 +142,14 @@ impl ReferencedSharedContainer {
     pub(crate) unsafe fn new_immutable_external_with_inferred_allowed_type(
         value_container: ValueContainer,
         address: RemotePointerAddress,
+        cache: &mut SharedReferencesCache,
     ) -> Self {
         unsafe {
             ReferencedSharedContainer::try_new_remote_from_base_container(
                 BaseSharedValueContainer::new_with_inferred_allowed_type(
                     value_container,
                     SharedContainerMutability::Immutable,
+                    cache,
                 ),
                 address,
                 ReferenceMutability::Immutable,
@@ -171,6 +165,7 @@ impl ReferencedSharedContainer {
     /// Sets the provided [SharedContainerMutability] and allowed
     /// [TypeDefinition]. If the allowed [TypeDefinition] is not a superset of
     /// the [ValueContainer]'s allowed type, an error is returned
+    ///
     /// # Safety
     /// The caller must ensure that the [RemotePointerAddress] does not yet
     /// exist in the [SharedReferencesCache]
@@ -204,7 +199,6 @@ impl ReferencedSharedContainer {
             reference_mutability: ReferenceMutability::Immutable,
             container_mutability: self.container_mutability(),
             move_indicator: false,
-            is_uninitialized: false,
             observer_data: self.observer_data.clone(),
         }
     }
@@ -273,16 +267,6 @@ impl ReferencedSharedContainer {
         } else {
             Err(self)
         }
-    }
-
-    /// Marks the shared container as uninitialized.
-    pub(crate) fn mark_uninitialized(&mut self) {
-        self.is_uninitialized = true;
-    }
-
-    /// Unmarks the shared container as uninitialized.
-    pub(crate) fn unset_uninitialized(&mut self) {
-        self.is_uninitialized = false;
     }
 
     pub fn mark_debug(&self, is_debug: bool) {

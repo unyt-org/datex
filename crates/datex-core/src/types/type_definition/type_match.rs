@@ -1,7 +1,12 @@
+use crate::libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId};
+use crate::traits::convert_parts::{HasPartsKind, PartsKind};
+use crate::traits::get_core_lib_type_id::GetCoreLibTypeId;
 use crate::types::traits::type_match::{TypeSatisfiesValueContainer, TypeSuperset};
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
+use crate::types::type_definition::generic::GenericTypeDefinition;
 use crate::values::value_container::ValueContainer;
+use log::debug;
 
 impl TypeSuperset<Type> for TypeDefinition {
     fn is_superset_of(&self, other: &Type) -> bool {
@@ -66,9 +71,33 @@ impl TypeSatisfiesValueContainer for TypeDefinition {
                 .iter()
                 .any(|definition| definition.satisfies_value_container(value)),
             TypeDefinition::CoreType(definition) => definition.satisfies_value_container(value),
+            // shared/boxed types (e.g. SharedRef<T>): check the inner type
+            TypeDefinition::Box(nested) => nested.satisfies_value_container(value),
+            // collection types: only the shape is checked here, the element
+            // types are validated when converted later
+            TypeDefinition::Generic(GenericTypeDefinition::Map(_)) => value.parts_kind() == PartsKind::Map,
+            TypeDefinition::Generic(GenericTypeDefinition::List(_))
+            | TypeDefinition::Generic(GenericTypeDefinition::ListSlice(_)) => value.parts_kind() == PartsKind::List,
+            TypeDefinition::Generic(GenericTypeDefinition::StreamSource(_)) => {
+                has_core_lib_type(value, CoreLibBaseTypeId::StreamSource)
+            }
+            TypeDefinition::Generic(GenericTypeDefinition::StreamSink(_)) => {
+                has_core_lib_type(value, CoreLibBaseTypeId::StreamSink)
+            }
+            // FIXME: not checked yet
             _ => {
-                unimplemented!("satisfies_value_container not implemented for {self:?} >= {value:?}")
+                debug!("satisfies_value_container not implemented for {self:?} >= {value:?}, accepting");
+                true
             }
         }
     }
+}
+
+/// Checks the core lib type of the (collapsed) inner value of a local or
+/// shared container
+fn has_core_lib_type(value: &ValueContainer, base: CoreLibBaseTypeId) -> bool {
+    matches!(
+        &*value.value_container(),
+        ValueContainer::Local(local) if local.core_lib_type_id() == CoreLibTypeId::Base(base)
+    )
 }

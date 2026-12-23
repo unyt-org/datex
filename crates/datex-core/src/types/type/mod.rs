@@ -4,11 +4,12 @@
 //! [EntityType].
 
 #[cfg(feature = "compiler")]
-use crate::ast::expressions::NormalExpressionData;
+use crate::ast::expressions::RegularExpressionData;
 use crate::libs::core::type_id::CoreLibTypeId;
 use crate::prelude::*;
+use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
-use crate::shared_values::{ReferenceMutability, SharedContainerMutability, SharedContainerOwnership};
+use crate::shared_values::{ReferenceMutability, SharedContainer, SharedContainerMutability, SharedContainerOwnership};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
 use crate::types::entity_type::EntityType;
 use crate::types::literal_type_definition::LiteralTypeDefinition;
@@ -21,6 +22,7 @@ use crate::values::value_container::ValueContainer;
 use core::fmt::Display;
 use core::hash::Hash;
 use core::ops::Deref;
+
 mod to_instructions;
 pub mod type_match;
 
@@ -57,13 +59,25 @@ impl Type {
         }
     }
 
-    pub fn entity(definition: EntityTypeDefinition, address_provider: &mut SelfOwnedPointerAddressProvider) -> Type {
-        Type::Entity(EntityType::new_from_definition(definition, address_provider))
+    pub fn entity(
+        definition: EntityTypeDefinition,
+        address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
+    ) -> Type {
+        Type::Entity(EntityType::new_from_definition(definition, address_provider, cache))
     }
 
     /// Creates a new core type
     pub fn core(id: impl Into<CoreLibTypeId>) -> Type {
         Type::Definition(TypeDefinition::core(id).into())
+    }
+
+    /// Appends all referenced shared containers to the provided `out` vector.
+    pub fn collect_referenced_shared_containers(&self, out: &mut Vec<SharedContainer>) {
+        match self {
+            Type::Entity(entity) => out.push(entity.deref().clone()),
+            Type::Definition(d) => d.definition.collect_referenced_shared_containers(out),
+        }
     }
 
     /// Checks if the type is a simple alias to a core library type with default
@@ -417,26 +431,26 @@ impl Display for Type {
 // }
 
 #[cfg(feature = "compiler")]
-impl TryFrom<&NormalExpressionData> for LiteralTypeDefinition {
+impl TryFrom<&RegularExpressionData> for LiteralTypeDefinition {
     type Error = ();
 
-    fn try_from(expr: &NormalExpressionData) -> Result<Self, Self::Error> {
+    fn try_from(expr: &RegularExpressionData) -> Result<Self, Self::Error> {
         Ok(match expr {
-            NormalExpressionData::Boolean(b) => LiteralTypeDefinition::Boolean(b.clone()),
-            NormalExpressionData::Text(s) => LiteralTypeDefinition::Text(s.clone()),
-            NormalExpressionData::Decimal(d) => LiteralTypeDefinition::Decimal(d.clone()),
-            NormalExpressionData::Integer(i) => LiteralTypeDefinition::Integer(i.clone()),
-            NormalExpressionData::Endpoint(e) => LiteralTypeDefinition::Endpoint(e.clone()),
+            RegularExpressionData::Boolean(b) => LiteralTypeDefinition::Boolean(b.clone()),
+            RegularExpressionData::Text(s) => LiteralTypeDefinition::Text(s.clone()),
+            RegularExpressionData::Decimal(d) => LiteralTypeDefinition::Decimal(d.clone()),
+            RegularExpressionData::Integer(i) => LiteralTypeDefinition::Integer(i.clone()),
+            RegularExpressionData::Endpoint(e) => LiteralTypeDefinition::Endpoint(e.clone()),
             _ => return Err(()),
         })
     }
 }
 
 #[cfg(feature = "compiler")]
-impl TryFrom<&NormalExpressionData> for Type {
+impl TryFrom<&RegularExpressionData> for Type {
     type Error = ();
 
-    fn try_from(expr: &NormalExpressionData) -> Result<Self, Self::Error> {
+    fn try_from(expr: &RegularExpressionData) -> Result<Self, Self::Error> {
         Ok(Type::from(LiteralTypeDefinition::try_from(expr)?))
     }
 }

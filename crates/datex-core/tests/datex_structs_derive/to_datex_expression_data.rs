@@ -1,7 +1,7 @@
 //! This mod tests the behavior of the `ToDatexExpressionData` derive macro,
 //! which is used to convert Rust structs into Datex expression data.
 
-use datex_core::ast::expressions::{Map, NormalExpressionData};
+use datex_core::ast::expressions::{Map, RegularExpressionData};
 use datex_core::ast::spanned::Spanned;
 use datex_core::traits::to_datex_expression_data::ToDatexExpressionData;
 use datex_core::values::core_values::integer::typed_integer::TypedInteger;
@@ -40,14 +40,14 @@ fn test_to_datex_expression_data() {
 
     assert_eq!(
         datex_expression_data,
-        NormalExpressionData::Map(Map::new(vec![
+        RegularExpressionData::Map(Map::new(vec![
             (
-                NormalExpressionData::Text("field1".into()).with_default_span(),
-                NormalExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
+                RegularExpressionData::Text("field1".into()).with_default_span(),
+                RegularExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
             ),
             (
-                NormalExpressionData::Text("field2".into()).with_default_span(),
-                NormalExpressionData::Text("Hello, Datex!".into()).with_default_span()
+                RegularExpressionData::Text("field2".into()).with_default_span(),
+                RegularExpressionData::Text("Hello, Datex!".into()).with_default_span()
             ),
         ]))
     );
@@ -64,14 +64,14 @@ fn test_to_datex_expression_data_with_value() {
 
     assert_eq!(
         datex_expression_data,
-        NormalExpressionData::Map(Map::new(vec![
+        RegularExpressionData::Map(Map::new(vec![
             (
-                NormalExpressionData::Text("field1".into()).with_default_span(),
-                NormalExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
+                RegularExpressionData::Text("field1".into()).with_default_span(),
+                RegularExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
             ),
             (
-                NormalExpressionData::Text("field2".into()).with_default_span(),
-                NormalExpressionData::Text("Hello, Datex!".into()).with_default_span()
+                RegularExpressionData::Text("field2".into()).with_default_span(),
+                RegularExpressionData::Text("Hello, Datex!".into()).with_default_span()
             ),
         ]))
     );
@@ -91,24 +91,24 @@ fn test_to_datex_expression_data_nested() {
 
     assert_eq!(
         datex_expression_data,
-        NormalExpressionData::Map(Map::new(vec![
+        RegularExpressionData::Map(Map::new(vec![
             (
-                NormalExpressionData::Text("nested".into()).with_default_span(),
-                NormalExpressionData::Map(Map::new(vec![
+                RegularExpressionData::Text("nested".into()).with_default_span(),
+                RegularExpressionData::Map(Map::new(vec![
                     (
-                        NormalExpressionData::Text("field1".into()).with_default_span(),
-                        NormalExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
+                        RegularExpressionData::Text("field1".into()).with_default_span(),
+                        RegularExpressionData::TypedInteger(TypedInteger::I32(42)).with_default_span()
                     ),
                     (
-                        NormalExpressionData::Text("field2".into()).with_default_span(),
-                        NormalExpressionData::Text("Hello, Datex!".into()).with_default_span()
+                        RegularExpressionData::Text("field2".into()).with_default_span(),
+                        RegularExpressionData::Text("Hello, Datex!".into()).with_default_span()
                     ),
                 ]))
                 .with_default_span()
             ),
             (
-                NormalExpressionData::Text("field3".into()).with_default_span(),
-                NormalExpressionData::Text("Nested Test".into()).with_default_span()
+                RegularExpressionData::Text("field3".into()).with_default_span(),
+                RegularExpressionData::Text("Nested Test".into()).with_default_span()
             ),
         ]))
     );

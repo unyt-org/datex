@@ -11,7 +11,7 @@ mod runtime_value;
 pub mod state;
 use crate::core_compiler::core_compilation_context::{CompileInput, DXBWithSharedValues};
 use crate::core_compiler::injected_values::compile_injected_values;
-use crate::dxb_parser::body::{DXBParserError, SeekRequest, iterate_instructions_with_seek};
+use crate::dxb_parser::body::{DXBParserError, InstructionWithSpan, SeekRequest, iterate_instructions_with_seek};
 use crate::dxb_parser::instruction_collector::{
     CollectionResultsPopper, FullOrPartialResult, InstructionCollector, LastUnboundedResultCollector, ResultCollector,
     StatementResultCollectionStrategy,
@@ -44,8 +44,8 @@ use crate::shared_values::{
 };
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
-use crate::types::type_definition::collection::CollectionTypeDefinition;
-use crate::types::type_definition::collection::type_definition::{
+use crate::types::type_definition::generic::GenericTypeDefinition;
+use crate::types::type_definition::generic::type_definition::{
     ListCollectionTypeDefinition, ListSliceCollectionTypeDefinition, MapCollectionTypeDefinition,
 };
 use crate::types::type_definition::impl_type::ImplMarkers;
@@ -73,6 +73,7 @@ use crate::values::value_container::ValueContainer;
 use crate::values::value_container::error::ValueError;
 use alloc::rc::Rc;
 use core::cell::RefCell;
+use core::iter::repeat_n;
 use core::ops::DerefMut;
 
 mod collected_execution_result;
@@ -80,16 +81,18 @@ use crate::instruction::instruction_data::{CallMethodData, CallableSignatureData
 use crate::libs::core::core_lib_id::CoreLibIdIndex;
 use crate::libs::core::type_id::CoreLibVariantTypeId;
 use crate::runtime::execution::macros::interrupt_with_borrowed_args_and_maybe_result;
+use crate::shared_values::traits::SharedContainerCommon;
 use crate::traits::apply::{ApplyArgument, into_apply_arguments_with_stack_indices};
+use crate::types::entities::entity_impls::{EntityImpl, EntityImplMethod};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
 use crate::types::entity_type::EntityType;
 use crate::types::type_definition::callable::CallableTypeDefinition;
-use crate::types::type_definition::collection::type_definition::{ReceiverTypeDefinition, SenderTypeDefinition};
+use crate::types::type_definition::generic::type_definition::{StreamSinkTypeDefinition, StreamSourceTypeDefinition};
 use crate::value_updates::update_data::{DecrementUpdateData, IncrementUpdateData, ListSpliceUpdateData};
 use crate::values::core_values::callable::DatexBytecodeCallable;
 use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
-use crate::values::core_values::receiver::ValueContainerReceiver;
-use crate::values::core_values::sender::Sender;
+use crate::values::core_values::stream_sink::StreamSink;
+use crate::values::core_values::stream_source::ValueContainerStreamSource;
 use crate::values::value::value_classification::{ValueClassification, ValueTag};
 use crate::values::value_container::borrowed_value_container::BorrowedValueContainer;
 use collected_execution_result::CollectedExecutionResult;
@@ -105,7 +108,10 @@ pub fn execution_loop(
     gen move {
         let mut active_value: Option<ValueContainer> = None;
 
-        for interrupt in inner_execution_loop(dxb_body, interrupt_provider.clone(), state) {
+        // Boxed to split heap allocation into smaller allocations
+        let inner: Box<dyn Iterator<Item = Result<ExecutionInterrupt, ExecutionError>>> =
+            Box::new(inner_execution_loop(dxb_body, interrupt_provider.clone(), state));
+        for interrupt in inner {
             match interrupt {
                 Ok(interrupt) => match interrupt {
                     ExecutionInterrupt::External(external_interrupt) => {
@@ -149,11 +155,14 @@ pub gen fn inner_execution_loop(
 
     let seek_request: SeekRequest = Rc::new(RefCell::new(None));
 
-    for instruction_result in iterate_instructions_with_seek(
-        dxb_body,
-        NestedInstructionResolutionStrategy::None,
-        Some(seek_request.clone()),
-    ) {
+    // Boxed to split heap allocations
+    let instructions: Box<dyn Iterator<Item = Result<InstructionWithSpan, DXBParserError>>> =
+        Box::new(iterate_instructions_with_seek(
+            dxb_body,
+            NestedInstructionResolutionStrategy::None,
+            Some(seek_request.clone()),
+        ));
+    for instruction_result in instructions {
         let instruction = match instruction_result {
             Ok(instruction) => instruction,
             Err(DXBParserError::ExpectingMoreInstructions(stack)) => {
@@ -197,9 +206,9 @@ pub gen fn inner_execution_loop(
                                 RegularInstruction::True => Some(ValueContainer::from(true).into()),
                                 RegularInstruction::False => Some(ValueContainer::from(false).into()),
 
-                                RegularInstruction::Receiver => {
-                                    Some(ValueContainer::from(ValueContainerReceiver::new_with_remote_sender()).into())
-                                }
+                                RegularInstruction::StreamSource => Some(
+                                    ValueContainer::from(ValueContainerStreamSource::new_with_datex_updates()).into(),
+                                ),
 
                                 // integers
                                 RegularInstruction::Int8(integer) => {
@@ -268,13 +277,43 @@ pub gen fn inner_execution_loop(
 
                                 // compact lists
                                 RegularInstruction::CompactList(list_data) => {
+                                    macro decode_compact_list {
+                                        ($($ty:ty => $variant:ident),* $(,)?) => {
+                                            $(
+                                                if list_data.core_lib_type
+                                                    == CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::$variant))
+                                                {
+                                                    let values: Vec<$ty> = list_data
+                                                        .elements
+                                                        .chunks_exact(core::mem::size_of::<$ty>())
+                                                        .map(|bytes| <$ty>::from_le_bytes(bytes.try_into().unwrap()))
+                                                        .collect();
+                                                    Some(ValueContainer::from(values).into())
+                                                } else
+                                            )*
+                                            {
+                                                return yield Err(ExecutionError::invalid_program(InvalidProgramError::InvalidType));
+                                            }
+                                        }
+                                    }
+
                                     // u8 list can just be passed through
                                     if list_data.core_lib_type
                                         == CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
                                     {
                                         Some(ValueContainer::from(list_data.elements).into())
                                     } else {
-                                        todo!()
+                                        decode_compact_list!(
+                                            u16 => U16,
+                                            u32 => U32,
+                                            u64 => U64,
+                                            u128 => U128,
+                                            i8 => I8,
+                                            i16 => I16,
+                                            i32 => I32,
+                                            i64 => I64,
+                                            i128 => I128,
+                                        )
                                     }
                                 }
 
@@ -458,7 +497,7 @@ pub gen fn inner_execution_loop(
                                 | RegularInstruction::SetEntryIndex(_)
                                 | RegularInstruction::SetEntryDynamic
                                 | RegularInstruction::Is
-                                | RegularInstruction::Sender
+                                | RegularInstruction::StreamSink
                                 | RegularInstruction::JumpIfFalse(_)
                                 | RegularInstruction::JumpWithValue(_)
                                 | RegularInstruction::Matches
@@ -480,6 +519,7 @@ pub gen fn inner_execution_loop(
                                 | RegularInstruction::Increment
                                 | RegularInstruction::Decrement
                                 | RegularInstruction::SetSharedContainerValue
+                                | RegularInstruction::InitSharedContainerValue
                                 | RegularInstruction::Unbox
                                 | RegularInstruction::RemoteExecution(_)
                                 | RegularInstruction::MoveWithValue(_)
@@ -599,8 +639,8 @@ pub gen fn inner_execution_loop(
                         | TypeInstruction::Union(_)
                         | TypeInstruction::Callable(_)
                         | TypeInstruction::EntityType
-                        | TypeInstruction::Sender
-                        | TypeInstruction::Receiver
+                        | TypeInstruction::StreamSink
+                        | TypeInstruction::StreamSource
                         | TypeInstruction::Map(_)
                         | TypeInstruction::DefinitionWithMetadata(_)
                         | TypeInstruction::Range
@@ -628,7 +668,7 @@ pub gen fn inner_execution_loop(
                     } => {
                         match instruction {
                             Instruction::Regular(regular_instruction) => match regular_instruction {
-                                RegularInstruction::Sender => {
+                                RegularInstruction::StreamSink => {
                                     let receiver_shared_container =
                                         collected_results.try_pop_value_container(&mut state)?;
                                     let receiver_shared_container = match receiver_shared_container {
@@ -637,7 +677,7 @@ pub gen fn inner_execution_loop(
                                     };
 
                                     RuntimeValue::ValueContainer(ValueContainer::from(
-                                        Sender::<ValueContainer>::try_from(
+                                        StreamSink::<ValueContainer>::try_from(
                                             &receiver_shared_container.derive_reference_with_max_mutability(),
                                         )
                                         .map_err(|_| ExecutionError::InvalidSharedValueType)?,
@@ -714,12 +754,18 @@ pub gen fn inner_execution_loop(
                                     let classification = ValueClassification {
                                         entity_type,
                                         impls,
-                                        tag: tag.map(|t| ValueTag::from(t.0)),
+                                        tag: tag.map(|t| ValueTag {
+                                            name: t.0,
+                                            is_empty: tag_value_is_empty,
+                                        }),
                                     };
 
                                     match &mut value_container {
                                         ValueContainer::Local(Value::Core(value)) => {
                                             value.classification = classification;
+                                        }
+                                        ValueContainer::Local(Value::Native(native)) => {
+                                            native.classification = classification;
                                         }
                                         _ => {
                                             return yield Err(ExecutionError::invalid_program(
@@ -828,19 +874,73 @@ pub gen fn inner_execution_loop(
                                             })
                                         },
                                         creator: state.caller_metadata.endpoint.clone(),
-                                        docs: None,
+                                        docs: if callable_data.body.docs.0.is_empty() {
+                                            None
+                                        } else {
+                                            Some(callable_data.body.docs.0)
+                                        },
                                     })
                                     .into()
                                 }
 
                                 RegularInstruction::EntityTypeDefinition(data) => {
+                                    let impls = data
+                                        .impls
+                                        .iter()
+                                        .rev()
+                                        .map(|impl_data| {
+                                            let mut static_methods =
+                                                repeat_n((), impl_data.static_method_count as usize)
+                                                    .map(|_| {
+                                                        collected_results
+                                                            .try_pop_runtime_value()?
+                                                            .into_value_container(&mut state)?
+                                                            .try_into_value::<Callable>()
+                                                            .map_err(|_| {
+                                                                ExecutionError::invalid_program(
+                                                                    InvalidProgramError::InvalidType,
+                                                                )
+                                                            })
+                                                    })
+                                                    .collect::<Result<Vec<_>, ExecutionError>>()?;
+                                            static_methods.reverse();
+
+                                            let mut methods = impl_data
+                                                .method_data
+                                                .iter()
+                                                .rev()
+                                                .map(|method_data| {
+                                                    Ok(EntityImplMethod {
+                                                        callable: collected_results
+                                                            .try_pop_runtime_value()?
+                                                            .into_value_container(&mut state)?
+                                                            .try_into_value::<Callable>()
+                                                            .map_err(|_| {
+                                                                ExecutionError::invalid_program(
+                                                                    InvalidProgramError::InvalidType,
+                                                                )
+                                                            })?,
+                                                        call_on_owner: method_data.call_on_owner,
+                                                    })
+                                                })
+                                                .collect::<Result<Vec<_>, ExecutionError>>()?;
+                                            methods.reverse();
+
+                                            Ok(EntityImpl {
+                                                methods,
+                                                static_methods,
+                                            })
+                                        })
+                                        .collect::<Result<Vec<_>, ExecutionError>>()?;
+
                                     let definition = collected_results.pop_type_definition();
-                                    // TODO: missing fields
+
                                     ValueContainer::from(CoreValue::EntityTypeDefinition(EntityTypeDefinition {
                                         definition,
                                         name: data.name.0,
+                                        // TODO: allowed_variants
                                         allowed_variants: vec![],
-                                        impls: vec![],
+                                        impls,
                                         deserialize_from_dif: None,
                                     }))
                                     .into()
@@ -866,6 +966,7 @@ pub gen fn inner_execution_loop(
                                         value,
                                         mutability,
                                         state.runtime.pointer_address_provider_mut().deref_mut(),
+                                        state.runtime.shared_references_cache_mut().deref_mut(),
                                     )
                                     .into()
                                 }
@@ -920,6 +1021,33 @@ pub gen fn inner_execution_loop(
                                         source_id,
                                         state.runtime.shared_references_cache_refcell(),
                                     )?;
+                                    None.into()
+                                }
+
+                                RegularInstruction::InitSharedContainerValue => {
+                                    let source_id = state.source_id_cloned();
+                                    let mut target = collected_results.try_pop_runtime_value()?;
+                                    let new_value = collected_results
+                                        .try_pop_runtime_value()?
+                                        .into_value_container(&mut state)?;
+                                    let target = target.as_value_container_mut(&mut state.stack)?;
+
+                                    let is_uninitialized = match &*target {
+                                        ValueContainer::Shared(shared) => shared.is_uninitialized(),
+                                        _ => return yield Err(ExecutionError::ExpectedSharedValue),
+                                    };
+
+                                    // only fill if uninitialized, if the
+                                    // container is already resolved on this
+                                    // endpoint, keep the existing value
+                                    if is_uninitialized {
+                                        try_set_shared_container_value(
+                                            target,
+                                            new_value,
+                                            source_id,
+                                            state.runtime.shared_references_cache_refcell(),
+                                        )?;
+                                    }
                                     None.into()
                                 }
 
@@ -1090,6 +1218,7 @@ pub gen fn inner_execution_loop(
                                             ..
                                         })) => {
                                             for value in list {
+                                                value.ensure_initialized()?;
                                                 state.stack.push(value);
                                             }
                                         }
@@ -1278,6 +1407,7 @@ pub gen fn inner_execution_loop(
                                             value,
                                             move_with_value.mutability,
                                             state.runtime.pointer_address_provider_mut().deref_mut(),
+                                            state.runtime.shared_references_cache_mut().deref_mut(),
                                         );
                                         // TODO: confirm move
 
@@ -1622,7 +1752,7 @@ pub gen fn inner_execution_loop(
                                 }
                                 TypeInstruction::ListSliceCollection(ListSliceCollectionData { element_count }) => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::ListSlice(
+                                    TypeDefinition::Generic(GenericTypeDefinition::ListSlice(
                                         ListSliceCollectionTypeDefinition::new(ty, element_count as usize),
                                     ))
                                     .into()
@@ -1630,29 +1760,29 @@ pub gen fn inner_execution_loop(
                                 TypeInstruction::MapCollection => {
                                     let value_type = collected_results.pop_type();
                                     let key_type = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::Map(
+                                    TypeDefinition::Generic(GenericTypeDefinition::Map(
                                         MapCollectionTypeDefinition::new(key_type, value_type),
                                     ))
                                     .into()
                                 }
                                 TypeInstruction::ListCollection => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::List(
+                                    TypeDefinition::Generic(GenericTypeDefinition::List(
                                         ListCollectionTypeDefinition::new(ty),
                                     ))
                                     .into()
                                 }
-                                TypeInstruction::Sender => {
+                                TypeInstruction::StreamSink => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::Sender(
-                                        SenderTypeDefinition::new(ty),
+                                    TypeDefinition::Generic(GenericTypeDefinition::StreamSink(
+                                        StreamSinkTypeDefinition::new(ty),
                                     ))
                                     .into()
                                 }
-                                TypeInstruction::Receiver => {
+                                TypeInstruction::StreamSource => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::Receiver(
-                                        ReceiverTypeDefinition::new(ty),
+                                    TypeDefinition::Generic(GenericTypeDefinition::StreamSource(
+                                        StreamSourceTypeDefinition::new(ty),
                                     ))
                                     .into()
                                 }
@@ -1686,6 +1816,9 @@ pub gen fn inner_execution_loop(
                         result: collected_result,
                         previous_stack_index,
                     } => {
+                        // all uninitialized placeholders pushed in this scope
+                        // must have been filled at this point
+                        state.stack.ensure_initialized_from(previous_stack_index)?;
                         // reset stack index
                         state.stack.truncate(previous_stack_index);
 
