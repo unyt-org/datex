@@ -209,6 +209,7 @@ impl<'a> Formatter<'a> {
             }
 
             TypeExpressionData::Recover => a.text("/*recover*/"),
+            TypeExpressionData::Tagged(_) => todo!(),
         }
     }
 

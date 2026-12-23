@@ -272,6 +272,15 @@ impl AstToSourceCodeConverter {
                     .collect();
                 self.wrap_union_elements(elements)
             }
+            TypeExpressionData::Tagged(tagged) => match &tagged.ty {
+                None => format!("#{}", tagged.tag),
+                Some(ty) => match ty.data() {
+                    TypeExpressionData::StructuralMap(_) | TypeExpressionData::StructuralList(_) => {
+                        ast_fmt!(&self, "#{}%s{}", tagged.tag, self.type_expression_to_source_code(ty))
+                    }
+                    _ => ast_fmt!(&self, "#{}%s({})", tagged.tag, self.type_expression_to_source_code(ty)),
+                },
+            },
             TypeExpressionData::GenericAccess(generic_access) => {
                 ast_fmt!(
                     &self,

@@ -2,7 +2,7 @@ use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
     Apply, BinaryOperation, InterfaceMethodCall, List, Map, PropertyAssignment, RegularExpression,
     RegularExpressionData, Statements, StructuralMap, TypeExpression, TypeExpressionData, UnaryOperation,
-    UnboundedStatement, VariableAssignment,
+    UnboundedStatement, Union, VariableAssignment,
 };
 use crate::ast::spanned::Spanned;
 use crate::dxb_parser::body::{DXBParserError, iterate_instructions};
@@ -12,7 +12,7 @@ use crate::dxb_parser::instruction_collector::{
 };
 use crate::global::operators::{BinaryOperator, UnaryOperator};
 use crate::instruction::Instruction;
-use crate::instruction::instruction_data::{MapData, ShortStatementsData, StatementsData};
+use crate::instruction::instruction_data::{MapData, ShortStatementsData, StatementsData, TaggedTypeData};
 use crate::types::literal_type_definition::LiteralTypeDefinition;
 use crate::values::core_values::decimal::Decimal;
 use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
@@ -20,6 +20,7 @@ use crate::values::core_values::instant::Instant;
 use crate::values::core_values::integer::Integer;
 use crate::values::core_values::integer::typed_integer::TypedInteger;
 
+use crate::ast::expressions::tagged::TaggedTypeExpression;
 use crate::ast::expressions::{
     CallableDeclaration, CallableSignature, CloneExpression, ComparisonOperation, CreateShared, DeriveSharedRef,
     EntityValueExpression, RemoteExecution, RequestSharedRef, RootPropertyAccess, StackAssignment, StackListAssignment,
@@ -436,6 +437,9 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<RegularExpression, DXBParserError
                         TypeInstruction::SharedTypeReference(reference) => {
                             // TODO #769: handle metadata
                             TypeExpressionData::GetReference(reference.address)
+                        }
+                        TypeInstruction::TaggedType(TaggedTypeData { tag, has_type: false }) => {
+                            TypeExpressionData::Tagged(TaggedTypeExpression { tag: tag.0, ty: None })
                         }
                         // NOTE: make sure that get_next_expected_instructions
                         // does not return None for these instructions!
@@ -1010,6 +1014,13 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<RegularExpression, DXBParserError
                                         entries.push((key, value));
                                     }
                                     TypeExpressionData::StructuralMap(StructuralMap(entries))
+                                }
+                                TypeInstruction::TaggedType(data) => TypeExpressionData::Tagged(TaggedTypeExpression {
+                                    tag: data.tag.0,
+                                    ty: Some(collected_results.pop_type()),
+                                }),
+                                TypeInstruction::Union(data) => {
+                                    TypeExpressionData::Union(Union(collected_results.pop_types(data.element_count)))
                                 }
 
                                 _ => todo!("Unhandled collected type instruction: {:?}", type_instruction),

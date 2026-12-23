@@ -1,3 +1,4 @@
+use crate::ast::expressions::tagged::TaggedTypeExpression;
 use crate::ast::expressions::{
     Intersection, RangeTypeExpression, StructuralList, StructuralMap, TypeExpression, TypeExpressionData, Union,
 };
@@ -69,6 +70,13 @@ impl ToTypeExpressionData for TypeDefinition {
             // TODO: correctly handle nested types with parentheses?
             TypeDefinition::Box(ty) => ty.to_type_expression_data(),
             TypeDefinition::Generic(collection_type) => collection_type.to_type_expression_data(),
+            TypeDefinition::TaggedType(tagged) => TypeExpressionData::Tagged(TaggedTypeExpression {
+                tag: tagged.tag.clone(),
+                ty: tagged
+                    .ty
+                    .as_ref()
+                    .map(|ty| ty.to_type_expression_data().with_default_span()),
+            }),
             _ => TypeExpressionData::GetCoreLibType(CoreLibBaseTypeId::Any.into()),
         }
     }
