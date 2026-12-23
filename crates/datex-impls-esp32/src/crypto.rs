@@ -1,6 +1,6 @@
 use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
 use datex_facades::{
-    crypto::{AsyncCryptoResult, Crypto},
+    crypto::{AsyncCryptoResult, Crypto, CryptoVault},
     error::*,
 };
 
@@ -11,6 +11,15 @@ use esp_hal::{aes::Aes, sha::Sha256Context};
 use hkdf::Hkdf;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
+
+use ml_dsa::{
+    Generate, Keypair, MlDsa44, Signer as ml_dsa_signer,
+    SigningKey as PqcSigningKey, Verifier as ml_dsa_verifier,
+};
+use ml_kem::{
+    FromSeed, MlKem512, TryKeyInit,
+    kem::{Decapsulate, Encapsulate, Kem, KeyExport},
+};
 
 mod hal {
     use esp_hal::{peripherals::SHA, rng::Rng, sha::ShaBackend};
@@ -49,6 +58,16 @@ mod hal {
 }
 
 pub use hal::rng;
+
+#[cfg(any(target_arch = "xtensa", target_arch = "riscv32"))]
+#[unsafe(no_mangle)]
+unsafe extern "Rust" fn __getrandom_v03_custom(
+    dest: *mut u8,
+    len: usize,
+) -> Result<(), getrandom::Error> {
+    unsafe { esp_hal::rng::Rng::new().read_into_raw(dest, len) };
+    Ok(())
+}
 
 /// Cache recently used VerifyingKeys
 fn cached_verifying_key(key_bytes: &[u8; 32]) -> Option<VerifyingKey> {
@@ -110,6 +129,120 @@ impl<'a> CryptoEsp32 {
 
             Ok(msg)
         })
+    }
+
+    /// generates seed for ml-kem, as well as
+    /// decapsulation key (private key)
+    /// encapsulation key (public key)
+    fn gen_mlkem() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+        let (dk, ek) = MlKem512::generate_keypair();
+        let decap_key = dk.to_bytes().to_vec();
+        let seed = dk.to_seed().unwrap().to_vec();
+        let encap_key = ek.to_bytes().to_vec();
+        (seed.to_vec(), decap_key, encap_key)
+    }
+
+    /// set ml-kem seed
+    fn import_mlkem_keypair_from_seed(vault: &mut CryptoVault, seed: Vec<u8>) {
+        /*
+        // note: verify seed is actually working
+        let kem_seed = ml_kem::array::Array::from_iter(seed);
+        let (dk, ek) = MlKem512::from_seed(&kem_seed);
+        let encap_key = ek.to_bytes().to_vec();
+        */
+        vault.kem_seed = seed;
+    }
+
+    /// derives decap and encap keys for ml-kem
+    fn export_mlkem_keypair_from_seed(
+        vault: &CryptoVault,
+    ) -> (Vec<u8>, Vec<u8>) {
+        let kem_seed = ml_kem::array::Array::from_iter(vault.kem_seed.clone());
+        let (dk, ek) = MlKem512::from_seed(&kem_seed);
+        let decap_key = dk.to_bytes().to_vec();
+        let encap_key = ek.to_bytes().to_vec();
+        (decap_key, encap_key)
+    }
+
+    /// generates new random encryption key (shared_secret),
+    /// and it's corresponding encapsulated key (ciphertext)
+    /// (FIPS 203)
+    fn enc_mlkem(peer_pub: Vec<u8>) -> (Vec<u8>, Vec<u8>) {
+        let ek = ml_kem::ml_kem_512::EncapsulationKey::new_from_slice(
+            peer_pub.as_slice(),
+        )
+        .unwrap();
+        let (ciphertext, shared_secret) = ek.encapsulate();
+        (ciphertext.to_vec(), shared_secret.to_vec())
+    }
+
+    /// decapsulates ml-kem key
+    fn dec_mlkem(vault: &CryptoVault, ct: Vec<u8>) -> Vec<u8> {
+        let (dk, _) = MlKem512::from_seed(&ml_kem::array::Array::from_iter(
+            vault.kem_seed.clone(),
+        ));
+        dk.decapsulate(&ml_kem::array::Array::from_iter(ct))
+            .to_vec()
+    }
+
+    /// generates seed, signature key and verification key for ml-dsa
+    fn gen_mldsa() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+        let sig_seed = PqcSigningKey::<MlDsa44>::generate().to_seed().to_vec();
+        // TODO: remove clone...
+        let sk = PqcSigningKey::<MlDsa44>::from_seed(
+            &ml_dsa::common::array::Array::from_iter(sig_seed.clone()),
+        );
+        let sig_key = sk.to_bytes().to_vec();
+        let ver_key = sk.verifying_key().encode().to_vec();
+        (sig_seed, sig_key, ver_key)
+    }
+
+    /// sets ml-dsa seed
+    fn import_mldsa_keypair_from_seed(vault: &mut CryptoVault, seed: Vec<u8>) {
+        /*
+        // note: verify seed is working
+        let sk = SigningKey::<MlDsa44>::from_seed(
+            &ml_dsa::common::array::Array::from_iter(seed.clone()),
+        );
+        let ver_key = sk.verifying_key().encode().to_vec();
+        */
+        vault.dsa_seed = seed;
+    }
+
+    /// derives signature and verification key for ml-dsa
+    fn export_mldsa_keypair_from_seed(
+        vault: &CryptoVault,
+    ) -> (Vec<u8>, Vec<u8>) {
+        let sk = PqcSigningKey::<MlDsa44>::from_seed(
+            &ml_dsa::common::array::Array::from_iter(vault.dsa_seed.clone()),
+        );
+        let sig_key = sk.to_bytes().to_vec();
+        let ver_key = sk.verifying_key().encode().to_vec();
+        (sig_key, ver_key)
+    }
+
+    /// creates ml-dsa signature
+    fn sig_mldsa(vault: &CryptoVault, data: &[u8]) -> Vec<u8> {
+        let sk = PqcSigningKey::<MlDsa44>::from_seed(
+            &ml_dsa::common::array::Array::from_iter(vault.dsa_seed.clone()),
+        );
+        let sig = sk.sign(data).encode();
+        sig.to_vec()
+    }
+
+    /// verifies ml-dsa signature
+    fn ver_mldsa(sig: Vec<u8>, ver_key: Vec<u8>, data: &[u8]) -> bool {
+        let ver_key = ml_dsa::VerifyingKey::<MlDsa44>::decode(
+            &ml_dsa::common::array::Array::from_iter(ver_key),
+        );
+        let ver = ver_key.verify(
+            data,
+            &ml_dsa::Signature::decode(
+                &ml_dsa::common::array::Array::from_iter(sig),
+            )
+            .unwrap(),
+        );
+        ver.is_ok()
     }
 }
 
