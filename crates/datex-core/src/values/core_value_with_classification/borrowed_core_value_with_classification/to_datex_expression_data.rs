@@ -5,6 +5,7 @@ use crate::values::core_value_with_classification::borrowed_core_value_with_clas
     BorrowedCoreValueWithClassification, BorrowedCoreValueWithClassificationMut,
 };
 use crate::values::value::value_classification::{ValueClassification, ValueTag};
+use log::warn;
 
 impl<'a> ToDatexExpressionData for BorrowedCoreValueWithClassification<'a> {
     fn to_datex_expression_data(&self) -> RegularExpressionData {
@@ -29,7 +30,7 @@ fn classification_expression(
     }
 
     if !classification.impls.is_empty() {
-        todo!()
+        warn!("TODO: classification.impls is not empty, but this is not yet supported in to_datex_expression_data");
     }
 
     if let Some(ValueTag { name: tag, is_empty }) = &classification.tag {
