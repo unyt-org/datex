@@ -456,7 +456,7 @@ fn struct_with_serde_to_value_container() {
     };
 
     // Note: uses try_into because of datex(serde)
-    let value_container: ValueContainer = serde_example.try_into().unwrap();
+    let value_container: ValueContainer = serde_example.into();
 
     let map: Map = Map::try_convert_from_value_container(value_container).unwrap();
     assert_eq!(

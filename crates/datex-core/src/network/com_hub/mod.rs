@@ -2007,9 +2007,7 @@ pub mod tests {
     ) {
         for block in blocks {
             let block_bytes = block.build_addressed_block(EndpointReceivers::new(vec![endpoint.clone()]), 0, false);
-            incoming_data_sender
-                .start_send(block_bytes.as_slice().to_vec())
-                .unwrap();
+            incoming_data_sender.start_send(block_bytes.to_vec()).unwrap();
         }
     }
 

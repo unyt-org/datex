@@ -1,6 +1,5 @@
 use datex_core::runtime::{CustomRuntimeInfo, RuntimeConfig, RuntimeRunner};
 use datex_core::values::core_values::endpoint::Endpoint;
-use indexmap::IndexMap;
 
 /**
  * test if the DATEX Runtime is initialized correctly

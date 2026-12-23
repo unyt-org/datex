@@ -92,7 +92,7 @@ mod tests {
         let address = owned_shared_container.pointer_address();
 
         let serialized = context.serialize_to_json(&SharedContainer::Referenced(owned_shared_container));
-        assert_eq!(serialized, format!(r#""'{}""#, address.to_string()));
+        assert_eq!(serialized, format!(r#""'{}""#, address));
     }
 
     #[test]
@@ -110,10 +110,7 @@ mod tests {
         );
 
         let serialized = context.serialize_to_json(&owned_container);
-        assert_eq!(
-            serialized,
-            format!(r#""{}""#, owned_container.pointer_address().to_string())
-        );
+        assert_eq!(serialized, format!(r#""{}""#, owned_container.pointer_address()));
     }
 
     use crate::dif::serde_context::SerdeContext;

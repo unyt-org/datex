@@ -3,8 +3,8 @@ use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::traits::get_datex_type::GetDatexType;
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
-use crate::types::type_definition::collection::CollectionTypeDefinition;
-use crate::types::type_definition::collection::type_definition::ListCollectionTypeDefinition;
+use crate::types::type_definition::generic::GenericTypeDefinition;
+use crate::types::type_definition::generic::type_definition::ListCollectionTypeDefinition;
 
 impl<T> GetDatexType for Vec<T>
 where
@@ -12,7 +12,7 @@ where
 {
     fn datex_type(memory: &mut SharedReferencesCache) -> Type {
         Type::Definition(
-            TypeDefinition::Collection(CollectionTypeDefinition::List(ListCollectionTypeDefinition(Box::new(
+            TypeDefinition::Generic(GenericTypeDefinition::List(ListCollectionTypeDefinition(Box::new(
                 T::datex_type(memory),
             ))))
             .into(),

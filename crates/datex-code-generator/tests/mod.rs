@@ -40,7 +40,7 @@ fn test() {
         ("name", "Example Endpoint".to_string().to_value_container()),
     ]);
 
-    let mut generator = RustCodeGenerator::default();
+    let mut generator = RustCodeGenerator;
     let code = generate_glue_code_for_module("example", datex_module, &mut generator).unwrap();
 
     println!("modules:\n{}", code);

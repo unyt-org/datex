@@ -75,7 +75,7 @@ pub fn validate_pipeline<
     cfg_select! {
         feature = "compiler" => {
             if let Some(source_code) = &input.source_code {
-                validate_source_code_input(&runtime, value.as_ref(), &source_code, &output);
+                validate_source_code_input(&runtime, value.as_ref(), source_code, &output);
             }
         }
         _ => {}
@@ -286,12 +286,12 @@ pub fn compiler_stage(
     Ok(dxb_with_shared_values)
 }
 
-pub fn execution_stage<'a, T: ConvertValueContainer>(
+pub fn execution_stage<T: ConvertValueContainer>(
     runtime: &Runtime,
     dxb_with_shared_values: DXBWithSharedValues,
-    input_value: Option<&ValueContainer>,
-    expected_value: Option<&SameAsInputOrCustom<&'a T>>,
-    original_source_code: Option<&String>,
+    _input_value: Option<&ValueContainer>,
+    _expected_value: Option<&SameAsInputOrCustom<&T>>,
+    _original_source_code: Option<&String>,
 ) -> Result<Option<ValueContainer>, ValidationError> {
     let result = runtime
         .execute_dxb_sync(dxb_with_shared_values, None, Option::<ExecutionContext>::None)

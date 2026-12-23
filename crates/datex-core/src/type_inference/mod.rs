@@ -2017,8 +2017,7 @@ mod tests {
                     TypeDefinition::Intersection(IntersectionTypeDefinition(vec![
                         Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)),
                         Type::from(LiteralTypeDefinition::Integer(Integer::from(42)),)
-                    ]))
-                    .into(),
+                    ])),
                     "X".to_string()
                 )
             ),
@@ -2036,8 +2035,7 @@ mod tests {
                 TypeDefinition::Union(UnionTypeDefinition(vec![
                     Type::core(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)),
                     Type::core(CoreLibBaseTypeId::Decimal)
-                ]))
-                .into(),
+                ])),
                 "X".to_string()
             )
         ));
@@ -2048,10 +2046,7 @@ mod tests {
         let inferred_type = infer_type_from_script_ignore_errors("entity X = {}");
         assert!(has_entity_type_definition(
             &inferred_type,
-            EntityTypeDefinition::new(
-                TypeDefinition::Map(vec![].into_iter().collect()).into(),
-                "X".to_string(),
-            ),
+            EntityTypeDefinition::new(TypeDefinition::Map(vec![].into_iter().collect()), "X".to_string(),),
         ));
     }
 

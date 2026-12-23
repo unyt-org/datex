@@ -16,7 +16,6 @@ fn top_level_renamed() -> u8 {
 
 #[datex]
 mod module_with_nested_datex_fn {
-    use super::*;
 
     /// Has a nested #[datex], but must only be exposed through the module,
     /// not as a separate top-level endpoint property.

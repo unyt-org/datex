@@ -5,12 +5,9 @@ use datex_core::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use datex_core::global::dxb_block::dxb_raw::RawDXBBlock;
 use datex_core::global::protocol_structures::block_header::{BlockHeader, BlockId};
 use datex_core::global::protocol_structures::encrypted_header::{self, EncryptedHeader};
-use datex_core::global::protocol_structures::routing_header::{
-    EndpointReceivers, EndpointWithWrappedSymmetricKey, Receivers, RoutingHeader, WrappedSymmetricKey,
-};
+use datex_core::global::protocol_structures::routing_header::{Receivers, RoutingHeader};
 use datex_core::global::protocol_structures::serializable::Serializable;
 use datex_core::values::core_values::endpoint::{Endpoint, EndpointInstance, EndpointType};
-use serde::Serialize;
 
 #[test]
 pub fn parse_encrypted_header() {

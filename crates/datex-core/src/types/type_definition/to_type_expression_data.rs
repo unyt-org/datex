@@ -68,7 +68,7 @@ impl ToTypeExpressionData for TypeDefinition {
             )),
             // TODO: correctly handle nested types with parentheses?
             TypeDefinition::Box(ty) => ty.to_type_expression_data(),
-            TypeDefinition::Collection(collection_type) => collection_type.to_type_expression_data(),
+            TypeDefinition::Generic(collection_type) => collection_type.to_type_expression_data(),
             _ => TypeExpressionData::GetCoreLibType(CoreLibBaseTypeId::Any.into()),
         }
     }

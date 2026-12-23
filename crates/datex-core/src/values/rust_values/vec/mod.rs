@@ -19,8 +19,8 @@ mod tests {
     use crate::prelude::*;
     use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
     use crate::types::r#type::Type;
-    use crate::types::type_definition::collection::CollectionTypeDefinition;
-    use crate::types::type_definition::collection::type_definition::ListCollectionTypeDefinition;
+    use crate::types::type_definition::generic::GenericTypeDefinition;
+    use crate::types::type_definition::generic::type_definition::ListCollectionTypeDefinition;
     use crate::values::value::Value;
 
     use crate::libs::core::type_id::CoreLibBaseTypeId;
@@ -42,7 +42,7 @@ mod tests {
         vec_type.with_collapsed_type_definition(|td| {
             assert!(matches!(
                 td,
-                TypeDefinition::Collection(CollectionTypeDefinition::List(
+                TypeDefinition::Generic(GenericTypeDefinition::List(
                     ListCollectionTypeDefinition(inner_type)
                 )) if **inner_type == Type::Definition(TypeDefinition::CoreType(CoreLibBaseTypeId::Integer.into()).into())
             ));

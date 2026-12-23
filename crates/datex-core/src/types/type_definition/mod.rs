@@ -1,7 +1,7 @@
 //! This module contains the implementation of the [TypeDefinition] enum, which
 //! represents a underlying type definition in the DATEX type system.
 //! A [TypeDefinition] can hold e.g. a [LiteralTypeDefinition], or a
-//! [CollectionTypeDefinition], or a [SharedContainerContainingType] wand impl
+//! [GenericTypeDefinition], or a [SharedContainerContainingType] wand impl
 //! types. The [TypeDefinition] is used as the underlying structure for type
 //! definitions in the type space and is wrapped by [TypeDefinitionWithMetadata]
 //! which holds additional metadata for type checking and inference.
@@ -15,7 +15,7 @@ use crate::types::literal_type_definition::LiteralTypeDefinition;
 use crate::types::shared_container_containing_type::SharedContainerContainingType;
 use crate::types::r#type::Type;
 use crate::types::type_definition::callable::CallableTypeDefinition;
-use crate::types::type_definition::collection::CollectionTypeDefinition;
+use crate::types::type_definition::generic::GenericTypeDefinition;
 use crate::types::type_definition::impl_type::ImplMarkers;
 use crate::types::type_definition::intersection::IntersectionTypeDefinition;
 use crate::types::type_definition::list::ListTypeDefinition;
@@ -29,7 +29,7 @@ use core::hash::Hash;
 use core::ops::Deref;
 
 pub mod callable;
-pub mod collection;
+pub mod generic;
 pub mod impl_type;
 pub mod list;
 pub mod map;
@@ -52,9 +52,8 @@ pub enum TypeDefinition {
 
     Range(RangeTypeDefinition),
 
-    // TODO #371: Rename to generic?
     /// e.g. [integer], [integer; 5], Map<string, integer>
-    Collection(CollectionTypeDefinition),
+    Generic(GenericTypeDefinition),
 
     /// type A = {b: B} // $A
     /// type B = {a: $A}
@@ -102,7 +101,7 @@ pub enum TypeDefinitionKind {
     List,
     Map,
     Range,
-    Collection,
+    Generic,
     Shared,
     Box,
     Callable,
@@ -149,7 +148,7 @@ impl TypeDefinition {
 impl Hash for TypeDefinition {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         match self {
-            TypeDefinition::Collection(value) => {
+            TypeDefinition::Generic(value) => {
                 value.hash(state);
             }
             TypeDefinition::Literal(value) => {
@@ -212,7 +211,7 @@ impl Hash for TypeDefinition {
 impl Display for TypeDefinition {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            TypeDefinition::Collection(value) => {
+            TypeDefinition::Generic(value) => {
                 write!(f, "{}", value)
             }
             TypeDefinition::Map(entries) => {

@@ -44,8 +44,8 @@ use crate::shared_values::{
 };
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
-use crate::types::type_definition::collection::CollectionTypeDefinition;
-use crate::types::type_definition::collection::type_definition::{
+use crate::types::type_definition::generic::GenericTypeDefinition;
+use crate::types::type_definition::generic::type_definition::{
     ListCollectionTypeDefinition, ListSliceCollectionTypeDefinition, MapCollectionTypeDefinition,
 };
 use crate::types::type_definition::impl_type::ImplMarkers;
@@ -87,9 +87,7 @@ use crate::types::entities::entity_impls::{EntityImpl, EntityImplMethod};
 use crate::types::entities::entity_type_definition::EntityTypeDefinition;
 use crate::types::entity_type::EntityType;
 use crate::types::type_definition::callable::CallableTypeDefinition;
-use crate::types::type_definition::collection::type_definition::{
-    StreamSinkTypeDefinition, StreamSourceTypeDefinition,
-};
+use crate::types::type_definition::generic::type_definition::{StreamSinkTypeDefinition, StreamSourceTypeDefinition};
 use crate::value_updates::update_data::{DecrementUpdateData, IncrementUpdateData, ListSpliceUpdateData};
 use crate::values::core_values::callable::DatexBytecodeCallable;
 use crate::values::core_values::integer::typed_integer::IntegerTypeVariant;
@@ -1751,7 +1749,7 @@ pub gen fn inner_execution_loop(
                                 }
                                 TypeInstruction::ListSliceCollection(ListSliceCollectionData { element_count }) => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::ListSlice(
+                                    TypeDefinition::Generic(GenericTypeDefinition::ListSlice(
                                         ListSliceCollectionTypeDefinition::new(ty, element_count as usize),
                                     ))
                                     .into()
@@ -1759,28 +1757,28 @@ pub gen fn inner_execution_loop(
                                 TypeInstruction::MapCollection => {
                                     let value_type = collected_results.pop_type();
                                     let key_type = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::Map(
+                                    TypeDefinition::Generic(GenericTypeDefinition::Map(
                                         MapCollectionTypeDefinition::new(key_type, value_type),
                                     ))
                                     .into()
                                 }
                                 TypeInstruction::ListCollection => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::List(
+                                    TypeDefinition::Generic(GenericTypeDefinition::List(
                                         ListCollectionTypeDefinition::new(ty),
                                     ))
                                     .into()
                                 }
                                 TypeInstruction::StreamSink => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::StreamSink(
+                                    TypeDefinition::Generic(GenericTypeDefinition::StreamSink(
                                         StreamSinkTypeDefinition::new(ty),
                                     ))
                                     .into()
                                 }
                                 TypeInstruction::StreamSource => {
                                     let ty = collected_results.pop_type();
-                                    TypeDefinition::Collection(CollectionTypeDefinition::StreamSource(
+                                    TypeDefinition::Generic(GenericTypeDefinition::StreamSource(
                                         StreamSourceTypeDefinition::new(ty),
                                     ))
                                     .into()

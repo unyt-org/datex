@@ -3,8 +3,8 @@ use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::traits::get_datex_type::GetDatexType;
 use crate::types::r#type::Type;
 use crate::types::type_definition::TypeDefinition;
-use crate::types::type_definition::collection::CollectionTypeDefinition;
-use crate::types::type_definition::collection::type_definition::StreamSinkTypeDefinition;
+use crate::types::type_definition::generic::GenericTypeDefinition;
+use crate::types::type_definition::generic::type_definition::StreamSinkTypeDefinition;
 use crate::values::core_values::stream_sink::StreamSink;
 
 impl<T> GetDatexType for StreamSink<T>
@@ -13,9 +13,9 @@ where
 {
     fn datex_type(memory: &mut SharedReferencesCache) -> Type {
         Type::Definition(
-            TypeDefinition::Collection(CollectionTypeDefinition::StreamSink(StreamSinkTypeDefinition(
-                Box::new(T::datex_type(memory)),
-            )))
+            TypeDefinition::Generic(GenericTypeDefinition::StreamSink(StreamSinkTypeDefinition(Box::new(
+                T::datex_type(memory),
+            ))))
             .into(),
         )
     }
