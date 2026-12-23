@@ -754,7 +754,10 @@ pub gen fn inner_execution_loop(
                                     let classification = ValueClassification {
                                         entity_type,
                                         impls,
-                                        tag: tag.map(|t| ValueTag::from(t.0)),
+                                        tag: tag.map(|t| ValueTag {
+                                            name: t.0,
+                                            is_empty: tag_value_is_empty,
+                                        }),
                                     };
 
                                     match &mut value_container {
