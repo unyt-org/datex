@@ -1,4 +1,5 @@
 use crate::ast::expressions::TypeExpression;
+use crate::prelude::*;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TaggedTypeExpression {
