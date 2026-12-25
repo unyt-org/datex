@@ -1,16 +1,25 @@
 use alloc::{boxed::Box, format, string::String, vec, vec::Vec};
 use datex_facades::{
-    crypto::{AsyncCryptoResult, Crypto},
+    crypto::{AsyncCryptoResult, Crypto, CryptoVault},
     error::*,
 };
 
 use aes::cipher::{KeyIvInit, StreamCipher};
 use aes_kw::KekAes256;
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use esp_hal::sha::Sha256Context;
+use esp_hal::{aes::Aes, sha::Sha256Context};
 use hkdf::Hkdf;
 use sha2::{Digest, Sha256};
 use x25519_dalek::{PublicKey, StaticSecret};
+
+use ml_dsa::{
+    Generate, Keypair, MlDsa44, Signer as ml_dsa_signer,
+    SigningKey as PqcSigningKey, Verifier as ml_dsa_verifier,
+};
+use ml_kem::{
+    FromSeed, MlKem512, TryKeyInit,
+    kem::{Decapsulate, Encapsulate, Kem, KeyExport},
+};
 
 mod hal {
     use esp_hal::{peripherals::SHA, rng::Rng, sha::ShaBackend};
@@ -50,6 +59,16 @@ mod hal {
 
 pub use hal::rng;
 
+#[cfg(any(target_arch = "xtensa", target_arch = "riscv32"))]
+#[unsafe(no_mangle)]
+unsafe extern "Rust" fn __getrandom_v03_custom(
+    dest: *mut u8,
+    len: usize,
+) -> Result<(), getrandom::Error> {
+    unsafe { esp_hal::rng::Rng::new().read_into_raw(dest, len) };
+    Ok(())
+}
+
 /// Cache recently used VerifyingKeys
 fn cached_verifying_key(key_bytes: &[u8; 32]) -> Option<VerifyingKey> {
     const CAPACITY: usize = 8;
@@ -73,6 +92,356 @@ fn cached_verifying_key(key_bytes: &[u8; 32]) -> Option<VerifyingKey> {
 
 #[derive(Debug, Clone)]
 pub struct CryptoEsp32;
+
+impl<'a> CryptoEsp32 {
+    pub fn aes_ctr(
+        aes: &'a mut Aes<'_>,
+        key: &'a [u8; 32],
+        iv: &'a [u8; 16],
+        plaintext: &'a [u8],
+    ) -> AsyncCryptoResult<'a, Vec<u8>, <CryptoEsp32 as Crypto>::AesCtrError>
+    {
+        Box::pin(async move {
+            let mut msg = plaintext.to_vec();
+            let mut counter_block = *iv;
+            for chunk in msg.chunks_mut(16) {
+                let mut keystream = counter_block;
+                // aes-256 block encryption
+                aes.encrypt(&mut keystream, *key);
+
+                // XOR keystream with plaintext
+                for (byte, mask) in chunk.iter_mut().zip(keystream.iter()) {
+                    *byte ^= mask;
+                }
+
+                // Ctr64LE increments bytes 0..8 as little-endian u64
+                let mut carry = 1u8;
+                for byte in &mut counter_block[..8] {
+                    let (next, overflow) = byte.overflowing_add(carry);
+                    *byte = next;
+                    carry = u8::from(overflow);
+
+                    if carry == 0 {
+                        break;
+                    }
+                }
+            }
+
+            Ok(msg)
+        })
+    }
+
+    // multiplication in GF(2^128)
+    // using reduction polynomial: x^128 + x^7 + x^2 + x + 1
+    fn ghash_mul(x: &mut [u8; 16], h: &[u8; 16]) {
+        let mut z = [0u8; 16];
+        let mut v = *h;
+
+        // process from most significant to last significant
+        for bit in 0..128 {
+            if (x[bit / 8] & (0x80 >> (bit % 8))) != 0 {
+                for i in 0..16 {
+                    z[i] ^= v[i];
+                }
+            }
+
+            // multiply v by x in in GF(2^128)
+            let lsb = v[15] & 1;
+            for i in (0..16).rev() {
+                v[i] >>= 1;
+                if i > 0 {
+                    v[i] |= (v[i - 1] & 1) << 7;
+                }
+            }
+            if lsb != 0 {
+                v[0] ^= 0xe1;
+            }
+        }
+        *x = z;
+    }
+
+    fn ghash_update(state: &mut [u8; 16], h: &[u8; 16], data: &[u8]) {
+        for chunk in data.chunks(16) {
+            let mut block = [0u8; 16];
+            block[..chunk.len()].copy_from_slice(chunk);
+
+            for i in 0..16 {
+                state[i] ^= block[i];
+            }
+
+            Self::ghash_mul(state, h);
+        }
+    }
+
+    pub fn aes_gcm_enc(
+        aes: &'a mut Aes<'_>,
+        key: &'a [u8; 32],
+        nonce: &'a [u8; 12],
+        aad: &'a [u8],
+        plaintext: &'a [u8],
+    ) -> AsyncCryptoResult<
+        'a,
+        (Vec<u8>, [u8; 16]),
+        <CryptoEsp32 as Crypto>::AesGcmError,
+    > {
+        Box::pin(async move {
+            // ghash subkey: h = aes_k(0^128)
+            let mut h = [0u8; 16];
+            aes.encrypt(&mut h, *key);
+
+            // iv = nonce || 0x00000001
+            let mut iv = [0u8; 16];
+            iv[..12].copy_from_slice(nonce);
+            iv[15] = 1;
+
+            // CTR encryption starts at inc32(j0)
+            let mut counter = iv;
+            let mut ct = plaintext.to_vec();
+
+            for chunk in ct.chunks_mut(16) {
+                let n = u32::from_be_bytes([
+                    counter[12],
+                    counter[13],
+                    counter[14],
+                    counter[15],
+                ])
+                .wrapping_add(1);
+
+                counter[12..16].copy_from_slice(&n.to_be_bytes());
+
+                let mut keystream = counter;
+                aes.encrypt(&mut keystream, *key);
+
+                for (byte, mask) in chunk.iter_mut().zip(keystream.iter()) {
+                    *byte ^= mask;
+                }
+            }
+
+            // ghash(a || pad || c || pad || lengths)
+            let mut s = [0u8; 16];
+            Self::ghash_update(&mut s, &h, aad);
+            Self::ghash_update(&mut s, &h, &ct);
+
+            // lenths: aad length and ciphertext lengths in bits
+            let mut lengths = [0u8; 16];
+            let aad_bitlen = (aad.len() as u64) * 8;
+            let ct_bitlen = (ct.len() as u64) * 8;
+            lengths[..8].copy_from_slice(&aad_bitlen.to_be_bytes());
+            lengths[8..].copy_from_slice(&ct_bitlen.to_be_bytes());
+
+            for i in 0..16 {
+                s[i] ^= lengths[i];
+            }
+
+            Self::ghash_mul(&mut s, &h);
+            // tag = aes_k(iv) xor ghash
+            let mut tag = iv;
+            aes.encrypt(&mut tag, *key);
+
+            for i in 0..16 {
+                tag[i] ^= s[i];
+            }
+
+            Ok((ct, tag))
+        })
+    }
+
+    pub fn aes_gcm_dec(
+        aes: &'a mut Aes<'_>,
+        key: &'a [u8; 32],
+        nonce: &'a [u8; 12],
+        aad: &'a [u8],
+        ct: &'a [u8],
+        tag: &'a [u8],
+    ) -> AsyncCryptoResult<'a, Vec<u8>, <CryptoEsp32 as Crypto>::AesGcmError>
+    {
+        Box::pin(async move {
+            let mut h = [0u8; 16];
+            aes.encrypt(&mut h, *key);
+
+            let mut iv = [0u8; 16];
+            iv[..12].copy_from_slice(nonce);
+            iv[15] = 1;
+
+            let mut s = [0u8; 16];
+
+            Self::ghash_update(&mut s, &h, aad);
+            Self::ghash_update(&mut s, &h, ct);
+
+            let mut lengths = [0u8; 16];
+
+            let aad_bitlen = (aad.len() as u64) * 8;
+            let ct_bitlen = (ct.len() as u64) * 8;
+            lengths[..8].copy_from_slice(&aad_bitlen.to_be_bytes());
+            lengths[8..].copy_from_slice(&ct_bitlen.to_be_bytes());
+
+            for i in 0..16 {
+                s[i] ^= lengths[i];
+            }
+            Self::ghash_mul(&mut s, &h);
+
+            let mut actual_tag = iv;
+            aes.encrypt(&mut actual_tag, *key);
+
+            for i in 0..16 {
+                actual_tag[i] ^= s[i];
+            }
+
+            // attempt const time comparison
+            let mut diff = 0u8;
+            for i in 0..16 {
+                diff |= actual_tag[i] ^ tag[i];
+            }
+
+            if diff != 0 {
+                return Err(AesGcmError::AuthenticationFailed);
+            }
+
+            let mut pt = ct.to_vec();
+            let mut counter = iv;
+
+            for chunk in pt.chunks_mut(16) {
+                let n = u32::from_be_bytes([
+                    counter[12],
+                    counter[13],
+                    counter[14],
+                    counter[15],
+                ])
+                .wrapping_add(1);
+
+                counter[12..16].copy_from_slice(&n.to_be_bytes());
+
+                let mut keystream = counter;
+                aes.encrypt(&mut keystream, *key);
+
+                for (byte, mask) in chunk.iter_mut().zip(keystream.iter()) {
+                    *byte ^= mask;
+                }
+            }
+            Ok(pt)
+        })
+    }
+
+    /// generates seed for ml-kem, as well as
+    /// decapsulation key (private key)
+    /// encapsulation key (public key)
+    pub fn gen_mlkem() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+        let (dk, ek) = MlKem512::generate_keypair();
+        let decap_key = dk.to_bytes().to_vec();
+        let seed = dk.to_seed().unwrap().to_vec();
+        let encap_key = ek.to_bytes().to_vec();
+        (seed.to_vec(), decap_key, encap_key)
+    }
+
+    /// set ml-kem seed
+    pub fn import_mlkem_keypair_from_seed(
+        vault: &mut CryptoVault,
+        seed: Vec<u8>,
+    ) {
+        /*
+        // note: verify seed is actually working
+        let kem_seed = ml_kem::array::Array::from_iter(seed);
+        let (dk, ek) = MlKem512::from_seed(&kem_seed);
+        let encap_key = ek.to_bytes().to_vec();
+        */
+        vault.kem_seed = seed;
+    }
+
+    /// derives decap and encap keys for ml-kem
+    pub fn export_mlkem_keypair_from_seed(
+        vault: &CryptoVault,
+    ) -> (Vec<u8>, Vec<u8>) {
+        let kem_seed = ml_kem::array::Array::from_iter(vault.kem_seed.clone());
+        let (dk, ek) = MlKem512::from_seed(&kem_seed);
+        let decap_key = dk.to_bytes().to_vec();
+        let encap_key = ek.to_bytes().to_vec();
+        (decap_key, encap_key)
+    }
+
+    /// generates new random encryption key (shared_secret),
+    /// and it's corresponding encapsulated key (ciphertext)
+    /// (FIPS 203)
+    pub fn enc_mlkem(peer_pub: Vec<u8>) -> (Vec<u8>, Vec<u8>) {
+        let ek = ml_kem::ml_kem_512::EncapsulationKey::new_from_slice(
+            peer_pub.as_slice(),
+        )
+        .unwrap();
+        let (ciphertext, shared_secret) = ek.encapsulate();
+        (ciphertext.to_vec(), shared_secret.to_vec())
+    }
+
+    /// decapsulates ml-kem key
+    pub fn dec_mlkem(vault: &CryptoVault, ct: Vec<u8>) -> Vec<u8> {
+        let (dk, _) = MlKem512::from_seed(&ml_kem::array::Array::from_iter(
+            vault.kem_seed.clone(),
+        ));
+        dk.decapsulate(&ml_kem::array::Array::from_iter(ct))
+            .to_vec()
+    }
+
+    /// generates seed, signature key and verification key for ml-dsa
+    pub fn gen_mldsa() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+        let sig_seed = PqcSigningKey::<MlDsa44>::generate().to_seed().to_vec();
+        // TODO: remove clone...
+        let sk = PqcSigningKey::<MlDsa44>::from_seed(
+            &ml_dsa::common::array::Array::from_iter(sig_seed.clone()),
+        );
+        let sig_key = sk.to_bytes().to_vec();
+        let ver_key = sk.verifying_key().encode().to_vec();
+        (sig_seed, sig_key, ver_key)
+    }
+
+    /// sets ml-dsa seed
+    pub fn import_mldsa_keypair_from_seed(
+        vault: &mut CryptoVault,
+        seed: Vec<u8>,
+    ) {
+        /*
+        // note: verify seed is working
+        let sk = SigningKey::<MlDsa44>::from_seed(
+            &ml_dsa::common::array::Array::from_iter(seed.clone()),
+        );
+        let ver_key = sk.verifying_key().encode().to_vec();
+        */
+        vault.dsa_seed = seed;
+    }
+
+    /// derives signature and verification key for ml-dsa
+    pub fn export_mldsa_keypair_from_seed(
+        vault: &CryptoVault,
+    ) -> (Vec<u8>, Vec<u8>) {
+        let sk = PqcSigningKey::<MlDsa44>::from_seed(
+            &ml_dsa::common::array::Array::from_iter(vault.dsa_seed.clone()),
+        );
+        let sig_key = sk.to_bytes().to_vec();
+        let ver_key = sk.verifying_key().encode().to_vec();
+        (sig_key, ver_key)
+    }
+
+    /// creates ml-dsa signature
+    pub fn sig_mldsa(vault: &CryptoVault, data: &[u8]) -> Vec<u8> {
+        let sk = PqcSigningKey::<MlDsa44>::from_seed(
+            &ml_dsa::common::array::Array::from_iter(vault.dsa_seed.clone()),
+        );
+        let sig = sk.sign(data).encode();
+        sig.to_vec()
+    }
+
+    /// verifies ml-dsa signature
+    pub fn ver_mldsa(sig: Vec<u8>, ver_key: Vec<u8>, data: &[u8]) -> bool {
+        let ver_key = ml_dsa::VerifyingKey::<MlDsa44>::decode(
+            &ml_dsa::common::array::Array::from_iter(ver_key),
+        );
+        let ver = ver_key.verify(
+            data,
+            &ml_dsa::Signature::decode(
+                &ml_dsa::common::array::Array::from_iter(sig),
+            )
+            .unwrap(),
+        );
+        ver.is_ok()
+    }
+}
 
 impl Crypto for CryptoEsp32 {
     fn create_uuid() -> String {
