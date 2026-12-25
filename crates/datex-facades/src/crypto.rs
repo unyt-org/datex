@@ -106,6 +106,9 @@ pub trait Crypto: Send + Sync {
     type AesCtrError: core::fmt::Debug + Send + Sync + 'static =
         crate::error::AesCtrError;
 
+    type AesGcmError: core::fmt::Debug + Send + Sync + 'static =
+        crate::error::AesGcmError;
+
     /// Encrypt the plaintext using AES-256 in CTR mode with the given key and IV. Returns the ciphertext.
     fn aes_ctr_encrypt<'a>(
         key: &'a [u8; 32],

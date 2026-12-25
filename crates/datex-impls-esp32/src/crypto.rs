@@ -182,7 +182,7 @@ impl<'a> CryptoEsp32 {
     ) -> AsyncCryptoResult<
         'a,
         (Vec<u8>, [u8; 16]),
-        <CryptoEsp32 as Crypto>::AesCtrError,
+        <CryptoEsp32 as Crypto>::AesGcmError,
     > {
         Box::pin(async move {
             // ghash subkey: h = aes_k(0^128)
@@ -243,6 +243,82 @@ impl<'a> CryptoEsp32 {
             }
 
             Ok((ct, tag))
+        })
+    }
+
+    pub fn aes_gcm_dec(
+        aes: &'a mut Aes<'_>,
+        key: &'a [u8; 32],
+        nonce: &'a [u8; 12],
+        aad: &'a [u8],
+        ct: &'a [u8],
+        tag: &'a [u8],
+    ) -> AsyncCryptoResult<'a, Vec<u8>, <CryptoEsp32 as Crypto>::AesGcmError>
+    {
+        Box::pin(async move {
+            let mut h = [0u8; 16];
+            aes.encrypt(&mut h, *key);
+
+            let mut iv = [0u8; 16];
+            iv[..12].copy_from_slice(nonce);
+            iv[15] = 1;
+
+            let mut s = [0u8; 16];
+
+            Self::ghash_update(&mut s, &h, aad);
+            Self::ghash_update(&mut s, &h, ct);
+
+            let mut lengths = [0u8; 16];
+
+            let aad_bitlen = (aad.len() as u64) * 8;
+            let ct_bitlen = (ct.len() as u64) * 8;
+            lengths[..8].copy_from_slice(&aad_bitlen.to_be_bytes());
+            lengths[8..].copy_from_slice(&ct_bitlen.to_be_bytes());
+
+            for i in 0..16 {
+                s[i] ^= lengths[i];
+            }
+            Self::ghash_mul(&mut s, &h);
+
+            let mut actual_tag = iv;
+            aes.encrypt(&mut actual_tag, *key);
+
+            for i in 0..16 {
+                actual_tag[i] ^= s[i];
+            }
+
+            // attempt const time comparison
+            let mut diff = 0u8;
+            for i in 0..16 {
+                diff |= actual_tag[i] ^ tag[i];
+            }
+
+            if diff != 0 {
+                return Err(AesGcmError::AuthenticationFailed);
+            }
+
+            let mut pt = ct.to_vec();
+            let mut counter = iv;
+
+            for chunk in pt.chunks_mut(16) {
+                let n = u32::from_be_bytes([
+                    counter[12],
+                    counter[13],
+                    counter[14],
+                    counter[15],
+                ])
+                .wrapping_add(1);
+
+                counter[12..16].copy_from_slice(&n.to_be_bytes());
+
+                let mut keystream = counter;
+                aes.encrypt(&mut keystream, *key);
+
+                for (byte, mask) in chunk.iter_mut().zip(keystream.iter()) {
+                    *byte ^= mask;
+                }
+            }
+            Ok(pt)
         })
     }
 
