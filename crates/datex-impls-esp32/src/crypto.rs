@@ -90,16 +90,21 @@ fn cached_verifying_key(key_bytes: &[u8; 32]) -> Option<VerifyingKey> {
     Some(key)
 }
 
-#[derive(Debug, Clone)]
-pub struct CryptoEsp32;
+pub struct AesContext<'a, 'ctx> {
+    aes: &'a mut Aes<'ctx>,
+}
 
-impl<'a> CryptoEsp32 {
-    pub fn aes_ctr(
-        aes: &'a mut Aes<'_>,
+// could become a trait some day...
+impl<'a, 'ctx> AesContext<'a, 'ctx> {
+    pub fn take_over(aes: &'a mut Aes<'ctx>) -> Self {
+        Self { aes }
+    }
+    pub fn aes_ctr<'s>(
+        &'s mut self,
         key: &'a [u8; 32],
         iv: &'a [u8; 16],
         plaintext: &'a [u8],
-    ) -> AsyncCryptoResult<'a, Vec<u8>, <CryptoEsp32 as Crypto>::AesCtrError>
+    ) -> AsyncCryptoResult<'s, Vec<u8>, <CryptoEsp32 as Crypto>::AesCtrError>
     {
         Box::pin(async move {
             let mut msg = plaintext.to_vec();
@@ -107,7 +112,7 @@ impl<'a> CryptoEsp32 {
             for chunk in msg.chunks_mut(16) {
                 let mut keystream = counter_block;
                 // aes-256 block encryption
-                aes.encrypt(&mut keystream, *key);
+                self.aes.encrypt(&mut keystream, *key);
 
                 // XOR keystream with plaintext
                 for (byte, mask) in chunk.iter_mut().zip(keystream.iter()) {
@@ -173,21 +178,21 @@ impl<'a> CryptoEsp32 {
         }
     }
 
-    pub fn aes_gcm_enc(
-        aes: &'a mut Aes<'_>,
+    pub fn aes_gcm_enc<'s>(
+        &'s mut self,
         key: &'a [u8; 32],
         nonce: &'a [u8; 12],
         aad: &'a [u8],
         plaintext: &'a [u8],
     ) -> AsyncCryptoResult<
-        'a,
+        's,
         (Vec<u8>, [u8; 16]),
         <CryptoEsp32 as Crypto>::AesGcmError,
     > {
         Box::pin(async move {
             // ghash subkey: h = aes_k(0^128)
             let mut h = [0u8; 16];
-            aes.encrypt(&mut h, *key);
+            self.aes.encrypt(&mut h, *key);
 
             // iv = nonce || 0x00000001
             let mut iv = [0u8; 16];
@@ -210,7 +215,7 @@ impl<'a> CryptoEsp32 {
                 counter[12..16].copy_from_slice(&n.to_be_bytes());
 
                 let mut keystream = counter;
-                aes.encrypt(&mut keystream, *key);
+                self.aes.encrypt(&mut keystream, *key);
 
                 for (byte, mask) in chunk.iter_mut().zip(keystream.iter()) {
                     *byte ^= mask;
@@ -236,7 +241,7 @@ impl<'a> CryptoEsp32 {
             Self::ghash_mul(&mut s, &h);
             // tag = aes_k(iv) xor ghash
             let mut tag = iv;
-            aes.encrypt(&mut tag, *key);
+            self.aes.encrypt(&mut tag, *key);
 
             for i in 0..16 {
                 tag[i] ^= s[i];
@@ -246,18 +251,18 @@ impl<'a> CryptoEsp32 {
         })
     }
 
-    pub fn aes_gcm_dec(
-        aes: &'a mut Aes<'_>,
+    pub fn aes_gcm_dec<'s>(
+        &'s mut self,
         key: &'a [u8; 32],
         nonce: &'a [u8; 12],
         aad: &'a [u8],
         ct: &'a [u8],
         tag: &'a [u8],
-    ) -> AsyncCryptoResult<'a, Vec<u8>, <CryptoEsp32 as Crypto>::AesGcmError>
+    ) -> AsyncCryptoResult<'s, Vec<u8>, <CryptoEsp32 as Crypto>::AesGcmError>
     {
         Box::pin(async move {
             let mut h = [0u8; 16];
-            aes.encrypt(&mut h, *key);
+            self.aes.encrypt(&mut h, *key);
 
             let mut iv = [0u8; 16];
             iv[..12].copy_from_slice(nonce);
@@ -281,7 +286,7 @@ impl<'a> CryptoEsp32 {
             Self::ghash_mul(&mut s, &h);
 
             let mut actual_tag = iv;
-            aes.encrypt(&mut actual_tag, *key);
+            self.aes.encrypt(&mut actual_tag, *key);
 
             for i in 0..16 {
                 actual_tag[i] ^= s[i];
@@ -312,7 +317,7 @@ impl<'a> CryptoEsp32 {
                 counter[12..16].copy_from_slice(&n.to_be_bytes());
 
                 let mut keystream = counter;
-                aes.encrypt(&mut keystream, *key);
+                self.aes.encrypt(&mut keystream, *key);
 
                 for (byte, mask) in chunk.iter_mut().zip(keystream.iter()) {
                     *byte ^= mask;
@@ -321,7 +326,13 @@ impl<'a> CryptoEsp32 {
             Ok(pt)
         })
     }
+}
 
+#[derive(Debug, Clone)]
+pub struct CryptoEsp32;
+
+// PQC for testing
+impl CryptoEsp32 {
     /// generates seed for ml-kem, as well as
     /// decapsulation key (private key)
     /// encapsulation key (public key)
