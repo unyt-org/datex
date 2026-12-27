@@ -69,6 +69,11 @@ pub enum Ed25519VerifyError {
 pub enum AesCtrError {
     Backend(BackendError),
 }
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AesGcmError {
+    AuthenticationFailed,
+    Backend(BackendError),
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyWrapError {
