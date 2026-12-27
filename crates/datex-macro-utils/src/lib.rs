@@ -6,7 +6,6 @@
 
 use std::env;
 use std::path::PathBuf;
-use std::str::FromStr;
 
 use proc_macro2::Span;
 pub mod entrypoint;
@@ -15,8 +14,16 @@ pub mod entrypoint;
 #[cfg(doctest)]
 pub struct ReadmeDoctests;
 
+#[derive(Debug)]
+pub enum MacroUtilError {
+    PathingError,
+}
+
 /// Gets the absolute file path of the source file where the macro is invoked.
-pub fn get_absolute_file_path() -> PathBuf {
-    let root_path = PathBuf::from_str(&env::var("CARGO_MANIFEST_DIR").unwrap_or_else(|_| ".".into())).unwrap();
-    root_path.join(Span::call_site().file()).canonicalize().unwrap()
+pub fn get_absolute_file_path() -> Result<PathBuf, MacroUtilError> {
+    Ok(env::current_dir()
+        .map(|cwd| cwd.join(Span::call_site().file()))
+        .map_err(|_| MacroUtilError::PathingError)?
+        .canonicalize()
+        .map_err(|_| MacroUtilError::PathingError)?)
 }
