@@ -69,6 +69,12 @@ pub enum AesCtrError {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AesGcmError {
+    AuthenticationFailed,
+    Backend(BackendError),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyWrapError {
     Backend(BackendError),
 }

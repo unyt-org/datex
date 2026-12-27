@@ -25,7 +25,8 @@ impl Parse for ParsedAttributes {
     fn parse(input: ParseStream) -> syn::Result<Self> {
         let mut config = None;
 
-        let source_file = get_absolute_file_path();
+        // FIXME: remove unwrap
+        let source_file = get_absolute_file_path().unwrap();
 
         // first try if directly a path string
         if let Ok(config_path) = get_config_path(&input, &source_file) {
