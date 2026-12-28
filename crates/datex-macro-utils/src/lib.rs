@@ -21,9 +21,9 @@ pub enum MacroUtilError {
 
 /// Gets the absolute file path of the source file where the macro is invoked.
 pub fn get_absolute_file_path() -> Result<PathBuf, MacroUtilError> {
-    Ok(env::current_dir()
+    env::current_dir()
         .map(|cwd| cwd.join(Span::call_site().file()))
         .map_err(|_| MacroUtilError::PathingError)?
         .canonicalize()
-        .map_err(|_| MacroUtilError::PathingError)?)
+        .map_err(|_| MacroUtilError::PathingError)
 }
