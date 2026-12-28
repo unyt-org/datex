@@ -111,7 +111,7 @@ pub fn derive_instruction(input: TokenStream) -> TokenStream {
 ///     serde_field: SerdeStruct,
 /// }
 /// ```
-#[proc_macro_derive(Datex, attributes(datex))]
+#[proc_macro_derive(Datex, attributes(datex, output, input))]
 pub fn datex_derive(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as syn::DeriveInput);
     let data = parser::parse_structure_data(input);

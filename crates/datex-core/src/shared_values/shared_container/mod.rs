@@ -18,7 +18,7 @@ use crate::shared_values::base_shared_value_container::observers::{
     ObserveOptions, Observer, ObserverCallback, ObserverError, ObserverId,
 };
 use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
-use crate::shared_values::shared_mut::SharedMut;
+use crate::shared_values::shared_mut_access::SharedMutAccess;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::traits::convert_value_container::ConvertValueContainer;
 use crate::types::type_definition::TypeDefinition;
@@ -130,7 +130,7 @@ impl SharedContainer {
 
     /// Adds an observer to this shared container that will be notified on value
     /// changes.
-    pub fn observe(&self, observer: Observer) -> Result<ObserverId, ObserverError> {
+    pub fn observe(&self, observer: impl Into<Observer>) -> Result<ObserverId, ObserverError> {
         self.ensure_mutable_container()?;
         let res = self.observer_data_mut().observe(observer)?;
         self.ensure_local_nested_observe_callbacks();
@@ -396,13 +396,13 @@ impl SharedContainer {
     /// Tries to get a mutable reference to the value as a specified type.
     /// Does not perform any type conversion.
     /// This only works for local values, not for shared values.
-    pub fn try_as_mut<T>(&self) -> Option<SharedMut<'_, T>>
+    pub fn try_as_mut<T>(&self) -> Option<SharedMutAccess<'_, T>>
     where
         T: ConvertValueContainer,
     {
         RefMut::filter_map(self.value_container_mut(), |value| value.try_as_mut::<T>())
             .ok()
-            .map(|v| SharedMut::new(v, self))
+            .map(|v| SharedMutAccess::new(v, self))
     }
 
     /// This method is called when a borrow of the inner shared container is

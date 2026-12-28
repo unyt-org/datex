@@ -1,6 +1,6 @@
 use crate::datex_proxy::data::{
-    EnumVariant, Field, FieldAttributes, FieldMapping, Fields, IndexedField, NamedField, NamedFieldAttributes,
-    Structure, StructureAttributes, StructureData, TypeKind,
+    EnumVariant, Field, FieldAttributes, FieldMapping, Fields, IndexedField, InputData, NamedField,
+    NamedFieldAttributes, OutputData, Structure, StructureAttributes, StructureData, TypeKind,
 };
 use crate::datex_proxy::helpers::parse_doc_comments;
 use proc_macro2::Span;
@@ -224,6 +224,8 @@ fn parse_all_field_attributes(
 ) -> Option<(FieldAttributes, NamedFieldAttributes)> {
     let mut field_attributes = FieldAttributes {
         field_mapping: FieldMapping::Datex,
+        output: None,
+        input: None,
     };
     let mut named_field_attributes = NamedFieldAttributes {
         skip_with_default: false,
@@ -285,6 +287,30 @@ fn parse_all_field_attributes(
                     _ => {}
                 }
             }
+        }
+        // output(...), e.g. output(GPIO5), parsing arg as a Path
+        else if attr.path().is_ident("output")
+            && let Meta::List(meta_list) = &attr.meta
+        {
+            let output_path = meta_list
+                .parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)
+                .unwrap_or_else(|error| panic!("Invalid #[output(...)] attribute: {error}"))
+                .into_iter()
+                .next()
+                .expect("Expected a path for the output attribute");
+            field_attributes.output = Some(OutputData { output: output_path });
+        }
+        // input(...), e.g. input(GPIO5), parsing arg as a Path
+        else if attr.path().is_ident("input")
+            && let Meta::List(meta_list) = &attr.meta
+        {
+            let input_path = meta_list
+                .parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)
+                .unwrap_or_else(|error| panic!("Invalid #[input(...)] attribute: {error}"))
+                .into_iter()
+                .next()
+                .expect("Expected a path for the input attribute");
+            field_attributes.input = Some(InputData { input: input_path });
         }
     }
 

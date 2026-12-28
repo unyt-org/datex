@@ -9,13 +9,13 @@ mod to_instructions;
 use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
-use crate::shared_values::base_shared_value_container::observers::ObserverData;
+use crate::shared_values::base_shared_value_container::observers::{Observer, ObserverData, ObserverError, ObserverId};
 use crate::shared_values::errors::{SharedValueCreationError, UnexpectedImmutableReferenceError};
 use crate::shared_values::traits::{_ExposeRcInternal, SharedContainerCommon};
 use crate::shared_values::weak_shared_container::WeakSharedContainer;
 use crate::shared_values::{
     ExternalSharedContainer, OwnedSharedContainer, PointerAddress, ReferenceMutability, RemotePointerAddress,
-    SharedContainerInner, SharedContainerMutability,
+    SharedContainer, SharedContainerInner, SharedContainerMutability,
 };
 use crate::traits::identity::Identity;
 use crate::traits::structural_eq::StructuralEq;
@@ -275,6 +275,10 @@ impl ReferencedSharedContainer {
 
     pub fn is_debug(&self) -> bool {
         self.base_shared_container().is_debug()
+    }
+
+    pub fn observe(&self, observer: Observer) -> Result<ObserverId, ObserverError> {
+        SharedContainer::Referenced(self.clone()).observe(observer)
     }
 }
 

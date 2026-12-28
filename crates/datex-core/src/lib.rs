@@ -78,6 +78,7 @@ extern crate core;
 
 pub mod datex_registry;
 pub mod inspector;
+pub mod io;
 pub mod serde_compat;
 pub mod shared_wrappers;
 

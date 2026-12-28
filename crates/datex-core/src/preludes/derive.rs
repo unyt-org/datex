@@ -13,12 +13,14 @@ macro_rules! derive_prelude {
                 value_with_serde_context::ValueWithSerdeContext,
             },
             instruction::{BytecodeItem, Instruction, regular_instruction::RegularInstruction},
+            io::output::DatexOutput,
             libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId},
             libs::core::{
                 core_lib_id::{CoreLibId, CoreLibIdIndex},
                 value_id::CoreLibValueId,
             },
             prelude::*,
+            runtime::Runtime,
             runtime::cache::shared_references_cache::{SharedReferencesCache, SharedTypeReservation},
             serde,
             serde_compat::{serde_to_value_container, try_serde_from_value_container},
@@ -28,6 +30,8 @@ macro_rules! derive_prelude {
                 base_shared_value_container::BaseSharedValueContainer,
                 errors::{AccessError, KeyNotFoundError},
             },
+            shared_wrappers::shared::shared_owned::Shared,
+            shared_wrappers::shared::shared_ref::SharedRef,
             traits::{
                 classification::Classification,
                 convert_parts::{FromParts, HasPartsKind, IntoParts, PartsKind},

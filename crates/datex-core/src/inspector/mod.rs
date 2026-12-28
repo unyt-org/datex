@@ -13,7 +13,6 @@ mod datex_inspector {
     use crate::network::com_hub::metadata::ComHubMetadata;
     use crate::network::com_hub::{BlockDirection, BlockInterceptor};
     use crate::runtime::{RuntimeInfo, RuntimeStats};
-    use crate::shared_wrappers::shared::shared_ref::SharedRef;
     use crate::shared_wrappers::shared::to_shared::ToShared;
     use crate::values::core_values::channel::create_channel;
     use crate::values::core_values::stream_source::StreamSource;

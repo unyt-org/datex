@@ -1,7 +1,8 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::datex_proxy::data::{StructureData, TypeKind};
+use crate::datex_proxy::data::{AnyField, Fields, StructureData, TypeKind};
+use crate::datex_proxy::generator::helpers::{SelfAccess, generate_struct_or_enum_variants_fields_mapping};
 
 /// Generates the [DatexNative] implementation for the given structure data.
 /// Returns a TokenStream of the implementations.
@@ -10,6 +11,12 @@ pub fn generate_datex_native(structure_data: &StructureData) -> TokenStream {
 
     let native_only_structural_impl = generate_datex_native_only_structural(structure_data);
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
+
+    let init_shared_impl = generate_struct_or_enum_variants_fields_mapping(
+        &structure_data.structure,
+        SelfAccess::Shared,
+        generate_init_shared_impl,
+    );
 
     quote! {
         use core::any::Any;
@@ -21,6 +28,10 @@ pub fn generate_datex_native(structure_data: &StructureData) -> TokenStream {
             fn as_any_mut(&mut self) -> &mut dyn Any {
                 self
             }
+
+            fn init_shared(self: &Shared<Self>, runtime: &Runtime) where Self: Sized {
+                #init_shared_impl
+            }
         }
 
         // TODO move to separate mods
@@ -30,6 +41,28 @@ pub fn generate_datex_native(structure_data: &StructureData) -> TokenStream {
         impl #impl_generics UpdateCallbackDataAccess for #ident #ty_generics #where_clause {}
 
         #native_only_structural_impl
+    }
+}
+
+// TODO: how to handle enums here correctly?
+pub fn generate_init_shared_impl(fields: &Fields, _tag: Option<&String>) -> TokenStream {
+    // self is &Shared<Self>
+    let init_tokens = fields.iter().map(|field: &dyn AnyField| {
+        let field_attributes = field.attributes();
+        let datex_value_accessor = field.datex_value_accessor();
+        let field_type = field.ty();
+
+        if let Some(output) = &field_attributes.output {
+            let output_path = &output.output;
+            quote! {
+                <#output_path as DatexOutput<#field_type>>::bind_shared_value(self.container(), #datex_value_accessor);
+            }
+        } else {
+            quote! {}
+        }
+    }).collect::<Vec<_>>();
+    quote! {
+        #(#init_tokens)*
     }
 }
 

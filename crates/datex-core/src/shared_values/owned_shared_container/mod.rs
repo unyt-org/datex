@@ -12,12 +12,12 @@ use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
-use crate::shared_values::base_shared_value_container::observers::ObserverData;
+use crate::shared_values::base_shared_value_container::observers::{Observer, ObserverData, ObserverError, ObserverId};
 use crate::shared_values::errors::UnexpectedImmutableSharedContainerError;
 use crate::shared_values::traits::{_ExposeRcInternal, SharedContainerCommon};
 use crate::shared_values::{
     ReferencedSharedContainer, RemotePointerAddress, SelfOwnedPointerAddress, SelfOwnedSharedContainer,
-    SharedContainerInner, SharedContainerMutability,
+    SharedContainer, SharedContainerInner, SharedContainerMutability,
 };
 use crate::traits::identity::Identity;
 use crate::traits::structural_eq::StructuralEq;
@@ -266,6 +266,10 @@ impl OwnedSharedContainer {
 
     pub fn to_string_omit_content(&self) -> String {
         "(...)".to_string()
+    }
+
+    pub fn observe(&self, observer: impl Into<Observer>) -> Result<ObserverId, ObserverError> {
+        SharedContainer::Referenced(self.derive_with_max_mutability()).observe(observer)
     }
 }
 

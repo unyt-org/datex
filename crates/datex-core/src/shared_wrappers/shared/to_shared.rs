@@ -25,7 +25,9 @@ pub trait ToShared: DatexNative + Sized {
     fn shared(self, runtime: &Runtime) -> Shared<Self> {
         let mut cache = runtime.shared_references_cache_refcell().borrow_mut();
         let mut provider = runtime.pointer_address_provider_mut();
-        self.shared_with_cache_and_address_provider(&mut cache, &mut provider)
+        let shared = self.shared_with_cache_and_address_provider(&mut cache, &mut provider);
+        shared.init_shared(runtime);
+        shared
     }
 
     fn shared_ref_with_cache_and_address_provider(
@@ -53,3 +55,16 @@ pub trait ToShared: DatexNative + Sized {
 /// Auto implementation of ToShared for all types that implement DatexNative and
 /// are Sized.
 impl<T> ToShared for T where T: DatexNative + Sized {}
+
+/// This trait is for types that can be created as a default shared value.
+pub trait DefaultShared: ToShared + Default {
+    /// Creates a [Shared] value containing the default value of [Self]
+    fn default_shared(runtime: &Runtime) -> Shared<Self> {
+        let default_value = Self::default();
+        default_value.shared(runtime)
+    }
+}
+
+/// Auto implementation of [DefaultShared] for all types that implement
+/// [ToShared] and [Default].
+impl<T> DefaultShared for T where T: ToShared + Default {}

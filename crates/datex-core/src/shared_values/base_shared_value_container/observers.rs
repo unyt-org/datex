@@ -153,6 +153,12 @@ impl Debug for Observer {
     }
 }
 
+impl<T: Fn(&Update) + 'static> From<T> for Observer {
+    fn from(callback: T) -> Self {
+        Observer::new(callback)
+    }
+}
+
 impl Observer {
     /// Creates a new local observer with the given callback function,
     /// using the default options and [TransceiverId::Local].
@@ -196,11 +202,11 @@ impl ObserverData {
     /// changes. Returns an error if the reference is immutable.
     /// The returned u32 is an observer ID that can be used to remove the
     /// observer later.
-    pub(crate) fn observe(&mut self, observer: Observer) -> Result<ObserverId, ObserverError> {
+    pub(crate) fn observe(&mut self, observer: impl Into<Observer>) -> Result<ObserverId, ObserverError> {
         // Add the observer to the list of observers
         // TODO #299: also set observers on child references if not yet active,
         // keep track of active observers
-        Ok(self.observers.add(observer))
+        Ok(self.observers.add(observer.into()))
     }
 
     /// Removes an observer by its ID.

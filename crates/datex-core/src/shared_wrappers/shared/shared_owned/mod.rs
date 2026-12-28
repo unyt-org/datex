@@ -1,9 +1,11 @@
 mod convert_value_container;
 mod get_datex_type;
+pub mod update_handler;
 
 use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
+use crate::shared_values::shared_mut_access::SharedMutAccess;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, SharedContainerMutability};
 use crate::shared_wrappers::shared::ensure_native;
@@ -11,11 +13,16 @@ use crate::values::core_values::native::DatexNative;
 use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
 use core::cell::{Ref, RefMut};
+use core::ops::Receiver;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Shared<T: DatexNative + ?Sized> {
     container: OwnedSharedContainer,
     _phantom_t: core::marker::PhantomData<T>,
+}
+
+impl<T: DatexNative + ?Sized> Receiver for Shared<T> {
+    type Target = T;
 }
 
 impl<T: DatexNative> Shared<T> {
@@ -35,12 +42,15 @@ impl<T: DatexNative> Shared<T> {
         })
     }
 
-    pub fn borrow_mut(&mut self) -> RefMut<'_, T> {
-        RefMut::map(self.container.value_container_mut(), |value_container| {
-            // assumes T can always be borrowed from the value container,
-            // otherwise it will panic
-            T::try_borrow_mut_from_value_container(value_container).unwrap()
-        })
+    pub fn borrow_mut(&mut self) -> SharedMutAccess<'_, T> {
+        SharedMutAccess::new(
+            RefMut::map(self.container.value_container_mut(), |value_container| {
+                // assumes T can always be borrowed from the value container,
+                // otherwise it will panic
+                T::try_borrow_mut_from_value_container(value_container).unwrap()
+            }),
+            self.container(),
+        )
     }
 }
 

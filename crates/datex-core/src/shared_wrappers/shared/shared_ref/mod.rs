@@ -1,5 +1,6 @@
 mod convert_value_container;
 mod get_datex_type;
+mod update_handler;
 
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
@@ -10,11 +11,16 @@ use crate::values::core_values::native::DatexNative;
 use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
 use core::cell::{Ref, RefMut};
+use core::ops::Receiver;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct SharedRef<T: DatexNative + ?Sized> {
     container: ReferencedSharedContainer,
     _phantom_t: core::marker::PhantomData<T>,
+}
+
+impl<T: DatexNative + ?Sized> Receiver for SharedRef<T> {
+    type Target = T;
 }
 
 impl<T: DatexNative> SharedRef<T> {
