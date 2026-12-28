@@ -65,6 +65,8 @@ macro_rules! derive_prelude {
                 },
             },
             utils::{goat::Goat, goat_mut::GoatMut},
+            value_updates::errors::UpdateError,
+            value_updates::update_data::SetEntryUpdateData,
             value_updates::update_handler::{UpdateCallbackDataAccess, UpdateHandlerImpl},
             values::{
                 core_value::CoreValue,

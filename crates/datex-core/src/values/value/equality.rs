@@ -49,9 +49,12 @@ impl PartialEq for Value {
             (Value::Native(native_self), Value::Native(native_other)) => native_self.eq(native_other),
 
             // core vs native equality
-            (Value::Core(_core_self), Value::Native(_native_other))
-            | (Value::Native(_native_other), Value::Core(_core_self)) => {
-                todo!()
+            (Value::Core(core_self), Value::Native(native_other))
+            | (Value::Native(native_other), Value::Core(core_self)) => {
+                panic!(
+                    "trying to compare: {:?} and {:?}, which are of different types",
+                    core_self, native_other
+                );
                 // native_other.value.try_into_map_parts(cache)
             }
         }

@@ -7,6 +7,7 @@ use crate::datex_proxy::generator::datex_native::generate_datex_native;
 use crate::datex_proxy::generator::datex_type::{generate_core_lib_type_id, generate_datex_type};
 use crate::datex_proxy::generator::serde_dif::generate_serde_dif;
 use crate::datex_proxy::generator::to_instructions::generate_to_instructions;
+use crate::datex_proxy::generator::update_handler::generate_update_handler;
 use crate::datex_proxy::generator::value_access::generate_value_access;
 use crate::generator::iter_parts::generate_child_iterator;
 use crate::utils::derive_datex_prelude;
@@ -25,6 +26,7 @@ mod helpers;
 mod iter_parts;
 mod serde_dif;
 mod to_instructions;
+pub mod update_handler;
 mod value_access;
 
 /// Generates the code for the derive macro based on the provided structure
@@ -42,6 +44,7 @@ pub fn generate_derive_code(structure_data: StructureData) -> TokenStream {
     let to_instructions = generate_to_instructions(&structure_data);
     let serde_dif = generate_serde_dif(&structure_data);
     let child_iterator = generate_child_iterator(&structure_data);
+    let update_handler = generate_update_handler(&structure_data);
 
     let datex_expression_data = cfg_select! {
         feature = "ast" => {
@@ -69,6 +72,7 @@ pub fn generate_derive_code(structure_data: StructureData) -> TokenStream {
             #serde_dif
             #datex_expression_data
             #child_iterator
+            #update_handler
         };
     }
 }

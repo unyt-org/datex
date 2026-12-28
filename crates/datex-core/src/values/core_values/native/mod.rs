@@ -26,6 +26,8 @@ use crate::traits::convert_value::ConvertValue;
 use crate::traits::convert_value_container::ConvertValueContainer;
 use crate::traits::try_clone::TryClone;
 use crate::utils::goat::Goat;
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::integer::typed_integer::TypedInteger;
 use crate::values::value::borrowed_value::BorrowedValue;
 use crate::values::value_container::borrowed_value_container::{BorrowedValueContainer, BorrowedValueContainerMut};
 pub use datex_native_trait::*;
@@ -210,7 +212,33 @@ impl Clone for NativeCoreValue {
                 n.classification = self.classification.clone();
                 n
             }
-            _ => unreachable!(),
+            Value::Core(v) => {
+                // FIXME: only temporary workaround, add cases if needed, but
+                // this must be removed and handled via try_clone for all values
+                let mut native = match v.inner {
+                    CoreValue::Text(text) => NativeCoreValue::new(text.to_string()),
+                    CoreValue::Boolean(bool) => NativeCoreValue::new(bool.0),
+                    CoreValue::TypedInteger(int) => match int {
+                        TypedInteger::U8(v) => NativeCoreValue::new(v),
+                        TypedInteger::U16(v) => NativeCoreValue::new(v),
+                        TypedInteger::IBig(v) => NativeCoreValue::new(v),
+                        TypedInteger::I8(v) => NativeCoreValue::new(v),
+                        TypedInteger::I16(v) => NativeCoreValue::new(v),
+                        TypedInteger::I32(v) => NativeCoreValue::new(v),
+                        TypedInteger::I64(v) => NativeCoreValue::new(v),
+                        TypedInteger::I128(v) => NativeCoreValue::new(v),
+                        TypedInteger::U32(v) => NativeCoreValue::new(v),
+                        TypedInteger::U64(v) => NativeCoreValue::new(v),
+                        TypedInteger::U128(v) => NativeCoreValue::new(v),
+                    },
+                    _ => unimplemented!(
+                        "mapping from CoreValue to NativeCoreValue not implemented for {:?}",
+                        v.inner
+                    ),
+                };
+                native.classification = v.classification;
+                native
+            }
         }
     }
 }

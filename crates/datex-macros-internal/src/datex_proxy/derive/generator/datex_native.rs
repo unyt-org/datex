@@ -37,7 +37,6 @@ pub fn generate_datex_native(structure_data: &StructureData) -> TokenStream {
         // TODO move to separate mods
         impl #impl_generics DatexNativeOps for #ident #ty_generics #where_clause {}
         impl #impl_generics LocalChildPathResolver for #ident #ty_generics #where_clause {}
-        impl #impl_generics UpdateHandlerImpl for #ident #ty_generics #where_clause {}
         impl #impl_generics UpdateCallbackDataAccess for #ident #ty_generics #where_clause {}
 
         #native_only_structural_impl
@@ -47,20 +46,27 @@ pub fn generate_datex_native(structure_data: &StructureData) -> TokenStream {
 // TODO: how to handle enums here correctly?
 pub fn generate_init_shared_impl(fields: &Fields, _tag: Option<&String>) -> TokenStream {
     // self is &Shared<Self>
-    let init_tokens = fields.iter().map(|field: &dyn AnyField| {
-        let field_attributes = field.attributes();
-        let datex_value_accessor = field.datex_value_accessor();
-        let field_type = field.ty();
+    let init_tokens = fields
+        .iter()
+        .map(|field: &dyn AnyField| {
+            let field_attributes = field.attributes();
+            let datex_value_accessor = field.datex_value_accessor();
+            let field_type = field.ty();
 
-        if let Some(output) = &field_attributes.output {
-            let output_path = &output.output;
-            quote! {
-                <#output_path as DatexOutput<#field_type>>::bind_shared_value(self.container(), #datex_value_accessor);
+            if let Some(output) = &field_attributes.output {
+                let output_path = &output.output;
+                quote! {
+                    DatexOutput::<#field_type>::bind_shared_value(
+                        <#output_path>::default(),
+                        self.container(),
+                        ValueContainer::Local(#datex_value_accessor)
+                    );
+                }
+            } else {
+                quote! {}
             }
-        } else {
-            quote! {}
-        }
-    }).collect::<Vec<_>>();
+        })
+        .collect::<Vec<_>>();
     quote! {
         #(#init_tokens)*
     }

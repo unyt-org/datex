@@ -1,7 +1,7 @@
 use core::cell::Cell;
 use datex_core::io::output::DatexOutput;
 use datex_core::runtime::Runtime;
-use datex_core::shared_values::base_shared_value_container::observers::TransceiverId;
+use datex_core::shared_values::base_shared_value_container::observers::{Observer, TransceiverId};
 use datex_core::shared_values::{OwnedSharedContainer, SharedContainer};
 use datex_core::shared_wrappers::shared::shared_owned::Shared;
 use datex_core::shared_wrappers::shared::to_shared::DefaultShared;
@@ -9,21 +9,25 @@ use datex_core::value_updates::update_data::{SetEntryUpdateData, Update};
 use datex_core::value_updates::update_handler::UpdateHandler;
 use datex_core::values::core_values::endpoint::Endpoint;
 use datex_core::values::value::Value;
+use datex_core::values::value_container::ValueContainer;
 use datex_macros_internal::Datex;
+use lazy_static::lazy_static;
 
 struct ExampleBooleanInput;
 
-static mut EXAMPLE_BOOLEAN_INPUT: Cell<bool> = Cell::new(false);
+thread_local! {
+    static EXAMPLE_BOOLEAN_OUTPUT: Cell<bool> = const { Cell::new(false) };
+}
 
+#[derive(Default)]
 struct ExampleBooleanOutput;
+
 impl DatexOutput<bool> for ExampleBooleanOutput {
-    fn bind_shared_value(container: &OwnedSharedContainer, property: Value) {
-        println!("Binding shared value: {:?} with property: {:?}", container, property);
-        container
-            .observe(|update: &Update| {
-                println!("Received update: {:?}", update);
-            })
-            .expect("Failed to observe shared container");
+    fn on_update(&self, new_value: &bool) {
+        println!("Received update: {:?}", new_value);
+        EXAMPLE_BOOLEAN_OUTPUT.with(|cell| {
+            cell.set(*new_value);
+        });
     }
 }
 
@@ -52,4 +56,5 @@ fn output_is_received() {
         .expect("Failed to set entry");
 
     assert_eq!(example.borrow().bool_output, true);
+    assert_eq!(EXAMPLE_BOOLEAN_OUTPUT.get(), true);
 }

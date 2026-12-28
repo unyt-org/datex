@@ -97,6 +97,18 @@ impl UpdateOperation {
     pub fn decrement(amount: ValueContainer) -> Self {
         UpdateOperation::Decrement(Box::new(DecrementUpdateData::new(amount)))
     }
+
+    /// Returns the key and value for operations that involve a key-value pair
+    /// (like SetEntry). Returns None for operations that don't involve a
+    /// key-value pair. The returned tuple contains a reference to the key and
+    /// an optional reference to the value (None for DeleteEntry).
+    pub fn try_get_property_and_value(&self) -> Option<(&ValueContainer, Option<&ValueContainer>)> {
+        match self {
+            UpdateOperation::SetEntry(data) => Some((&data.key, Some(&data.value))),
+            UpdateOperation::DeleteEntry(data) => Some((&data.key, None)),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, AsRefStr, Hash)]

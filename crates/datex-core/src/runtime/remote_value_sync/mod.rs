@@ -7,7 +7,7 @@ use crate::runtime::RuntimeInternal;
 use crate::runtime::execution::context::{ExecutionMode, RemoteExecutionContext, RemoteExecutionTarget};
 use crate::runtime::execution::remote_execution_options::RemoteExecutionOptions;
 use crate::shared_values::base_shared_value_container::observers::{
-    ObserveOptions, Observer, ObserverError, TransceiverId,
+    ObserveOptions, Observer, ObserverError, ObserverReceiver, TransceiverId,
 };
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{
@@ -64,7 +64,7 @@ impl RuntimeInternal {
 
             let observer_id = shared_container.observe(Observer {
                 transceiver_id: TransceiverId::Remote(shared_container.pointer_address().endpoint()),
-                callback: Rc::new(move |update| {
+                receiver: ObserverReceiver::new(move |update| {
                     if let Some(container) = weak_container.upgrade() {
                         self_clone
                             .task_manager()
@@ -106,7 +106,9 @@ impl RuntimeInternal {
                 let self_clone = self.clone();
                 Some(shared_container.observe(Observer {
                     transceiver_id: TransceiverId::Remote(Endpoint::ANY),
-                    callback: Rc::new(move |data| self_clone.send_update_to_subscribers(&container, data)),
+                    receiver: ObserverReceiver::new(move |data| {
+                        self_clone.send_update_to_subscribers(&container, data)
+                    }),
                     options: ObserveOptions::default(),
                 })?)
             } else {

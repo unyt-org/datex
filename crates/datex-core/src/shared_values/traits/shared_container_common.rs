@@ -1,6 +1,6 @@
 use crate::prelude::*;
 use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
-use crate::shared_values::base_shared_value_container::observers::{ObserverCallback, ObserverData, TransceiverId};
+use crate::shared_values::base_shared_value_container::observers::{ObserverData, ObserverReceiver, TransceiverId};
 use crate::shared_values::{SharedContainerInner, SharedContainerMutability, SharedContainerOwnership};
 use crate::types::type_definition::TypeDefinition;
 use crate::values::value_container::ValueContainer;
@@ -49,9 +49,9 @@ pub trait SharedContainerCommon {
     /// Returns a mutable reference to the observer data of the shared container
     fn observer_data_mut(&self) -> RefMut<'_, ObserverData>;
 
-    /// Returns a list of all [ObserverCallback]s that are currently active for
+    /// Returns a list of all [ObserverReceiver]s that are currently active for
     /// the given [TransceiverId]
-    fn get_current_observers(&self, source_id: &TransceiverId) -> Vec<ObserverCallback> {
+    fn get_current_observers(&self, source_id: &TransceiverId) -> Vec<ObserverReceiver> {
         self.observer_data().get_current_observers(source_id)
     }
 

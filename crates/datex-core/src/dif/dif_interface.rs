@@ -7,9 +7,8 @@ use crate::runtime::execution::ExecutionError;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
 use crate::shared_values::base_shared_value_container::observers::{
-    ObserveOptions, Observer, ObserverCallback, ObserverId, TransceiverId,
+    ObserveOptions, Observer, ObserverId, ObserverReceiver, TransceiverId,
 };
-use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{
     OwnedSharedContainer, PointerAddress, SelfOwnedPointerAddress, SelfOwnedSharedContainer, SharedContainer,
     SharedContainerMutability, SharedContainerOwnership,
@@ -47,20 +46,6 @@ impl DIFInterface {
     }
 }
 impl DIFInterface {
-    /// Returns a list of all [ObserverCallback]s that are currently active for
-    /// the pointer
-    pub fn get_current_observers(
-        &self,
-        address: &PointerAddress,
-        source_id: &TransceiverId,
-    ) -> Result<Vec<ObserverCallback>, ValueNotFoundInCacheError> {
-        let shared_container = self
-            .cache
-            .borrow()
-            .try_get_shared_container_immutable_reference(address)?;
-        Ok(shared_container.get_current_observers(source_id))
-    }
-
     /// Registers a native callable function in the DIFInterface as a shared
     /// value and returns its pointer address.
     pub fn register_callable(
@@ -196,7 +181,7 @@ impl DIFInterface {
         Ok(shared_container_ref.observe(Observer {
             transceiver_id: self.transceiver_id.clone(),
             options,
-            callback: Rc::new(callback),
+            receiver: ObserverReceiver::new(callback),
         })?)
     }
 

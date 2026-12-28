@@ -32,7 +32,7 @@ impl UpdateHandler for SharedContainer {
 
         // call observers
         for observer in observers {
-            observer(&update_clone);
+            observer.call_if_applicable(&update_clone);
         }
 
         Ok(result)
