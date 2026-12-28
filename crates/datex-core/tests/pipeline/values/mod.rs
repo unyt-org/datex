@@ -1,2 +1,2 @@
-#[cfg(feature = "compiler")]
+#[cfg(all(feature = "compiler", feature = "disassembler"))]
 mod integer;

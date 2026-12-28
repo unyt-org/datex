@@ -73,7 +73,7 @@ pub fn validate_pipeline<
     let value = input.value.map(|v| v.to_value_container());
 
     cfg_select! {
-        feature = "compiler" => {
+        all(feature = "compiler", feature = "disassembler") => {
             if let Some(source_code) = &input.source_code {
                 validate_source_code_input(&runtime, value.as_ref(), source_code, &output);
             }
@@ -120,7 +120,7 @@ pub fn validate_value_input<
     // TODO: additional end-to-end check: source code to final value
 }
 
-#[cfg(feature = "compiler")]
+#[cfg(all(feature = "compiler", feature = "disassembler"))]
 pub fn validate_source_code_input<
     OutT: ConvertValueContainer,
     InputSourceCode,
@@ -257,7 +257,7 @@ pub fn precompiler_stage(
     Ok(rich_ast)
 }
 
-#[cfg(feature = "compiler")]
+#[cfg(all(feature = "compiler", feature = "disassembler"))]
 pub fn compiler_stage(
     runtime: &Runtime,
     rich_ast: RichAst,
