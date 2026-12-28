@@ -8,6 +8,7 @@ use crate::types::type_definition::range::RangeTypeDefinition;
 use core::fmt::Display;
 pub mod serde_dif;
 mod to_instructions;
+#[cfg(feature = "ast")]
 pub mod to_type_expression_data;
 
 #[derive(Debug, Clone, PartialEq, Hash, Eq, AsRefStr)]
