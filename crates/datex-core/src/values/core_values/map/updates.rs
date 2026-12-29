@@ -1,7 +1,7 @@
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::shared_values::errors::KeyNotFoundError;
 use crate::value_updates::update_data::UpdateOperation;
 use crate::value_updates::update_handler::InternalMutabilityUpdateHandler;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::core_values::map::{Map, MapAccessError, MapEntries};
 use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
@@ -12,7 +12,7 @@ impl Map {
     pub fn try_delete_with_source(
         &mut self,
         key: &ValueContainer,
-        source: Option<TransceiverId>,
+        source: Option<UpdateSource>,
     ) -> Result<ValueContainer, MapAccessError> {
         let res = match &mut self.entries {
             MapEntries::Dynamic(map) => map
@@ -36,7 +36,7 @@ impl Map {
     pub unsafe fn try_delete_unchecked_with_source(
         &mut self,
         key: &ValueContainer,
-        source: Option<TransceiverId>,
+        source: Option<UpdateSource>,
     ) -> Result<ValueContainer, KeyNotFoundError> {
         let res = match &mut self.entries {
             MapEntries::Dynamic(map) => map.shift_remove(key).ok_or_else(|| KeyNotFoundError::new(key.clone())),
@@ -57,7 +57,7 @@ impl Map {
 
     /// Clears all entries in the map, returning an error if the map is not
     /// dynamic.
-    pub fn try_clear_with_source(&mut self, source: Option<TransceiverId>) -> Result<ValueContainer, MapAccessError> {
+    pub fn try_clear_with_source(&mut self, source: Option<UpdateSource>) -> Result<ValueContainer, MapAccessError> {
         let res = match &mut self.entries {
             MapEntries::Dynamic(map) => {
                 let previous = mem::take(map);
@@ -78,7 +78,7 @@ impl Map {
         &mut self,
         key: impl Into<ValueContainer>,
         value: impl Into<ValueContainer>,
-        source: Option<TransceiverId>,
+        source: Option<UpdateSource>,
     ) -> Result<Option<ValueContainer>, KeyNotFoundError> {
         let key = key.into();
         let mut value = value.into();

@@ -15,16 +15,23 @@ pub struct ExecutionOptions {
 #[derive(Debug, Clone)]
 pub struct ExecutionCallerMetadata {
     pub endpoint: Endpoint,
+    /// true if the executed block only sends value updates that the
+    /// caller already applied itself
+    pub is_value_sync: bool,
 }
 
 impl ExecutionCallerMetadata {
     pub fn local_default() -> Self {
         Self {
             endpoint: Endpoint::LOCAL,
+            is_value_sync: false,
         }
     }
     pub fn new(endpoint: Endpoint) -> Self {
-        Self { endpoint }
+        Self {
+            endpoint,
+            is_value_sync: false,
+        }
     }
 }
 

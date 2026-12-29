@@ -175,16 +175,17 @@ impl RuntimeInternal {
         let subscribers = subscriber.get_subscribers(container);
 
         if let Some(subscribers) = subscribers {
-            // TODO: don't send full update to source endpoint, but send update
-            // info with hash of the value
-            let source_endpoint = Endpoint::from(update.source_id().clone()).as_local_if_endpoint(self.endpoint());
-
+            // TODO: don't send full update to endpoints that already applied
+            // it, but send update info with hash of the value
             let endpoints = subscribers
                 .endpoints()
                 .filter_map(|endpoint| {
                     let normalized_endpoint = endpoint.as_local_if_endpoint(self.endpoint());
-                    // filter out the source endpoint
-                    if normalized_endpoint == source_endpoint {
+                    // filter out endpoints that already have the update
+                    if update
+                        .source()
+                        .is_applied_by(&TransceiverId::from(&normalized_endpoint))
+                    {
                         None
                     } else {
                         Some(normalized_endpoint)

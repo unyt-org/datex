@@ -1,10 +1,11 @@
 use crate::prelude::*;
 use crate::runtime::Runtime;
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, SharedContainer};
 use crate::value_updates::update_data::SetEntryUpdateData;
 use crate::value_updates::update_handler::UpdateHandler;
+use crate::value_updates::update_source::UpdateSource;
+use crate::values::core_values::endpoint::Endpoint;
 use crate::values::core_values::native::DatexNative;
 use crate::values::value_container::ValueContainer;
 use log::warn;
@@ -38,7 +39,7 @@ where
             let mut container = SharedContainer::Referenced(container);
             if let Err(e) = container.try_set_entry(
                 vec![],
-                TransceiverId::External,
+                UpdateSource::not_applied(Endpoint::LOCAL),
                 SetEntryUpdateData::new(property.clone(), new_value.to_value_container()),
                 runtime_clone.shared_references_cache_refcell(),
             ) {
@@ -86,7 +87,7 @@ where
             let mut container = SharedContainer::Referenced(container);
             if let Err(e) = container.try_set_entry(
                 vec![],
-                TransceiverId::External,
+                UpdateSource::not_applied(Endpoint::LOCAL),
                 SetEntryUpdateData::new(property.clone(), new_value.to_value_container()),
                 runtime_clone.shared_references_cache_refcell(),
             ) {

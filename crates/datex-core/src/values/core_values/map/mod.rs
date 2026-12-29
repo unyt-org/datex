@@ -35,10 +35,10 @@ mod try_clone;
 pub mod updates;
 mod value_access;
 
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::traits::convert_parts::FromParts;
 use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
 use crate::value_updates::update_handler::UpdateCallbackData;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::core_value_with_classification::CoreValueWithClassification;
 use indexmap::IndexMap;
 use indexmap::map::MutableKeys;
@@ -296,7 +296,7 @@ impl Map {
 
     /// Removes a key from the map, returning the value if it existed.
     pub fn try_delete(&mut self, key: &ValueContainer) -> Result<ValueContainer, MapAccessError> {
-        self.try_delete_with_source(key, Some(TransceiverId::Local))
+        self.try_delete_with_source(key, Some(UpdateSource::LOCAL))
     }
 
     /// Removes a key from the map, returning the value if it existed.
@@ -307,13 +307,13 @@ impl Map {
     /// The map should no longer be used after this operation.
     /// FIXME: find a way to pass static str keys here
     pub unsafe fn try_delete_unchecked(&mut self, key: &ValueContainer) -> Result<ValueContainer, KeyNotFoundError> {
-        unsafe { self.try_delete_unchecked_with_source(key, Some(TransceiverId::Local)) }
+        unsafe { self.try_delete_unchecked_with_source(key, Some(UpdateSource::LOCAL)) }
     }
 
     /// Clears all entries in the map, returning an error if the map is not
     /// dynamic.
     pub fn try_clear(&mut self) -> Result<ValueContainer, MapAccessError> {
-        self.try_clear_with_source(Some(TransceiverId::Local))
+        self.try_clear_with_source(Some(UpdateSource::LOCAL))
     }
 
     /// Sets a value in the map, returning an error if it fails.
@@ -323,7 +323,7 @@ impl Map {
         key: impl Into<ValueContainer>,
         value: impl Into<ValueContainer>,
     ) -> Result<Option<ValueContainer>, KeyNotFoundError> {
-        self.try_set_with_source(key, value.into(), Some(TransceiverId::Local))
+        self.try_set_with_source(key, value.into(), Some(UpdateSource::LOCAL))
     }
 }
 

@@ -7,9 +7,9 @@ use crate::values::value_container::ValueContainer;
 pub mod equality;
 pub mod serde_dif;
 mod to_instructions;
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
 use crate::value_updates::update_handler::UpdateCallbackData;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::value::Value;
 use core::ops::{Index, Range};
 use core::result::Result;
@@ -125,25 +125,25 @@ impl List {
     /// pushed to the end. If the index is greater than the current length, None
     /// is returned. Returns the previous value at the index if it was replaced.
     pub fn try_set(&mut self, index: u32, value: ValueContainer) -> Result<ValueContainer, IndexOutOfBoundsError> {
-        self.try_set_with_source(index, value, Some(TransceiverId::Local))
+        self.try_set_with_source(index, value, Some(UpdateSource::LOCAL))
     }
 
     /// Tries to delete the value at the specified index, returning it if
     /// successful. If the index is out of bounds, an error is returned.
     pub fn try_delete(&mut self, index: u32) -> Result<ValueContainer, IndexOutOfBoundsError> {
-        self.try_delete_with_source(index, Some(TransceiverId::Local))
+        self.try_delete_with_source(index, Some(UpdateSource::LOCAL))
     }
 
     pub fn push<T: Into<ValueContainer>>(&mut self, value: T) {
-        self.push_with_source(value, Some(TransceiverId::Local))
+        self.push_with_source(value, Some(UpdateSource::LOCAL))
     }
 
     pub fn pop(&mut self) -> Option<ValueContainer> {
-        self.pop_with_source(Some(TransceiverId::Local))
+        self.pop_with_source(Some(UpdateSource::LOCAL))
     }
 
     pub fn clear(&mut self) {
-        self.clear_with_source(Some(TransceiverId::Local))
+        self.clear_with_source(Some(UpdateSource::LOCAL))
     }
 
     pub fn splice(
@@ -151,7 +151,7 @@ impl List {
         range: Range<u32>,
         replace_with: impl IntoIterator<Item = ValueContainer>,
     ) -> Vec<ValueContainer> {
-        self.splice_with_source(range, replace_with, Some(TransceiverId::Local))
+        self.splice_with_source(range, replace_with, Some(UpdateSource::LOCAL))
     }
 }
 

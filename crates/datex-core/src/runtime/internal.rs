@@ -524,9 +524,7 @@ impl RuntimeInternal {
         if let Some(context) = execution_context {
             context
         } else {
-            let caller_metadata = ExecutionCallerMetadata {
-                endpoint: incoming_section.get_sender(),
-            };
+            let caller_metadata = ExecutionCallerMetadata::new(incoming_section.get_sender());
             ExecutionContext::local(ExecutionMode::unbounded(), runtime, caller_metadata)
         }
     }
@@ -769,9 +767,13 @@ impl RuntimeInternal {
         let execution_context_mut = execution_context.as_mut();
 
         // assert that the execution context is local
-        if !core::matches!(execution_context_mut, ExecutionContext::Local(_)) {
+        let ExecutionContext::Local(local_context) = execution_context_mut else {
             unreachable!("Execution context must be local for executing a DXB block");
-        }
+        };
+
+        // FIXME: this is a workaround to detect update blocks which set
+        // expects_no_response to true
+        local_context.caller_metadata.is_value_sync = block.block_header().flags_and_timestamp.expects_no_response();
 
         let _end_execution = block.block_header().flags_and_timestamp.is_end_of_section();
 

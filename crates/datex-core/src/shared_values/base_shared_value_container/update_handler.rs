@@ -39,7 +39,7 @@ impl BaseSharedValueContainer {
         // If the inner is not a local value, it should have been triggered via
         // a direct update for the inner shared container
         if let ValueContainer::Local(local_value) = &mut self.value_container {
-            // Set source_id to None since we don't want the inner container to
+            // Set source to None since we don't want the inner container to
             // trigger its own observers. The observers are already triggered
             // from the parent shared container
             local_value.try_update_collapsed_local_inner(operation, path, None, cache)

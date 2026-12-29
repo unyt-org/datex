@@ -1,12 +1,13 @@
 use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
-use crate::shared_values::base_shared_value_container::observers::{ObserverCallback, TransceiverId};
+use crate::shared_values::base_shared_value_container::observers::ObserverCallback;
 use crate::value_updates::UpdateReturn;
 use crate::value_updates::errors::UpdateError;
 use crate::value_updates::update_data::{
     AppendEntryUpdateData, DecrementUpdateData, DeleteEntryUpdateData, IncrementUpdateData, ListSpliceUpdateData,
     ReplaceUpdateData, SetEntryUpdateData, Update, UpdateData, UpdateOperation,
 };
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
 use core::cell::RefCell;
@@ -29,14 +30,14 @@ pub trait UpdateHandler {
     fn try_set_entry(
         &mut self,
         path: Vec<ValueContainer>,
-        source_id: TransceiverId,
+        source: impl Into<UpdateSource>,
         data: SetEntryUpdateData,
         cache: &RefCell<SharedReferencesCache>,
     ) -> Result<Option<ValueContainer>, UpdateError> {
         Ok(self
             .try_handle_update(
                 Update::new(
-                    source_id,
+                    source,
                     UpdateData::new_with_path(UpdateOperation::SetEntry(Box::new(data)), path),
                 ),
                 cache,
@@ -48,14 +49,14 @@ pub trait UpdateHandler {
     fn try_delete_entry(
         &mut self,
         path: Vec<ValueContainer>,
-        source_id: TransceiverId,
+        source: impl Into<UpdateSource>,
         data: DeleteEntryUpdateData,
         cache: &RefCell<SharedReferencesCache>,
     ) -> Result<Option<ValueContainer>, UpdateError> {
         Ok(self
             .try_handle_update(
                 Update::new(
-                    source_id,
+                    source,
                     UpdateData::new_with_path(UpdateOperation::DeleteEntry(Box::new(data)), path),
                 ),
                 cache,
@@ -67,14 +68,14 @@ pub trait UpdateHandler {
     fn try_append_entry(
         &mut self,
         path: Vec<ValueContainer>,
-        source_id: TransceiverId,
+        source: impl Into<UpdateSource>,
         data: AppendEntryUpdateData,
         cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
         let _: () = self
             .try_handle_update(
                 Update::new(
-                    source_id,
+                    source,
                     UpdateData::new_with_path(UpdateOperation::AppendEntry(Box::new(data)), path),
                 ),
                 cache,
@@ -87,12 +88,12 @@ pub trait UpdateHandler {
     fn try_clear(
         &mut self,
         path: Vec<ValueContainer>,
-        source_id: TransceiverId,
+        source: impl Into<UpdateSource>,
         cache: &RefCell<SharedReferencesCache>,
     ) -> Result<ValueContainer, UpdateError> {
         Ok(self
             .try_handle_update(
-                Update::new(source_id, UpdateData::new_with_path(UpdateOperation::Clear, path)),
+                Update::new(source, UpdateData::new_with_path(UpdateOperation::Clear, path)),
                 cache,
             )?
             .try_into()
@@ -102,14 +103,14 @@ pub trait UpdateHandler {
     fn try_list_splice(
         &mut self,
         path: Vec<ValueContainer>,
-        source_id: TransceiverId,
+        source: impl Into<UpdateSource>,
         data: ListSpliceUpdateData,
         cache: &RefCell<SharedReferencesCache>,
     ) -> Result<Vec<ValueContainer>, UpdateError> {
         Ok(self
             .try_handle_update(
                 Update::new(
-                    source_id,
+                    source,
                     UpdateData::new_with_path(UpdateOperation::ListSplice(Box::new(data)), path),
                 ),
                 cache,
@@ -121,14 +122,14 @@ pub trait UpdateHandler {
     fn try_increment(
         &mut self,
         path: Vec<ValueContainer>,
-        source_id: TransceiverId,
+        source: impl Into<UpdateSource>,
         data: IncrementUpdateData,
         cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
         let _: () = self
             .try_handle_update(
                 Update::new(
-                    source_id,
+                    source,
                     UpdateData::new_with_path(UpdateOperation::Increment(Box::new(data)), path),
                 ),
                 cache,
@@ -140,14 +141,14 @@ pub trait UpdateHandler {
     fn try_decrement(
         &mut self,
         path: Vec<ValueContainer>,
-        source_id: TransceiverId,
+        source: impl Into<UpdateSource>,
         data: DecrementUpdateData,
         cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
         let _: () = self
             .try_handle_update(
                 Update::new(
-                    source_id,
+                    source,
                     UpdateData::new_with_path(UpdateOperation::Decrement(Box::new(data)), path),
                 ),
                 cache,
@@ -159,14 +160,14 @@ pub trait UpdateHandler {
     fn try_replace(
         &mut self,
         path: Vec<ValueContainer>,
-        source_id: TransceiverId,
+        source: impl Into<UpdateSource>,
         data: ReplaceUpdateData,
         cache: &RefCell<SharedReferencesCache>,
     ) -> Result<(), UpdateError> {
         let _: () = self
             .try_handle_update(
                 Update::new(
-                    source_id,
+                    source,
                     UpdateData::new_with_path(UpdateOperation::Replace(Box::new(data)), path),
                 ),
                 cache,
@@ -238,19 +239,19 @@ pub trait InternalMutabilityUpdateHandler: UpdateCallbackDataAccess {
         }
     }
 
-    /// Triggers the update callback if the source_id is provided and the
+    /// Triggers the update callback if the source is provided and the
     /// callback data is available.
     fn maybe_trigger_update_callback(
         &self,
-        source_id: Option<TransceiverId>,
+        source: Option<UpdateSource>,
         update_operation_generator: impl FnOnce() -> UpdateOperation,
     ) {
-        if let Some(source_id) = source_id
+        if let Some(source) = source
             && let Some(callback_data) = self.get_update_callback_data()
         {
             let operation = update_operation_generator();
             (callback_data.callback)(&Update::new(
-                source_id,
+                source,
                 UpdateData::new_with_path(operation, callback_data.path.clone()),
             ));
         }
@@ -261,23 +262,23 @@ pub trait UpdateHandlerImpl: UpdateCallbackDataAccess {
     /// Handles an update operation on the implementing type and returns an
     /// UpdateResult. The replacement operation must be handled at a higher
     /// level, as it is not specific to the implementing type - there are
-    /// special cases, such as Option / Box. If the optional source_id is
+    /// special cases, such as Option / Box. If the optional source is
     /// provided, it should be used to notify observers of the internal update.
     fn try_update(
         &mut self,
         operation: UpdateOperation,
-        source_id: Option<TransceiverId>,
+        source: Option<UpdateSource>,
         // TODO - Do we really need cache here? Probably only for type checks,
         // that can not be made on pointer addr only such as type impl
         // constraint checks or sub type checks. TBD
         cache: &RefCell<SharedReferencesCache>,
     ) -> UpdateResult {
         let maybe_callback_data = if let Some(callback_data) = self.get_update_callback_data()
-            && let Some(source_id) = &source_id
+            && let Some(source) = &source
         {
             Some((
                 Update::new(
-                    source_id.clone(),
+                    source.clone(),
                     UpdateData::new_with_path(operation.clone(), callback_data.path.clone()),
                 ),
                 callback_data.callback.clone(),

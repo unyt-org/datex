@@ -1,6 +1,7 @@
 use crate::prelude::*;
 use crate::utils::freemap::{FreeHashMap, NextKey};
 use crate::value_updates::update_data::Update;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::core_values::endpoint::Endpoint;
 use crate::values::core_values::native::DatexNative;
 use crate::values::value_container::ValueContainer;
@@ -34,7 +35,9 @@ impl Display for ObserverError {
 pub type ObserverCallback = Rc<dyn Fn(&Update)>;
 pub type ObserverPropertyCallback = Rc<dyn Fn(&ValueContainer)>;
 
-/// unique identifier for a transceiver (source of updates)
+/// Unique identifier for a transceiver which holds a copy of shared
+/// values and exchanges updates with this runtime (could be an endpoint or dif
+/// client)
 #[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
 pub enum TransceiverId {
     #[default]
@@ -44,9 +47,6 @@ pub enum TransceiverId {
     Remote(Endpoint),
     /// ID used for DIF clients
     Dif(u8),
-    /// Any external source (e.g. hardware device) that is not a remote endpoint
-    /// or DIF client
-    External,
 }
 
 impl From<&Endpoint> for TransceiverId {
@@ -55,17 +55,6 @@ impl From<&Endpoint> for TransceiverId {
             TransceiverId::Local
         } else {
             TransceiverId::Remote(endpoint.clone())
-        }
-    }
-}
-
-impl From<TransceiverId> for Endpoint {
-    fn from(transceiver_id: TransceiverId) -> Self {
-        match transceiver_id {
-            TransceiverId::Local => Endpoint::LOCAL,
-            TransceiverId::Remote(endpoint) => endpoint,
-            TransceiverId::Dif(_) => Endpoint::LOCAL, // DIF clients are considered local for this conversion
-            TransceiverId::External => Endpoint::LOCAL, // External sources are considered local for this conversion
         }
     }
 }
@@ -79,7 +68,6 @@ impl Serialize for TransceiverId {
                 serializer.serialize_str(&endpoint_str)
             }
             TransceiverId::Dif(id) => serializer.serialize_u8(*id),
-            TransceiverId::External => serializer.serialize_str("external"),
         }
     }
 }
@@ -110,8 +98,6 @@ impl<'de> Deserialize<'de> for TransceiverId {
             {
                 if v == "local" {
                     Ok(TransceiverId::Local)
-                } else if v == "external" {
-                    Ok(TransceiverId::External)
                 } else {
                     Ok(TransceiverId::Remote(Endpoint::from_str(v).map_err(Error::custom)?))
                 }
@@ -127,7 +113,6 @@ impl Display for TransceiverId {
             TransceiverId::Local => write!(f, "local"),
             TransceiverId::Remote(endpoint) => write!(f, "{}", endpoint),
             TransceiverId::Dif(id) => write!(f, "{}", id),
-            TransceiverId::External => write!(f, "external"),
         }
     }
 }
@@ -340,13 +325,13 @@ impl ObserverData {
     }
 
     /// Notifies all observers of a change represented by the given [Update].
-    pub fn get_current_observers(&self, source_id: &TransceiverId) -> Vec<ObserverReceiver> {
+    pub fn get_current_observers(&self, source: &UpdateSource) -> Vec<ObserverReceiver> {
         self.observers
             .iter()
             .filter(|(_, observer)| {
                 // Filter out bounced back transceiver updates if
                 // relay_own_updates not enabled
-                observer.options.relay_own_updates || &observer.transceiver_id != source_id
+                observer.options.relay_own_updates || !source.is_applied_by(&observer.transceiver_id)
             })
             .map(|(_, f)| f.receiver.clone())
             .collect()
@@ -359,7 +344,7 @@ impl ObserverData {
 
     /// Calls all observers with the given update.
     pub fn call_observers(&self, update: &Update) {
-        for observer in self.get_current_observers(update.source_id()) {
+        for observer in self.get_current_observers(update.source()) {
             observer.call_if_applicable(update);
         }
     }

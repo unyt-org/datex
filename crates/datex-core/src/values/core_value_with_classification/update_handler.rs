@@ -1,12 +1,12 @@
 use core::cell::RefCell;
 
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::value_updates::errors::UpdateError;
 use crate::value_updates::update_data::UpdateOperation;
 use crate::value_updates::update_handler::{
     InternalMutabilityUpdateHandler, UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl, UpdateResult,
 };
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::core_value::CoreValue;
 use crate::values::core_value_with_classification::CoreValueWithClassification;
 
@@ -37,18 +37,18 @@ impl UpdateHandlerImpl for CoreValueWithClassification {
     fn try_update(
         &mut self,
         operation: UpdateOperation,
-        source_id: Option<TransceiverId>,
+        source: Option<UpdateSource>,
         cache: &RefCell<SharedReferencesCache>,
     ) -> UpdateResult {
         match &mut self.inner {
             // collections
-            CoreValue::Map(map) => map.try_update(operation, source_id, cache),
-            CoreValue::List(list) => list.try_update(operation, source_id, cache),
-            CoreValue::Integer(integer) => integer.try_update(operation, source_id, cache),
-            CoreValue::Decimal(decimal) => decimal.try_update(operation, source_id, cache),
-            CoreValue::TypedInteger(integer) => integer.try_update(operation, source_id, cache),
-            CoreValue::TypedDecimal(decimal) => decimal.try_update(operation, source_id, cache),
-            CoreValue::StreamSource(receiver) => receiver.try_update(operation, source_id, cache),
+            CoreValue::Map(map) => map.try_update(operation, source, cache),
+            CoreValue::List(list) => list.try_update(operation, source, cache),
+            CoreValue::Integer(integer) => integer.try_update(operation, source, cache),
+            CoreValue::Decimal(decimal) => decimal.try_update(operation, source, cache),
+            CoreValue::TypedInteger(integer) => integer.try_update(operation, source, cache),
+            CoreValue::TypedDecimal(decimal) => decimal.try_update(operation, source, cache),
+            CoreValue::StreamSource(receiver) => receiver.try_update(operation, source, cache),
             _ => Err(UpdateError::InvalidUpdate),
         }
     }

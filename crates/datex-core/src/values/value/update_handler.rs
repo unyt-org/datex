@@ -2,12 +2,12 @@ use core::cell::RefCell;
 
 use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::traits::local_child_path_resolver::LocalChildPathResolver;
 use crate::value_updates::update_data::UpdateOperation;
 use crate::value_updates::update_handler::{
     InternalMutabilityUpdateHandler, UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl, UpdateResult,
 };
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
 
@@ -36,7 +36,7 @@ impl Value {
         &mut self,
         operation: UpdateOperation,
         path: Vec<ValueContainer>,
-        source_id: Option<TransceiverId>,
+        source: Option<UpdateSource>,
         cache: &RefCell<SharedReferencesCache>,
     ) -> UpdateResult {
         // first collapse path to most inner nested value
@@ -47,7 +47,7 @@ impl Value {
         };
 
         // then apply update
-        inner_local.try_update(operation, source_id, cache)
+        inner_local.try_update(operation, source, cache)
     }
 }
 
@@ -58,12 +58,12 @@ impl UpdateHandlerImpl for Value {
     fn try_update(
         &mut self,
         operation: UpdateOperation,
-        source_id: Option<TransceiverId>,
+        source: Option<UpdateSource>,
         cache: &RefCell<SharedReferencesCache>,
     ) -> UpdateResult {
         match self {
-            Value::Core(core) => core.try_update(operation, source_id, cache),
-            Value::Native(native) => native.try_update(operation, source_id, cache),
+            Value::Core(core) => core.try_update(operation, source, cache),
+            Value::Native(native) => native.try_update(operation, source, cache),
         }
     }
 }
@@ -72,13 +72,13 @@ impl UpdateHandlerImpl for Value {
 mod tests {
     use crate::prelude::*;
     use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
-    use crate::shared_values::base_shared_value_container::observers::TransceiverId;
     use crate::shared_values::errors::{AccessError, IndexOutOfBoundsError};
     use crate::value_updates::errors::UpdateError;
     use crate::value_updates::update_data::UpdateOperation;
     use crate::value_updates::update_handler::{
         InternalMutabilityUpdateHandler, UpdateCallbackData, UpdateCallbackDataAccess, UpdateHandlerImpl,
     };
+    use crate::value_updates::update_source::UpdateSource;
     use crate::values::core_values::list::List;
     use crate::values::core_values::map::Map;
     use crate::values::value::Value;
@@ -290,7 +290,7 @@ mod tests {
         list.try_update_collapsed_local_inner(
             UpdateOperation::append_entry(ValueContainer::from(5)),
             vec![],
-            Some(TransceiverId::Local),
+            Some(UpdateSource::LOCAL),
             &cache,
         )
         .expect("Failed to push value to list");
@@ -323,7 +323,7 @@ mod tests {
             inner_list
                 .try_update(
                     UpdateOperation::append_entry(ValueContainer::from(6)),
-                    Some(TransceiverId::Local),
+                    Some(UpdateSource::LOCAL),
                     &cache,
                 )
                 .expect("Failed to push value to inner list");
@@ -347,7 +347,7 @@ mod tests {
         list.try_update_collapsed_local_inner(
             UpdateOperation::set_entry(0u32.into(), ValueContainer::from(List::from(vec![7]))),
             vec![ValueContainer::local(0u32)],
-            Some(TransceiverId::Local),
+            Some(UpdateSource::LOCAL),
             &cache,
         )
         .expect("Failed to set inner list value");
@@ -393,7 +393,7 @@ mod tests {
             list.try_update_collapsed_local_inner(
                 UpdateOperation::set_entry(1u32.into(), new_inner),
                 vec![],
-                Some(TransceiverId::Local),
+                Some(UpdateSource::LOCAL),
                 &cache,
             )
             .unwrap();

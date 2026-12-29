@@ -57,6 +57,7 @@ use crate::types::type_definition::union::UnionTypeDefinition;
 use crate::types::type_definition_with_metadata::TypeDefinitionWithMetadata;
 use crate::value_updates::update_data::{AppendEntryUpdateData, DeleteEntryUpdateData};
 use crate::value_updates::update_handler::UpdateHandler;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::core_value::CoreValue;
 use crate::values::core_value_with_classification::CoreValueWithClassification;
 use crate::values::core_values::boolean::Boolean;
@@ -1013,19 +1014,19 @@ pub gen fn inner_execution_loop(
                                     let new_value: ValueContainer = collected_results
                                         .try_pop_runtime_value()?
                                         .into_value_container(&mut state)?;
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let target = target.as_value_container_mut(&mut state.stack)?;
                                     try_set_shared_container_value(
                                         target,
                                         new_value,
-                                        source_id,
+                                        source,
                                         state.runtime.shared_references_cache_refcell(),
                                     )?;
                                     None.into()
                                 }
 
                                 RegularInstruction::InitSharedContainerValue => {
-                                    let source_id = state.source_id_cloned();
+                                    let source = UpdateSource::from(state.caller_transceiver_id());
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let new_value = collected_results
                                         .try_pop_runtime_value()?
@@ -1044,7 +1045,7 @@ pub gen fn inner_execution_loop(
                                         try_set_shared_container_value(
                                             target,
                                             new_value,
-                                            source_id,
+                                            source,
                                             state.runtime.shared_references_cache_refcell(),
                                         )?;
                                     }
@@ -1052,7 +1053,7 @@ pub gen fn inner_execution_loop(
                                 }
 
                                 RegularInstruction::Splice(splice) => {
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let values = collected_results.try_collect_value_containers(&mut state)?;
                                     let target_value = target.as_value_container_mut(&mut state.stack)?;
@@ -1060,7 +1061,7 @@ pub gen fn inner_execution_loop(
                                     let res_values = target_value
                                         .try_list_splice(
                                             vec![],
-                                            source_id,
+                                            source,
                                             ListSpliceUpdateData::new(splice.start_index, splice.delete_count, values),
                                             state.runtime.shared_references_cache_refcell(),
                                         )
@@ -1071,7 +1072,7 @@ pub gen fn inner_execution_loop(
                                 }
 
                                 RegularInstruction::SpliceDynamic => {
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let values = collected_results.try_pop_value_container(&mut state)?;
                                     let delete_count = collected_results.try_pop_value_container(&mut state)?;
@@ -1117,7 +1118,7 @@ pub gen fn inner_execution_loop(
                                     let res_values = target_value
                                         .try_list_splice(
                                             vec![],
-                                            source_id,
+                                            source,
                                             ListSpliceUpdateData::new(start_index, delete_count, values.into_vec()),
                                             state.runtime.shared_references_cache_refcell(),
                                         )
@@ -1128,19 +1129,19 @@ pub gen fn inner_execution_loop(
                                 }
 
                                 RegularInstruction::Clear => {
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let target_value = target.as_value_container_mut(&mut state.stack)?;
 
                                     // TODO: res?
                                     let _res = target_value
-                                        .try_clear(vec![], source_id, state.runtime.shared_references_cache_refcell())
+                                        .try_clear(vec![], source, state.runtime.shared_references_cache_refcell())
                                         .map_err(|e| e.into())?;
 
                                     None.into()
                                 }
                                 RegularInstruction::AppendEntry => {
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let value = collected_results.try_pop_value_container(&mut state)?;
                                     let target_value = target.as_value_container_mut(&mut state.stack)?;
@@ -1148,7 +1149,7 @@ pub gen fn inner_execution_loop(
                                     target_value
                                         .try_append_entry(
                                             vec![],
-                                            source_id,
+                                            source,
                                             AppendEntryUpdateData::new(value),
                                             state.runtime.shared_references_cache_refcell(),
                                         )
@@ -1158,7 +1159,7 @@ pub gen fn inner_execution_loop(
                                 }
 
                                 RegularInstruction::Increment => {
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let value = collected_results.try_pop_value_container(&mut state)?;
                                     let target_value = target.as_value_container_mut(&mut state.stack)?;
@@ -1166,7 +1167,7 @@ pub gen fn inner_execution_loop(
                                     target_value
                                         .try_increment(
                                             vec![],
-                                            source_id,
+                                            source,
                                             IncrementUpdateData::new(value),
                                             state.runtime.shared_references_cache_refcell(),
                                         )
@@ -1176,7 +1177,7 @@ pub gen fn inner_execution_loop(
                                 }
 
                                 RegularInstruction::Decrement => {
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let value = collected_results.try_pop_value_container(&mut state)?;
                                     let target_value = target.as_value_container_mut(&mut state.stack)?;
@@ -1184,7 +1185,7 @@ pub gen fn inner_execution_loop(
                                     target_value
                                         .try_decrement(
                                             vec![],
-                                            source_id,
+                                            source,
                                             DecrementUpdateData::new(value),
                                             state.runtime.shared_references_cache_refcell(),
                                         )
@@ -1295,12 +1296,12 @@ pub gen fn inner_execution_loop(
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let property_index = property_data.0;
 
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let value_container = target.as_value_container_mut(&mut state.stack)?;
                                     let res = value_container
                                         .try_delete_entry(
                                             vec![], // FIXME path
-                                            source_id,
+                                            source,
                                             DeleteEntryUpdateData {
                                                 key: ValueContainer::local(property_index as i64),
                                             },
@@ -1313,7 +1314,7 @@ pub gen fn inner_execution_loop(
                                 RegularInstruction::SetEntryText(property_data) => {
                                     let mut target_runtime_value = collected_results.try_pop_runtime_value()?;
                                     let value_runtime_value = collected_results.try_pop_runtime_value()?;
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let value = value_runtime_value.into_value_container(&mut state)?;
                                     let target = target_runtime_value.as_value_container_mut(&mut state.stack)?;
 
@@ -1334,7 +1335,7 @@ pub gen fn inner_execution_loop(
                                             ValueContainer::local(property_data.0),
                                             value,
                                             vec![], // FIXME path
-                                            source_id,
+                                            source,
                                             state.runtime.shared_references_cache_refcell(),
                                         )?
                                     };
@@ -1344,7 +1345,7 @@ pub gen fn inner_execution_loop(
                                 RegularInstruction::SetEntryIndex(property_data) => {
                                     let mut target = collected_results.try_pop_runtime_value()?;
                                     let value = collected_results.try_pop_value_container(&mut state)?;
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
                                     let value_container = target.as_value_container_mut(&mut state.stack)?;
 
                                     let _res = try_set_property(
@@ -1352,7 +1353,7 @@ pub gen fn inner_execution_loop(
                                         ValueContainer::local(property_data.0 as i64),
                                         value,
                                         vec![], // FIXME path
-                                        source_id,
+                                        source,
                                         state.runtime.shared_references_cache_refcell(),
                                     )?;
                                     None.into()
@@ -1363,7 +1364,7 @@ pub gen fn inner_execution_loop(
                                     let value = collected_results.try_pop_value_container(&mut state)?;
                                     let key = collected_results.try_pop_value_container(&mut state)?;
 
-                                    let source_id = state.source_id_cloned();
+                                    let source = state.update_source.clone();
 
                                     let value_container = target.as_value_container_mut(&mut state.stack)?;
 
@@ -1372,7 +1373,7 @@ pub gen fn inner_execution_loop(
                                         key,
                                         value,
                                         vec![], // FIXME path
-                                        source_id,
+                                        source,
                                         state.runtime.shared_references_cache_refcell(),
                                     )?;
                                     None.into()

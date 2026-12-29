@@ -4,11 +4,12 @@ use crate::prelude::*;
 use crate::runtime::execution::context::{ExecutionContext, ExecutionMode};
 use crate::runtime::execution::execution_input::ExecutionCallerMetadata;
 use crate::runtime::test_utils::use_mock_setup_with_two_connected_runtimes;
-use crate::shared_values::base_shared_value_container::observers::{Observer, TransceiverId};
+use crate::shared_values::base_shared_value_container::observers::{ObserveOptions, Observer, TransceiverId};
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{OwnedSharedContainer, PointerAddress, SharedContainer, SharedContainerMutability};
 use crate::value_updates::update_data::{SetEntryUpdateData, Update, UpdateOperation};
 use crate::value_updates::update_handler::UpdateHandler;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::core_values::endpoint::Endpoint;
 use crate::values::core_values::instant::Instant;
 use crate::values::core_values::integer::Integer;
@@ -17,6 +18,7 @@ use crate::values::value_container::ValueContainer;
 
 use crate::runtime::Runtime;
 use crate::shared_wrappers::shared::to_shared::ToShared;
+use crate::traits::convert_value_container::ConvertValueContainer;
 use crate::values::core_value::CoreValue;
 use crate::values::core_values::map::Map;
 use crate::values::value::Value;
@@ -587,5 +589,128 @@ async fn remote_property_update_on_struct() {
         |runtime| RemoteUpdateExample { a: 1 }.shared(runtime).into_container(),
         Value::native(RemoteUpdateExample { a: 7 }),
     )
+    .await;
+}
+
+/// Creates a value on @test_a which is mirrored on @test_b, and calls `check`
+/// with (owner runtime, subscriber runtime, owned container, owner update
+/// count)
+async fn with_mirrored_value(check: impl AsyncFnOnce(Runtime, Runtime, &OwnedSharedContainer, Rc<Cell<u32>>)) {
+    use_mock_setup_with_two_connected_runtimes(
+        Endpoint::new("@test_a"),
+        Endpoint::new("@test_b"),
+        async move |runtime_a, runtime_b| {
+            let container = {
+                let mut cache = runtime_a.shared_references_cache_refcell().borrow_mut();
+                let mut provider = runtime_a.pointer_address_provider_mut();
+                OwnedSharedContainer::new_native(
+                    RemoteUpdateExample { a: 1 },
+                    SharedContainerMutability::Mutable,
+                    &mut provider,
+                    &mut cache,
+                )
+            };
+            let update_count = Rc::new(Cell::new(0));
+            let count = update_count.clone();
+            container
+                .observe(Observer::new(move |_| count.set(count.get() + 1)))
+                .unwrap();
+
+            let reference =
+                || ValueContainer::Shared(SharedContainer::Referenced(container.derive_with_max_mutability()));
+            runtime_a.register_endpoint_property("x", reference());
+            runtime_a
+                .execute(
+                    "@test_b :: (@@local.x = 'mut ?)",
+                    &[reference()],
+                    None::<ExecutionContext>,
+                    false,
+                )
+                .await
+                .unwrap();
+            check(runtime_a, runtime_b, &container, update_count).await;
+        },
+    )
+    .await;
+}
+
+fn mirrored_property(runtime: &Runtime) -> u8 {
+    let property = runtime.get_endpoint_property_by_name("x").unwrap();
+    let container = property.maybe_shared().unwrap().value_container();
+    let ValueContainer::Local(value) = &*container else {
+        panic!("expected local value")
+    };
+    let map = Map::try_convert_from_value_container(ValueContainer::Local(value.clone())).unwrap();
+    map.try_get(&ValueContainer::from("a"))
+        .unwrap()
+        .clone()
+        .try_convert_into_value::<u8>()
+        .unwrap()
+}
+
+/// The caller of a remote script must get changes to values that
+/// it is subscribed to, because it did not apply them itself
+#[tokio::test]
+async fn remote_script_updates_mirror_of_caller() {
+    with_mirrored_value(async |_runtime_a, runtime_b, container, update_count| {
+        runtime_b
+            .execute("@test_a :: (@@local.x.a = 9u8)", &[], None::<ExecutionContext>, false)
+            .await
+            .unwrap();
+        for _ in 0..10 {
+            yield_now().await;
+        }
+
+        assert_eq!(
+            *container.value_container(),
+            ValueContainer::Local(Value::native(RemoteUpdateExample { a: 9 }))
+        );
+        assert_eq!(update_count.get(), 1);
+        assert_eq!(mirrored_property(&runtime_b), 9);
+    })
+    .await;
+}
+
+/// An update that was already applied to the mirror must not be sent back.
+#[tokio::test]
+async fn synced_update_no_echo() {
+    with_mirrored_value(async |_runtime_a, runtime_b, container, update_count| {
+        let mirror_updates = Rc::new(Cell::new(0));
+        let count = mirror_updates.clone();
+        {
+            let mut property = runtime_b.get_endpoint_property_by_name_mut("x").unwrap();
+            let mirror = property.shared_unchecked_mut();
+            mirror
+                .observe(Observer::new_with_options(
+                    move |_| count.set(count.get() + 1),
+                    ObserveOptions {
+                        relay_own_updates: true,
+                    },
+                ))
+                .unwrap();
+            mirror
+                .try_set_entry(
+                    vec![],
+                    TransceiverId::Dif(1),
+                    SetEntryUpdateData {
+                        key: "a".into(),
+                        value: 5u8.into(),
+                    },
+                    runtime_b.shared_references_cache_refcell(),
+                )
+                .unwrap();
+        }
+        for _ in 0..10 {
+            yield_now().await;
+        }
+
+        assert_eq!(
+            *container.value_container(),
+            ValueContainer::Local(Value::native(RemoteUpdateExample { a: 5 }))
+        );
+        assert_eq!(update_count.get(), 1);
+        assert_eq!(mirror_updates.get(), 1);
+        assert_eq!(mirrored_property(&runtime_b), 5);
+    })
     .await;
 }

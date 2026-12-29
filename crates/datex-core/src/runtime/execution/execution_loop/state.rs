@@ -12,6 +12,7 @@ use crate::runtime::execution::execution_loop::runtime_value::RuntimeValue;
 use crate::runtime::execution::execution_loop::{ExternalExecutionInterrupt, execution_loop};
 use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::shared_values::{PointerAddress, SharedContainer};
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::value_container::ValueContainer;
 use core::cell::RefCell;
 use core::fmt::Debug;
@@ -39,9 +40,16 @@ impl ExecutionLoopState {
         stack: RuntimeExecutionStack,
         caller_metadata: ExecutionCallerMetadata,
     ) -> Self {
+        let caller = TransceiverId::from(&caller_metadata.endpoint.as_local_if_endpoint(runtime.endpoint()));
+        let update_source = match caller {
+            // Not an update call from the caller, normal script, so any changes
+            // that occur must also be synced back to the caller
+            TransceiverId::Remote(endpoint) if !caller_metadata.is_value_sync => UpdateSource::not_applied(endpoint),
+            caller => UpdateSource::from(caller),
+        };
         let state = RuntimeExecutionState {
             runtime: runtime.clone(),
-            source_id: TransceiverId::from(&caller_metadata.endpoint.as_local_if_endpoint(runtime.endpoint())),
+            update_source,
             stack,
             caller_metadata,
             shared_value_cache: SharedValuesCache::new(shared_values),
@@ -69,14 +77,20 @@ pub struct RuntimeExecutionState {
     /// Local memory stack for current execution context.
     pub stack: RuntimeExecutionStack,
     pub runtime: Runtime,
-    pub source_id: TransceiverId,
+    /// The source of all value updates triggered by the execution
+    pub update_source: UpdateSource,
     pub caller_metadata: ExecutionCallerMetadata,
     pub shared_value_cache: SharedValuesCache,
 }
 
 impl RuntimeExecutionState {
-    pub(crate) fn source_id_cloned(&self) -> TransceiverId {
-        self.source_id.clone()
+    pub(crate) fn caller_transceiver_id(&self) -> TransceiverId {
+        TransceiverId::from(
+            &self
+                .caller_metadata
+                .endpoint
+                .as_local_if_endpoint(self.runtime.endpoint()),
+        )
     }
 
     /// Normalizes a pointer address to ensure it is in the correct form for the

@@ -9,9 +9,9 @@ impl UpdateHandler for ValueContainer {
     fn try_handle_update(&mut self, update: Update, cache: &RefCell<SharedReferencesCache>) -> UpdateResult {
         match self {
             ValueContainer::Local(local) => {
-                let (source_id, operation, path) = update.into_parts();
+                let (source, operation, path) = update.into_parts();
 
-                local.try_update_collapsed_local_inner(operation, path, Some(source_id), cache)
+                local.try_update_collapsed_local_inner(operation, path, Some(source), cache)
             }
             ValueContainer::Shared(shared) => shared.try_handle_update(update, cache),
         }

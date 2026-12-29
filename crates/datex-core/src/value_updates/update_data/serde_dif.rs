@@ -20,8 +20,11 @@ use strum::VariantNames;
 impl SerializeWithSerdeContext for Update {
     fn serialize_with_ctx<S: Serializer>(&self, ctx: &SerdeContext<'_>, serializer: S) -> Result<S::Ok, S::Error> {
         let mut seq = serializer.serialize_seq(None)?;
-        // serialize the transceiver id and the operation name as a string
-        seq.serialize_element(self.source_id())?;
+        // Pass transceiver id, if none just use author
+        match self.source().applied_by() {
+            Some(transceiver_id) => seq.serialize_element(transceiver_id)?,
+            None => seq.serialize_element(&TransceiverId::from(self.source().author()))?,
+        }
 
         // serialize path, if the path is empty, we pack an empty vec, otherwise
         // we pack the path as a sequence of ValueKeys
