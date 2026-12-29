@@ -68,7 +68,7 @@ fn generate_set_entry_impl(fields: &Fields, tag: Option<&String>) -> TokenStream
 
         quote! {
             if data.key.#try_as == Some(#property_value) {
-                self.#accessor = data.value.try_into_value().map_err(|_| UpdateError::InvalidUpdate)?;
+                self.#accessor = data.value.try_convert_into_value().map_err(|_| UpdateError::InvalidUpdate)?;
                 return Ok(None);
             }
         }

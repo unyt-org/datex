@@ -32,6 +32,13 @@ where
         }
     }
 
+    fn try_convert_from_value(value: Value) -> Result<Self, ()> {
+        match Self::try_from_value(value) {
+            Ok(value) => Ok(value),
+            Err(value) => T::try_convert_from_value(value).map(Some),
+        }
+    }
+
     fn try_borrow_from_value(_value: &Value) -> Result<&Self, ()> {
         // Option<T> is represented as null | T, so CoreValue never contains
         // an Option<T> that can be borrowed as &Option<T>.

@@ -4,10 +4,10 @@ use crate::prelude::*;
 use crate::runtime::execution::context::{ExecutionContext, ExecutionMode};
 use crate::runtime::execution::execution_input::ExecutionCallerMetadata;
 use crate::runtime::test_utils::use_mock_setup_with_two_connected_runtimes;
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::shared_values::base_shared_value_container::observers::{Observer, TransceiverId};
 use crate::shared_values::traits::SharedContainerCommon;
-use crate::shared_values::{PointerAddress, SharedContainer, SharedContainerMutability};
-use crate::value_updates::update_data::{Update, UpdateOperation};
+use crate::shared_values::{OwnedSharedContainer, PointerAddress, SharedContainer, SharedContainerMutability};
+use crate::value_updates::update_data::{SetEntryUpdateData, Update, UpdateOperation};
 use crate::value_updates::update_handler::UpdateHandler;
 use crate::values::core_values::endpoint::Endpoint;
 use crate::values::core_values::instant::Instant;
@@ -15,9 +15,15 @@ use crate::values::core_values::integer::Integer;
 use crate::values::core_values::list::List;
 use crate::values::value_container::ValueContainer;
 
+use crate::runtime::Runtime;
+use crate::shared_wrappers::shared::to_shared::ToShared;
+use crate::values::core_value::CoreValue;
+use crate::values::core_values::map::Map;
+use crate::values::value::Value;
 use core::assert_matches;
+use core::cell::Cell;
 use core::ops::DerefMut;
-
+use datex_macros_internal::Datex;
 use tokio::task::yield_now;
 
 #[tokio::test]
@@ -491,5 +497,95 @@ pub async fn test_remote_sync() {
 
         assert_eq!(*shared_value_on_a.value_container(), ValueContainer::from(200));
     })
+    .await;
+}
+
+#[derive(Datex, Debug, PartialEq)]
+#[datex(structural)]
+struct RemoteUpdateExample {
+    a: u8,
+}
+
+async fn assert_remote_property_update(create: impl FnOnce(&Runtime) -> OwnedSharedContainer, expected: Value) {
+    use_mock_setup_with_two_connected_runtimes(
+        Endpoint::new("@test_a"),
+        Endpoint::new("@test_b"),
+        async move |runtime_a, runtime_b| {
+            let container = create(&runtime_a);
+            let update_count = Rc::new(Cell::new(0));
+            let count = update_count.clone();
+            container
+                .observe(Observer::new(move |_| count.set(count.get() + 1)))
+                .unwrap();
+
+            // store a mutable reference on @test_b
+            let reference = ValueContainer::Shared(SharedContainer::Referenced(container.derive_with_max_mutability()));
+            runtime_a
+                .execute(
+                    "@test_b :: (@@local.x = 'mut ?)",
+                    &[reference],
+                    None::<ExecutionContext>,
+                    false,
+                )
+                .await
+                .unwrap();
+            assert_eq!(update_count.get(), 0);
+
+            // set the property on @test_b
+            runtime_b
+                .get_endpoint_property_by_name_mut("x")
+                .unwrap()
+                .shared_unchecked_mut()
+                .try_set_entry(
+                    vec![],
+                    TransceiverId::Local,
+                    SetEntryUpdateData {
+                        key: "a".into(),
+                        value: 7u8.into(),
+                    },
+                    runtime_b.shared_references_cache_refcell(),
+                )
+                .unwrap();
+
+            // wait for the update to arrive on @test_a
+            yield_now().await;
+            yield_now().await;
+            yield_now().await;
+
+            assert_eq!(update_count.get(), 1);
+            assert_eq!(*container.value_container(), ValueContainer::Local(expected));
+        },
+    )
+    .await;
+}
+
+fn map_with_a(a: u8) -> Map {
+    [(ValueContainer::from("a"), ValueContainer::from(a))]
+        .into_iter()
+        .collect()
+}
+
+#[tokio::test]
+async fn remote_property_update_on_map() {
+    assert_remote_property_update(
+        |runtime| {
+            OwnedSharedContainer::new_with_inferred_allowed_type(
+                CoreValue::Map(map_with_a(1)),
+                SharedContainerMutability::Mutable,
+                runtime.pointer_address_provider_mut().deref_mut(),
+                runtime.shared_references_cache_mut().deref_mut(),
+            )
+        },
+        CoreValue::Map(map_with_a(7)).into(),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn remote_property_update_on_struct() {
+    assert_remote_property_update(
+        |runtime| RemoteUpdateExample { a: 1 }.shared(runtime).into_container(),
+        Value::native(RemoteUpdateExample { a: 7 }),
+    )
     .await;
 }

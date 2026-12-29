@@ -17,9 +17,12 @@ impl StructuralEq for Value {
     fn structural_eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Value::Core(core_self), Value::Core(core_other)) => core_self.structural_eq(core_other),
-            (Value::Native(native_self), Value::Native(native_other)) => native_self.structural_eq(native_other),
+            (Value::Native(native_self), Value::Native(native_other)) => {
+                native_self.unresolved_classification() == native_other.unresolved_classification()
+                    && native_structural_eq(&**native_self, &**native_other)
+            }
             (Value::Core(core), Value::Native(native)) | (Value::Native(native), Value::Core(core)) => {
-                core_eq_native(core, native.unresolved_classification(), &**native)
+                core_eq_native(core, native.unresolved_classification(), &**native, true)
             }
         }
     }
@@ -38,7 +41,7 @@ impl ValueEq for Value {
 
             // core vs native equality
             (Value::Core(core), Value::Native(native)) | (Value::Native(native), Value::Core(core)) => {
-                core_eq_native(core, native.unresolved_classification(), &**native)
+                core_eq_native(core, native.unresolved_classification(), &**native, false)
             }
         }
     }
@@ -55,7 +58,7 @@ impl PartialEq for Value {
 
             // core vs native equality
             (Value::Core(core), Value::Native(native)) | (Value::Native(native), Value::Core(core)) => {
-                core_eq_native(core, native.unresolved_classification(), &**native)
+                core_eq_native(core, native.unresolved_classification(), &**native, false)
             }
         }
     }
@@ -69,6 +72,7 @@ fn core_eq_native(
     core: &CoreValueWithClassification,
     native_classification: UnresolvedValueClassification,
     native: &dyn DatexNative,
+    structural_eq: bool,
 ) -> bool {
     if native_classification != core.classification.clone().into() {
         return false;
@@ -82,32 +86,71 @@ fn core_eq_native(
                 let Ok(key) = key.try_clone_to_value_container() else {
                     return false;
                 };
-                if !map.try_get(&key).is_ok_and(|v| container_eq_borrowed(v, value)) {
+                if !map
+                    .try_get(&key)
+                    .is_ok_and(|v| container_eq_borrowed(v, value, structural_eq))
+                {
                     return false;
                 }
             }
             count == map.size()
         }),
         CoreValue::List(list) => native.iter_list_parts().is_some_and(|mut parts| {
-            list.iter()
-                .all(|item| parts.next().is_some_and(|part| container_eq_borrowed(item, part)))
-                && parts.next().is_none()
+            list.iter().all(|item| {
+                parts
+                    .next()
+                    .is_some_and(|part| container_eq_borrowed(item, part, structural_eq))
+            }) && parts.next().is_none()
         }),
-        // e.g. String -> Text, u8 -> TypedInteger
-        // This works because try_clone converts back to the core value variant
-        inner => matches!(native.try_clone(), Ok(Value::Core(other)) if *inner == other.inner),
+        inner => match native_to_core(native) {
+            Some(other) if structural_eq => inner.structural_eq(&other),
+            Some(other) => *inner == other,
+            None => false,
+        },
     }
 }
 
-fn container_eq_borrowed(value: &ValueContainer, other: BorrowedValueContainer) -> bool {
+/// Converts a single native value to a core value,
+/// e.g. String -> Text, u8 -> TypedInteger, Option<u8> -> TypedInteger or Null.
+fn native_to_core(native: &dyn DatexNative) -> Option<CoreValue> {
+    match native.try_clone().ok()? {
+        Value::Core(core) => Some(core.inner),
+        // unwrap e.g. Option<T>
+        Value::Native(native) => match native.value.try_into_single_value() {
+            Ok(ValueContainer::Local(Value::Core(core))) => Some(core.inner),
+            _ => None,
+        },
+    }
+}
+
+/// Compares single values by their core value (e.g. u8 and i32), everything
+/// else with dyn_eq
+fn native_structural_eq(a: &dyn DatexNative, b: &dyn DatexNative) -> bool {
+    match (native_to_core(a), native_to_core(b)) {
+        (Some(a), Some(b)) => a.structural_eq(&b),
+        _ => a.dyn_eq(b.as_any()),
+    }
+}
+
+fn container_eq_borrowed(value: &ValueContainer, other: BorrowedValueContainer, structural: bool) -> bool {
     match (value, other) {
         (ValueContainer::Local(Value::Core(core)), BorrowedValueContainer::Local(BorrowedValue::Native(native))) => {
-            core_eq_native(core, native.unresolved_classification(), &*native)
+            core_eq_native(core, native.unresolved_classification(), &*native, structural)
         }
         (ValueContainer::Local(Value::Native(a)), BorrowedValueContainer::Local(BorrowedValue::Native(b))) => {
-            a.dyn_eq(b.as_any())
+            if structural {
+                native_structural_eq(&*a.value, &*b)
+            } else {
+                a.dyn_eq(b.as_any())
+            }
         }
-        (value, other) => other.try_clone_to_value_container().is_ok_and(|other| *value == other),
+        (value, other) => other.try_clone_to_value_container().is_ok_and(|other| {
+            if structural {
+                value.structural_eq(&other)
+            } else {
+                *value == other
+            }
+        }),
     }
 }
 
