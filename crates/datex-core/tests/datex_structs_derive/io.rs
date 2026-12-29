@@ -23,7 +23,7 @@ thread_local! {
 struct ExampleBooleanOutput;
 
 impl DatexOutput<bool> for ExampleBooleanOutput {
-    fn on_update(&self, new_value: &bool) {
+    fn on_update(new_value: &bool) {
         println!("Received update: {:?}", new_value);
         EXAMPLE_BOOLEAN_OUTPUT.with(|cell| {
             cell.set(*new_value);

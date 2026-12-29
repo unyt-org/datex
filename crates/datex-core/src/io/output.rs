@@ -14,11 +14,9 @@ where
     /// method will observe the shared container and call [Self::on_update] when
     /// the value is updated. Implementors can override this method to provide
     /// custom behavior for binding the shared value.
-    fn bind_shared_value(self, container: &OwnedSharedContainer, property: ValueContainer) {
+    fn bind_shared_value(container: &OwnedSharedContainer, property: ValueContainer) {
         container
-            .observe(Observer::new_for_property(property, move |new_value: &T| {
-                self.on_update(new_value);
-            }))
+            .observe(Observer::new_for_property(property, Self::on_update))
             .expect("Failed to observe shared container");
     }
 
@@ -26,5 +24,5 @@ where
     /// via the default implementation of [Self::bind_shared_value] when the
     /// shared value is updated. Implementors should define how to handle the
     /// new value in this method.
-    fn on_update(&self, new_value: &T);
+    fn on_update(new_value: &T);
 }

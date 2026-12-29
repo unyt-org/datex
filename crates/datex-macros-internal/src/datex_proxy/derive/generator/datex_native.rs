@@ -56,8 +56,7 @@ pub fn generate_init_shared_impl(fields: &Fields, _tag: Option<&String>) -> Toke
             if let Some(output) = &field_attributes.output {
                 let output_path = &output.output;
                 quote! {
-                    DatexOutput::<#field_type>::bind_shared_value(
-                        <#output_path>::default(),
+                    <#output_path as DatexOutput<#field_type>>::bind_shared_value(
                         self.container(),
                         ValueContainer::Local(#datex_value_accessor)
                     );
