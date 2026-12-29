@@ -44,6 +44,9 @@ pub enum TransceiverId {
     Remote(Endpoint),
     /// ID used for DIF clients
     Dif(u8),
+    /// Any external source (e.g. hardware device) that is not a remote endpoint
+    /// or DIF client
+    External,
 }
 
 impl From<&Endpoint> for TransceiverId {
@@ -62,6 +65,7 @@ impl From<TransceiverId> for Endpoint {
             TransceiverId::Local => Endpoint::LOCAL,
             TransceiverId::Remote(endpoint) => endpoint,
             TransceiverId::Dif(_) => Endpoint::LOCAL, // DIF clients are considered local for this conversion
+            TransceiverId::External => Endpoint::LOCAL, // External sources are considered local for this conversion
         }
     }
 }
@@ -75,6 +79,7 @@ impl Serialize for TransceiverId {
                 serializer.serialize_str(&endpoint_str)
             }
             TransceiverId::Dif(id) => serializer.serialize_u8(*id),
+            TransceiverId::External => serializer.serialize_str("external"),
         }
     }
 }
@@ -105,6 +110,8 @@ impl<'de> Deserialize<'de> for TransceiverId {
             {
                 if v == "local" {
                     Ok(TransceiverId::Local)
+                } else if v == "external" {
+                    Ok(TransceiverId::External)
                 } else {
                     Ok(TransceiverId::Remote(Endpoint::from_str(v).map_err(Error::custom)?))
                 }
@@ -120,6 +127,7 @@ impl Display for TransceiverId {
             TransceiverId::Local => write!(f, "local"),
             TransceiverId::Remote(endpoint) => write!(f, "{}", endpoint),
             TransceiverId::Dif(id) => write!(f, "{}", id),
+            TransceiverId::External => write!(f, "external"),
         }
     }
 }

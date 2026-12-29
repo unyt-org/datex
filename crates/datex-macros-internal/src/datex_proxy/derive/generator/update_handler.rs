@@ -50,12 +50,6 @@ fn generate_set_entry_impl(fields: &Fields, tag: Option<&String>) -> TokenStream
             return quote! {};
         }
 
-        // skip if field marked with input binding (TODO: general read-only
-        // field support)
-        if field.attributes().input.is_some() {
-            return quote! {};
-        }
-
         let property_value = if let Some(named) = field.try_as_named_field() {
             let name = &named.name;
             quote! { #name }

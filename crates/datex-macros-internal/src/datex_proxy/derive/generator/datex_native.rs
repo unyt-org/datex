@@ -48,22 +48,34 @@ pub fn generate_init_shared_impl(fields: &Fields, _tag: Option<&String>) -> Toke
     // self is &Shared<Self>
     let init_tokens = fields
         .iter()
-        .map(|field: &dyn AnyField| {
+        .flat_map(|field: &dyn AnyField| {
             let field_attributes = field.attributes();
             let datex_value_accessor = field.datex_value_accessor();
             let field_type = field.ty();
 
+            let mut tokens = vec![];
+
             if let Some(output) = &field_attributes.output {
                 let output_path = &output.output;
-                quote! {
+                tokens.push(quote! {
                     <#output_path as DatexOutput<#field_type>>::bind_shared_value(
                         self.container(),
-                        ValueContainer::Local(#datex_value_accessor)
+                        ValueContainer::Local(#datex_value_accessor),
+                        runtime
                     );
-                }
-            } else {
-                quote! {}
+                })
             }
+            if let Some(input) = &field_attributes.input {
+                let input_path = &input.input;
+                tokens.push(quote! {
+                    <#input_path as DatexInput<#field_type>>::bind_shared_value(
+                        self.container(),
+                        ValueContainer::Local(#datex_value_accessor),
+                        runtime
+                    );
+                })
+            }
+            tokens.into_iter()
         })
         .collect::<Vec<_>>();
     quote! {

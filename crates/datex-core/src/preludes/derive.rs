@@ -13,6 +13,7 @@ macro_rules! derive_prelude {
                 value_with_serde_context::ValueWithSerdeContext,
             },
             instruction::{BytecodeItem, Instruction, regular_instruction::RegularInstruction},
+            io::input::DatexInput,
             io::output::DatexOutput,
             libs::core::type_id::{CoreLibBaseTypeId, CoreLibTypeId},
             libs::core::{

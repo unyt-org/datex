@@ -1,3 +1,4 @@
+use crate::runtime::Runtime;
 use crate::shared_values::OwnedSharedContainer;
 use crate::shared_values::base_shared_value_container::observers::Observer;
 use crate::values::core_values::native::DatexNative;
@@ -5,7 +6,7 @@ use crate::values::value_container::ValueContainer;
 
 /// Trait that can be used with the `#[output]` attribute of a derived Datex
 /// struct to define custom behavior for handling updates to shared values.
-pub trait DatexOutput<T: DatexNative>: Default
+pub trait DatexOutput<T: DatexNative>
 where
     Self: 'static,
 {
@@ -14,7 +15,7 @@ where
     /// method will observe the shared container and call [Self::on_update] when
     /// the value is updated. Implementors can override this method to provide
     /// custom behavior for binding the shared value.
-    fn bind_shared_value(container: &OwnedSharedContainer, property: ValueContainer) {
+    fn bind_shared_value(container: &OwnedSharedContainer, property: ValueContainer, _runtime: &Runtime) {
         container
             .observe(Observer::new_for_property(property, Self::on_update))
             .expect("Failed to observe shared container");

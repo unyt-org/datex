@@ -1,4 +1,6 @@
-use core::cell::Cell;
+use core::cell::{Cell, RefCell};
+use datex_core::channel::mpsc::{UnboundedReceiver, UnboundedSender, create_unbounded_channel};
+use datex_core::io::input::DatexInput;
 use datex_core::io::output::DatexOutput;
 use datex_core::runtime::Runtime;
 use datex_core::shared_values::base_shared_value_container::observers::{Observer, TransceiverId};
@@ -12,14 +14,27 @@ use datex_core::values::value::Value;
 use datex_core::values::value_container::ValueContainer;
 use datex_macros_internal::Datex;
 use lazy_static::lazy_static;
-
-struct ExampleBooleanInput;
+use tokio::task::{LocalSet, spawn_local, yield_now};
 
 thread_local! {
     static EXAMPLE_BOOLEAN_OUTPUT: Cell<bool> = const { Cell::new(false) };
 }
+thread_local! {
+    static INPUT_RECEIVER: RefCell<Option<UnboundedReceiver<bool>>> = const { RefCell::new(None) };
+}
 
-#[derive(Default)]
+struct ExampleBooleanInput;
+impl DatexInput<bool> for ExampleBooleanInput {
+    fn bind_update_callback(callback: impl Fn(bool) + 'static) {
+        let Some(mut rx) = INPUT_RECEIVER.take() else { return };
+        spawn_local(async move {
+            while let Some(new_value) = rx.next().await {
+                callback(new_value);
+            }
+        });
+    }
+}
+
 struct ExampleBooleanOutput;
 
 impl DatexOutput<bool> for ExampleBooleanOutput {
@@ -35,6 +50,7 @@ impl DatexOutput<bool> for ExampleBooleanOutput {
 struct IoExample {
     #[output(ExampleBooleanOutput)]
     bool_output: bool,
+    #[input(ExampleBooleanInput)]
     bool_input: bool,
 }
 
@@ -57,4 +73,22 @@ fn output_is_received() {
 
     assert_eq!(example.borrow().bool_output, true);
     assert_eq!(EXAMPLE_BOOLEAN_OUTPUT.get(), true);
+}
+
+#[tokio::test]
+async fn input_is_updated() {
+    LocalSet::new()
+        .run_until(async {
+            let (mut tx, rx) = create_unbounded_channel();
+            INPUT_RECEIVER.set(Some(rx));
+
+            let runtime = Runtime::stub();
+            let example = IoExample::default_shared(&runtime);
+
+            tx.start_send(true).expect("Failed to send");
+            yield_now().await;
+
+            assert_eq!(example.borrow().bool_input, true);
+        })
+        .await;
 }
