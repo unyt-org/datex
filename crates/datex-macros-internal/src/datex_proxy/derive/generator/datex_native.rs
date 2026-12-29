@@ -52,16 +52,18 @@ pub fn generate_init_shared_impl(fields: &Fields, _tag: Option<&String>) -> Toke
             let field_attributes = field.attributes();
             let datex_value_accessor = field.datex_value_accessor();
             let field_type = field.ty();
+            let accessor = field.accessor();
 
             let mut tokens = vec![];
 
             if let Some(output) = &field_attributes.output {
                 let output_path = &output.output;
                 tokens.push(quote! {
+                    let on_update = <#output_path as DatexOutput<#field_type>>::init(&self.borrow().#accessor);
                     <#output_path as DatexOutput<#field_type>>::bind_shared_value(
                         self.container(),
                         ValueContainer::Local(#datex_value_accessor),
-                        runtime
+                        on_update
                     );
                 })
             }

@@ -25,7 +25,7 @@ thread_local! {
 
 struct ExampleBooleanInput;
 impl DatexInput<bool> for ExampleBooleanInput {
-    fn bind_update_callback(callback: impl Fn(bool) + 'static) {
+    fn init(runtime: &Runtime, callback: impl Fn(bool) -> bool + 'static) {
         let Some(mut rx) = INPUT_RECEIVER.take() else { return };
         spawn_local(async move {
             while let Some(new_value) = rx.next().await {
@@ -38,11 +38,9 @@ impl DatexInput<bool> for ExampleBooleanInput {
 struct ExampleBooleanOutput;
 
 impl DatexOutput<bool> for ExampleBooleanOutput {
-    fn on_update(new_value: &bool) {
-        println!("Received update: {:?}", new_value);
-        EXAMPLE_BOOLEAN_OUTPUT.with(|cell| {
-            cell.set(*new_value);
-        });
+    fn init(initial_value: &bool) -> impl Fn(&bool) + 'static {
+        EXAMPLE_BOOLEAN_OUTPUT.set(*initial_value);
+        |new_value| EXAMPLE_BOOLEAN_OUTPUT.set(*new_value)
     }
 }
 

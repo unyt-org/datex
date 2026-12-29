@@ -1,6 +1,5 @@
-use crate::runtime::Runtime;
 use crate::shared_values::OwnedSharedContainer;
-use crate::shared_values::base_shared_value_container::observers::Observer;
+use crate::shared_values::base_shared_value_container::observers::{ObserveOptions, Observer};
 use crate::values::core_values::native::DatexNative;
 use crate::values::value_container::ValueContainer;
 
@@ -10,20 +9,20 @@ pub trait DatexOutput<T: DatexNative>
 where
     Self: 'static,
 {
-    /// Bind the shared value to the output. This method is automatically called
-    /// when the output is initialized. The default implementation of this
-    /// method will observe the shared container and call [Self::on_update] when
-    /// the value is updated. Implementors can override this method to provide
-    /// custom behavior for binding the shared value.
-    fn bind_shared_value(container: &OwnedSharedContainer, property: ValueContainer, _runtime: &Runtime) {
+    /// Sets up the output with the current value and returns the callback that
+    /// is called with each new value.
+    fn init(initial_value: &T) -> impl Fn(&T) + 'static;
+
+    /// Calls the callback when the property changes.
+    fn bind_shared_value(container: &OwnedSharedContainer, property: ValueContainer, on_update: impl Fn(&T) + 'static) {
         container
-            .observe(Observer::new_for_property(property, Self::on_update))
+            .observe(Observer::new_for_property_with_options(
+                property,
+                on_update,
+                ObserveOptions {
+                    relay_own_updates: true,
+                },
+            ))
             .expect("Failed to observe shared container");
     }
-
-    /// Handle updates to the shared value. This method is automatically called
-    /// via the default implementation of [Self::bind_shared_value] when the
-    /// shared value is updated. Implementors should define how to handle the
-    /// new value in this method.
-    fn on_update(new_value: &T);
 }

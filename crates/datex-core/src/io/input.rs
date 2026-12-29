@@ -18,7 +18,7 @@ where
     /// Bind the shared value to the input. This method is automatically called
     /// when the input is initialized.
     /// The default implementation sets up the update callback and calls
-    /// [Self::bind_update_callback]. Implementors can override this method to
+    /// [Self::init]. Implementors can override this method to
     /// customize the binding behavior.
     fn bind_shared_value(container: &OwnedSharedContainer, property: ValueContainer, runtime: &Runtime) {
         let reference = container.derive_with_max_mutability();
@@ -29,27 +29,30 @@ where
             );
         }
         let weak = reference.downgrade();
-        let runtime = runtime.clone();
+        let runtime_clone = runtime.clone();
 
         let update_callback = move |new_value: T| {
-            let Some(container) = weak.upgrade() else { return };
+            let Some(container) = weak.upgrade() else {
+                return false;
+            };
             let mut container = SharedContainer::Referenced(container);
             if let Err(e) = container.try_set_entry(
                 vec![],
                 TransceiverId::External,
                 SetEntryUpdateData::new(property.clone(), new_value.to_value_container()),
-                runtime.shared_references_cache_refcell(),
+                runtime_clone.shared_references_cache_refcell(),
             ) {
                 warn!("Failed to update bound property {}: {:?}", property, e);
             }
+            true
         };
-        Self::bind_update_callback(update_callback);
+        Self::init(runtime, update_callback);
     }
 
-    /// Bind the update callback to the input. This method is automatically
+    /// Binds the update callback to the input. This method is automatically
     /// called by [Self::bind_shared_value] when the input is initialized.
-    /// Implementors can override this method to customize the binding behavior.
     /// Calling the callback with the new value will update the bound shared
     /// value.
-    fn bind_update_callback(callback: impl Fn(T) + 'static);
+    /// The callback returns `false` once the shared value no longer exists.
+    fn init(runtime: &Runtime, callback: impl Fn(T) -> bool + 'static);
 }

@@ -168,6 +168,14 @@ portable-atomic = { version = "1.13", default-features = false }
 linkme = "0.3.37"
 dhat = { version = "0.3", optional = true }
 
+
+# esp32 dependencies (optional)
+esp-hal = { version = "1.1.1", features = [
+    "log-04",
+    "unstable",
+], optional = true }
+esp-metadata-generated = { version = "0.4", optional = true }
+
 [target.'cfg(not(target_has_atomic = "ptr"))'.dependencies]
 portable-atomic-util = { version = "0.2.7", default-features = false, features = ["alloc"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["portable-atomic-alloc"] }
@@ -216,11 +224,11 @@ full = ["compiler", "decompiler", "disassembler", "value_display"]
 ### features for specific targets #############################################
 
 # esp32 - no_std, embassy runtime
-target_esp_shared = ["no_std", "embassy_runtime", "dep:datex-impls-esp32"]
-target_esp32 = ["target_esp_shared", "datex-impls-esp32/esp32"]
-target_esp32s3 = ["target_esp_shared", "datex-impls-esp32/esp32s3"]
-target_esp32c2 = ["target_esp_shared", "datex-impls-esp32/esp32c2"]
-target_esp32c3 = ["target_esp_shared", "datex-impls-esp32/esp32c3"]
+target_esp_shared = ["no_std", "embassy_runtime", "dep:esp-hal", "dep:esp-metadata-generated", "dep:datex-impls-esp32"]
+target_esp32 = ["target_esp_shared", "datex-impls-esp32/esp32", "esp-hal/esp32"]
+target_esp32s3 = ["target_esp_shared", "datex-impls-esp32/esp32s3", "esp-hal/esp32s3"]
+target_esp32c2 = ["target_esp_shared", "datex-impls-esp32/esp32c2", "esp-hal/esp32c2"]
+target_esp32c3 = ["target_esp_shared", "datex-impls-esp32/esp32c3", "esp-hal/esp32c3"]
 
 # native - std, tokio runtime
 target_native = [
