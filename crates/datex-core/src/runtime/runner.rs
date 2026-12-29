@@ -11,6 +11,7 @@ use crate::time::now_ms;
 use crate::utils::task_manager::TaskManager;
 use crate::values::core_values::endpoint::Endpoint;
 use async_select::select;
+use core::any::Any;
 use core::cell::RefCell;
 use core::pin::Pin;
 use futures_util::future::{Join, join};
@@ -29,7 +30,7 @@ impl RuntimeRunner {
     pub async fn new(mut config: RuntimeConfig, info: CustomRuntimeInfo) -> RuntimeRunner {
         let (endpoint, keys) = config.get_or_create_endpoint_and_keys().await;
 
-        Self::new_inner(endpoint, keys, config, info)
+        Self::new_inner(endpoint, keys, config, info, Box::new(()))
     }
 
     /// Creates a new runtime instance with the given configuration and global
@@ -41,6 +42,7 @@ impl RuntimeRunner {
             OwnEndpointKeys::stub(),
             RuntimeConfig::default(),
             info,
+            Box::new(()),
         )
     }
 
@@ -49,6 +51,7 @@ impl RuntimeRunner {
         keys: OwnEndpointKeys,
         config: RuntimeConfig,
         info: CustomRuntimeInfo,
+        target_context: Box<impl Any>,
     ) -> RuntimeRunner {
         let (task_manager, runtime_task_future) = TaskManager::create();
 
@@ -76,6 +79,7 @@ impl RuntimeRunner {
             com_hub.clone(),
             task_manager,
             info,
+            target_context,
         ));
 
         // link runtime to com hub (needed for network tracing)

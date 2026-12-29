@@ -41,6 +41,7 @@ use crate::values::core_values::endpoint::Endpoint;
 use crate::values::value_container::ValueContainer;
 
 use alloc::rc::Rc;
+use core::any::Any;
 use core::cell::{Ref, RefCell, RefMut, UnsafeCell};
 use core::ops::DerefMut;
 use core::pin::Pin;
@@ -114,6 +115,10 @@ pub struct RuntimeInternal {
     synced_value_data: RefCell<SyncedValueData>,
 
     stats_provider: RefCell<fn() -> RuntimeStats>,
+
+    /// Target-specific global context that can be accessed via the runtime
+    /// instance.
+    target_context: RefCell<Box<dyn Any>>,
 }
 
 impl From<Rc<RuntimeInternal>> for Runtime {
@@ -131,6 +136,7 @@ impl RuntimeInternal {
         com_hub: Rc<ComHub>,
         task_manager: TaskManager,
         info: CustomRuntimeInfo,
+        target_context: Box<impl Any>,
     ) -> RuntimeInternal {
         let pointer_availability_lookup = PointerAvailabilityLookup::new(endpoint.clone());
         let internal = RuntimeInternal {
@@ -154,6 +160,7 @@ impl RuntimeInternal {
             transceiver_counter: RefCell::new(0),
             pointer_availability_lookup: RefCell::new(pointer_availability_lookup),
             stats_provider: RefCell::new(RuntimeStats::default),
+            target_context: RefCell::new(target_context),
         };
 
         internal.register_static_data();
@@ -304,6 +311,21 @@ impl RuntimeInternal {
         &self.task_manager
     }
 
+    pub fn target_context(&self) -> Ref<'_, dyn Any> {
+        Ref::map(self.target_context.borrow(), |ctx| &**ctx)
+    }
+
+    /// Tries to downcast the target context to the given type `T`.
+    /// Returns `Some(&T)` if the downcast is successful, or `None` if it fails.
+    pub fn target_context_as<T: Any>(&self) -> Option<Ref<'_, T>> {
+        Ref::filter_map(self.target_context.borrow(), |ctx| ctx.downcast_ref::<T>()).ok()
+    }
+
+    /// Updates the target specific context with a new value.
+    pub fn set_target_context(&self, target_context: Box<impl Any>) {
+        *self.target_context.borrow_mut() = target_context;
+    }
+
     pub fn stub() -> RuntimeInternal {
         let (incoming_sections_sender, _) = create_incoming_sections_channel();
         let (reconnect_request_sender, _) = create_unbounded_channel();
@@ -323,6 +345,7 @@ impl RuntimeInternal {
             .0,
             TaskManager::create().0,
             CustomRuntimeInfo::default(),
+            Box::new(()),
         )
     }
 

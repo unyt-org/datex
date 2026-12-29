@@ -13,8 +13,8 @@ impl<I: DatexInput<bool>> DatexInput<bool> for Invert<I> {
 }
 
 impl<O: DatexOutput<bool>> DatexOutput<bool> for Invert<O> {
-    fn init(initial_value: &bool) -> impl Fn(&bool) + 'static {
-        let on_update = O::init(if *initial_value { &false } else { &true });
+    fn init(initial_value: &bool, runtime: &Runtime) -> impl Fn(&bool) + 'static {
+        let on_update = O::init(if *initial_value { &false } else { &true }, runtime);
         move |value| on_update(&!*value)
     }
 }

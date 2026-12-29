@@ -1,3 +1,4 @@
+use crate::runtime::Runtime;
 use crate::shared_values::OwnedSharedContainer;
 use crate::shared_values::base_shared_value_container::observers::{ObserveOptions, Observer};
 use crate::values::core_values::native::DatexNative;
@@ -11,10 +12,15 @@ where
 {
     /// Sets up the output with the current value and returns the callback that
     /// is called with each new value.
-    fn init(initial_value: &T) -> impl Fn(&T) + 'static;
+    fn init(initial_value: &T, runtime: &Runtime) -> impl Fn(&T) + 'static;
 
     /// Calls the callback when the property changes.
-    fn bind_shared_value(container: &OwnedSharedContainer, property: ValueContainer, on_update: impl Fn(&T) + 'static) {
+    fn bind_shared_value(
+        container: &OwnedSharedContainer,
+        property: ValueContainer,
+        on_update: impl Fn(&T) + 'static,
+        _runtime: &Runtime,
+    ) {
         container
             .observe(Observer::new_for_property_with_options(
                 property,
@@ -37,7 +43,7 @@ where
 {
     /// Sets up the output with the current value and returns the callback that
     /// is called with each new value.
-    fn init(&self, initial_value: &T) -> impl Fn(&T) + 'static;
+    fn init(&self, initial_value: &T, runtime: &Runtime) -> impl Fn(&T) + 'static;
 
     /// Calls the callback when the property changes.
     fn bind_shared_value(
@@ -45,6 +51,7 @@ where
         container: &OwnedSharedContainer,
         property: ValueContainer,
         on_update: impl Fn(&T) + 'static,
+        _runtime: &Runtime,
     ) {
         container
             .observe(Observer::new_for_property_with_options(

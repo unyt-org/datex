@@ -61,23 +61,25 @@ pub fn generate_init_shared_impl(fields: &Fields, _tag: Option<&String>) -> Toke
                 tokens.push(match output_type_or_instance {
                     TypeOrInstance::Type(path) => {
                         quote! {
-                            let on_update = <#path as DatexOutput<#field_type>>::init(&self.borrow().#accessor);
+                            let on_update = <#path as DatexOutput<#field_type>>::init(&self.borrow().#accessor, runtime);
                             <#path as DatexOutput<#field_type>>::bind_shared_value(
                                 self.container(),
                                 ValueContainer::Local(#datex_value_accessor),
-                                on_update
+                                on_update,
+                                runtime
                             );
                         }
                     }
                     TypeOrInstance::Instance(tokens) => {
                         quote! {
                             let instance = #tokens;
-                            let on_update = <_ as DatexInstanceOutput<#field_type>>::init(&instance, &self.borrow().#accessor);
+                            let on_update = <_ as DatexInstanceOutput<#field_type>>::init(&instance, &self.borrow().#accessor, runtime);
                             <_ as DatexInstanceOutput<#field_type>>::bind_shared_value(
                                 instance,
                                 self.container(),
                                 ValueContainer::Local(#datex_value_accessor),
-                                on_update
+                                on_update,
+                                runtime,
                             );
                         }
                     }

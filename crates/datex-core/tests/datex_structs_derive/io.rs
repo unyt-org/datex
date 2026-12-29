@@ -38,7 +38,7 @@ impl DatexInput<bool> for ExampleBooleanInput {
 struct ExampleBooleanOutput;
 
 impl DatexOutput<bool> for ExampleBooleanOutput {
-    fn init(initial_value: &bool) -> impl Fn(&bool) + 'static {
+    fn init(initial_value: &bool, _runtime: &Runtime) -> impl Fn(&bool) + 'static {
         EXAMPLE_BOOLEAN_OUTPUT.set(*initial_value);
         |new_value| EXAMPLE_BOOLEAN_OUTPUT.set(*new_value)
     }
@@ -98,7 +98,7 @@ struct ExampleBooleanInstanceIo {
 }
 
 impl DatexInstanceOutput<bool> for ExampleBooleanInstanceIo {
-    fn init(&self, initial_value: &bool) -> impl Fn(&bool) + 'static {
+    fn init(&self, initial_value: &bool, _runtime: &Runtime) -> impl Fn(&bool) + 'static {
         EXAMPLE_BOOLEAN_OUTPUT.set(*initial_value);
         |new_value| EXAMPLE_BOOLEAN_OUTPUT.set(*new_value)
     }
