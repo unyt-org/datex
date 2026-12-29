@@ -6,9 +6,11 @@ use crate::shared_values::traits::SharedContainerCommon;
 use crate::value_updates::errors::UpdateError;
 use crate::value_updates::update_data::Update;
 use crate::value_updates::update_handler::{UpdateHandler, UpdateResult};
+use crate::values::value::Value;
+use crate::values::value_container::ValueContainer;
 
 impl UpdateHandler for SharedContainer {
-    fn try_handle_update(&mut self, update: Update, cache: &RefCell<SharedReferencesCache>) -> UpdateResult {
+    fn try_handle_update(&mut self, mut update: Update, cache: &RefCell<SharedReferencesCache>) -> UpdateResult {
         let author = update.source().author();
         let is_owner_update = !author.is_local() && *author == self.pointer_address().endpoint();
         if let SharedContainer::Referenced(referenced) = self
@@ -17,6 +19,10 @@ impl UpdateHandler for SharedContainer {
         {
             return Err(UpdateError::ImmutableReference);
         }
+
+        // ensure number types are converted to match required numbers (for auto
+        // downcast and e.g. JS f64 conversion)
+        self.cast_update_numbers(&mut update);
 
         let update_clone = update.clone();
         let (source, operation, path) = update.into_parts();
@@ -36,6 +42,20 @@ impl UpdateHandler for SharedContainer {
     }
 }
 
+impl SharedContainer {
+    /// Casts the numbers inside an update to match the required type definition
+    /// types (recursively)
+    fn cast_update_numbers(&self, update: &mut Update) {
+        if let ValueContainer::Local(Value::Core(core)) = &*self.value_container()
+            && let Some(entity_type) = &core.classification.entity_type
+        {
+            update.cast_numbers(&entity_type.entity_definition().definition);
+        } else {
+            update.cast_numbers(&self.allowed_type());
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -45,7 +65,6 @@ mod tests {
     use crate::shared_values::base_shared_value_container::observers::{ObserveOptions, Observer, TransceiverId};
     use crate::value_updates::update_data::{UpdateData, UpdateOperation};
     use crate::values::core_values::list::List;
-    use crate::values::value_container::ValueContainer;
     use alloc::rc::Rc;
     use core::cell::RefCell;
 

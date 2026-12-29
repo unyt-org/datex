@@ -5,6 +5,7 @@ use crate::value_updates::update_source::UpdateSource;
 use crate::values::value_container::ValueContainer;
 use strum::{AsRefStr, EnumString};
 mod append_entry;
+mod cast_numbers;
 mod decrement;
 mod delete_entry;
 mod increment;

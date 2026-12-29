@@ -188,11 +188,7 @@ impl CoreValue {
             CoreValue::Text(text) => Integer::try_from_string(&text.as_string()).ok(),
             CoreValue::TypedInteger(int) => Some(int.as_integer()),
             CoreValue::Integer(int) => Some(int.clone()),
-            CoreValue::Decimal(decimal) => {
-                // FIXME #316 currently bad as f64 can be infinity or nan
-                // convert decimal directly to integer into_f64 is wrong here
-                Some(Integer::from(decimal.into_f64() as i128))
-            }
+            CoreValue::Decimal(decimal) => decimal.as_integer().map(Integer::from),
             CoreValue::TypedDecimal(decimal) => decimal.as_integer().map(Integer::from),
             _ => None,
         }
@@ -207,6 +203,35 @@ impl CoreValue {
             }
             CoreValue::Decimal(decimal) => Some(TypedInteger::from(decimal.into_f64() as i128)),
             CoreValue::TypedDecimal(decimal) => decimal.as_integer().map(TypedInteger::from),
+            _ => None,
+        }
+    }
+
+    /// Casts a number to the given number type.
+    /// Returns None if this is not a number, if it already has a matching type,
+    /// or if it does not fit in the range.
+    pub fn try_cast_number(&self, ty: CoreLibTypeId) -> Option<CoreValue> {
+        let current_core_ty = CoreLibTypeId::from(self);
+        if current_core_ty == ty
+            || CoreLibTypeId::Base(current_core_ty.base_type_id()) == ty
+            || !matches!(
+                current_core_ty.base_type_id(),
+                CoreLibBaseTypeId::Integer | CoreLibBaseTypeId::Decimal
+            )
+        {
+            return None;
+        }
+        match ty {
+            CoreLibTypeId::Base(CoreLibBaseTypeId::Integer) => self.cast_to_integer().map(CoreValue::Integer),
+            CoreLibTypeId::Base(CoreLibBaseTypeId::Decimal) => self.cast_to_decimal().map(CoreValue::Decimal),
+            CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(variant)) => {
+                CoreValue::Integer(self.cast_to_integer()?)
+                    .cast_to_typed_integer(variant)
+                    .map(CoreValue::TypedInteger)
+            }
+            CoreLibTypeId::Variant(CoreLibVariantTypeId::Decimal(variant)) => {
+                self.cast_to_typed_decimal(variant).map(CoreValue::TypedDecimal)
+            }
             _ => None,
         }
     }

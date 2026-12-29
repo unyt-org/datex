@@ -714,3 +714,91 @@ async fn synced_update_no_echo() {
     })
     .await;
 }
+
+#[derive(Datex, Debug, PartialEq)]
+struct RemoteLights {
+    color: u32,
+}
+
+#[tokio::test]
+async fn numbers_are_cast_on_subscriber_and_owner() {
+    use_mock_setup_with_two_connected_runtimes(
+        Endpoint::new("@test_a"),
+        Endpoint::new("@test_b"),
+        async move |runtime_a, runtime_b| {
+            let lights_a = RemoteLights { color: 1 }.shared(&runtime_a);
+            let received = Rc::new(core::cell::RefCell::new(vec![]));
+            let received_clone = received.clone();
+            lights_a
+                .container()
+                .observe(Observer::new(move |update: &Update| {
+                    received_clone.borrow_mut().push(update.operation().clone())
+                }))
+                .unwrap();
+
+            let reference = ValueContainer::Shared(SharedContainer::Referenced(
+                lights_a.container().derive_with_max_mutability(),
+            ));
+            runtime_a
+                .execute(
+                    "@test_b :: (@@local.x = 'mut ?)",
+                    &[reference],
+                    None::<ExecutionContext>,
+                    false,
+                )
+                .await
+                .unwrap();
+
+            let previous = {
+                let mut property = runtime_b.get_endpoint_property_by_name_mut("x").unwrap();
+                let mirror = property.shared_unchecked_mut();
+                let mut set_f64 = |color: f64| {
+                    mirror
+                        .try_set_entry(
+                            vec![],
+                            TransceiverId::Dif(0),
+                            SetEntryUpdateData {
+                                key: "color".into(),
+                                value: color.into(),
+                            },
+                            runtime_b.shared_references_cache_refcell(),
+                        )
+                        .unwrap()
+                };
+                set_f64(5.0);
+                set_f64(15641326.0) // returns previous
+            };
+            assert_eq!(previous, Some(ValueContainer::from(5u32)));
+
+            runtime_a.register_endpoint_property(
+                "lights",
+                ValueContainer::Shared(SharedContainer::Referenced(
+                    lights_a.container().derive_with_max_mutability(),
+                )),
+            );
+
+            for _ in 0..10 {
+                yield_now().await;
+            }
+            runtime_b
+                .execute(
+                    "@test_a :: (@@local.lights.color = 0x00ff00)",
+                    &[],
+                    None::<ExecutionContext>,
+                    false,
+                )
+                .await
+                .unwrap();
+            assert_eq!(lights_a.borrow().color, 0x00ff00);
+            assert_eq!(
+                *received.borrow(),
+                vec![
+                    UpdateOperation::set_entry("color".into(), 5u32.into()),
+                    UpdateOperation::set_entry("color".into(), 15641326u32.into()),
+                    UpdateOperation::set_entry("color".into(), 0x00ff00u32.into()),
+                ]
+            );
+        },
+    )
+    .await;
+}
