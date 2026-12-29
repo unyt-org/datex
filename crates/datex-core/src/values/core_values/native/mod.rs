@@ -216,7 +216,7 @@ impl Clone for NativeCoreValue {
                 // FIXME: only temporary workaround, add cases if needed, but
                 // this must be removed and handled via try_clone for all values
                 let mut native = match v.inner {
-                    CoreValue::Text(text) => NativeCoreValue::new(text.to_string()),
+                    CoreValue::Text(text) => NativeCoreValue::new(text.into_string()),
                     CoreValue::Boolean(bool) => NativeCoreValue::new(bool.0),
                     CoreValue::TypedInteger(int) => match int {
                         TypedInteger::U8(v) => NativeCoreValue::new(v),
