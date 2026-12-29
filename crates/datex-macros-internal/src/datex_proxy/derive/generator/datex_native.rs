@@ -1,7 +1,7 @@
 use proc_macro2::TokenStream;
 use quote::quote;
 
-use crate::datex_proxy::data::{AnyField, Fields, StructureData, TypeKind};
+use crate::datex_proxy::data::{AnyField, Fields, StructureData, TypeKind, TypeOrInstance};
 use crate::datex_proxy::generator::helpers::{SelfAccess, generate_struct_or_enum_variants_fields_mapping};
 
 /// Generates the [DatexNative] implementation for the given structure data.
@@ -57,25 +57,56 @@ pub fn generate_init_shared_impl(fields: &Fields, _tag: Option<&String>) -> Toke
             let mut tokens = vec![];
 
             if let Some(output) = &field_attributes.output {
-                let output_path = &output.output;
-                tokens.push(quote! {
-                    let on_update = <#output_path as DatexOutput<#field_type>>::init(&self.borrow().#accessor);
-                    <#output_path as DatexOutput<#field_type>>::bind_shared_value(
-                        self.container(),
-                        ValueContainer::Local(#datex_value_accessor),
-                        on_update
-                    );
-                })
+                let output_type_or_instance = &output.output;
+                tokens.push(match output_type_or_instance {
+                    TypeOrInstance::Type(path) => {
+                        quote! {
+                            let on_update = <#path as DatexOutput<#field_type>>::init(&self.borrow().#accessor);
+                            <#path as DatexOutput<#field_type>>::bind_shared_value(
+                                self.container(),
+                                ValueContainer::Local(#datex_value_accessor),
+                                on_update
+                            );
+                        }
+                    }
+                    TypeOrInstance::Instance(tokens) => {
+                        quote! {
+                            let instance = #tokens;
+                            let on_update = <_ as DatexInstanceOutput<#field_type>>::init(&instance, &self.borrow().#accessor);
+                            <_ as DatexInstanceOutput<#field_type>>::bind_shared_value(
+                                instance,
+                                self.container(),
+                                ValueContainer::Local(#datex_value_accessor),
+                                on_update
+                            );
+                        }
+                    }
+                });
             }
             if let Some(input) = &field_attributes.input {
-                let input_path = &input.input;
-                tokens.push(quote! {
-                    <#input_path as DatexInput<#field_type>>::bind_shared_value(
-                        self.container(),
-                        ValueContainer::Local(#datex_value_accessor),
-                        runtime
-                    );
-                })
+                let input_type_or_instance = &input.input;
+                tokens.push(match input_type_or_instance {
+                    TypeOrInstance::Type(path) => {
+                        quote! {
+                            <#path as DatexInput<#field_type>>::bind_shared_value(
+                                self.container(),
+                                ValueContainer::Local(#datex_value_accessor),
+                                runtime
+                            );
+                        }
+                    }
+                    TypeOrInstance::Instance(tokens) => {
+                        quote! {
+                            let instance = #tokens;
+                            <_ as DatexInstanceInput<#field_type>>::bind_shared_value(
+                                instance,
+                                self.container(),
+                                ValueContainer::Local(#datex_value_accessor),
+                                runtime,
+                            );
+                        }
+                    }
+                });
             }
             tokens.into_iter()
         })

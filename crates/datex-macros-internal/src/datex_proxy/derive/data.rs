@@ -224,14 +224,33 @@ pub struct FieldAttributes {
     pub input: Option<InputData>,
 }
 
+/// Represents either a type or an instance of a type.
+/// This is used to represent tokens which can either be a type (e.g. `Example`)
+/// or an instance instantiation (e.g. `Example::new()`).
+#[derive(Debug)]
+pub enum TypeOrInstance {
+    Type(Path),
+    Instance(TokenStream),
+}
+impl PartialEq for TypeOrInstance {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (TypeOrInstance::Type(path1), TypeOrInstance::Type(path2)) => path1 == path2,
+            (TypeOrInstance::Instance(ts1), TypeOrInstance::Instance(ts2)) => ts1.to_string() == ts2.to_string(),
+            _ => false,
+        }
+    }
+}
+impl Eq for TypeOrInstance {}
+
 #[derive(Debug, PartialEq)]
 pub struct OutputData {
-    pub output: Path,
+    pub output: TypeOrInstance,
 }
 
 #[derive(Debug, PartialEq)]
 pub struct InputData {
-    pub input: Path,
+    pub input: TypeOrInstance,
 }
 
 #[derive(Debug, PartialEq)]

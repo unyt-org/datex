@@ -1,6 +1,6 @@
 use crate::datex_proxy::data::{
     EnumVariant, Field, FieldAttributes, FieldMapping, Fields, IndexedField, InputData, NamedField,
-    NamedFieldAttributes, OutputData, Structure, StructureAttributes, StructureData, TypeKind,
+    NamedFieldAttributes, OutputData, Structure, StructureAttributes, StructureData, TypeKind, TypeOrInstance,
 };
 use crate::datex_proxy::helpers::parse_doc_comments;
 use proc_macro2::Span;
@@ -292,29 +292,31 @@ fn parse_all_field_attributes(
         else if attr.path().is_ident("output")
             && let Meta::List(meta_list) = &attr.meta
         {
-            let output_path = meta_list
-                .parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)
-                .unwrap_or_else(|error| panic!("Invalid #[output(...)] attribute: {error}"))
-                .into_iter()
-                .next()
-                .expect("Expected a path for the output attribute");
-            field_attributes.output = Some(OutputData { output: output_path });
+            field_attributes.output = Some(OutputData {
+                output: parse_type_or_instance(meta_list, "output"),
+            });
         }
         // input(...), e.g. input(GPIO5), parsing arg as a Path
         else if attr.path().is_ident("input")
             && let Meta::List(meta_list) = &attr.meta
         {
-            let input_path = meta_list
-                .parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)
-                .unwrap_or_else(|error| panic!("Invalid #[input(...)] attribute: {error}"))
-                .into_iter()
-                .next()
-                .expect("Expected a path for the input attribute");
-            field_attributes.input = Some(InputData { input: input_path });
+            field_attributes.input = Some(InputData {
+                input: parse_type_or_instance(meta_list, "input"),
+            });
         }
     }
 
     Some((field_attributes, named_field_attributes))
+}
+
+fn parse_type_or_instance(meta_list: &syn::MetaList, attr_name: &str) -> TypeOrInstance {
+    match meta_list.parse_args::<syn::Path>() {
+        Ok(path) => TypeOrInstance::Type(path),
+        Err(_) if meta_list.tokens.is_empty() => {
+            panic!("Expected a path or expression for the {attr_name} attribute")
+        }
+        Err(_) => TypeOrInstance::Instance(meta_list.tokens.clone()),
+    }
 }
 
 fn parse_string_attribute(name_value: &syn::MetaNameValue, attribute_name: &str) -> String {
