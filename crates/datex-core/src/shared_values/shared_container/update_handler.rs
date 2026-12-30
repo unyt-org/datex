@@ -1,13 +1,17 @@
 use core::cell::RefCell;
 
+use crate::prelude::*;
 use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
 use crate::shared_values::SharedContainer;
+use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::shared_values::traits::SharedContainerCommon;
+use crate::value_updates::UpdateReturn;
 use crate::value_updates::errors::UpdateError;
-use crate::value_updates::update_data::Update;
+use crate::value_updates::update_data::{Update, UpdateOperation};
 use crate::value_updates::update_handler::{UpdateHandler, UpdateResult};
 use crate::values::value::Value;
 use crate::values::value_container::ValueContainer;
+use log::warn;
 
 impl UpdateHandler for SharedContainer {
     fn try_handle_update(&mut self, mut update: Update, cache: &RefCell<SharedReferencesCache>) -> UpdateResult {
@@ -31,7 +35,22 @@ impl UpdateHandler for SharedContainer {
 
         let result = self
             .base_shared_container_mut()
-            .try_handle_update(operation, path, cache)?;
+            .try_handle_update(operation, path, cache);
+        let result = match result {
+            Ok(result) => result,
+            // ignore invalid synced updates (block can contain more updates
+            // that must be handled)
+            Err(err) if matches!(source.applied_by(), Some(TransceiverId::Remote(_))) && !self.is_uninitialized() => {
+                warn!("Ignoring invalid synced update: {err:?}");
+                // FIXME: improve
+                return Ok(match update_clone.data().operation() {
+                    UpdateOperation::Clear => UpdateReturn::SingleValue(Value::null().into()),
+                    UpdateOperation::ListSplice(_) => UpdateReturn::MultipleValues(vec![]),
+                    _ => UpdateReturn::None,
+                });
+            }
+            Err(err) => return Err(err),
+        };
 
         // call observers
         for observer in observers {

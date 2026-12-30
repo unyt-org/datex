@@ -577,6 +577,7 @@ impl ComHub {
                         // receive new blocks from block collector
                         Some(block) = async_next_pin_box(&mut block_iterator).fuse() => {
                             // wait for a free slot first (backpressure to network)
+                            self.block_handler.wait_for_queue_capacity().await;
                             let permit = self.incoming_block_permits.acquire().await;
                             // must be spawned in a separate task to allow continuing to receive blocks from the socket while processing the block
                             self.task_manager.register_task(self.clone().handle_incoming_block_async(block, socket_properties.uuid(), permit));

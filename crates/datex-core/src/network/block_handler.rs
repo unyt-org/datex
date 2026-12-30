@@ -13,8 +13,10 @@ use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use crate::global::dxb_block::dxb_raw::RawDXBBlock;
 use crate::global::protocol_structures::block_header::BlockId;
 use crate::prelude::*;
-use core::cell::RefCell;
+use crate::task::sleep;
+use core::cell::{Cell, RefCell};
 use core::fmt::Debug;
+use core::time::Duration;
 use log::{debug, warn};
 use ringmap::RingMap;
 
@@ -106,6 +108,8 @@ pub struct BlockHandler {
     /// a queue of incoming request scopes
     /// the scopes can be retrieved from the request_scopes map
     pub incoming_sections_sender: RefCell<IncomingSectionSender>,
+    /// count of sections in the queue that are not yet executed
+    pub queued_sections: Cell<usize>,
 
     /// a map of observers for incoming response blocks (by context_id +
     /// block_index) contains an observer callback and an optional queue of
@@ -127,6 +131,7 @@ impl Debug for BlockHandler {
 }
 
 impl BlockHandler {
+    pub const MAX_QUEUED_SECTIONS: usize = 32;
     pub const DEFAULT_HISTORY_CAPACITY: usize = 200; // TODO: adjust for different targets;
 
     pub fn init(incoming_sections_sender: IncomingSectionSender, history_capacity: usize) -> BlockHandler {
@@ -134,11 +139,24 @@ impl BlockHandler {
             current_context_id: RefCell::new(0),
             block_cache: RefCell::new(HashMap::new()),
             incoming_sections_sender: RefCell::new(incoming_sections_sender),
+            queued_sections: Cell::new(0),
             section_observers: Rc::new(RefCell::new(HashMap::new())),
             incoming_blocks_history: RefCell::new(RingMap::with_capacity_and_hasher(
                 history_capacity,
                 RandomState::default(),
             )),
+        }
+    }
+
+    /// Waits as long as too many sections are queued.
+    /// Wait time is limited because a running section might wait itself for a
+    /// response block. TODO: Better solution?
+    pub async fn wait_for_queue_capacity(&self) {
+        for _ in 0..25 {
+            if self.queued_sections.get() < Self::MAX_QUEUED_SECTIONS {
+                break;
+            }
+            sleep(Duration::from_millis(10)).await;
         }
     }
 
@@ -197,6 +215,7 @@ impl BlockHandler {
         let sender = &self.incoming_sections_sender;
         for section in new_sections {
             sender.borrow_mut().start_send(section).unwrap();
+            self.queued_sections.update(|count| count + 1);
         }
     }
 
@@ -788,5 +807,23 @@ mod tests {
         .unwrap();
         assert_eq!(second.get_section_index(), 1);
         assert_eq!(second.drain().await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn wait_for_queue_capacity() {
+        let (sender, _receiver) = create_incoming_sections_channel();
+        let handler = BlockHandler::init(sender, 10);
+        let is_waiting = async || {
+            crate::task::timeout(Duration::from_millis(5), handler.wait_for_queue_capacity())
+                .await
+                .is_err()
+        };
+
+        handler.queued_sections.set(BlockHandler::MAX_QUEUED_SECTIONS - 1);
+        assert!(!is_waiting().await);
+        handler.queued_sections.set(BlockHandler::MAX_QUEUED_SECTIONS);
+        assert!(is_waiting().await);
+        // should never wait forever
+        handler.wait_for_queue_capacity().await;
     }
 }

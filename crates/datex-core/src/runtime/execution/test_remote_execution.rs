@@ -802,3 +802,48 @@ async fn numbers_are_cast_on_subscriber_and_owner() {
     )
     .await;
 }
+
+#[tokio::test]
+async fn bundle_updates() {
+    with_mirrored_value(async |_runtime_a, runtime_b, container, _| {
+        let received = Rc::new(core::cell::RefCell::new(vec![]));
+        let received_clone = received.clone();
+        container
+            .observe(Observer::new_for_property("a", move |value: &u8| {
+                received_clone.borrow_mut().push(*value)
+            }))
+            .unwrap();
+        // each update block has its own context
+        let block_count = || *runtime_b.com_hub().block_handler.current_context_id.borrow();
+        let initial_block_count = block_count();
+
+        for value in 0..200u8 {
+            runtime_b
+                .get_endpoint_property_by_name_mut("x")
+                .unwrap()
+                .shared_unchecked_mut()
+                .try_set_entry(
+                    vec![],
+                    TransceiverId::Dif(0),
+                    SetEntryUpdateData {
+                        key: "a".into(),
+                        value: value.into(),
+                    },
+                    runtime_b.shared_references_cache_refcell(),
+                )
+                .unwrap();
+            // send first update directly
+            if value == 0 {
+                for _ in 0..20 {
+                    yield_now().await;
+                }
+                assert_eq!(*received.borrow(), vec![0]);
+            }
+        }
+        crate::task::sleep(core::time::Duration::from_millis(200)).await;
+
+        assert_eq!(*received.borrow(), (0..200).collect::<Vec<u8>>());
+        assert_eq!(block_count() - initial_block_count, 2);
+    })
+    .await;
+}

@@ -25,6 +25,8 @@ impl RuntimeInternal {
         mut sections_receiver: IncomingSectionReceiver,
     ) {
         while let Some(section) = sections_receiver.next().await {
+            let queued = &self.com_hub().block_handler.queued_sections;
+            queued.update(|count| count.saturating_sub(1));
             let self_clone = self.clone();
             // for embassy, run all sections in the same task to avoid spawning
             // too many tasks
