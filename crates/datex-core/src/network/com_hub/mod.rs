@@ -1631,9 +1631,11 @@ impl ComHub {
     pub async fn try_reconnect_interface(self: Rc<ComHub>, reconnect_request: ComInterfaceReconnectRequest) {
         let interface_info = match reconnect_request {
             ComInterfaceReconnectRequest::RegisteredInterface { uuid } => {
-                // TODO handle the case, where the interface might not exist or
-                // has already been removed
-                self.remove_interface(&uuid).await.unwrap()
+                // ignore if already removed by a previous reconnect request
+                let Ok(interface_info) = self.remove_interface(&uuid).await else {
+                    return;
+                };
+                interface_info
             }
             ComInterfaceReconnectRequest::NewInterface {
                 interface_type,
@@ -2593,6 +2595,18 @@ pub mod tests {
             // the request must finis and return err
             assert_eq!(result, Ok(Err(())));
             assert!(a.com_hub.pending_key_requests.borrow().is_empty());
+        })
+        .await;
+    }
+
+    /// A send failure and the closed socket can both request a reconnect
+    #[tokio::test]
+    pub async fn duplicate_reconnect_requests() {
+        run_with_coupled_com_hubs(async |a, _b| {
+            for _ in 0..2 {
+                let request = ComInterfaceReconnectRequest::new_registered(a.com_interface_uuid.clone());
+                a.com_hub.clone().try_reconnect_interface(request).await;
+            }
         })
         .await;
     }
