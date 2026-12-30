@@ -592,6 +592,47 @@ async fn remote_property_update_on_struct() {
     .await;
 }
 
+#[derive(Datex, Debug, PartialEq)]
+#[datex(structural)]
+struct RemoteAccessExample {
+    a: u8,
+}
+
+#[tokio::test]
+async fn remote_property_access_on_struct() {
+    use_mock_setup_with_two_connected_runtimes(
+        Endpoint::new("@test_a"),
+        Endpoint::new("@test_b"),
+        async move |runtime_a, runtime_b| {
+            let container = RemoteAccessExample { a: 67 }.shared(&runtime_a);
+
+            // store a mutable reference on @test_b
+            let reference = ValueContainer::Shared(SharedContainer::Referenced(
+                container.container().derive_with_max_mutability(),
+            ));
+            runtime_a
+                .execute(
+                    "@test_b :: (@@local.x = 'mut ?)",
+                    &[reference],
+                    None::<ExecutionContext>,
+                    false,
+                )
+                .await
+                .unwrap();
+
+            // access the property on @test_b
+            let result = runtime_b
+                .execute("@test_b.x.a", &[], None::<ExecutionContext>, false)
+                .await
+                .unwrap()
+                .unwrap();
+
+            assert_eq!(result, ValueContainer::from(67u8));
+        },
+    )
+    .await;
+}
+
 /// Creates a value on @test_a which is mirrored on @test_b, and calls `check`
 /// with (owner runtime, subscriber runtime, owned container, owner update
 /// count)
