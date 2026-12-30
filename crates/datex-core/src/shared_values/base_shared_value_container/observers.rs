@@ -1,4 +1,5 @@
 use crate::prelude::*;
+use crate::traits::convert_value_container::ConvertValueContainer;
 use crate::utils::freemap::{FreeHashMap, NextKey};
 use crate::value_updates::update_data::Update;
 use crate::value_updates::update_source::UpdateSource;
@@ -152,7 +153,7 @@ impl ObserverReceiver {
     pub fn new(callback: impl Fn(&Update) + 'static) -> Self {
         ObserverReceiver::All(Rc::new(callback))
     }
-    pub fn new_for_property<T: DatexNative>(key: ValueContainer, callback: impl Fn(&T) + 'static) -> Self {
+    pub fn new_for_property<T: ConvertValueContainer>(key: ValueContainer, callback: impl Fn(&T) + 'static) -> Self {
         ObserverReceiver::Property {
             key: Box::new(key),
             callback: Rc::new(move |value_container| match value_container.try_as::<T>() {

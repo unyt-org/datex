@@ -185,6 +185,26 @@ impl DIFInterface {
         })?)
     }
 
+    /// Starts observing changes to a specific property of the pointer at the
+    /// given address.
+    pub fn observe_pointer_property(
+        &self,
+        address: PointerAddress,
+        property: ValueContainer,
+        options: ObserveOptions,
+        callback: impl Fn(&ValueContainer) + 'static,
+    ) -> Result<ObserverId, DIFObserveError> {
+        let cache = self.cache.borrow_mut();
+        let shared_container_ref = cache
+            .try_get_shared_container(&address)
+            .map_err(|_| DIFObserveError::ReferenceNotFound)?;
+        Ok(shared_container_ref.observe(Observer {
+            transceiver_id: self.transceiver_id.clone(),
+            options,
+            receiver: ObserverReceiver::new_for_property(property, callback),
+        })?)
+    }
+
     /// Updates the options for an existing observer on the pointer at the given
     /// address. If the observer does not exist, an error is returned.
     pub fn update_observer_options(
