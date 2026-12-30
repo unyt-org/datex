@@ -1642,10 +1642,12 @@ impl ComHub {
                 setup_data,
                 priority,
             } => {
-                let default_properties = self
+                let Some(default_properties) = self
                     .interfaces_manager
                     .get_interface_default_properties(&interface_type)
-                    .unwrap();
+                else {
+                    return error!("Cannot reconnect, interface type \"{interface_type}\" is not registered");
+                };
                 InterfaceInfo {
                     properties: Rc::new(default_properties),
                     priority,
@@ -2147,6 +2149,20 @@ pub mod tests {
                 .unwrap();
 
             assert!(com_hub.remove_interface(&uuid).await.is_ok());
+        })
+        .await;
+    }
+
+    /// e.g. if the feature for a configured interface is not enabled
+    #[tokio::test]
+    pub async fn reconnect_unregistered_interface() {
+        run_with_coupled_com_hubs(async |a, _b| {
+            let request = ComInterfaceReconnectRequest::new(
+                "unregistered".to_string(),
+                crate::values::value::Value::null(),
+                InterfacePriority::default(),
+            );
+            a.com_hub.clone().try_reconnect_interface(request).await;
         })
         .await;
     }
