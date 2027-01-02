@@ -41,8 +41,8 @@ pub enum InstructionCode {
     SET_ENTRY_INDEX,   // set property with integer index
     SET_ENTRY_TEXT,    // set property with text key
 
-    SENDER,
-    RECEIVER,
+    STREAM_SINK,
+    STREAM_SOURCE,
 
     MATCHES, // matches
 
@@ -114,6 +114,8 @@ pub enum InstructionCode {
     CREATE_SHARED_MUT, // shared mut x
 
     SET_SHARED_CONTAINER_VALUE, // *x = 10;
+
+    INIT_SHARED_CONTAINER_VALUE,
 
     UNBOX, // *x
 

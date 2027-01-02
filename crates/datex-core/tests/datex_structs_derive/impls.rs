@@ -260,14 +260,15 @@ fn signatures() {
 #[test]
 fn methods_calls_on_value_container() {
     let runtime = Runtime::stub();
-    let mut cache = runtime.shared_references_cache_mut();
 
     // call methods directly on an Example instance via the ValueContainer
     let example_instance = Example { a: 1, b: 2 };
     let example_instance_vc = ValueContainer::from(example_instance);
 
     // get type
-    let example_type = example_instance_vc.entity_type(cache.deref_mut()).unwrap();
+    let example_type = example_instance_vc
+        .entity_type(runtime.shared_references_cache_mut().deref_mut())
+        .unwrap();
 
     // set_a
     let set_a = example_type

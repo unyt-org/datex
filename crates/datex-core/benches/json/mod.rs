@@ -6,7 +6,6 @@ use criterion::{BenchmarkId, Criterion, criterion_group};
 use crate::json;
 use crate::json::utils::*;
 use datex_core::compiler::{CompileOptions, compile_script};
-use datex_core::core_compiler::core_compilation_context::DXBWithSharedValues;
 use datex_core::runtime::Runtime;
 
 fn bench_json_file(c: &mut Criterion, file_path: &str) {

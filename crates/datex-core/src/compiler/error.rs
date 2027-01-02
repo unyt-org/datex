@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::compiler::precompiler::precompiled_ast::RichAst;
 use crate::core_compiler::value_compiler::InjectedValueValidationError;
 use crate::parser::errors::{ParserError, SpannedParserError};
@@ -13,7 +13,7 @@ use core::ops::Range;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompilerError {
-    UnexpectedTerm(Box<NormalExpression>),
+    UnexpectedTerm(Box<RegularExpression>),
     SerializationError(String),
     BigDecimalOutOfBoundsError,
     IntegerOutOfBoundsError,
@@ -42,7 +42,7 @@ pub enum CompilerError {
     InvalidJump,
 }
 impl CompilerError {
-    pub fn unexpected_term(expr: NormalExpression) -> Self {
+    pub fn unexpected_term(expr: RegularExpression) -> Self {
         CompilerError::UnexpectedTerm(Box::new(expr))
     }
     pub fn type_error(err: TypeError) -> Self {

@@ -43,6 +43,8 @@ pub mod test_utils;
 
 use strum_macros::Display;
 
+use crate::channel::oneshot;
+use crate::channel::oneshot::Sender;
 use crate::collections::HashSet;
 use crate::global::dxb_block::dxb_builder::DXBBlockBuilder;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
@@ -76,8 +78,6 @@ use crate::utils::uuid::UUID;
 use crate::values::value::Value;
 use async_select::select;
 use datex_macros_internal::Datex;
-use futures::channel::oneshot;
-use futures::channel::oneshot::Sender;
 use futures_util::FutureExt;
 
 /// Represents the direction of a block, either incoming or outgoing, used in
@@ -577,6 +577,7 @@ impl ComHub {
                         // receive new blocks from block collector
                         Some(block) = async_next_pin_box(&mut block_iterator).fuse() => {
                             // wait for a free slot first (backpressure to network)
+                            self.block_handler.wait_for_queue_capacity().await;
                             let permit = self.incoming_block_permits.acquire().await;
                             // must be spawned in a separate task to allow continuing to receive blocks from the socket while processing the block
                             self.task_manager.register_task(self.clone().handle_incoming_block_async(block, socket_properties.uuid(), permit));
@@ -632,7 +633,7 @@ impl ComHub {
         }
 
         if let Some(closed_sender) = closed_sender {
-            closed_sender.send(()).unwrap();
+            let _ = closed_sender.send(());
         }
     }
 
@@ -765,7 +766,7 @@ impl ComHub {
         socket_uuid: &ComInterfaceSocketUUID,
         block: RawDXBBlock,
     ) -> Result<ReceiveBlockPreprocessResult, DXBBlockParseError> {
-        info!("{} received block: {}", self.endpoint(), block);
+        debug!("{} received block: {}", self.endpoint(), block);
 
         if !self.block_interceptors.borrow().is_empty() {
             let bytes = block.to_bytes();
@@ -795,10 +796,8 @@ impl ComHub {
             // TODO #177: handle this via TTL, not explicitly for Hello blocks
             let relay_receivers = {
                 let should_relay =
-                    // don't relay "Hello" blocks sent to own endpoint
-                    !(
-                        is_for_own && block_type == BlockType::Hello
-                    );
+                    // don't relay "Hello" or "WhoAreYou" blocks sent to own endpoint
+                    !(is_for_own && matches!(block_type, BlockType::Hello | BlockType::WhoAreYou));
 
                 // relay the block to other endpoints
                 if should_relay {
@@ -956,7 +955,10 @@ impl ComHub {
     /// Registers the socket endpoint from an incoming block
     /// if the endpoint is not already registered for the socket
     fn register_socket_endpoint_from_incoming_block(&self, socket_uuid: ComInterfaceSocketUUID, block: &RawDXBBlock) {
-        let mut socket = self.socket_manager.get_socket_by_uuid_mut(&socket_uuid);
+        let Some(mut socket) = self.socket_manager.get_socket_by_uuid_mut(&socket_uuid) else {
+            debug!("Ignoring block from already removed socket {socket_uuid}");
+            return;
+        };
 
         let distance = block.routing_header.distance;
         let sender = block.routing_header.sender.clone();
@@ -980,6 +982,9 @@ impl ComHub {
         {
             Err(SocketEndpointRegistrationError::SocketEndpointAlreadyRegistered) => {
                 debug!("Socket already registered for endpoint {sender}",);
+            }
+            Err(SocketEndpointRegistrationError::SocketNotFound) => {
+                debug!("Socket was removed before endpoint {sender} could be registered");
             }
             Ok(_) => {}
         }
@@ -1229,7 +1234,13 @@ impl ComHub {
             // responses
             missing_response_count -= failed_receivers.len();
 
-            info!(
+            // all receivers already failed (-> no socket available), just
+            // return directly
+            if missing_response_count == 0 {
+                return responses.into_values().collect::<Vec<_>>();
+            }
+
+            debug!(
                 "Waiting for responses from receivers {}",
                 receiver_endpoints
                     .iter()
@@ -1250,7 +1261,7 @@ impl ComHub {
                         if response.is_err() {
                             *response = Ok(Response::ExactResponse(sender.clone(), section));
                             missing_response_count -= 1;
-                            info!("Received expected response from {sender}");
+                            debug!("Received expected response from {sender}");
                             received_response = true;
                         }
                         // already received a response from this exact sender - this should not happen
@@ -1261,7 +1272,7 @@ impl ComHub {
                     // add to response for matching endpoint
                     else if let Some(matches_endpoint) = self.try_match_sender(&mut responses, &sender) {
                         let response = responses.get_mut(&matches_endpoint).unwrap();
-                        info!(
+                        debug!(
                             "Received resolved response from {} -> {}",
                             sender,
                             sender.any_instance()
@@ -1276,7 +1287,7 @@ impl ComHub {
                         }
                         // already received a response from a matching endpoint - ignore
                         else {
-                            info!("Received multiple resolved responses from the {}", sender);
+                            debug!("Received multiple resolved responses from the {}", sender);
                         }
                     }
                     // response from unexpected sender
@@ -1324,7 +1335,7 @@ impl ComHub {
                 while let Some(section) = rx.next().await {
                     // get sender
                     let sender = section.get_sender();
-                    info!("Received response from {sender}");
+                    debug!("Received response from {sender}");
                     // add to response for exactly matching endpoint instance
                     responses.push(Ok(Response::UnspecifiedResponse(section)));
 
@@ -1549,7 +1560,7 @@ impl ComHub {
                     BlockDirection::Outgoing,
                 );
             }
-            info!(
+            debug!(
                 "Sending block to socket {} ({})",
                 socket_uuid,
                 receiver_endpoints.iter().map(|e| e.to_string()).join(", ")
@@ -1618,19 +1629,23 @@ impl ComHub {
     pub async fn try_reconnect_interface(self: Rc<ComHub>, reconnect_request: ComInterfaceReconnectRequest) {
         let interface_info = match reconnect_request {
             ComInterfaceReconnectRequest::RegisteredInterface { uuid } => {
-                // TODO handle the case, where the interface might not exist or
-                // has already been removed
-                self.remove_interface(&uuid).await.unwrap()
+                // ignore if already removed by a previous reconnect request
+                let Ok(interface_info) = self.remove_interface(&uuid).await else {
+                    return;
+                };
+                interface_info
             }
             ComInterfaceReconnectRequest::NewInterface {
                 interface_type,
                 setup_data,
                 priority,
             } => {
-                let default_properties = self
+                let Some(default_properties) = self
                     .interfaces_manager
                     .get_interface_default_properties(&interface_type)
-                    .unwrap();
+                else {
+                    return error!("Cannot reconnect, interface type \"{interface_type}\" is not registered");
+                };
                 InterfaceInfo {
                     properties: Rc::new(default_properties),
                     priority,
@@ -1704,14 +1719,30 @@ impl ComHub {
     }
 
     /// Sends a hello block via the specified socket.
+    /// For the "connecting" side of a socket, e.g. a Serial Host interrace, a
+    /// [BlockType::WhoAreYou] is sent to ensure the other side sends back a
+    /// [BlockType::ItsAMe] block. Otherwise, a [BlockType::Hello] block is
+    /// sent. FIXME: better logic for connection setup?
+    ///
     /// Returns Ok(()) if the block was sent successfully, or Err(SendFailure)
     /// if sending failed.
     pub async fn send_hello_block(&self, socket_uuid: ComInterfaceSocketUUID) -> Result<(), SendFailure> {
+        let is_connecting_side = self
+            .socket_manager
+            .get_socket_by_uuid(&socket_uuid)
+            .is_some_and(|s| s.interface_has_single_socket);
+        let block_type = if is_connecting_side {
+            BlockType::WhoAreYou
+        } else {
+            BlockType::Hello
+        };
+
         // TODO #182 include fingerprint of the own public key into body
         let sig_key = self.key_manager.pub_sig_key().0;
+
         let (block, _) = self
             .new_default_unencrypted_block_builder()
-            .with_block_type(BlockType::Hello)
+            .with_block_type(block_type)
             // append the endpoints pub sig key to the body
             .with_body(&sig_key)
             .build()
@@ -1995,9 +2026,7 @@ pub mod tests {
     ) {
         for block in blocks {
             let block_bytes = block.build_addressed_block(EndpointReceivers::new(vec![endpoint.clone()]), 0, false);
-            incoming_data_sender
-                .start_send(block_bytes.as_slice().to_vec())
-                .unwrap();
+            incoming_data_sender.start_send(block_bytes.to_vec()).unwrap();
         }
     }
 
@@ -2134,6 +2163,20 @@ pub mod tests {
                 .unwrap();
 
             assert!(com_hub.remove_interface(&uuid).await.is_ok());
+        })
+        .await;
+    }
+
+    /// e.g. if the feature for a configured interface is not enabled
+    #[tokio::test]
+    pub async fn reconnect_unregistered_interface() {
+        run_with_coupled_com_hubs(async |a, _b| {
+            let request = ComInterfaceReconnectRequest::new(
+                "unregistered".to_string(),
+                crate::values::value::Value::null(),
+                InterfacePriority::default(),
+            );
+            a.com_hub.clone().try_reconnect_interface(request).await;
         })
         .await;
     }
@@ -2582,6 +2625,18 @@ pub mod tests {
             // the request must finis and return err
             assert_eq!(result, Ok(Err(())));
             assert!(a.com_hub.pending_key_requests.borrow().is_empty());
+        })
+        .await;
+    }
+
+    /// A send failure and the closed socket can both request a reconnect
+    #[tokio::test]
+    pub async fn duplicate_reconnect_requests() {
+        run_with_coupled_com_hubs(async |a, _b| {
+            for _ in 0..2 {
+                let request = ComInterfaceReconnectRequest::new_registered(a.com_interface_uuid.clone());
+                a.com_hub.clone().try_reconnect_interface(request).await;
+            }
         })
         .await;
     }

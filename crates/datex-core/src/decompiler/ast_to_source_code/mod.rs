@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::ast::spanned::Spanned;
 use crate::decompiler::DecompileOptions;
 use crate::prelude::*;
@@ -22,7 +22,7 @@ pub fn value_to_source_code_default(value: &impl ToDatexExpressionData) -> Strin
     value_to_source_code(value, DecompileOptions::default())
 }
 
-pub fn ast_to_source_code(ast: NormalExpression, options: DecompileOptions) -> String {
+pub fn ast_to_source_code(ast: RegularExpression, options: DecompileOptions) -> String {
     let colorized = options.formatting_options.colorized;
     let converter = AstToSourceCodeConverter::new(options.formatting_options);
     // convert AST to source code

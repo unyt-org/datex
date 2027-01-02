@@ -9,14 +9,15 @@ use crate::network::com_interfaces::com_interface::socket::ComInterfaceSocketUUI
 use crate::random::RandomState;
 use alloc::rc::Weak;
 
-use crate::disassembler::print_disassembled;
 use crate::global::dxb_block::dxb_parsed::ParsedDXBBlock;
 use crate::global::dxb_block::dxb_raw::RawDXBBlock;
 use crate::global::protocol_structures::block_header::BlockId;
 use crate::prelude::*;
-use core::cell::RefCell;
+use crate::task::sleep;
+use core::cell::{Cell, RefCell};
 use core::fmt::Debug;
-use log::{info, warn};
+use core::time::Duration;
+use log::{debug, warn};
 use ringmap::RingMap;
 
 // TODO #170: store scope memory
@@ -107,6 +108,8 @@ pub struct BlockHandler {
     /// a queue of incoming request scopes
     /// the scopes can be retrieved from the request_scopes map
     pub incoming_sections_sender: RefCell<IncomingSectionSender>,
+    /// count of sections in the queue that are not yet executed
+    pub queued_sections: Cell<usize>,
 
     /// a map of observers for incoming response blocks (by context_id +
     /// block_index) contains an observer callback and an optional queue of
@@ -128,6 +131,7 @@ impl Debug for BlockHandler {
 }
 
 impl BlockHandler {
+    pub const MAX_QUEUED_SECTIONS: usize = 32;
     pub const DEFAULT_HISTORY_CAPACITY: usize = 200; // TODO: adjust for different targets;
 
     pub fn init(incoming_sections_sender: IncomingSectionSender, history_capacity: usize) -> BlockHandler {
@@ -135,11 +139,24 @@ impl BlockHandler {
             current_context_id: RefCell::new(0),
             block_cache: RefCell::new(HashMap::new()),
             incoming_sections_sender: RefCell::new(incoming_sections_sender),
+            queued_sections: Cell::new(0),
             section_observers: Rc::new(RefCell::new(HashMap::new())),
             incoming_blocks_history: RefCell::new(RingMap::with_capacity_and_hasher(
                 history_capacity,
                 RandomState::default(),
             )),
+        }
+    }
+
+    /// Waits as long as too many sections are queued.
+    /// Wait time is limited because a running section might wait itself for a
+    /// response block. TODO: Better solution?
+    pub async fn wait_for_queue_capacity(&self) {
+        for _ in 0..25 {
+            if self.queued_sections.get() < Self::MAX_QUEUED_SECTIONS {
+                break;
+            }
+            sleep(Duration::from_millis(10)).await;
         }
     }
 
@@ -175,14 +192,13 @@ impl BlockHandler {
     /// Handles an incoming block by either putting it into the request queue
     /// or calling the observer for the block if it is a response block
     pub fn handle_incoming_block(&self, block: ParsedDXBBlock) {
-        info!("Handling incoming block...");
+        debug!("Handling incoming block...");
         let context_id = block.block_id().context_id;
         let section_index = block.block_id().section_index;
         let block_number = block.block_id().block_number;
         let is_response = block.block_header().flags_and_timestamp.block_type().is_response();
 
-        info!("Received block (context={context_id}, section={section_index}, block_nr={block_number})");
-        print_disassembled(block.body());
+        debug!("Received block (context={context_id}, section={section_index}, block_nr={block_number})");
 
         // handle observers if response block
         if is_response {
@@ -199,6 +215,7 @@ impl BlockHandler {
         let sender = &self.incoming_sections_sender;
         for section in new_sections {
             sender.borrow_mut().start_send(section).unwrap();
+            self.queued_sections.update(|count| count + 1);
         }
     }
 
@@ -572,7 +589,7 @@ mod tests {
         // 1. Send first block
         block_handler.handle_incoming_block(blocks.next().unwrap());
 
-        info!("Checking incoming sections...");
+        debug!("Checking incoming sections...");
 
         // block must be in incoming_sections_queue
         let mut section = incoming_sections_receiver.next().await.unwrap();
@@ -760,7 +777,7 @@ mod tests {
         // IncomingSection must be a SingleBlock
         match response {
             IncomingSection::SingleBlock((Some(block), _)) => {
-                info!("section: {block:?}");
+                debug!("section: {block:?}");
                 assert_eq!(block.block_id().context_id, context_id);
                 assert_eq!(block.block_id().section_index, section_index);
             }
@@ -790,5 +807,23 @@ mod tests {
         .unwrap();
         assert_eq!(second.get_section_index(), 1);
         assert_eq!(second.drain().await.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn wait_for_queue_capacity() {
+        let (sender, _receiver) = create_incoming_sections_channel();
+        let handler = BlockHandler::init(sender, 10);
+        let is_waiting = async || {
+            crate::task::timeout(Duration::from_millis(5), handler.wait_for_queue_capacity())
+                .await
+                .is_err()
+        };
+
+        handler.queued_sections.set(BlockHandler::MAX_QUEUED_SECTIONS - 1);
+        assert!(!is_waiting().await);
+        handler.queued_sections.set(BlockHandler::MAX_QUEUED_SECTIONS);
+        assert!(is_waiting().await);
+        // should never wait forever
+        handler.wait_for_queue_capacity().await;
     }
 }

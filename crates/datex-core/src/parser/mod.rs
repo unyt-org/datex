@@ -3,7 +3,7 @@
 //! parsing logic is implemented in the [parsers] submodule. The parser supports
 //! both early abort on first error and detailed error collection modes, which
 //! can be configured using the [ParserOptions] struct.
-use crate::ast::expressions::{NormalExpression, NormalExpressionData, TypeExpression, TypeExpressionData};
+use crate::ast::expressions::{RegularExpression, RegularExpressionData, TypeExpression, TypeExpressionData};
 use crate::ast::spanned::Spanned;
 use crate::parser::errors::{InvalidToken, ParserError, SpannedParserError};
 use crate::parser::lexer::{SpannedToken, Token};
@@ -75,7 +75,7 @@ impl Parser {
 
     /// Parses the given source code.
     /// Aborts on the first lexing or parsing error encountered.
-    pub fn parse(src: &str, options: ParserOptions) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse(src: &str, options: ParserOptions) -> Result<RegularExpression, SpannedParserError> {
         let (tokens, errors) = lexer::get_spanned_tokens_from_source(src);
         Self::parse_tokens(tokens, errors, options)
     }
@@ -86,7 +86,7 @@ impl Parser {
         tokens: Vec<SpannedToken>,
         errors: Vec<InvalidToken>,
         options: ParserOptions,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    ) -> Result<RegularExpression, SpannedParserError> {
         // already has lexer errors - aborts early when parsing starts
         if let Some(first_error) = errors.into_iter().next() {
             Err(first_error.into())
@@ -101,7 +101,7 @@ impl Parser {
     /// Parses the given source code.
     /// Aborts on the first lexing or parsing error encountered.
     /// Uses default parser options.
-    pub fn parse_with_default_options(src: &str) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse_with_default_options(src: &str) -> Result<RegularExpression, SpannedParserError> {
         Self::parse(src, ParserOptions::default())
     }
 
@@ -128,7 +128,7 @@ impl Parser {
     }
 
     /// Entrypoint for parsing a full source file.
-    fn parse_root(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    fn parse_root(&mut self) -> Result<RegularExpression, SpannedParserError> {
         self.parse_top_level_statements()
     }
 
@@ -150,10 +150,10 @@ impl Parser {
     fn collect_error_and_continue(
         &mut self,
         error: SpannedParserError,
-    ) -> Result<NormalExpression, SpannedParserError> {
+    ) -> Result<RegularExpression, SpannedParserError> {
         let span = error.span.clone();
         self.collect_error(error)
-            .map(|_| NormalExpressionData::Recover.with_span(span))
+            .map(|_| RegularExpressionData::Recover.with_span(span))
     }
 
     /// Collects an error and returns a Recover type expression to continue
@@ -263,9 +263,9 @@ impl Parser {
     /// correct span on recovered expression
     fn recover_on_error(
         &mut self,
-        result: Result<NormalExpression, SpannedParserError>,
+        result: Result<RegularExpression, SpannedParserError>,
         recovery_tokens: &[Token],
-    ) -> Result<NormalExpression, SpannedParserError> {
+    ) -> Result<RegularExpression, SpannedParserError> {
         match result {
             Ok(statement) => Ok(statement),
             Err(err) => {
@@ -279,7 +279,7 @@ impl Parser {
                     }
                     self.advance()?;
                 }
-                Ok(NormalExpressionData::Recover.with_default_span())
+                Ok(RegularExpressionData::Recover.with_default_span())
             }
         }
     }
@@ -289,7 +289,7 @@ impl Parser {
 mod tests {
     use super::*;
 
-    pub fn try_parse_and_return_on_first_error(src: &str) -> Result<NormalExpression, SpannedParserError> {
+    pub fn try_parse_and_return_on_first_error(src: &str) -> Result<RegularExpression, SpannedParserError> {
         Parser::parse_with_default_options(src)
     }
 
@@ -297,7 +297,7 @@ mod tests {
         Parser::parse_collecting_with_default_options(src)
     }
 
-    pub fn parse(src: &str) -> NormalExpression {
+    pub fn parse(src: &str) -> RegularExpression {
         Parser::parse_with_default_options(src).unwrap()
     }
 }

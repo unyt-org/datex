@@ -13,8 +13,8 @@ use datex_core::types::shared_container_containing_type::SharedContainerContaini
 use datex_core::types::r#type::Type;
 use datex_core::types::type_definition::TypeDefinition;
 use datex_core::types::type_definition::callable::{CallableKind, CallableTypeDefinition};
-use datex_core::types::type_definition::collection::CollectionTypeDefinition;
-use datex_core::types::type_definition::collection::type_definition::{
+use datex_core::types::type_definition::generic::GenericTypeDefinition;
+use datex_core::types::type_definition::generic::type_definition::{
     ListCollectionTypeDefinition, MapCollectionTypeDefinition,
 };
 use datex_core::types::type_definition::impl_type::ImplMarkers;
@@ -43,7 +43,7 @@ fn literal(literal: LiteralTypeDefinition) {
 #[test]
 fn list() {
     let ty = Type::Definition(
-        TypeDefinition::Collection(CollectionTypeDefinition::List(ListCollectionTypeDefinition::new(
+        TypeDefinition::Generic(GenericTypeDefinition::List(ListCollectionTypeDefinition::new(
             Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()),
         )))
         .into(),
@@ -148,6 +148,7 @@ fn shared_reference() {
                     ValueContainer::Local(Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()).into()),
                     SharedContainerMutability::Immutable,
                     &mut runtime.pointer_address_provider_mut(),
+                    &mut runtime.shared_references_cache_mut(),
                 )
                 .derive_immutable_reference(),
             ))
@@ -157,15 +158,15 @@ fn shared_reference() {
     round_trip_type(ty, runtime);
 }
 
-#[test_case(CollectionTypeDefinition::List(ListCollectionTypeDefinition::new(
+#[test_case(GenericTypeDefinition::List(ListCollectionTypeDefinition::new(
 	Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()),
 )))]
-#[test_case(CollectionTypeDefinition::Map(MapCollectionTypeDefinition::new(
+#[test_case(GenericTypeDefinition::Map(MapCollectionTypeDefinition::new(
 	Type::Definition(LiteralTypeDefinition::Integer(42.into()).into()),
 	Type::Definition(LiteralTypeDefinition::Text("Hello".to_string().into()).into()),
 )))]
-fn collection(collection: CollectionTypeDefinition) {
-    round_trip_type_definition(TypeDefinition::Collection(collection), Runtime::stub());
+fn generic(collection: GenericTypeDefinition) {
+    round_trip_type_definition(TypeDefinition::Generic(collection), Runtime::stub());
 }
 
 #[test]

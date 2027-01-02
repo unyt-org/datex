@@ -1,6 +1,6 @@
 use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, quote};
-use syn::{Generics, Type};
+use syn::{Generics, Path, Type};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum TypeKind {
@@ -89,6 +89,9 @@ pub trait FieldIdent {
     /// The actual field accessor of the rust struct, e.g. `field_name` for
     /// named fields, or `0`, `1`, etc. for unnamed fields.
     fn accessor(&self) -> TokenStream;
+
+    /// The field accessor as a token stream representing a DATEX Value struct.
+    fn datex_value_accessor(&self) -> TokenStream;
 }
 
 impl FieldIdent for NamedField {
@@ -101,6 +104,10 @@ impl FieldIdent for NamedField {
     fn accessor(&self) -> TokenStream {
         self.ident_accessor().into_token_stream()
     }
+    fn datex_value_accessor(&self) -> TokenStream {
+        let field_name = self.datex_field_name();
+        quote! { Value::native(#field_name.to_string()) }
+    }
 }
 
 impl FieldIdent for IndexedField {
@@ -112,6 +119,10 @@ impl FieldIdent for IndexedField {
     }
     fn accessor(&self) -> TokenStream {
         self.index_accessor().into_token_stream()
+    }
+    fn datex_value_accessor(&self) -> TokenStream {
+        let field_name = self.index;
+        quote! { Value::native(#field_name) }
     }
 }
 
@@ -207,6 +218,39 @@ impl IndexedField {
 /// General attributes that can be applied to any field.
 pub struct FieldAttributes {
     pub field_mapping: FieldMapping,
+    /// A bound output for this field, e.g. a GPIO pin for embedded targets.
+    pub output: Option<OutputData>,
+    /// A bound input for this field, e.g. a GPIO pin for embedded targets.
+    pub input: Option<InputData>,
+}
+
+/// Represents either a type or an instance of a type.
+/// This is used to represent tokens which can either be a type (e.g. `Example`)
+/// or an instance instantiation (e.g. `Example::new()`).
+#[derive(Debug)]
+pub enum TypeOrInstance {
+    Type(Path),
+    Instance(TokenStream),
+}
+impl PartialEq for TypeOrInstance {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (TypeOrInstance::Type(path1), TypeOrInstance::Type(path2)) => path1 == path2,
+            (TypeOrInstance::Instance(ts1), TypeOrInstance::Instance(ts2)) => ts1.to_string() == ts2.to_string(),
+            _ => false,
+        }
+    }
+}
+impl Eq for TypeOrInstance {}
+
+#[derive(Debug, PartialEq)]
+pub struct OutputData {
+    pub output: TypeOrInstance,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct InputData {
+    pub input: TypeOrInstance,
 }
 
 #[derive(Debug, PartialEq)]

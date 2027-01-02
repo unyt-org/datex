@@ -22,9 +22,17 @@ macro_rules! impl_integer_core_value_conversions {
                     match value {
                         Value::Core(CoreValueWithClassification {inner: CoreValue::TypedInteger(TypedInteger::$variant(v)), ..}) => Ok(v),
                         // FIXME: this is currently only necessary to auto cast f64 from JS to the correct integers
-                        Value::Core(CoreValueWithClassification {inner: CoreValue::TypedDecimal(decimal), ..}) if let Some(integer) = decimal.as_integer() => Ok(integer as $ty),
+                        Value::Core(CoreValueWithClassification {inner: CoreValue::TypedDecimal(decimal), ..}) if let Some(integer) = decimal.as_integer().and_then(|v| <$ty>::try_from(v).ok()) => Ok(integer),
                         Value::Native(native) => native.try_into_value().map_err(Value::Native),
                         _ => Err(value),
+                    }
+                }
+                fn try_convert_from_value(value: Value) -> Result<Self, ()> {
+                    match Self::try_from_value(value) {
+                        Ok(v) => Ok(v),
+                        Err(Value::Core(CoreValueWithClassification {inner: CoreValue::Integer(v), ..})) => v.0.try_into().map_err(|_| ()),
+                        Err(Value::Core(CoreValueWithClassification {inner: CoreValue::TypedInteger(v), ..})) => v.as_integer().0.try_into().map_err(|_| ()),
+                        Err(_) => Err(()),
                     }
                 }
 

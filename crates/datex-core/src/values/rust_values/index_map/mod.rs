@@ -75,12 +75,12 @@ mod tests {
         let map_type = IndexMap::<Integer, Endpoint, _>::datex_type(&mut SharedReferencesCache::default());
         map_type.with_collapsed_type_definition(|d| {
             use crate::types::type_definition::TypeDefinition;
-            use crate::types::type_definition::collection::CollectionTypeDefinition;
-            use crate::types::type_definition::collection::type_definition::MapCollectionTypeDefinition;
+            use crate::types::type_definition::generic::GenericTypeDefinition;
+            use crate::types::type_definition::generic::type_definition::MapCollectionTypeDefinition;
 
             assert_eq!(
                 d,
-                &TypeDefinition::Collection(CollectionTypeDefinition::Map(MapCollectionTypeDefinition::new(
+                &TypeDefinition::Generic(GenericTypeDefinition::Map(MapCollectionTypeDefinition::new(
                     Integer::datex_type(&mut SharedReferencesCache::default()),
                     Endpoint::datex_type(&mut SharedReferencesCache::default()),
                 )))

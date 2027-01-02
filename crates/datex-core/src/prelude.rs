@@ -7,6 +7,10 @@ pub use alloc::boxed::Box;
 pub use alloc::collections::{BTreeMap, BTreeSet, BinaryHeap, VecDeque};
 pub use alloc::rc::Rc;
 pub use alloc::string::{String, ToString};
+#[cfg(target_has_atomic = "ptr")]
 pub use alloc::sync::Arc;
+// alloc::sync does not exist on esp32c3
 pub use alloc::vec::Vec;
 pub use alloc::{format, vec};
+#[cfg(not(target_has_atomic = "ptr"))]
+pub use portable_atomic_util::Arc;

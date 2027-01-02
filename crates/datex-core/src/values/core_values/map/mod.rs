@@ -35,10 +35,10 @@ mod try_clone;
 pub mod updates;
 mod value_access;
 
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
 use crate::traits::convert_parts::FromParts;
 use crate::utils::impl_display_for_datex_value::impl_display_for_datex_value;
 use crate::value_updates::update_handler::UpdateCallbackData;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::core_value_with_classification::CoreValueWithClassification;
 use indexmap::IndexMap;
 use indexmap::map::MutableKeys;
@@ -296,22 +296,24 @@ impl Map {
 
     /// Removes a key from the map, returning the value if it existed.
     pub fn try_delete(&mut self, key: &ValueContainer) -> Result<ValueContainer, MapAccessError> {
-        self.try_delete_with_source(key, Some(TransceiverId::Local))
+        self.try_delete_with_source(key, Some(UpdateSource::LOCAL))
     }
 
     /// Removes a key from the map, returning the value if it existed.
     /// Also works for structural maps, but creates a map that no longer matches
-    /// the assumed type. # Safety
+    /// the assumed type.
+    ///
+    /// # Safety
     /// The map should no longer be used after this operation.
     /// FIXME: find a way to pass static str keys here
     pub unsafe fn try_delete_unchecked(&mut self, key: &ValueContainer) -> Result<ValueContainer, KeyNotFoundError> {
-        unsafe { self.try_delete_unchecked_with_source(key, Some(TransceiverId::Local)) }
+        unsafe { self.try_delete_unchecked_with_source(key, Some(UpdateSource::LOCAL)) }
     }
 
     /// Clears all entries in the map, returning an error if the map is not
     /// dynamic.
     pub fn try_clear(&mut self) -> Result<ValueContainer, MapAccessError> {
-        self.try_clear_with_source(Some(TransceiverId::Local))
+        self.try_clear_with_source(Some(UpdateSource::LOCAL))
     }
 
     /// Sets a value in the map, returning an error if it fails.
@@ -321,7 +323,7 @@ impl Map {
         key: impl Into<ValueContainer>,
         value: impl Into<ValueContainer>,
     ) -> Result<Option<ValueContainer>, KeyNotFoundError> {
-        self.try_set_with_source(key, value.into(), Some(TransceiverId::Local))
+        self.try_set_with_source(key, value.into(), Some(UpdateSource::LOCAL))
     }
 }
 
@@ -498,6 +500,7 @@ where
 #[cfg(test)]
 mod tests {
     use crate::prelude::*;
+    use crate::runtime::cache::shared_references_cache::SharedReferencesCache;
     use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
     use crate::shared_values::{SharedContainer, SharedContainerMutability};
     use crate::values::core_values::decimal::Decimal;
@@ -533,12 +536,14 @@ mod tests {
     #[test]
     fn ref_keys() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let mut cache = SharedReferencesCache::default();
 
         let mut map = Map::default();
         let key = ValueContainer::Shared(SharedContainer::new_owned_with_inferred_allowed_type(
             ValueContainer::from(42),
             SharedContainerMutability::Immutable,
             address_provider,
+            &mut cache,
         ));
 
         map.set_unchecked(key.clone(), "value".to_string());
@@ -552,6 +557,7 @@ mod tests {
             ValueContainer::from(42),
             SharedContainerMutability::Immutable,
             address_provider,
+            &mut cache,
         ));
         assert!(!map.has(&new_key));
         assert!(map.try_get(&new_key).is_err());

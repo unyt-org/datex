@@ -1,7 +1,7 @@
-//! This module defines the representation for [NormalExpressionData] that can
+//! This module defines the representation for [RegularExpressionData] that can
 //! hold the various kinds of data used in expressions.
 use crate::ast::expressions::expression::Expression;
-use crate::ast::expressions::{NormalExpression, TypeExpression, ValueAccessType};
+use crate::ast::expressions::{RegularExpression, TypeExpression, ValueAccessType};
 use crate::ast::spanned::Spanned;
 use crate::global::operators::{ArithmeticUnaryOperator, UnaryOperator};
 use crate::global::stack_index::StackIndex;
@@ -135,9 +135,9 @@ pub use entity_type_declaration::*;
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
 
-/// The different kinds of normal (non-type) expressions in the AST
+/// The different kinds of regular (non-type) expressions in the AST
 #[derive(Clone, Debug, PartialEq, Default)]
-pub enum NormalExpressionData {
+pub enum RegularExpressionData {
     /// This is a marker for recovery from parse errors.
     /// We should never use this manually.
     #[default]
@@ -183,8 +183,8 @@ pub enum NormalExpressionData {
     /// Map, e.g {"xy": 2, (3): 4, xy: "xy"}
     Map(Map),
 
-    Sender,
-    Receiver,
+    StreamSink,
+    StreamSource,
 
     /// One or more statements, e.g (1; 2; 3)
     Statements(Statements),
@@ -299,17 +299,17 @@ pub enum NormalExpressionData {
     EntityValue(EntityValueExpression),
 }
 
-impl NormalExpressionData {
+impl RegularExpressionData {
     pub fn callable_declaration(callable_declaration: CallableDeclaration) -> Self {
-        NormalExpressionData::CallableDeclaration(Box::new(callable_declaration))
+        RegularExpressionData::CallableDeclaration(Box::new(callable_declaration))
     }
 }
 
-impl Spanned for NormalExpressionData {
-    type Output = NormalExpression;
+impl Spanned for RegularExpressionData {
+    type Output = RegularExpression;
 
     fn with_span<T: Into<ops::Range<usize>>>(self, span: T) -> Self::Output {
-        NormalExpression {
+        RegularExpression {
             data: Box::new(self),
             span: span.into(),
             ty: None,
@@ -317,7 +317,7 @@ impl Spanned for NormalExpressionData {
     }
 
     fn with_default_span(self) -> Self::Output {
-        NormalExpression {
+        RegularExpression {
             data: Box::new(self),
             span: (0..0),
             ty: None,
@@ -325,17 +325,17 @@ impl Spanned for NormalExpressionData {
     }
 }
 
-impl From<NormalExpressionData> for NormalExpression {
-    fn from(value: NormalExpressionData) -> Self {
+impl From<RegularExpressionData> for RegularExpression {
+    fn from(value: RegularExpressionData) -> Self {
         value.with_default_span()
     }
 }
 
-impl Spanned for Box<NormalExpressionData> {
-    type Output = NormalExpression;
+impl Spanned for Box<RegularExpressionData> {
+    type Output = RegularExpression;
 
     fn with_span<T: Into<ops::Range<usize>>>(self, span: T) -> Self::Output {
-        NormalExpression {
+        RegularExpression {
             data: self,
             span: span.into(),
             ty: None,
@@ -343,7 +343,7 @@ impl Spanned for Box<NormalExpressionData> {
     }
 
     fn with_default_span(self) -> Self::Output {
-        NormalExpression {
+        RegularExpression {
             data: self,
             span: (0..0),
             ty: None,
@@ -351,13 +351,13 @@ impl Spanned for Box<NormalExpressionData> {
     }
 }
 
-// directly convert NormalExpression to a ValueContainer
-impl TryFrom<&NormalExpressionData> for ValueContainer {
+// directly convert RegularExpression to a ValueContainer
+impl TryFrom<&RegularExpressionData> for ValueContainer {
     type Error = ();
 
-    fn try_from(expr: &NormalExpressionData) -> Result<Self, Self::Error> {
+    fn try_from(expr: &RegularExpressionData) -> Result<Self, Self::Error> {
         Ok(match expr {
-            NormalExpressionData::UnaryOperation(UnaryOperation { operator, expression }) => {
+            RegularExpressionData::UnaryOperation(UnaryOperation { operator, expression }) => {
                 let value = ValueContainer::try_from(expression.data())?;
                 match value {
                     ValueContainer::Local(Value::Core(CoreValueWithClassification {
@@ -371,15 +371,15 @@ impl TryFrom<&NormalExpressionData> for ValueContainer {
                     _ => Err(())?,
                 }
             }
-            NormalExpressionData::Null => ValueContainer::Local(Value::null()),
-            NormalExpressionData::Boolean(b) => ValueContainer::from(b.clone()),
-            NormalExpressionData::Text(s) => ValueContainer::from(s.clone()),
-            NormalExpressionData::Decimal(d) => ValueContainer::from(d.clone()),
-            NormalExpressionData::Integer(i) => ValueContainer::from(i.clone()),
-            NormalExpressionData::TypedInteger(i) => ValueContainer::from(i.clone()),
-            NormalExpressionData::TypedDecimal(d) => ValueContainer::from(d.clone()),
-            NormalExpressionData::Endpoint(e) => ValueContainer::from(e.clone()),
-            NormalExpressionData::List(list) => {
+            RegularExpressionData::Null => ValueContainer::Local(Value::null()),
+            RegularExpressionData::Boolean(b) => ValueContainer::from(b.clone()),
+            RegularExpressionData::Text(s) => ValueContainer::from(s.clone()),
+            RegularExpressionData::Decimal(d) => ValueContainer::from(d.clone()),
+            RegularExpressionData::Integer(i) => ValueContainer::from(i.clone()),
+            RegularExpressionData::TypedInteger(i) => ValueContainer::from(i.clone()),
+            RegularExpressionData::TypedDecimal(d) => ValueContainer::from(d.clone()),
+            RegularExpressionData::Endpoint(e) => ValueContainer::from(e.clone()),
+            RegularExpressionData::List(list) => {
                 let entries = list
                     .items
                     .iter()
@@ -387,7 +387,7 @@ impl TryFrom<&NormalExpressionData> for ValueContainer {
                     .collect::<Result<Vec<ValueContainer>, ()>>()?;
                 ValueContainer::from(core_values::list::List::from(entries))
             }
-            NormalExpressionData::Map(pairs) => {
+            RegularExpressionData::Map(pairs) => {
                 let entries = pairs
                     .entries
                     .iter()

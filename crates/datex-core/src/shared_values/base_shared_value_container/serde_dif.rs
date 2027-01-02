@@ -8,6 +8,7 @@ use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
 use crate::types::type_definition::TypeDefinition;
 use crate::values::value_container::ValueContainer;
 use core::fmt;
+use core::ops::DerefMut;
 use serde::Serializer;
 use serde::de::{SeqAccess, Visitor};
 use serde::ser::SerializeSeq;
@@ -59,7 +60,11 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, BaseShare
             BaseSharedValueContainer::try_new(value_container, allowed_type, mutability)
                 .map_err(|err| serde::de::Error::custom(format!("invalid BaseSharedValueContainer: {err}")))?
         } else {
-            BaseSharedValueContainer::new_with_inferred_allowed_type(value_container, mutability)
+            BaseSharedValueContainer::new_with_inferred_allowed_type(
+                value_container,
+                mutability,
+                self.ctx.shared_references_cache.borrow_mut().deref_mut(),
+            )
         })
     }
 }

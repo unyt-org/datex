@@ -78,13 +78,17 @@ extern crate core;
 
 pub mod datex_registry;
 pub mod inspector;
+pub mod io;
 pub mod serde_compat;
 pub mod shared_wrappers;
 
+#[cfg(target_arch = "wasm32")]
 pub use inventory;
 pub use linkme;
 
 pub use serde;
+
+pub use indexmap;
 
 #[cfg(feature = "debug_dhat")]
 #[global_allocator]
@@ -140,6 +144,8 @@ pub mod crypto {
 
 /// Vault implementations selection based on target architecture and features.
 pub mod vault {
+    pub use datex_facades::vault::Vault;
+
     cfg_if::cfg_if! {
         if #[cfg(any(feature = "target_native", test))] {
             pub use datex_impls_native::vault::VaultNative as VaultImpl;

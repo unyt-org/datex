@@ -18,7 +18,7 @@ use crate::shared_values::base_shared_value_container::observers::{
     ObserveOptions, Observer, ObserverCallback, ObserverError, ObserverId,
 };
 use crate::shared_values::collapsed_container_value::{CollapsedContainerValue, CollapsedContainerValueMut};
-use crate::shared_values::shared_mut::SharedMut;
+use crate::shared_values::shared_mut_access::SharedMutAccess;
 use crate::shared_values::traits::SharedContainerCommon;
 use crate::traits::convert_value_container::ConvertValueContainer;
 use crate::types::type_definition::TypeDefinition;
@@ -69,11 +69,13 @@ impl SharedContainer {
         value_container: T,
         mutability: SharedContainerMutability,
         address_provider: &mut SelfOwnedPointerAddressProvider,
+        cache: &mut SharedReferencesCache,
     ) -> Self {
         SharedContainer::Owned(OwnedSharedContainer::new_with_inferred_allowed_type(
             value_container,
             mutability,
             address_provider,
+            cache,
         ))
     }
 
@@ -97,15 +99,22 @@ impl SharedContainer {
     /// a [SharedContainerMutability], and a [SelfOwnedPointerAddress].
     ///
     /// The allowed type is inferred from the value_container's allowed type.
+    ///
     /// # Safety
     /// The caller must ensure that the address is not used anywhere else.
     pub unsafe fn new_owned_with_inferred_allowed_type_unsafe<T: Into<ValueContainer>>(
         value_container: T,
         mutability: SharedContainerMutability,
         address: SelfOwnedPointerAddress,
+        cache: &mut SharedReferencesCache,
     ) -> Self {
         SharedContainer::Owned(unsafe {
-            OwnedSharedContainer::new_with_inferred_allowed_type_unsafe(value_container.into(), mutability, address)
+            OwnedSharedContainer::new_with_inferred_allowed_type_unsafe(
+                value_container.into(),
+                mutability,
+                address,
+                cache,
+            )
         })
     }
 
@@ -121,7 +130,7 @@ impl SharedContainer {
 
     /// Adds an observer to this shared container that will be notified on value
     /// changes.
-    pub fn observe(&self, observer: Observer) -> Result<ObserverId, ObserverError> {
+    pub fn observe(&self, observer: impl Into<Observer>) -> Result<ObserverId, ObserverError> {
         self.ensure_mutable_container()?;
         let res = self.observer_data_mut().observe(observer)?;
         self.ensure_local_nested_observe_callbacks();
@@ -187,9 +196,9 @@ impl SharedContainer {
     }
 
     /// Gets the current actual [TypeDefinition] of the collapsed inner [Value]
-    pub fn actual_type(&self) -> TypeDefinition {
+    pub fn actual_type(&self, cache: &mut SharedReferencesCache) -> TypeDefinition {
         let value = self.collapsed_value();
-        value.borrow().actual_type()
+        value.borrow().actual_type(cache)
     }
 
     pub fn collapsed_value(&self) -> CollapsedContainerValue<'_> {
@@ -316,6 +325,7 @@ impl SharedContainer {
                         CoreValue::Null,
                         SharedContainerMutability::Immutable,
                         SelfOwnedPointerAddress::new([0; 5]),
+                        &mut SharedReferencesCache::default(), // cache is not used for core value null
                     )
                 });
 
@@ -386,13 +396,13 @@ impl SharedContainer {
     /// Tries to get a mutable reference to the value as a specified type.
     /// Does not perform any type conversion.
     /// This only works for local values, not for shared values.
-    pub fn try_as_mut<T>(&self) -> Option<SharedMut<'_, T>>
+    pub fn try_as_mut<T>(&self) -> Option<SharedMutAccess<'_, T>>
     where
         T: ConvertValueContainer,
     {
         RefMut::filter_map(self.value_container_mut(), |value| value.try_as_mut::<T>())
             .ok()
-            .map(|v| SharedMut::new(v, self))
+            .map(|v| SharedMutAccess::new(v, self))
     }
 
     /// This method is called when a borrow of the inner shared container is
@@ -400,23 +410,6 @@ impl SharedContainer {
     pub fn notify_borrow_dropped(&self) {
         // TODO: this could be used in the future to trigger queued updates only
         // after a borrow was dropped
-    }
-
-    /// Marks the shared container as uninitialized.
-    #[allow(unused)]
-    pub(crate) fn mark_uninitialized(&mut self) {
-        match self {
-            SharedContainer::Owned(owned) => owned.mark_uninitialized(),
-            SharedContainer::Referenced(referenced) => referenced.mark_uninitialized(),
-        }
-    }
-
-    /// Unmarks the shared container as uninitialized.
-    pub(crate) fn unset_uninitialized(&mut self) {
-        match self {
-            SharedContainer::Owned(owned) => owned.unset_uninitialized(),
-            SharedContainer::Referenced(referenced) => referenced.unset_uninitialized(),
-        }
     }
 
     pub fn mark_debug(&self, is_debug: bool) {
@@ -492,10 +485,12 @@ mod tests {
     #[test]
     fn immutable_reference_observe_fails() {
         let address_provider = &mut SelfOwnedPointerAddressProvider::default();
+        let mut cache = SharedReferencesCache::default();
         let shared = SharedContainer::new_owned_with_inferred_allowed_type(
             42,
             SharedContainerMutability::Immutable,
             address_provider,
+            &mut cache,
         );
         assert_matches!(
             shared.observe(Observer::new(|_| {})),
@@ -506,6 +501,7 @@ mod tests {
             42,
             SharedContainerMutability::Mutable,
             address_provider,
+            &mut cache,
         );
         assert_matches!(r.observe(Observer::new(|_| {})), Ok(_));
     }

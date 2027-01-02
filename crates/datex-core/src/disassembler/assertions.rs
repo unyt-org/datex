@@ -1,9 +1,10 @@
 use crate::disassembler::options::DisassemblerOptions;
 use crate::disassembler::{
-    InstructionTree, disassemble_body, disassemble_body_to_string, disassemble_instruction_tree_to_string,
+    disassemble_body, disassemble_body_to_string, disassemble_instruction_tree_to_string,
     get_instruction_tree_from_list,
 };
 use crate::dxb_parser::body::InstructionWithSpan;
+use crate::instruction::instruction_tree::InstructionTree;
 use crate::instruction::regular_instruction::RegularInstruction;
 use crate::instruction::{CountOrUnbounded, Instruction, NestedInstructionResolutionStrategy};
 use crate::prelude::*;
@@ -12,7 +13,7 @@ use core::slice::Iter;
 pub macro assert_instructions_equal {
     ($dxb:expr, ($($expr:expr),* $(,)?)) => {{
         use $crate::disassembler::assertions::{resolve_instructions, assert_instruction_lists_eq};
-        use $crate::disassembler::{InstructionTree};
+        use $crate::instruction::instruction_tree::{InstructionTree};
         use $crate::instruction::Instruction;
 
         let dxb = $dxb;
@@ -24,7 +25,7 @@ pub macro assert_instructions_equal {
     }},
     ($dxb:expr, $vec:expr $(,)?) => {{
         use $crate::disassembler::assertions::{resolve_instructions, assert_instruction_lists_eq};
-        use $crate::disassembler::{InstructionTree};
+        use $crate::instruction::instruction_tree::{InstructionTree};
         use $crate::instruction::Instruction;
 
         let dxb = $dxb;

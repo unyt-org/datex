@@ -1,6 +1,6 @@
 //! This module defines the representation for callable declaration expressions
 //! in the AST.
-use crate::ast::expressions::{NormalExpression, TypeExpression};
+use crate::ast::expressions::{RegularExpression, TypeExpression};
 use crate::prelude::*;
 use crate::types::type_definition::callable::CallableKind;
 
@@ -13,7 +13,7 @@ pub struct CallableDeclaration {
     /// The signature of the callable.
     pub signature: CallableSignature,
     /// The body of the callable.
-    pub body: NormalExpression,
+    pub body: RegularExpression,
     /// The number of injected variables, if any.
     pub injected_variable_count: Option<u32>,
 }

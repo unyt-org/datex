@@ -1,4 +1,5 @@
 use crate::ast::expressions::expression::Expression;
+use crate::ast::expressions::tagged::TaggedTypeExpression;
 use crate::ast::expressions::{
     CallableTypeExpression, FixedSizeList, GenericAccess, Intersection, RangeTypeExpression, SliceList, StructuralList,
     StructuralMap, TypeExpression, TypeExpressionData, Union,
@@ -19,6 +20,16 @@ impl<E> VisitableTypeExpression<E> for RangeTypeExpression {
         Ok(())
     }
 }
+
+impl<E> VisitableTypeExpression<E> for TaggedTypeExpression {
+    fn walk_children(&mut self, visitor: &mut impl TypeExpressionVisitor<E>) -> Result<(), E> {
+        if let Some(ty) = &mut self.ty {
+            visitor.visit_type_expression(ty)?;
+        }
+        Ok(())
+    }
+}
+
 impl<E> VisitableTypeExpression<E> for StructuralList {
     fn walk_children(&mut self, visitor: &mut impl TypeExpressionVisitor<E>) -> Result<(), E> {
         for item in &mut self.0 {
@@ -58,7 +69,7 @@ impl<E> VisitableTypeExpression<E> for Union {
 
 impl<E> VisitableTypeExpression<E> for GenericAccess {
     fn walk_children(&mut self, visitor: &mut impl TypeExpressionVisitor<E>) -> Result<(), E> {
-        for arg in &mut self.access {
+        for arg in &mut self.parameters {
             visitor.visit_type_expression(arg)?;
         }
         Ok(())
@@ -106,6 +117,7 @@ impl<E> VisitableTypeExpression<E> for TypeExpression {
             TypeExpressionData::Mut(type_expression) => type_expression.walk_children(visitor),
             TypeExpressionData::Shared(type_expression) => type_expression.walk_children(visitor),
             TypeExpressionData::Range(type_expression) => type_expression.walk_children(visitor),
+            TypeExpressionData::Tagged(tagged_type_expression) => tagged_type_expression.walk_children(visitor),
 
             TypeExpressionData::Recover
             | TypeExpressionData::Identifier(_)

@@ -73,7 +73,7 @@ macro_rules! implement_rust_native_traits {
             where
                 Self: 'a,
             {
-                Ok(self.to_value_container())
+                Ok((*self).to_value_container())
             }
         }
         impl HasPartsKind for $type {}

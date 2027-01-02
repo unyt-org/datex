@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
@@ -6,5 +6,5 @@ mod ast_node_to_instructions;
 #[derive(Clone, Debug, PartialEq)]
 pub struct CreateMut {
     /// The expression being referenced.
-    pub expression: NormalExpression,
+    pub expression: RegularExpression,
 }

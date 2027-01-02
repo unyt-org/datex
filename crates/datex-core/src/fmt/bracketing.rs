@@ -1,6 +1,6 @@
 use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
-    BinaryOperation, ComparisonOperation, NormalExpression, NormalExpressionData, UnaryOperation,
+    BinaryOperation, ComparisonOperation, RegularExpression, RegularExpressionData, UnaryOperation,
 };
 use crate::fmt::options::BracketStyle;
 use crate::fmt::{Assoc, Format, Formatter, Operation, ParentContext};
@@ -12,7 +12,7 @@ impl<'a> Formatter<'a> {
     /// options.
     pub fn handle_bracketing(
         &'a self,
-        expression: &'a NormalExpression,
+        expression: &'a RegularExpression,
         doc: Format<'a>,
         parent_ctx: Option<ParentContext<'a>>,
         is_left_child_of_parent: bool,
@@ -24,7 +24,7 @@ impl<'a> Formatter<'a> {
     /// context.
     pub fn maybe_wrap_by_parent(
         &'a self,
-        expression: &'a NormalExpression,
+        expression: &'a RegularExpression,
         inner: Format<'a>,
         parent_ctx: Option<ParentContext<'a>>,
         is_left_child_of_parent: bool,
@@ -35,7 +35,7 @@ impl<'a> Formatter<'a> {
         }
 
         // handle Statements expression specially
-        if let NormalExpressionData::Statements(statements) = expression.data() {
+        if let RegularExpressionData::Statements(statements) = expression.data() {
             return
                 // brackets definitely needed because multiple statements or terminated
                 if statements.statements.len() > 1 || statements.is_terminated {
@@ -103,21 +103,21 @@ impl<'a> Formatter<'a> {
 
     // precedence of an expression (used for children that are not
     // binary/comparison)
-    fn expression_precedence(&self, expression: &NormalExpression) -> u8 {
+    fn expression_precedence(&self, expression: &RegularExpression) -> u8 {
         match expression.data() {
-            NormalExpressionData::BinaryOperation(BinaryOperation { operator, .. }) => {
+            RegularExpressionData::BinaryOperation(BinaryOperation { operator, .. }) => {
                 let (prec, _, _) = self.binary_operator_info(operator);
                 prec
             }
-            NormalExpressionData::ComparisonOperation(ComparisonOperation { operator, .. }) => {
+            RegularExpressionData::ComparisonOperation(ComparisonOperation { operator, .. }) => {
                 let (prec, _, _) = self.comparison_operator_info(operator);
                 prec
             }
-            NormalExpressionData::UnaryOperation(UnaryOperation { operator: op, .. }) => {
+            RegularExpressionData::UnaryOperation(UnaryOperation { operator: op, .. }) => {
                 let (prec, _, _) = self.unary_operator_info(op);
                 prec
             }
-            NormalExpressionData::CreateShared(_) => 40,
+            RegularExpressionData::CreateShared(_) => 40,
             _ => 255, // never need parens
         }
     }
@@ -128,7 +128,7 @@ impl<'a> Formatter<'a> {
     /// child is the left operand.
     fn needs_parens_for_child_expr(
         &self,
-        child: &NormalExpression,
+        child: &RegularExpression,
         parent_context: &ParentContext<'a>,
         is_left_child: bool,
     ) -> bool {
@@ -149,18 +149,21 @@ impl<'a> Formatter<'a> {
 
         // check if same operator and is associative
         let same_op_and_assoc = match (child.data(), &parent_context.operation) {
-            (NormalExpressionData::BinaryOperation(BinaryOperation { operator, .. }), Operation::Binary(parent_op)) => {
+            (
+                RegularExpressionData::BinaryOperation(BinaryOperation { operator, .. }),
+                Operation::Binary(parent_op),
+            ) => {
                 let (_, _, c_is_assoc) = self.binary_operator_info(operator);
                 operator == *parent_op && c_is_assoc
             }
             (
-                NormalExpressionData::ComparisonOperation(ComparisonOperation { operator, .. }),
+                RegularExpressionData::ComparisonOperation(ComparisonOperation { operator, .. }),
                 Operation::Comparison(parent_op),
             ) => {
                 let (_, _, c_is_assoc) = self.comparison_operator_info(operator);
                 operator == *parent_op && c_is_assoc
             }
-            (NormalExpressionData::UnaryOperation(UnaryOperation { operator, .. }), Operation::Unary(parent_op)) => {
+            (RegularExpressionData::UnaryOperation(UnaryOperation { operator, .. }), Operation::Unary(parent_op)) => {
                 let (_, _, c_is_assoc) = self.unary_operator_info(operator);
                 operator == *parent_op && c_is_assoc
             }

@@ -18,15 +18,15 @@ use core::time::Duration;
 mod to_instructions;
 #[cfg(feature = "ast")]
 mod to_datex_expression_data {
-    use crate::ast::expressions::NormalExpressionData;
+    use crate::ast::expressions::RegularExpressionData;
     use crate::traits::to_datex_expression_data::ToDatexExpressionData;
     use crate::values::core_values::integer::Integer;
     use core::time::Duration;
 
     impl ToDatexExpressionData for Duration {
-        fn to_datex_expression_data(&self) -> NormalExpressionData {
+        fn to_datex_expression_data(&self) -> RegularExpressionData {
             // TODO: use amount once implemented
-            NormalExpressionData::Integer(Integer::from(self.as_millis()))
+            RegularExpressionData::Integer(Integer::from(self.as_millis()))
         }
     }
 }

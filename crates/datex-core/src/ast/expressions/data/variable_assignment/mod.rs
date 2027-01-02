@@ -1,4 +1,4 @@
-use crate::ast::expressions::{NormalExpression, VariableId};
+use crate::ast::expressions::{RegularExpression, VariableId};
 use crate::global::operators::ModificationOperator;
 use crate::prelude::*;
 #[cfg(feature = "compiler")]
@@ -14,5 +14,5 @@ pub struct VariableAssignment {
     /// The operator used for the assignment, if any.
     pub operator: Option<ModificationOperator>,
     /// The expression being assigned to the variable.
-    pub expression: NormalExpression,
+    pub expression: RegularExpression,
 }

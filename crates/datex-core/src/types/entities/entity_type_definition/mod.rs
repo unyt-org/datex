@@ -10,8 +10,10 @@ pub mod dyn_deserialize;
 pub mod serde_dif;
 mod to_instructions;
 
+use crate::shared_values::SharedContainer;
 use crate::types::entities::entity_type_definition::dyn_deserialize::DeFn;
 use core::fmt::Display;
+
 mod equality;
 /// Represents a definition of an "entity" type,
 /// which describes a nominal type identified by a unique pointer id.
@@ -65,6 +67,21 @@ impl EntityTypeDefinition {
             impls,
             deserialize_from_dif,
         }
+    }
+
+    /// Get all shared containers referenced from impl signatures (e.g. as
+    /// return types).
+    pub(crate) fn referenced_shared_containers(&self) -> Vec<SharedContainer> {
+        let mut out = Vec::new();
+        for entity_impl in &self.impls {
+            for method in &entity_impl.methods {
+                method.callable.signature.collect_referenced_shared_containers(&mut out);
+            }
+            for static_method in &entity_impl.static_methods {
+                static_method.signature.collect_referenced_shared_containers(&mut out);
+            }
+        }
+        out
     }
 
     pub fn impls(&self) -> &[EntityImpl] {

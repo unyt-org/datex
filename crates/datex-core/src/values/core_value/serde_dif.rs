@@ -60,8 +60,8 @@ impl SerializeWithSerdeContext for CoreValue {
             }
             CoreValue::Callable(callable) => callable.serialize_with_ctx(ctx, serializer),
             CoreValue::Box(inner) => inner.serialize_with_ctx(ctx, serializer),
-            CoreValue::Sender(sender) => sender.serialize_with_ctx(ctx, serializer),
-            CoreValue::Receiver(receiver) => receiver.serialize_with_ctx(ctx, serializer),
+            CoreValue::StreamSink(sender) => sender.serialize_with_ctx(ctx, serializer),
+            CoreValue::StreamSource(receiver) => receiver.serialize_with_ctx(ctx, serializer),
             CoreValue::Uninitialized => panic!("Uninitialized value"),
         }
     }
@@ -691,7 +691,7 @@ mod tests {
             IntegerTypeVariant::I8 => CoreValue::TypedInteger(TypedInteger::I8(v as i8)),
             IntegerTypeVariant::I16 => CoreValue::TypedInteger(TypedInteger::I16(v as i16)),
             IntegerTypeVariant::I32 => CoreValue::TypedInteger(TypedInteger::I32(v as i32)),
-            IntegerTypeVariant::I64 => CoreValue::TypedInteger(TypedInteger::I64(v as i64)),
+            IntegerTypeVariant::I64 => CoreValue::TypedInteger(TypedInteger::I64(v)),
             IntegerTypeVariant::I128 => CoreValue::TypedInteger(TypedInteger::I128(v as i128)),
             IntegerTypeVariant::IBig => CoreValue::TypedInteger(TypedInteger::IBig((v as i128).into())),
             other => {
@@ -727,7 +727,7 @@ mod tests {
             IntegerTypeVariant::U8 => CoreValue::TypedInteger(TypedInteger::U8(v as u8)),
             IntegerTypeVariant::U16 => CoreValue::TypedInteger(TypedInteger::U16(v as u16)),
             IntegerTypeVariant::U32 => CoreValue::TypedInteger(TypedInteger::U32(v as u32)),
-            IntegerTypeVariant::U64 => CoreValue::TypedInteger(TypedInteger::U64(v as u64)),
+            IntegerTypeVariant::U64 => CoreValue::TypedInteger(TypedInteger::U64(v)),
             IntegerTypeVariant::U128 => CoreValue::TypedInteger(TypedInteger::U128(v as u128)),
         };
 

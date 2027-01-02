@@ -1,5 +1,5 @@
 use crate::ast::expressions::expression::Expression;
-use crate::ast::expressions::{NormalExpressionData, PropertyAccess};
+use crate::ast::expressions::{PropertyAccess, RegularExpressionData};
 use crate::compiler::ast_node_to_instructions::AstNodeToInstructions;
 use crate::compiler::context::CompilationContext;
 use crate::compiler::error::CompilerError;
@@ -24,11 +24,11 @@ impl AstNodeToInstructions for PropertyAccess {
             // depending on the key, handle different property accesses
             match self.property.data() {
                 // simple text key if length fits in u8
-                NormalExpressionData::Text(key) if key.len() <= 255 => {
+                RegularExpressionData::Text(key) if key.len() <= 255 => {
                     yield Ok(RegularInstruction::get_entry_text(key.as_string()).into());
                 }
                 // index access if integer fits in u32
-                NormalExpressionData::Integer(index) if let Some(index) = index.as_u32() => {
+                RegularExpressionData::Integer(index) if let Some(index) = index.as_u32() => {
                     yield Ok(RegularInstruction::get_entry_index(index).into());
                 }
                 _ => {

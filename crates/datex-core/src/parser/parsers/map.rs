@@ -1,11 +1,11 @@
-use crate::ast::expressions::{Map, NormalExpression, NormalExpressionData};
+use crate::ast::expressions::{Map, RegularExpression, RegularExpressionData};
 use crate::ast::spanned::Spanned;
 use crate::parser::lexer::Token;
 use crate::parser::{Parser, SpannedParserError};
 
 use crate::prelude::*;
 impl Parser {
-    pub fn parse_map(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub fn parse_map(&mut self) -> Result<RegularExpression, SpannedParserError> {
         let start = self.expect(Token::LeftCurly)?.span.start;
         let mut entries = Vec::new();
 
@@ -20,7 +20,7 @@ impl Parser {
             }
         }
         let end = self.expect(Token::RightCurly)?.span.end;
-        Ok(NormalExpressionData::Map(Map { entries }).with_span(start..end))
+        Ok(RegularExpressionData::Map(Map { entries }).with_span(start..end))
     }
 }
 
@@ -28,7 +28,7 @@ impl Parser {
 mod tests {
 
     use crate::ast::expressions::expression::Expression;
-    use crate::ast::expressions::{BinaryOperation, Map, NormalExpressionData};
+    use crate::ast::expressions::{BinaryOperation, Map, RegularExpressionData};
     use crate::ast::spanned::Spanned;
     use crate::global::operators::BinaryOperator;
     use crate::global::operators::binary::ArithmeticOperator;
@@ -38,7 +38,7 @@ mod tests {
     #[test]
     fn parse_empty_map() {
         let expr = parse("{}");
-        assert_eq!(expr.data(), &NormalExpressionData::Map(Map { entries: vec![] }));
+        assert_eq!(expr.data(), &RegularExpressionData::Map(Map { entries: vec![] }));
     }
 
     #[test]
@@ -46,15 +46,15 @@ mod tests {
         let expr = parse(r#"{"key1": true, "key2": false}"#);
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Map(Map {
+            &RegularExpressionData::Map(Map {
                 entries: vec![
                     (
-                        NormalExpressionData::Text("key1".into()).with_default_span(),
-                        NormalExpressionData::Boolean(true.into()).with_default_span()
+                        RegularExpressionData::Text("key1".into()).with_default_span(),
+                        RegularExpressionData::Boolean(true.into()).with_default_span()
                     ),
                     (
-                        NormalExpressionData::Text("key2".into()).with_default_span(),
-                        NormalExpressionData::Boolean(false.into()).with_default_span()
+                        RegularExpressionData::Text("key2".into()).with_default_span(),
+                        RegularExpressionData::Boolean(false.into()).with_default_span()
                     ),
                 ]
             })
@@ -66,15 +66,15 @@ mod tests {
         let expr = parse("{key1: true, key2: false}");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Map(Map {
+            &RegularExpressionData::Map(Map {
                 entries: vec![
                     (
-                        NormalExpressionData::Text("key1".into()).with_default_span(),
-                        NormalExpressionData::Boolean(true.into()).with_default_span()
+                        RegularExpressionData::Text("key1".into()).with_default_span(),
+                        RegularExpressionData::Boolean(true.into()).with_default_span()
                     ),
                     (
-                        NormalExpressionData::Text("key2".into()).with_default_span(),
-                        NormalExpressionData::Boolean(false.into()).with_default_span()
+                        RegularExpressionData::Text("key2".into()).with_default_span(),
+                        RegularExpressionData::Boolean(false.into()).with_default_span()
                     ),
                 ]
             })
@@ -86,15 +86,15 @@ mod tests {
         let expr = parse("{if: true, type: false}");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Map(Map {
+            &RegularExpressionData::Map(Map {
                 entries: vec![
                     (
-                        NormalExpressionData::Text("if".into()).with_default_span(),
-                        NormalExpressionData::Boolean(true.into()).with_default_span()
+                        RegularExpressionData::Text("if".into()).with_default_span(),
+                        RegularExpressionData::Boolean(true.into()).with_default_span()
                     ),
                     (
-                        NormalExpressionData::Text("type".into()).with_default_span(),
-                        NormalExpressionData::Boolean(false.into()).with_default_span()
+                        RegularExpressionData::Text("type".into()).with_default_span(),
+                        RegularExpressionData::Boolean(false.into()).with_default_span()
                     ),
                 ]
             })
@@ -106,21 +106,21 @@ mod tests {
         let expr = parse("{(x): true, (y + true): false}");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Map(Map {
+            &RegularExpressionData::Map(Map {
                 entries: vec![
                     (
-                        NormalExpressionData::Identifier("x".to_string()).with_default_span(),
-                        NormalExpressionData::Boolean(true.into()).with_default_span()
+                        RegularExpressionData::Identifier("x".to_string()).with_default_span(),
+                        RegularExpressionData::Boolean(true.into()).with_default_span()
                     ),
                     (
-                        NormalExpressionData::BinaryOperation(BinaryOperation {
-                            left: (NormalExpressionData::Identifier("y".to_string()).with_default_span()),
+                        RegularExpressionData::BinaryOperation(BinaryOperation {
+                            left: (RegularExpressionData::Identifier("y".to_string()).with_default_span()),
                             operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                            right: (NormalExpressionData::Boolean(true.into()).with_default_span()),
+                            right: (RegularExpressionData::Boolean(true.into()).with_default_span()),
                             ty: None,
                         })
                         .with_default_span(),
-                        NormalExpressionData::Boolean(false.into()).with_default_span()
+                        RegularExpressionData::Boolean(false.into()).with_default_span()
                     ),
                 ]
             })

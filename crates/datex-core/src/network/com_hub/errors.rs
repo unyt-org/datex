@@ -130,6 +130,8 @@ impl Display for ComHubError {
 #[derive(Debug)]
 pub enum SocketEndpointRegistrationError {
     SocketEndpointAlreadyRegistered,
+    /// The socket was removed before the endpoint could be registered
+    SocketNotFound,
 }
 
 #[derive(Debug)]

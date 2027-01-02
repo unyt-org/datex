@@ -19,8 +19,8 @@ use crate::values::core_values::integer::typed_integer::{IntegerTypeVariant, Typ
 use crate::values::core_values::list::List;
 use crate::values::core_values::map::Map;
 use crate::values::core_values::range::Range;
-use crate::values::core_values::receiver::ValueContainerReceiver;
-use crate::values::core_values::sender::ValueContainerSender;
+use crate::values::core_values::stream_sink::ValueContainerStreamSink;
+use crate::values::core_values::stream_source::ValueContainerStreamSource;
 use crate::values::core_values::text::Text;
 use crate::values::value_container::ValueContainer;
 use core::fmt::{Debug, Display, Formatter};
@@ -54,8 +54,8 @@ pub enum CoreValue {
     Callable(Callable),
     Range(Range),
     Instant(Instant),
-    Sender(ValueContainerSender),
-    Receiver(ValueContainerReceiver),
+    StreamSink(ValueContainerStreamSink),
+    StreamSource(ValueContainerStreamSource),
     /// Used for nested values, e.g. #Tagged (shared 42)
     Box(Box<ValueContainer>),
 }
@@ -91,8 +91,8 @@ impl From<&CoreValue> for CoreLibTypeId {
             CoreValue::Instant(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Instant),
             CoreValue::Uninitialized => CoreLibTypeId::Base(CoreLibBaseTypeId::Never),
             CoreValue::Box(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Box),
-            CoreValue::Sender(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Sender),
-            CoreValue::Receiver(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::Receiver),
+            CoreValue::StreamSink(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::StreamSink),
+            CoreValue::StreamSource(_) => CoreLibTypeId::Base(CoreLibBaseTypeId::StreamSource),
         }
     }
 }
@@ -188,11 +188,7 @@ impl CoreValue {
             CoreValue::Text(text) => Integer::try_from_string(&text.as_string()).ok(),
             CoreValue::TypedInteger(int) => Some(int.as_integer()),
             CoreValue::Integer(int) => Some(int.clone()),
-            CoreValue::Decimal(decimal) => {
-                // FIXME #316 currently bad as f64 can be infinity or nan
-                // convert decimal directly to integer into_f64 is wrong here
-                Some(Integer::from(decimal.into_f64() as i128))
-            }
+            CoreValue::Decimal(decimal) => decimal.as_integer().map(Integer::from),
             CoreValue::TypedDecimal(decimal) => decimal.as_integer().map(Integer::from),
             _ => None,
         }
@@ -207,6 +203,35 @@ impl CoreValue {
             }
             CoreValue::Decimal(decimal) => Some(TypedInteger::from(decimal.into_f64() as i128)),
             CoreValue::TypedDecimal(decimal) => decimal.as_integer().map(TypedInteger::from),
+            _ => None,
+        }
+    }
+
+    /// Casts a number to the given number type.
+    /// Returns None if this is not a number, if it already has a matching type,
+    /// or if it does not fit in the range.
+    pub fn try_cast_number(&self, ty: CoreLibTypeId) -> Option<CoreValue> {
+        let current_core_ty = CoreLibTypeId::from(self);
+        if current_core_ty == ty
+            || CoreLibTypeId::Base(current_core_ty.base_type_id()) == ty
+            || !matches!(
+                current_core_ty.base_type_id(),
+                CoreLibBaseTypeId::Integer | CoreLibBaseTypeId::Decimal
+            )
+        {
+            return None;
+        }
+        match ty {
+            CoreLibTypeId::Base(CoreLibBaseTypeId::Integer) => self.cast_to_integer().map(CoreValue::Integer),
+            CoreLibTypeId::Base(CoreLibBaseTypeId::Decimal) => self.cast_to_decimal().map(CoreValue::Decimal),
+            CoreLibTypeId::Variant(CoreLibVariantTypeId::Integer(variant)) => {
+                CoreValue::Integer(self.cast_to_integer()?)
+                    .cast_to_typed_integer(variant)
+                    .map(CoreValue::TypedInteger)
+            }
+            CoreLibTypeId::Variant(CoreLibVariantTypeId::Decimal(variant)) => {
+                self.cast_to_typed_decimal(variant).map(CoreValue::TypedDecimal)
+            }
             _ => None,
         }
     }
@@ -244,8 +269,8 @@ impl Display for CoreValue {
             }
             CoreValue::Uninitialized => write!(f, "[[ uninitialized ]]"),
             CoreValue::Box(inner) => write!(f, "({})", inner),
-            CoreValue::Sender(_sender) => write!(f, "[[ sender ]]"),
-            CoreValue::Receiver(_receiver) => write!(f, "[[ receiver ]]"),
+            CoreValue::StreamSink(_sender) => write!(f, "[[ sender ]]"),
+            CoreValue::StreamSource(_receiver) => write!(f, "[[ receiver ]]"),
         }
     }
 }

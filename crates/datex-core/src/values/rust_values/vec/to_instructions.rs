@@ -29,21 +29,42 @@ where
     }
 }
 
-/// Optimized implementation of `ToInstructions` for `Vec<u8>`, which uses a
+/// Optimized implementations of `ToInstructions` for integer vectors, using a
 /// compact list representation.
-impl ToInstructions for Vec<u8> {
-    fn to_instructions<'a>(
-        &'a self,
-        _visitor: &'a mut dyn ValueVisitor,
-        _cache: &'a mut SharedReferencesCache,
-    ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
-        Box::new(gen move {
-            yield RegularInstruction::CompactList(CompactListData {
-                element_count: self.len() as u32,
-                core_lib_type: CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8)),
-                elements: self.clone(),
-            })
-            .into();
-        })
+macro impl_compact_list_to_instructions {
+    ($($ty:ty => $variant:ident),* $(,)?) => {
+        $(
+            impl ToInstructions for Vec<$ty> {
+                fn to_instructions<'a>(
+                    &'a self,
+                    _visitor: &'a mut dyn ValueVisitor,
+                    _cache: &'a mut SharedReferencesCache,
+                ) -> Box<dyn Iterator<Item = crate::instruction::Instruction> + 'a> {
+                    Box::new(gen move {
+                        yield RegularInstruction::CompactList(CompactListData {
+                            element_count: self.len() as u32,
+                            core_lib_type: CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(
+                                IntegerTypeVariant::$variant,
+                            )),
+                            elements: self.iter().flat_map(|v| v.to_le_bytes()).collect(),
+                        })
+                        .into();
+                    })
+                }
+            }
+        )*
     }
 }
+
+impl_compact_list_to_instructions!(
+    u8 => U8,
+    u16 => U16,
+    u32 => U32,
+    u64 => U64,
+    u128 => U128,
+    i8 => I8,
+    i16 => I16,
+    i32 => I32,
+    i64 => I64,
+    i128 => I128,
+);

@@ -1,4 +1,5 @@
 use crate::channel::mpsc::{UnboundedReceiver, create_unbounded_channel};
+use crate::channel::oneshot::Sender;
 use crate::network::com_hub::errors::ComInterfaceCreateError;
 pub use crate::network::com_hub::managers::com_interface_manager::ComInterfaceAsyncFactoryResult;
 use crate::network::com_interfaces::com_interface::ComInterfaceUUID;
@@ -16,7 +17,6 @@ use crate::values::value::Value;
 use core::async_iter::AsyncIterator;
 use core::fmt::Debug;
 use core::pin::Pin;
-use futures::channel::oneshot::Sender;
 use futures_core::future::LocalBoxFuture;
 
 pub type NewSocketsIterator = Pin<Box<dyn AsyncIterator<Item = Result<SocketConfiguration, ()>> + 'static>>;
@@ -181,7 +181,7 @@ impl SocketConfiguration {
             SendCallback::new_async(move |block: Vec<u8>| {
                 let out_sender = out_sender.clone();
                 async move {
-                    let (sender, receiver) = futures::channel::oneshot::channel::<Result<SendSuccess, SendFailure>>();
+                    let (sender, receiver) = crate::channel::oneshot::channel::<Result<SendSuccess, SendFailure>>();
                     out_sender.try_lock().unwrap().send((block, sender)).await.unwrap();
                     receiver.await.unwrap()
                 }

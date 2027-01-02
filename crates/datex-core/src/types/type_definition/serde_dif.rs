@@ -13,7 +13,7 @@ use crate::shared_values::SharedContainer;
 use crate::types::shared_container_containing_type::SharedContainerContainingType;
 use crate::types::r#type::Type;
 use crate::types::type_definition::callable::CallableTypeDefinition;
-use crate::types::type_definition::collection::CollectionTypeDefinition;
+use crate::types::type_definition::generic::GenericTypeDefinition;
 use crate::types::type_definition::impl_type::ImplMarkers;
 use crate::types::type_definition::intersection::IntersectionTypeDefinition;
 use crate::types::type_definition::list::ListTypeDefinition;
@@ -46,7 +46,7 @@ impl SerializeWithSerdeContext for TypeDefinition {
                     }
                     TypeDefinition::Map(map_def) => outer.serialize_value(&ValueWithSerdeContext::new(map_def, ctx))?,
                     TypeDefinition::Range(range) => outer.serialize_value(&ValueWithSerdeContext::new(range, ctx))?,
-                    TypeDefinition::Collection(collection_type_definition) => {
+                    TypeDefinition::Generic(collection_type_definition) => {
                         outer.serialize_value(&ValueWithSerdeContext::new(collection_type_definition, ctx))?
                     }
                     TypeDefinition::Shared(shared_container_containing_type) => outer.serialize_value(
@@ -131,9 +131,9 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, TypeDefin
                 TypeDefinition::Range(range)
             }
 
-            TypeDefinitionKind::Collection => {
-                let collection = map.next_value_seed(self.cast::<CollectionTypeDefinition>())?;
-                TypeDefinition::Collection(collection)
+            TypeDefinitionKind::Generic => {
+                let collection = map.next_value_seed(self.cast::<GenericTypeDefinition>())?;
+                TypeDefinition::Generic(collection)
             }
 
             TypeDefinitionKind::Box => {

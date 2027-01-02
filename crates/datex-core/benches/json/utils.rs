@@ -39,8 +39,7 @@ pub fn json_to_json_syntax_value(json: &str) -> json_syntax::Value {
 
 pub fn json_to_datex_value(json: &str) -> ValueContainer {
     let runtime = Runtime::stub();
-    let (dxb, _) =
-        compile_script(json, CompileOptions::default(), runtime.clone()).expect("Failed to parse JSON string");
+    let (dxb, _) = compile_script(json, CompileOptions::default(), &runtime).expect("Failed to parse JSON string");
     let exec_input = ExecutionInput::new(
         DXBWithSharedValues::new(dxb, vec![]),
         ExecutionCallerMetadata::local_default(),
@@ -69,7 +68,7 @@ pub fn json_to_runtime_value_datex(json: &str) {
         CompileOptions {
             ..CompileOptions::default()
         },
-        runtime.clone(),
+        &runtime,
     )
     .expect("Failed to parse JSON string");
     let exec_input = ExecutionInput::new(
@@ -88,7 +87,7 @@ pub fn json_to_runtime_value_datex_auto_static_detection(json: &str) -> ValueCon
         CompileOptions {
             ..CompileOptions::default()
         },
-        Runtime::stub(),
+        &Runtime::stub(),
     )
     .unwrap();
     if let StaticValueOrDXB::StaticValue(value) = dxb {
@@ -109,7 +108,7 @@ pub fn json_to_dxb(json: &str) {
         CompileOptions {
             ..CompileOptions::default()
         },
-        Runtime::stub(),
+        &Runtime::stub(),
     )
     .expect("Failed to parse JSON string");
     assert!(!dxb.is_empty(), "Expected DXB to be non-empty");

@@ -21,7 +21,10 @@ impl BaseSharedValueContainer {
 
         // Validate while borrowing `update`.
         if let UpdateOperation::Replace(replace) = operation {
-            if !self.allowed_type().is_superset_of(&replace.value.actual_type()) {
+            if !self
+                .allowed_type()
+                .is_superset_of(&replace.value.actual_type(&mut cache.borrow_mut()))
+            {
                 // FIXE type check
 
                 // return Err(UpdateError::type_error(
@@ -36,7 +39,7 @@ impl BaseSharedValueContainer {
         // If the inner is not a local value, it should have been triggered via
         // a direct update for the inner shared container
         if let ValueContainer::Local(local_value) = &mut self.value_container {
-            // Set source_id to None since we don't want the inner container to
+            // Set source to None since we don't want the inner container to
             // trigger its own observers. The observers are already triggered
             // from the parent shared container
             local_value.try_update_collapsed_local_inner(operation, path, None, cache)

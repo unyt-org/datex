@@ -25,7 +25,9 @@ impl From<SharedContainerContainingType> for SharedContainer {
 
 impl SharedContainerContainingType {
     /// Creates a new [SharedContainerContainingType] from a [SharedContainer]
-    /// without checking the constraint. # Safety
+    /// without checking the constraint.
+    ///
+    /// # Safety
     /// The caller must ensure that the constraint for
     /// [SharedContainerContainingType] is satisfied (i.e. the allowed type of
     /// the container is a [TypeDefinition::Type])

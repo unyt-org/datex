@@ -12,6 +12,12 @@ mod ast_node_to_instructions;
 pub struct GenericAccess {
     /// The base type being accessed.
     pub base: String,
-    /// The types being accessed on the base type.
-    pub access: Vec<TypeExpression>,
+    /// The type parameters
+    pub parameters: Vec<TypeExpression>,
+}
+
+impl GenericAccess {
+    pub fn new(base: String, parameters: Vec<TypeExpression>) -> Self {
+        Self { base, parameters }
+    }
 }

@@ -21,7 +21,7 @@ where
                 inner: CoreValue::Null, ..
             }) => Ok(None),
             // native "None" value
-            Value::Native(NativeCoreValue { value })
+            Value::Native(NativeCoreValue { value, .. })
                 if value.as_any().is::<Option<T>>()
                     && value.as_any().downcast_ref::<Option<T>>().unwrap().is_none() =>
             {
@@ -29,6 +29,13 @@ where
             }
             // other T values, convert to Some(T)
             value => value.try_into_value::<T>().map(Option::Some),
+        }
+    }
+
+    fn try_convert_from_value(value: Value) -> Result<Self, ()> {
+        match Self::try_from_value(value) {
+            Ok(value) => Ok(value),
+            Err(value) => T::try_convert_from_value(value).map(Some),
         }
     }
 

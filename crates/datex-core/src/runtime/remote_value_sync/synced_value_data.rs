@@ -1,17 +1,48 @@
 use crate::collections::HashMap;
+use crate::prelude::*;
 
 use crate::runtime::execution::context::RemoteExecutionContext;
 use crate::shared_values::base_shared_value_container::observers::ObserverId;
 use crate::shared_values::{PointerAddress, SharedContainer, Subscribers};
+use crate::value_updates::update_data::Update;
+use crate::values::core_values::endpoint::Endpoint;
+use alloc::collections::VecDeque;
 use core::assert_matches;
 
 #[derive(Debug, Default)]
 pub struct SyncedValueData {
     subscribers: HashMap<SharedContainer, Subscribers>,
     owner_observers: HashMap<SharedContainer, ObserverId>,
+    /// Updates that still have to be sent, with their receivers
+    pending_updates: HashMap<PointerAddress, VecDeque<(Vec<Endpoint>, Update)>>,
 }
 
 impl SyncedValueData {
+    /// Returns true if there are no updates being sent for the pointer address
+    /// yet
+    pub fn push_pending_update(&mut self, address: PointerAddress, update: Update, endpoints: Vec<Endpoint>) -> bool {
+        let is_first = !self.pending_updates.contains_key(&address);
+        self.pending_updates
+            .entry(address)
+            .or_default()
+            .push_back((endpoints, update));
+        is_first
+    }
+
+    /// Returns the next pending updates
+    pub fn take_pending_updates(&mut self, address: &PointerAddress) -> Option<(Vec<Endpoint>, Vec<Update>)> {
+        let pending = self.pending_updates.get_mut(address)?;
+        let Some((endpoints, update)) = pending.pop_front() else {
+            self.pending_updates.remove(address);
+            return None;
+        };
+        let mut updates = vec![update];
+        while let Some((_, update)) = pending.pop_front_if(|(next, _)| *next == endpoints) {
+            updates.push(update);
+        }
+        Some((endpoints, updates))
+    }
+
     pub fn get_subscribers_mut(&mut self, shared: &SharedContainer) -> Option<&mut Subscribers> {
         self.subscribers.get_mut(shared)
     }

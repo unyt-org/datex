@@ -23,6 +23,8 @@ pub enum SelfAccess {
     Moved,
     /// Indicates that the self is passed as a `Box<Self>`
     Boxed,
+    /// Indicates that the self is passed as a `&Shared<Self>`
+    Shared,
 }
 
 /// Generates a mapping for the fields of a struct or the variants of an enum,
@@ -116,6 +118,7 @@ pub fn map_enum_variants(
         }
         SelfAccess::BorrowedIdent { self_value, .. } => quote! { #self_value },
         SelfAccess::Boxed => quote! { *self },
+        SelfAccess::Shared => quote! { &self.borrow() },
     };
 
     quote! {
@@ -151,6 +154,11 @@ pub fn generate_struct_field_accessors(fields: &Fields, self_access: SelfAccess)
             SelfAccess::Moved | SelfAccess::Boxed => {
                 quote! {
                     let #normalized_ident = self.#accessor;
+                }
+            }
+            SelfAccess::Shared => {
+                quote! {
+                    // TODO: add accessors for shared fields if needed
                 }
             }
         })

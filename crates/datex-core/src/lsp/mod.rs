@@ -11,7 +11,7 @@ use core::cell::RefCell;
 pub mod io;
 
 use crate::ast::expressions::{
-    NormalExpressionData, ValueAccessType, VariableAccess, VariableAssignment, VariableDeclaration,
+    RegularExpressionData, ValueAccessType, VariableAccess, VariableAssignment, VariableDeclaration,
 };
 use crate::collections::HashMap;
 use crate::compiler::precompiler::precompiled_ast::RichAst;
@@ -148,8 +148,8 @@ impl LanguageServer for LanguageServerBackend {
         if let Some(expression) = expression {
             Ok(match *expression.data {
                 // show variable type info on hover
-                NormalExpressionData::VariableDeclaration(VariableDeclaration { name, id: Some(id), .. })
-                | NormalExpressionData::VariableAssignment(VariableAssignment { name, id: Some(id), .. }) => {
+                RegularExpressionData::VariableDeclaration(VariableDeclaration { name, id: Some(id), .. })
+                | RegularExpressionData::VariableAssignment(VariableAssignment { name, id: Some(id), .. }) => {
                     let variable_metadata = self.get_variable_by_id(id).unwrap();
                     Some(self.get_language_string_hover(&format!(
                         "{} {}: {}",
@@ -161,7 +161,7 @@ impl LanguageServer for LanguageServerBackend {
                     )))
                 }
 
-                NormalExpressionData::VariableAccess(VariableAccess { id, name, access_type }) => {
+                RegularExpressionData::VariableAccess(VariableAccess { id, name, access_type }) => {
                     let variable_metadata = self.get_variable_by_id(id).unwrap();
                     Some(self.get_language_string_hover(&format!(
                         "{}{} {}: {}",
@@ -179,20 +179,26 @@ impl LanguageServer for LanguageServerBackend {
                 }
 
                 // show value info on hover for literals
-                NormalExpressionData::Integer(integer) => Some(self.get_language_string_hover(&format!("{}", integer))),
-                NormalExpressionData::TypedInteger(typed_integer) => {
+                RegularExpressionData::Integer(integer) => {
+                    Some(self.get_language_string_hover(&format!("{}", integer)))
+                }
+                RegularExpressionData::TypedInteger(typed_integer) => {
                     Some(self.get_language_string_hover(&format!("{}", typed_integer)))
                 }
-                NormalExpressionData::Decimal(decimal) => Some(self.get_language_string_hover(&format!("{}", decimal))),
-                NormalExpressionData::TypedDecimal(typed_decimal) => {
+                RegularExpressionData::Decimal(decimal) => {
+                    Some(self.get_language_string_hover(&format!("{}", decimal)))
+                }
+                RegularExpressionData::TypedDecimal(typed_decimal) => {
                     Some(self.get_language_string_hover(&format!("{}", typed_decimal)))
                 }
-                NormalExpressionData::Boolean(boolean) => Some(self.get_language_string_hover(&format!("{}", boolean))),
-                NormalExpressionData::Text(text) => Some(self.get_language_string_hover(&format!("\"{}\"", text))),
-                NormalExpressionData::Endpoint(endpoint) => {
+                RegularExpressionData::Boolean(boolean) => {
+                    Some(self.get_language_string_hover(&format!("{}", boolean)))
+                }
+                RegularExpressionData::Text(text) => Some(self.get_language_string_hover(&format!("\"{}\"", text))),
+                RegularExpressionData::Endpoint(endpoint) => {
                     Some(self.get_language_string_hover(&format!("{}", endpoint)))
                 }
-                NormalExpressionData::Null => Some(self.get_language_string_hover("null")),
+                RegularExpressionData::Null => Some(self.get_language_string_hover("null")),
 
                 _ => None,
             })
@@ -233,7 +239,7 @@ impl LanguageServer for LanguageServerBackend {
         let expression = self.get_expression_at_position(&params.text_document_position_params);
         if let Some(expression) = expression {
             match *expression.data {
-                NormalExpressionData::VariableAccess(VariableAccess { id, name: _, .. }) => {
+                RegularExpressionData::VariableAccess(VariableAccess { id, name: _, .. }) => {
                     let uri = params.text_document_position_params.text_document.uri;
                     let mut workspace = self.compiler_workspace.borrow_mut();
                     let file = workspace.get_file_mut(&uri).unwrap();

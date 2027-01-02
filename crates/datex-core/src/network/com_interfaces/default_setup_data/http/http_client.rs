@@ -1,4 +1,4 @@
-use crate::network::com_interfaces::com_interface::properties::ComInterfaceProperties;
+use crate::network::com_interfaces::com_interface::properties::{ComInterfaceProperties, ReconnectionConfig};
 use crate::prelude::*;
 use datex_macros_internal::Datex;
 use serde::{Deserialize, Serialize};
@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Datex, Clone, Debug, Serialize, Deserialize)]
 #[datex(structural)]
 pub struct HTTPClientInterfaceSetupData {
-    /// A websocket URL (http:// or https://).
+    /// An HTTP URL (http:// or https://).
     pub url: String,
 }
 
@@ -19,5 +19,9 @@ impl HTTPClientInterfaceSetupData {
             max_bandwidth: 1000,
             ..ComInterfaceProperties::default()
         }
+    }
+
+    pub fn get_reconnection_config() -> ReconnectionConfig {
+        ReconnectionConfig::default()
     }
 }

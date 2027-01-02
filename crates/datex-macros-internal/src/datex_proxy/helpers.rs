@@ -1,7 +1,50 @@
 use crate::datex_proxy::data::StructureData;
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Attribute, Expr, Lit, Meta};
+use syn::parse::Parse;
+use syn::{Attribute, Expr, Lit, LitStr, Meta};
+
+/// Attributes for `#[datex(...)]` on modules and top-level functions:
+/// currently only `name = "..."`.
+pub struct NameAttributes {
+    pub name: Option<String>,
+}
+
+impl Parse for NameAttributes {
+    fn parse(input: syn::parse::ParseStream) -> syn::Result<Self> {
+        let mut name: Option<LitStr> = None;
+
+        while !input.is_empty() {
+            let ident: syn::Ident = input.parse()?;
+            input.parse::<syn::Token![=]>()?;
+
+            if ident == "name" {
+                name = Some(input.parse()?);
+            } else {
+                return Err(syn::Error::new(ident.span(), "unknown datex attribute"));
+            }
+
+            if input.peek(syn::Token![,]) {
+                input.parse::<syn::Token![,]>()?;
+            }
+        }
+
+        Ok(Self {
+            name: name.map(|lit| lit.value()),
+        })
+    }
+}
+
+/// Removes `#[datex]` / `#[datex(...)]` attributes from a list of attributes.
+pub fn strip_datex_attributes(attrs: &mut Vec<Attribute>) {
+    attrs.retain(|attr| {
+        attr.path()
+            .segments
+            .last()
+            .map(|segment| segment.ident != "datex")
+            .unwrap_or(true)
+    });
+}
 
 /// Generates a TokenStream that creates a PointerAddress for the given
 /// structure data.

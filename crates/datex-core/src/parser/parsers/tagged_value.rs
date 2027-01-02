@@ -1,4 +1,4 @@
-use crate::ast::expressions::{NormalExpression, NormalExpressionData, Tagged};
+use crate::ast::expressions::{RegularExpression, RegularExpressionData, Tagged};
 use crate::ast::spanned::Spanned;
 use crate::parser::errors::ParserError;
 use crate::parser::lexer::{SpannedToken, Token};
@@ -6,13 +6,13 @@ use crate::parser::parsers::expression::UNARY_BP;
 use crate::parser::{Parser, SpannedParserError};
 use crate::prelude::*;
 impl Parser {
-    pub(crate) fn parse_tagged_value(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_tagged_value(&mut self) -> Result<RegularExpression, SpannedParserError> {
         // expect next token to be a tag
         let tag = self.expect_tag()?;
 
         // if followed by no tokens, return empty tag
         if !self.has_more_tokens() {
-            Ok(NormalExpressionData::Tag(Tagged { tag, expression: None }).with_default_span())
+            Ok(RegularExpressionData::Tag(Tagged { tag, expression: None }).with_default_span())
         } else {
             Ok(match self.peek()?.token.clone() {
                 // if followed by bracket, handle inner expression
@@ -22,14 +22,14 @@ impl Parser {
                         maybe_expression,
                         &[], // TODO: recover?
                     )?;
-                    NormalExpressionData::Tag(Tagged {
+                    RegularExpressionData::Tag(Tagged {
                         tag,
                         expression: Some(expression),
                     })
                     .with_default_span()
                 }
                 // else, return empty tag
-                _ => NormalExpressionData::Tag(Tagged { tag, expression: None }).with_default_span(),
+                _ => RegularExpressionData::Tag(Tagged { tag, expression: None }).with_default_span(),
             })
         }
     }
@@ -57,7 +57,7 @@ impl Parser {
 mod tests {
 
     use crate::ast::expressions::expression::Expression;
-    use crate::ast::expressions::{ComparisonOperation, List, Map, NormalExpressionData, Tagged};
+    use crate::ast::expressions::{ComparisonOperation, List, Map, RegularExpressionData, Tagged};
     use crate::ast::spanned::Spanned;
     use crate::global::operators::ComparisonOperator;
     use crate::parser::tests::parse;
@@ -69,7 +69,7 @@ mod tests {
         let expr = parse("#MyTag");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Tag(Tagged {
+            &RegularExpressionData::Tag(Tagged {
                 tag: "MyTag".to_string(),
                 expression: None
             })
@@ -81,13 +81,13 @@ mod tests {
         let expr = parse("#MyTag { a: 42u8 }");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Tag(Tagged {
+            &RegularExpressionData::Tag(Tagged {
                 tag: "MyTag".to_string(),
                 expression: Some(
-                    NormalExpressionData::Map(Map {
+                    RegularExpressionData::Map(Map {
                         entries: vec![(
-                            NormalExpressionData::Text("a".into()).with_default_span(),
-                            NormalExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span(),
+                            RegularExpressionData::Text("a".into()).with_default_span(),
+                            RegularExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span(),
                         )]
                     })
                     .with_default_span()
@@ -101,13 +101,13 @@ mod tests {
         let expr = parse("#MyTag [true, false]");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Tag(Tagged {
+            &RegularExpressionData::Tag(Tagged {
                 tag: "MyTag".to_string(),
                 expression: Some(
-                    NormalExpressionData::List(List {
+                    RegularExpressionData::List(List {
                         items: vec![
-                            NormalExpressionData::Boolean(true.into()).with_default_span(),
-                            NormalExpressionData::Boolean(false.into()).with_default_span(),
+                            RegularExpressionData::Boolean(true.into()).with_default_span(),
+                            RegularExpressionData::Boolean(false.into()).with_default_span(),
                         ]
                     })
                     .with_default_span()
@@ -121,9 +121,9 @@ mod tests {
         let expr = parse("#MyTag (42u8)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Tag(Tagged {
+            &RegularExpressionData::Tag(Tagged {
                 tag: "MyTag".to_string(),
-                expression: Some(NormalExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span())
+                expression: Some(RegularExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span())
             })
         );
     }
@@ -134,29 +134,29 @@ mod tests {
 
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::List(List {
+            &RegularExpressionData::List(List {
                 items: vec![
-                    NormalExpressionData::Tag(Tagged {
+                    RegularExpressionData::Tag(Tagged {
                         tag: "Tag1".to_string(),
                         expression: Some(
-                            NormalExpressionData::Map(Map {
+                            RegularExpressionData::Map(Map {
                                 entries: vec![(
-                                    NormalExpressionData::Text("a".into()).with_default_span(),
-                                    NormalExpressionData::TypedInteger(TypedInteger::U8(1)).with_default_span(),
+                                    RegularExpressionData::Text("a".into()).with_default_span(),
+                                    RegularExpressionData::TypedInteger(TypedInteger::U8(1)).with_default_span(),
                                 )]
                             })
                             .with_default_span()
                         )
                     })
                     .with_default_span(),
-                    NormalExpressionData::Tag(Tagged {
+                    RegularExpressionData::Tag(Tagged {
                         tag: "Tag2".to_string(),
                         expression: None
                     })
                     .with_default_span(),
-                    NormalExpressionData::Tag(Tagged {
+                    RegularExpressionData::Tag(Tagged {
                         tag: "Tag3".to_string(),
-                        expression: Some(NormalExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span())
+                        expression: Some(RegularExpressionData::TypedInteger(TypedInteger::U8(42)).with_default_span())
                     })
                     .with_default_span(),
                 ]
@@ -169,14 +169,14 @@ mod tests {
         let expr = parse("#Test (4u8) == 4u8");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::ComparisonOperation(ComparisonOperation {
+            &RegularExpressionData::ComparisonOperation(ComparisonOperation {
                 operator: ComparisonOperator::StructuralEqual,
-                left: NormalExpressionData::Tag(Tagged {
+                left: RegularExpressionData::Tag(Tagged {
                     tag: "Test".to_string(),
-                    expression: Some(NormalExpressionData::TypedInteger(TypedInteger::U8(4)).with_default_span())
+                    expression: Some(RegularExpressionData::TypedInteger(TypedInteger::U8(4)).with_default_span())
                 })
                 .with_default_span(),
-                right: NormalExpressionData::TypedInteger(TypedInteger::U8(4)).with_default_span(),
+                right: RegularExpressionData::TypedInteger(TypedInteger::U8(4)).with_default_span(),
             })
         );
     }

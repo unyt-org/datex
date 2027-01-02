@@ -1,5 +1,5 @@
 //! This module defines the representation for unbox expressions in the AST.
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 
 #[cfg(feature = "compiler")]
 mod ast_node_to_instructions;
@@ -8,5 +8,5 @@ mod ast_node_to_instructions;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Unbox {
     /// The expression to be unboxed.
-    pub expression: NormalExpression,
+    pub expression: RegularExpression,
 }

@@ -43,7 +43,7 @@ impl<T: ConvertValueContainer, SourceCode, Value> PipelineInput<T, SourceCode, V
     /// by the given [PipelineOutput].
     pub fn expect<OutT, OutputTokens, OutputAst, OutputInstructions, OutputSourceCode, OutputValue>(
         self,
-        output: PipelineOutput<
+        _output: PipelineOutput<
             OutT,
             SourceCode,
             Value,

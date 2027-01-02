@@ -1,16 +1,16 @@
-use crate::ast::expressions::{DeriveSharedRef, NormalExpressionData};
+use crate::ast::expressions::{DeriveSharedRef, RegularExpressionData};
 use crate::ast::spanned::Spanned;
 use crate::shared_values::SharedContainer;
 use crate::traits::to_datex_expression_data::ToDatexExpressionData;
 use crate::values::value_container::ValueContainer;
 
 impl ToDatexExpressionData for ValueContainer {
-    fn to_datex_expression_data(&self) -> NormalExpressionData {
+    fn to_datex_expression_data(&self) -> RegularExpressionData {
         match self {
             ValueContainer::Local(value) => value.to_datex_expression_data(),
             ValueContainer::Shared(shared) => match shared {
                 SharedContainer::Referenced(referenced_container) => {
-                    NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                    RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                         mutability: referenced_container.reference_mutability(),
                         expression: referenced_container.to_datex_expression_data().with_default_span(),
                     })

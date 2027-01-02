@@ -46,7 +46,7 @@ impl SharedContainerCommon for ReferencedSharedContainer {
 
     /// Checks if the reference can be mutated by the local endpoint
     fn can_mutate(&self) -> bool {
-        self.reference_mutability == ReferenceMutability::Mutable || self.is_uninitialized
+        self.reference_mutability == ReferenceMutability::Mutable || self.is_uninitialized()
     }
 
     // TODO: convert to try_inner borrows
@@ -87,6 +87,11 @@ impl SharedContainerCommon for ReferencedSharedContainer {
     }
 
     fn is_uninitialized(&self) -> bool {
-        self.is_uninitialized
+        // If the inner container is currently mutably borrowed it must be an
+        // actual value and not an uninitialized placeholder.
+        self.inner
+            .try_borrow()
+            .map(|inner| inner.base_shared_container().value_container().is_uninitialized())
+            .unwrap_or(false)
     }
 }

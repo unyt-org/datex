@@ -79,6 +79,7 @@ mod tests {
             Map::from(vec![(ValueContainer::from("test_key"), ValueContainer::from(42u8))]),
             SharedContainerMutability::Mutable,
             &mut SelfOwnedPointerAddressProvider::default(),
+            &mut SharedReferencesCache::default(),
         );
 
         let address = container.pointer_address();
@@ -124,6 +125,7 @@ mod tests {
             ValueContainer::from(42u8),
             SharedContainerMutability::Mutable,
             &mut SelfOwnedPointerAddressProvider::default(),
+            &mut SharedReferencesCache::default(),
         );
 
         let address = container.pointer_address();

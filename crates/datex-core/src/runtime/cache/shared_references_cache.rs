@@ -185,6 +185,7 @@ impl SharedReferencesCache {
                 CoreValue::EntityTypeDefinition(entity_type_definition),
                 SharedContainerMutability::Immutable,
                 address,
+                self,
             ))
         };
 
@@ -202,7 +203,9 @@ impl SharedReferencesCache {
     /// provided address and generation function. If the type is already
     /// registered in the cache, it returns the existing [EntityType].
     /// If not, it generates a new [EntityTypeDefinition] using the provided
-    /// closure and registers it in the cache. # Safety
+    /// closure and registers it in the cache.
+    ///
+    /// # Safety
     /// The caller must ensure that the address is unique.
     pub unsafe fn init_entity_type<T>(
         &mut self,
@@ -251,6 +254,7 @@ impl SharedReferencesCache {
                     CoreValue::Uninitialized,
                     SharedContainerMutability::Immutable,
                     self_owned_address,
+                    self,
                 )
             },
             // used for builtin type references only
@@ -267,6 +271,7 @@ impl SharedReferencesCache {
                             BaseSharedValueContainer::new_with_inferred_allowed_type(
                                 CoreValue::Uninitialized,
                                 SharedContainerMutability::Immutable,
+                                self,
                             ),
                             remote_address,
                             ReferenceMutability::Immutable,

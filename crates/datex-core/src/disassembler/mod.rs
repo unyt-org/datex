@@ -18,7 +18,7 @@ use crate::prelude::*;
 use cfg_if::cfg_if;
 #[cfg(feature = "disassembler")]
 pub use disassembler::*;
-use log::info;
+use log::debug;
 
 /// Converts a DXB block to a human-readable assembly string representation and
 /// prints it to stdout
@@ -29,10 +29,12 @@ pub fn print_disassembled(dxb: &[u8]) {
 /// Converts a DXB block to a human-readable assembly string representation and
 /// prints it to stdout
 pub fn print_disassembled_with_options(dxb: &[u8], options: DisassemblerOptions) {
-    info!(
-        "\n\n=== Disassembled DXB Body ===\n{}==== END ===\n",
-        get_disassembled_with_options(dxb, options)
-    );
+    if log::log_enabled!(log::Level::Debug) {
+        debug!(
+            "\n\n=== Disassembled DXB Body ===\n{}==== END ===\n",
+            get_disassembled_with_options(dxb, options)
+        );
+    }
 }
 
 /// Converts a DXB block to a human-readable assembly string representation

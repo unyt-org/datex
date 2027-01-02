@@ -1,6 +1,8 @@
 use crate::core_compiler::to_instructions::ToInstructions;
 use crate::dif::deserialize_with_serde_context::DeserializeWithSerdeContextDyn;
 use crate::dif::serialize_with_serde_context::SerializeWithSerdeContextDyn;
+use crate::runtime::Runtime;
+use crate::shared_wrappers::shared::shared_owned::Shared;
 use crate::traits::classification::Classification;
 use crate::traits::convert_parts::{FromParts, IntoParts};
 use crate::traits::convert_value_container::ConvertValueContainer;
@@ -109,6 +111,16 @@ pub trait DatexNative:
     fn type_name(&self) -> &'static str {
         core::any::type_name::<Self>()
     }
+
+    /// Called when the shared wrapper for this value is initialized.
+    /// This allows the value to perform any necessary binding setup for the
+    /// shared wrapper.
+    fn init_shared(self: &Shared<Self>, _runtime: &Runtime)
+    where
+        Self: Sized,
+    {
+        // default implementation does nothing, but can be overridden if needed
+    }
 }
 
 #[cfg(not(feature = "ast"))]
@@ -137,5 +149,15 @@ pub trait DatexNative:
 
     fn type_name(&self) -> &'static str {
         core::any::type_name::<Self>()
+    }
+
+    /// Called when the shared wrapper for this value is initialized.
+    /// This allows the value to perform any necessary binding setup for the
+    /// shared wrapper.
+    fn init_shared(self: &Shared<Self>, runtime: &Runtime)
+    where
+        Self: Sized,
+    {
+        // default implementation does nothing, but can be overridden if needed
     }
 }

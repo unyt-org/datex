@@ -7,19 +7,21 @@ use crate::runtime::RuntimeInternal;
 use crate::runtime::execution::context::{ExecutionMode, RemoteExecutionContext, RemoteExecutionTarget};
 use crate::runtime::execution::remote_execution_options::RemoteExecutionOptions;
 use crate::shared_values::base_shared_value_container::observers::{
-    ObserveOptions, Observer, ObserverError, TransceiverId,
+    ObserveOptions, Observer, ObserverError, ObserverReceiver, TransceiverId,
 };
 use crate::shared_values::traits::SharedContainerCommon;
-use crate::shared_values::{
-    PointerAddress, ReferenceMutability, ReferencedSharedContainer, SharedContainer, Subscribers,
-};
+use crate::shared_values::{ReferenceMutability, SharedContainer, SharedContainerMutability, Subscribers};
+use crate::task::sleep;
 use crate::value_updates::update_data::Update;
 use crate::values::core_values::endpoint::Endpoint;
 use alloc::rc::Rc;
-use core::assert_matches;
 use core::fmt::Display;
 use core::ops::Deref;
+use core::time::Duration;
 use log::warn;
+
+/// Minimum time between two update blocks for the same shared container
+const UPDATE_INTERVAL: Duration = Duration::from_millis(50);
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum SubscriberError {
@@ -50,7 +52,12 @@ impl RuntimeInternal {
     /// Sends local value updates back to the owner of a (remote) shared
     /// container. If the container is not mutable, this function does nothing.
     pub fn sync_value_with_owner(self: Rc<Self>, shared_container: &SharedContainer) -> Result<(), SubscriberError> {
-        if shared_container.can_mutate() {
+        let is_mut_ref = match shared_container {
+            SharedContainer::Referenced(r) => r.reference_mutability() == ReferenceMutability::Mutable,
+            SharedContainer::Owned(_) => true,
+        };
+
+        if is_mut_ref && shared_container.container_mutability() == SharedContainerMutability::Mutable {
             // access as weak container so that the Rc can still be garbage
             // collected
             let weak_container = shared_container.derive_reference_with_max_mutability().downgrade();
@@ -58,11 +65,10 @@ impl RuntimeInternal {
 
             let observer_id = shared_container.observe(Observer {
                 transceiver_id: TransceiverId::Remote(shared_container.pointer_address().endpoint()),
-                callback: Rc::new(move |update| {
+                receiver: ObserverReceiver::new(move |update| {
                     if let Some(container) = weak_container.upgrade() {
-                        self_clone
-                            .task_manager()
-                            .register_task(self_clone.clone().send_update_to_owner(container, update.clone()));
+                        let owner = container.pointer_address().endpoint();
+                        self_clone.queue_update(SharedContainer::Referenced(container), update.clone(), vec![owner]);
                     }
                 }),
                 options: ObserveOptions::default(),
@@ -100,7 +106,9 @@ impl RuntimeInternal {
                 let self_clone = self.clone();
                 Some(shared_container.observe(Observer {
                     transceiver_id: TransceiverId::Remote(Endpoint::ANY),
-                    callback: Rc::new(move |data| self_clone.send_update_to_subscribers(&container, data)),
+                    receiver: ObserverReceiver::new(move |data| {
+                        self_clone.send_update_to_subscribers(&container, data)
+                    }),
                     options: ObserveOptions::default(),
                 })?)
             } else {
@@ -117,48 +125,6 @@ impl RuntimeInternal {
         Ok(())
     }
 
-    /// Sends an update to the owner of the shared container.
-    async fn send_update_to_owner(self: Rc<Self>, container: ReferencedSharedContainer, update: Update) {
-        // a= [0, 43, 42]
-        // a= [0, 43, 42]
-        // @a -> a += 42 // + timestamp
-        // ...
-        // if ($a == 4) (
-        //
-        // )
-        let owner = container.pointer_address().endpoint();
-        let mark_as_debug = container.base_shared_container().is_debug();
-
-        let update_dxb = {
-            let lookup = self.pointer_availability_lookup();
-            let endpoints = [owner.clone()];
-            let input = CompileInput::new(lookup.deref(), &endpoints);
-            let mut cache = self.shared_references_cache_mut();
-            compile_updates(
-                &SharedContainer::Referenced(container),
-                &[update.data()],
-                input,
-                &mut cache,
-            )
-        };
-
-        let self_clone = self.clone();
-
-        let context = RemoteExecutionContext::new(vec![owner], ExecutionMode::Static, self.into());
-
-        self_clone
-            .execute_remote(
-                &context.target,
-                update_dxb,
-                RemoteExecutionOptions {
-                    is_end_of_context: true,
-                    mark_as_debug,
-                },
-            )
-            .await
-            .expect("Failed to execute remote update block");
-    }
-
     /// Handles an update to a shared container by notifying all subscribed
     /// endpoints.
     fn send_update_to_subscribers(self: &Rc<Self>, container: &SharedContainer, update: &Update) {
@@ -166,16 +132,17 @@ impl RuntimeInternal {
         let subscribers = subscriber.get_subscribers(container);
 
         if let Some(subscribers) = subscribers {
-            // TODO: don't send full update to source endpoint, but send update
-            // info with hash of the value
-            let source_endpoint = Endpoint::from(update.source_id().clone()).as_local_if_endpoint(self.endpoint());
-
+            // TODO: don't send full update to endpoints that already applied
+            // it, but send update info with hash of the value
             let endpoints = subscribers
                 .endpoints()
                 .filter_map(|endpoint| {
                     let normalized_endpoint = endpoint.as_local_if_endpoint(self.endpoint());
-                    // filter out the source endpoint
-                    if normalized_endpoint == source_endpoint {
+                    // filter out endpoints that already have the update
+                    if update
+                        .source()
+                        .is_applied_by(&TransceiverId::from(&normalized_endpoint))
+                    {
                         None
                     } else {
                         Some(normalized_endpoint)
@@ -184,13 +151,9 @@ impl RuntimeInternal {
                 .collect::<Vec<_>>();
 
             if !endpoints.is_empty() {
-                self.task_manager()
-                    .register_task(self.clone().send_update_block_to_subscribers(
-                        // TODO: no clone?
-                        container.clone(),
-                        update.clone(),
-                        endpoints,
-                    ));
+                drop(subscriber);
+                // TODO: no clone?
+                self.queue_update(container.clone(), update.clone(), endpoints);
             } else {
                 warn!(
                     "No endpoints to send update to for container: {:?}",
@@ -202,61 +165,46 @@ impl RuntimeInternal {
         }
     }
 
-    /// Compiles a DXB block for the given update and sends it to the specified
-    /// subscriber endpoints. Note: this function asserts that the shared
-    /// container is still owned and that the remote execution context still
-    /// exists. It also asserts that the receiver endpoints are not empty.
-    async fn send_update_block_to_subscribers(
-        self: Rc<RuntimeInternal>,
-        container: SharedContainer,
-        update: Update,
-        receiver_endpoints: Vec<Endpoint>,
-    ) {
-        assert_matches!(container.pointer_address(), PointerAddress::SelfOwned(_));
+    /// Queues an update to be sent to the given endpoints.
+    /// The first update is always sent immediatly,
+    /// all updates that follow within [UPDATE_INTERVAL] are bundled into one
+    /// block.
+    fn queue_update(self: &Rc<Self>, container: SharedContainer, update: Update, endpoints: Vec<Endpoint>) {
+        let is_first = self
+            .synced_value_data_mut()
+            .push_pending_update(container.pointer_address(), update, endpoints);
+        if is_first {
+            self.task_manager()
+                .register_task(self.clone().send_pending_updates(container));
+        }
+    }
 
-        let update_dxb = {
-            let lookup = self.pointer_availability_lookup();
-            let input = CompileInput::new(lookup.deref(), &receiver_endpoints);
-            let mut cache = self.shared_references_cache_mut();
+    /// Sends all pending updates of the container until none are left
+    async fn send_pending_updates(self: Rc<Self>, container: SharedContainer) {
+        let address = container.pointer_address();
+        loop {
+            let pending = self.synced_value_data_mut().take_pending_updates(&address);
+            let Some((endpoints, updates)) = pending else { break };
 
-            compile_updates(&container, &[update.data()], input, &mut cache)
-        };
+            let dxb = {
+                let updates = updates.iter().map(Update::data).collect::<Vec<_>>();
+                let lookup = self.pointer_availability_lookup();
+                let input = CompileInput::new(lookup.deref(), &endpoints);
+                let mut cache = self.shared_references_cache_mut();
+                compile_updates(&container, &updates, input, &mut cache)
+            };
 
-        let mark_as_debug = container.base_shared_container().is_debug();
-
-        let self_clone = self.clone();
-
-        let responses = {
-            let target = RemoteExecutionTarget::new(receiver_endpoints);
-
-            self_clone
-                .execute_remote(
-                    &target,
-                    update_dxb,
-                    RemoteExecutionOptions {
-                        is_end_of_context: true,
-                        mark_as_debug,
-                    },
-                )
-                .await
-                .expect("Failed to execute remote update block")
-        };
-
-        // Remove endpoint from shared contaienr subscriber list if we get an
-        // error from the update TODO: Decide for which errors that should
-        // happen (like out of range value update no, crypto error yes)
-        let mut subscriptions = self.synced_value_data_mut();
-        for (response, endpoint) in responses {
-            if response.is_err()
-                && let Some(subscriber) = subscriptions.get_subscribers_mut(&container)
-            {
-                // remove subscriber
-                warn!(
-                    "Got error response {:?} from endpoint {:?}, removing from subscribers",
-                    response, endpoint
-                );
-                subscriber.remove_subscriber(&endpoint);
+            let target = RemoteExecutionTarget::new(endpoints);
+            let options = RemoteExecutionOptions {
+                is_end_of_context: true,
+                mark_as_debug: container.base_shared_container().is_debug(),
+                expects_response: false,
+            };
+            if let Err(err) = self.clone().execute_remote(&target, dxb, options).await {
+                // TODO: decide for which errors subscriber should be removed
+                warn!("Failed to send updates: {err}");
             }
+            sleep(UPDATE_INTERVAL).await;
         }
     }
 }

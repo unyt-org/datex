@@ -1,9 +1,9 @@
-use crate::ast::expressions::NormalExpressionData;
+use crate::ast::expressions::RegularExpressionData;
 use crate::traits::to_datex_expression_data::ToDatexExpressionData;
 use crate::values::core_value::borrowed_core_value::{BorrowedCoreValue, BorrowedCoreValueMut};
 
 impl<'a> ToDatexExpressionData for BorrowedCoreValue<'a> {
-    fn to_datex_expression_data(&self) -> NormalExpressionData {
+    fn to_datex_expression_data(&self) -> RegularExpressionData {
         match &self {
             BorrowedCoreValue::Integer(integer) => integer.to_datex_expression_data(),
             BorrowedCoreValue::TypedInteger(typed_integer) => typed_integer.to_datex_expression_data(),
@@ -13,7 +13,7 @@ impl<'a> ToDatexExpressionData for BorrowedCoreValue<'a> {
             BorrowedCoreValue::Text(text) => text.as_ref().to_datex_expression_data(),
             BorrowedCoreValue::Range(range) => range.to_datex_expression_data(),
             BorrowedCoreValue::Endpoint(endpoint) => endpoint.to_datex_expression_data(),
-            BorrowedCoreValue::Null => NormalExpressionData::Null,
+            BorrowedCoreValue::Null => RegularExpressionData::Null,
             BorrowedCoreValue::List(list) => list.to_datex_expression_data(),
             BorrowedCoreValue::Map(map) => map.to_datex_expression_data(),
             BorrowedCoreValue::Type(type_value) => type_value.to_datex_expression_data(),
@@ -31,7 +31,7 @@ impl<'a> ToDatexExpressionData for BorrowedCoreValue<'a> {
 }
 
 impl<'a> ToDatexExpressionData for BorrowedCoreValueMut<'a> {
-    fn to_datex_expression_data(&self) -> NormalExpressionData {
+    fn to_datex_expression_data(&self) -> RegularExpressionData {
         match &self {
             BorrowedCoreValueMut::Integer(integer) => integer.to_datex_expression_data(),
             BorrowedCoreValueMut::TypedInteger(typed_integer) => typed_integer.to_datex_expression_data(),
@@ -41,7 +41,7 @@ impl<'a> ToDatexExpressionData for BorrowedCoreValueMut<'a> {
             BorrowedCoreValueMut::Text(text) => text.as_ref().to_datex_expression_data(),
             BorrowedCoreValueMut::Range(range) => range.to_datex_expression_data(),
             BorrowedCoreValueMut::Endpoint(endpoint) => endpoint.to_datex_expression_data(),
-            BorrowedCoreValueMut::Null => NormalExpressionData::Null,
+            BorrowedCoreValueMut::Null => RegularExpressionData::Null,
             BorrowedCoreValueMut::List(list) => list.to_datex_expression_data(),
             BorrowedCoreValueMut::Map(map) => map.to_datex_expression_data(),
             BorrowedCoreValueMut::Type(type_value) => type_value.to_datex_expression_data(),

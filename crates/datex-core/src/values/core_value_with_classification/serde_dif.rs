@@ -267,7 +267,7 @@ impl<'de, 'a, 'ctx> Visitor<'de> for DeserializeSerdeContext<'a, 'ctx, CoreValue
                 TagMarker::Hint => {
                     // if is "_" key, skip it (but expect value to be "t")
                     let marker: String = map.next_value()?;
-                    if marker != TagMarker::Hint.as_ref() {
+                    if marker != TagMarker::Tag.as_ref() {
                         return Err(A::Error::custom(format!(
                             "Expected '_' key to have value 't' for DIF value with tag, but got: {}",
                             marker

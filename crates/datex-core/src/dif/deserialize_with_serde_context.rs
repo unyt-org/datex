@@ -24,6 +24,14 @@ where
         ctx: &SerdeContext<'_>,
         deserializer: &mut dyn erased_serde::Deserializer<'de>,
     ) -> Result<Self, erased_serde::Error> {
-        <T as DeserializeWithSerdeContext<'de>>::deserialize_with_ctx(ctx, deserializer)
+        cfg_select! {
+            feature = "dif_native_types" => {
+                <T as DeserializeWithSerdeContext<'de>>::deserialize_with_ctx(ctx, deserializer)
+            }
+            _ => {
+                let _ = (ctx, deserializer);
+                Err(serde::de::Error::custom("the dif_native_types feature is disabled"))
+            }
+        }
     }
 }

@@ -1,4 +1,4 @@
-use crate::ast::expressions::{NormalExpression, VariableKind};
+use crate::ast::expressions::{RegularExpression, VariableKind};
 
 use crate::prelude::*;
 use crate::types::r#type::Type;
@@ -57,7 +57,7 @@ impl AstMetadata {
 
 #[derive(Debug, Clone, Default)]
 pub struct RichAst {
-    pub ast: NormalExpression,
+    pub ast: RegularExpression,
     pub metadata: Rc<RefCell<AstMetadata>>,
 }
 
@@ -70,14 +70,14 @@ impl PartialEq for RichAst {
 }
 
 impl RichAst {
-    pub fn new(ast: NormalExpression, metadata: &Rc<RefCell<AstMetadata>>) -> Self {
+    pub fn new(ast: RegularExpression, metadata: &Rc<RefCell<AstMetadata>>) -> Self {
         RichAst {
             ast,
             metadata: metadata.clone(),
         }
     }
 
-    pub fn new_without_metadata(ast: NormalExpression) -> Self {
+    pub fn new_without_metadata(ast: RegularExpression) -> Self {
         RichAst {
             ast,
             metadata: Rc::new(RefCell::new(AstMetadata::default())),

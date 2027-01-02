@@ -12,7 +12,9 @@ pub struct ExternalSharedContainer {
 
 impl ExternalSharedContainer {
     /// Create a new [ExternalSharedContainer] with a given
-    /// [RemotePointerAddress]. # Safety
+    /// [RemotePointerAddress].
+    ///
+    /// # Safety
     /// The caller must ensure that the [RemotePointerAddress] does not yet
     /// exist in the [SharedReferencesCache]
     pub unsafe fn new(

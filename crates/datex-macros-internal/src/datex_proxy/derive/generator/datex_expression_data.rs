@@ -19,7 +19,7 @@ pub fn generate_datex_expression_data(structure_data: &StructureData) -> TokenSt
     let datex_expression_data = if structure_data.attributes.type_kind.is_entity() {
         let entity_name = structure_data.ident.to_string();
         quote! {
-            NormalExpressionData::EntityValue(EntityValueExpression {
+            RegularExpressionData::EntityValue(EntityValueExpression {
                 entity_name: #entity_name.to_string(),
                 entity_address: None,
                 value: #datex_expression_data.with_default_span()
@@ -31,7 +31,7 @@ pub fn generate_datex_expression_data(structure_data: &StructureData) -> TokenSt
 
     quote! {
         impl #impl_generics ToDatexExpressionData for #ident #ty_generics #where_clause {
-            fn to_datex_expression_data(&self) -> NormalExpressionData {
+            fn to_datex_expression_data(&self) -> RegularExpressionData {
                 #datex_expression_data
             }
         }
@@ -39,14 +39,14 @@ pub fn generate_datex_expression_data(structure_data: &StructureData) -> TokenSt
 }
 
 /// Generates the datex expression data for the given fields. Returns a
-/// TokenStream of [NormalExpressionData].
+/// TokenStream of [RegularExpressionData].
 fn generate_datex_expression_data_fields(fields: &Fields, tag: Option<&String>) -> TokenStream {
     let inner = match fields {
         Fields::Unit => None,
         Fields::Named(fields) => {
             let field_expressions = fields.iter().map(named_field_to_expression_data).collect::<Vec<_>>();
             Some(quote! {
-                NormalExpressionData::Map(ast::expressions::Map::new(
+                RegularExpressionData::Map(ast::expressions::Map::new(
                     vec![
                         #(#field_expressions),*
                     ]
@@ -65,7 +65,7 @@ fn generate_datex_expression_data_fields(fields: &Fields, tag: Option<&String>) 
                 .collect::<Vec<_>>();
 
             Some(quote! {
-                NormalExpressionData::List(ast::expressions::List::new(
+                RegularExpressionData::List(ast::expressions::List::new(
                     vec![
                         #(#field_expressions),*
                     ]
@@ -95,14 +95,14 @@ fn generate_datex_expression_data_fields(fields: &Fields, tag: Option<&String>) 
             };
 
             quote! {
-                NormalExpressionData::Tag(Tagged {
+                RegularExpressionData::Tag(Tagged {
                     tag: #tag.to_string(),
                     expression: #expression
                 })
             }
         }
         None => inner.unwrap_or(quote! {
-            NormalExpressionData::Statements(Statements::empty())
+            RegularExpressionData::Statements(Statements::empty())
         }),
     }
 }
@@ -132,7 +132,7 @@ fn named_field_to_expression_data(field: &NamedField) -> TokenStream {
     let name = field.datex_field_name().to_string();
     quote! {
         (
-            NormalExpressionData::Text(Text::String(#name.to_string())).with_default_span(),
+            RegularExpressionData::Text(Text::String(#name.to_string())).with_default_span(),
             #expression_data,
         )
     }

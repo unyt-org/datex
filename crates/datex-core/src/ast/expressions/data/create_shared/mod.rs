@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::shared_values::SharedContainerMutability;
 
 #[cfg(feature = "compiler")]
@@ -9,5 +9,5 @@ pub struct CreateShared {
     /// The mutability of the shared container.
     pub mutability: SharedContainerMutability,
     /// The expression being stored in the shared container.
-    pub expression: NormalExpression,
+    pub expression: RegularExpression,
 }

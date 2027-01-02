@@ -1,8 +1,13 @@
 use crate::prelude::*;
+use crate::traits::convert_value_container::ConvertValueContainer;
 use crate::utils::freemap::{FreeHashMap, NextKey};
 use crate::value_updates::update_data::Update;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::core_values::endpoint::Endpoint;
+use crate::values::core_values::native::DatexNative;
+use crate::values::value_container::ValueContainer;
 use core::fmt::{Debug, Display};
+use core::ops::Deref;
 use core::result::Result;
 use core::str::FromStr;
 use num_traits::ToPrimitive;
@@ -29,8 +34,11 @@ impl Display for ObserverError {
 }
 
 pub type ObserverCallback = Rc<dyn Fn(&Update)>;
+pub type ObserverPropertyCallback = Rc<dyn Fn(&ValueContainer)>;
 
-/// unique identifier for a transceiver (source of updates)
+/// Unique identifier for a transceiver which holds a copy of shared
+/// values and exchanges updates with this runtime (could be an endpoint or dif
+/// client)
 #[derive(Debug, Default, Clone, PartialEq, Eq, Hash)]
 pub enum TransceiverId {
     #[default]
@@ -48,16 +56,6 @@ impl From<&Endpoint> for TransceiverId {
             TransceiverId::Local
         } else {
             TransceiverId::Remote(endpoint.clone())
-        }
-    }
-}
-
-impl From<TransceiverId> for Endpoint {
-    fn from(transceiver_id: TransceiverId) -> Self {
-        match transceiver_id {
-            TransceiverId::Local => Endpoint::LOCAL,
-            TransceiverId::Remote(endpoint) => endpoint,
-            TransceiverId::Dif(_) => Endpoint::LOCAL, // DIF clients are considered local for this conversion
         }
     }
 }
@@ -137,11 +135,60 @@ impl NextKey for ObserverId {
     }
 }
 
+/// ObserverReceiver is used to specify for which updates an observer should be
+/// notified. It can either be for all updates, or for a specific property.
 #[derive(Clone)]
+pub enum ObserverReceiver {
+    /// Triggers an observer callback for all updates to the shared value.
+    All(ObserverCallback),
+    /// Triggers an observer callback for updates to a specific property of the
+    /// shared value.
+    Property {
+        key: Box<ValueContainer>,
+        callback: ObserverPropertyCallback,
+    },
+}
+
+impl ObserverReceiver {
+    pub fn new(callback: impl Fn(&Update) + 'static) -> Self {
+        ObserverReceiver::All(Rc::new(callback))
+    }
+    pub fn new_for_property<T: ConvertValueContainer>(key: ValueContainer, callback: impl Fn(&T) + 'static) -> Self {
+        ObserverReceiver::Property {
+            key: Box::new(key),
+            callback: Rc::new(move |value_container| match value_container.try_as::<T>() {
+                Some(value) => callback(value),
+                None => log::warn!(
+                    "Observer callback received value of unexpected type: {:?}, expected type: {:?}",
+                    value_container,
+                    core::any::type_name::<T>()
+                ),
+            }),
+        }
+    }
+
+    /// Calls the observer callback if the update is applicable for this
+    /// observer.
+    pub fn call_if_applicable(&self, update: &Update) {
+        match self {
+            ObserverReceiver::All(callback) => callback(update),
+            ObserverReceiver::Property { key, callback } => {
+                if update.data().path().is_empty()
+                    && let Some((update_key, Some(update_value))) =
+                        update.data().operation().try_get_property_and_value()
+                    && key.deref() == update_key
+                {
+                    callback(update_value);
+                }
+            }
+        }
+    }
+}
+
 pub struct Observer {
     pub transceiver_id: TransceiverId,
     pub options: ObserveOptions,
-    pub callback: ObserverCallback,
+    pub receiver: ObserverReceiver,
 }
 
 impl Debug for Observer {
@@ -153,6 +200,12 @@ impl Debug for Observer {
     }
 }
 
+impl<T: Fn(&Update) + 'static> From<T> for Observer {
+    fn from(callback: T) -> Self {
+        Observer::new(callback)
+    }
+}
+
 impl Observer {
     /// Creates a new local observer with the given callback function,
     /// using the default options and [TransceiverId::Local].
@@ -160,7 +213,7 @@ impl Observer {
         Observer {
             transceiver_id: TransceiverId::Local,
             options: ObserveOptions::default(),
-            callback: Rc::new(callback),
+            receiver: ObserverReceiver::All(Rc::new(callback)),
         }
     }
 
@@ -170,7 +223,31 @@ impl Observer {
         Observer {
             transceiver_id: TransceiverId::Local,
             options,
-            callback: Rc::new(callback),
+            receiver: ObserverReceiver::All(Rc::new(callback)),
+        }
+    }
+
+    /// Creates a new local observer for a specific property with the given
+    /// callback function, using the default options and [TransceiverId::Local].
+    pub fn new_for_property<T: DatexNative, F: Fn(&T) + 'static>(key: impl Into<ValueContainer>, callback: F) -> Self {
+        Observer {
+            transceiver_id: TransceiverId::Local,
+            options: ObserveOptions::default(),
+            receiver: ObserverReceiver::new_for_property(key.into(), callback),
+        }
+    }
+
+    /// Creates a new local observer for a specific property with the given
+    /// callback function, using provided options and [TransceiverId::Local].
+    pub fn new_for_property_with_options<T: DatexNative, F: Fn(&T) + 'static>(
+        key: impl Into<ValueContainer>,
+        callback: F,
+        options: ObserveOptions,
+    ) -> Self {
+        Observer {
+            transceiver_id: TransceiverId::Local,
+            options,
+            receiver: ObserverReceiver::new_for_property(key.into(), callback),
         }
     }
 }
@@ -196,11 +273,11 @@ impl ObserverData {
     /// changes. Returns an error if the reference is immutable.
     /// The returned u32 is an observer ID that can be used to remove the
     /// observer later.
-    pub(crate) fn observe(&mut self, observer: Observer) -> Result<ObserverId, ObserverError> {
+    pub(crate) fn observe(&mut self, observer: impl Into<Observer>) -> Result<ObserverId, ObserverError> {
         // Add the observer to the list of observers
         // TODO #299: also set observers on child references if not yet active,
         // keep track of active observers
-        Ok(self.observers.add(observer))
+        Ok(self.observers.add(observer.into()))
     }
 
     /// Removes an observer by its ID.
@@ -249,15 +326,15 @@ impl ObserverData {
     }
 
     /// Notifies all observers of a change represented by the given [Update].
-    pub fn get_current_observers(&self, source_id: &TransceiverId) -> Vec<ObserverCallback> {
+    pub fn get_current_observers(&self, source: &UpdateSource) -> Vec<ObserverReceiver> {
         self.observers
             .iter()
             .filter(|(_, observer)| {
                 // Filter out bounced back transceiver updates if
                 // relay_own_updates not enabled
-                observer.options.relay_own_updates || &observer.transceiver_id != source_id
+                observer.options.relay_own_updates || !source.is_applied_by(&observer.transceiver_id)
             })
-            .map(|(_, f)| f.callback.clone())
+            .map(|(_, f)| f.receiver.clone())
             .collect()
     }
 
@@ -268,8 +345,8 @@ impl ObserverData {
 
     /// Calls all observers with the given update.
     pub fn call_observers(&self, update: &Update) {
-        for observer in self.get_current_observers(update.source_id()) {
-            observer(update);
+        for observer in self.get_current_observers(update.source()) {
+            observer.call_if_applicable(update);
         }
     }
 

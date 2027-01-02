@@ -1,4 +1,5 @@
 use crate::dif::error::{DIFObserveError, DIFUpdateError};
+use crate::libs::core::type_id::CoreLibBaseTypeId;
 use crate::prelude::*;
 use crate::runtime::Runtime;
 use crate::runtime::cache::shared_values_cache::{SharedValuesCache, ValueNotFoundInCacheError};
@@ -6,9 +7,8 @@ use crate::runtime::execution::ExecutionError;
 use crate::runtime::pointer_address_provider::SelfOwnedPointerAddressProvider;
 use crate::shared_values::base_shared_value_container::BaseSharedValueContainer;
 use crate::shared_values::base_shared_value_container::observers::{
-    ObserveOptions, Observer, ObserverCallback, ObserverId, TransceiverId,
+    ObserveOptions, Observer, ObserverId, ObserverReceiver, TransceiverId,
 };
-use crate::shared_values::traits::SharedContainerCommon;
 use crate::shared_values::{
     OwnedSharedContainer, PointerAddress, SelfOwnedPointerAddress, SelfOwnedSharedContainer, SharedContainer,
     SharedContainerMutability, SharedContainerOwnership,
@@ -19,6 +19,10 @@ use crate::types::type_definition::callable::CallableTypeDefinition;
 use crate::value_updates::UpdateReturn;
 use crate::value_updates::update_data::Update;
 use crate::values::core_values::callable::{Callable, CallableBody, NativeCallable};
+use crate::values::core_values::native::NativeCoreValue;
+use crate::values::core_values::stream_source::ValueContainerStreamSource;
+use crate::values::value::Value;
+use crate::values::value::value_classification::ValueClassification;
 use crate::values::value_container::ValueContainer;
 use alloc::rc::Rc;
 use core::cell::RefCell;
@@ -42,20 +46,6 @@ impl DIFInterface {
     }
 }
 impl DIFInterface {
-    /// Returns a list of all [ObserverCallback]s that are currently active for
-    /// the pointer
-    pub fn get_current_observers(
-        &self,
-        address: &PointerAddress,
-        source_id: &TransceiverId,
-    ) -> Result<Vec<ObserverCallback>, ValueNotFoundInCacheError> {
-        let shared_container = self
-            .cache
-            .borrow()
-            .try_get_shared_container_immutable_reference(address)?;
-        Ok(shared_container.get_current_observers(source_id))
-    }
-
     /// Registers a native callable function in the DIFInterface as a shared
     /// value and returns its pointer address.
     pub fn register_callable(
@@ -75,6 +65,23 @@ impl DIFInterface {
             ValueContainer::from(callable),
             TypeDefinition::Callable(signature),
             SharedContainerMutability::Immutable,
+        )
+        .unwrap();
+        self.create_pointer(shared_base)
+    }
+
+    pub fn register_stream_source(
+        &self,
+        receiver: ValueContainerStreamSource,
+        impls: Vec<PointerAddress>,
+    ) -> SelfOwnedPointerAddress {
+        let shared_base = BaseSharedValueContainer::try_new(
+            ValueContainer::from(Value::Native(NativeCoreValue {
+                classification: ValueClassification::new_with_impls(impls),
+                ..NativeCoreValue::new(receiver)
+            })),
+            TypeDefinition::core(CoreLibBaseTypeId::StreamSource),
+            SharedContainerMutability::Mutable,
         )
         .unwrap();
         self.create_pointer(shared_base)
@@ -174,7 +181,27 @@ impl DIFInterface {
         Ok(shared_container_ref.observe(Observer {
             transceiver_id: self.transceiver_id.clone(),
             options,
-            callback: Rc::new(callback),
+            receiver: ObserverReceiver::new(callback),
+        })?)
+    }
+
+    /// Starts observing changes to a specific property of the pointer at the
+    /// given address.
+    pub fn observe_pointer_property(
+        &self,
+        address: PointerAddress,
+        property: ValueContainer,
+        options: ObserveOptions,
+        callback: impl Fn(&ValueContainer) + 'static,
+    ) -> Result<ObserverId, DIFObserveError> {
+        let cache = self.cache.borrow_mut();
+        let shared_container_ref = cache
+            .try_get_shared_container(&address)
+            .map_err(|_| DIFObserveError::ReferenceNotFound)?;
+        Ok(shared_container_ref.observe(Observer {
+            transceiver_id: self.transceiver_id.clone(),
+            options,
+            receiver: ObserverReceiver::new_for_property(property, callback),
         })?)
     }
 

@@ -41,6 +41,6 @@ impl TypeSuperset<TypeDefinition> for TypeDefinitionWithMetadata {
 
 impl TypeSatisfiesValueContainer for TypeDefinitionWithMetadata {
     fn satisfies_value_container(&self, value: &ValueContainer) -> bool {
-        self.definition.satisfies_value_container(value)
+        self.metadata.satisfies_value_container(value) && self.definition.satisfies_value_container(value)
     }
 }

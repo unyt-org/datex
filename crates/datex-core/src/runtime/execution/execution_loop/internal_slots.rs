@@ -13,7 +13,7 @@ pub fn get_root_property(
     let res = match root_property {
         RootProperty::ENDPOINT => ValueContainer::from(runtime.endpoint().clone()),
         RootProperty::CALLER => ValueContainer::from(caller_metadata.endpoint.clone()),
-        RootProperty::ENV => ValueContainer::from(runtime.internal.get_env()),
+        RootProperty::ENV => ValueContainer::from(runtime.internal.env().clone()),
         RootProperty::NAME => ValueContainer::from(runtime.internal.get_name()),
         RootProperty::CONFIG => ValueContainer::Local(Value::native(runtime.config().clone())),
     };

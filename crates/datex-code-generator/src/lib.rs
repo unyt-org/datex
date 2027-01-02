@@ -1,6 +1,7 @@
 pub mod rust_code_generator;
 
 use core::fmt::Display;
+use datex_core::runtime::cache::shared_references_cache::SharedReferencesCache;
 use datex_core::shared_wrappers::shared::shared_ref::SharedRef;
 use datex_core::types::type_definition::TypeDefinition;
 use datex_core::values::core_values::callable::Callable;
@@ -90,7 +91,7 @@ pub trait CodeGenerator {
                     }
                     // local constant values
                     ValueContainer::Local(value) => {
-                        let ty = value.actual_type();
+                        let ty = value.actual_type(&mut SharedReferencesCache::default()); // FIXME
                         let type_code = self.fold_type_definition(ty, true);
                         let value_code = if let Some(string) = value.try_as_str() {
                             self.fold_text(string)

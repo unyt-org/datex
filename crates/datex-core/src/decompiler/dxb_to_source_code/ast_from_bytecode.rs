@@ -1,7 +1,8 @@
 use crate::ast::expressions::expression::Expression;
 use crate::ast::expressions::{
-    Apply, BinaryOperation, InterfaceMethodCall, List, Map, NormalExpression, NormalExpressionData, PropertyAssignment,
-    Statements, TypeExpression, TypeExpressionData, UnaryOperation, UnboundedStatement, VariableAssignment,
+    Apply, BinaryOperation, InterfaceMethodCall, List, Map, PropertyAssignment, RegularExpression,
+    RegularExpressionData, Statements, StructuralMap, TypeExpression, TypeExpressionData, UnaryOperation,
+    UnboundedStatement, Union, VariableAssignment,
 };
 use crate::ast::spanned::Spanned;
 use crate::dxb_parser::body::{DXBParserError, iterate_instructions};
@@ -11,7 +12,7 @@ use crate::dxb_parser::instruction_collector::{
 };
 use crate::global::operators::{BinaryOperator, UnaryOperator};
 use crate::instruction::Instruction;
-use crate::instruction::instruction_data::{ShortStatementsData, StatementsData};
+use crate::instruction::instruction_data::{MapData, ShortStatementsData, StatementsData, TaggedTypeData};
 use crate::types::literal_type_definition::LiteralTypeDefinition;
 use crate::values::core_values::decimal::Decimal;
 use crate::values::core_values::decimal::typed_decimal::TypedDecimal;
@@ -19,6 +20,7 @@ use crate::values::core_values::instant::Instant;
 use crate::values::core_values::integer::Integer;
 use crate::values::core_values::integer::typed_integer::TypedInteger;
 
+use crate::ast::expressions::tagged::TaggedTypeExpression;
 use crate::ast::expressions::{
     CallableDeclaration, CallableSignature, CloneExpression, ComparisonOperation, CreateShared, DeriveSharedRef,
     EntityValueExpression, RemoteExecution, RequestSharedRef, RootPropertyAccess, StackAssignment, StackListAssignment,
@@ -41,12 +43,12 @@ use core::cell::RefCell;
 
 #[derive(Debug)]
 enum CollectedAstResult {
-    Expression(NormalExpression),
+    Expression(RegularExpression),
     TypeExpression(TypeExpression),
-    KeyValuePair((NormalExpression, NormalExpression)),
+    KeyValuePair((RegularExpression, RegularExpression)),
 }
-impl From<NormalExpression> for CollectedAstResult {
-    fn from(value: NormalExpression) -> Self {
+impl From<RegularExpression> for CollectedAstResult {
+    fn from(value: RegularExpression) -> Self {
         CollectedAstResult::Expression(value)
     }
 }
@@ -60,9 +62,9 @@ impl From<TypeExpression> for CollectedAstResult {
 impl
     CollectionResultsPopper<
         CollectedAstResult,
-        NormalExpression,
-        NormalExpression,
-        NormalExpression,
+        RegularExpression,
+        RegularExpression,
+        RegularExpression,
         TypeExpression,
         TypeExpression,
     > for CollectedResults<CollectedAstResult>
@@ -74,8 +76,8 @@ impl
         }
     }
 
-    /// Pops a NormalExpression from the collected results.
-    fn try_extract_value(result: CollectedAstResult) -> Option<NormalExpression> {
+    /// Pops a RegularExpression from the collected results.
+    fn try_extract_value(result: CollectedAstResult) -> Option<RegularExpression> {
         match result {
             CollectedAstResult::Expression(expr) => Some(expr),
             _ => None,
@@ -91,7 +93,7 @@ impl
     }
 
     /// Pops a key-value pair from the collected results.
-    fn try_extract_key_value_pair(result: CollectedAstResult) -> Option<(NormalExpression, NormalExpression)> {
+    fn try_extract_key_value_pair(result: CollectedAstResult) -> Option<(RegularExpression, RegularExpression)> {
         match result {
             CollectedAstResult::KeyValuePair((key, value)) => Some((key, value)),
             _ => None,
@@ -101,7 +103,7 @@ impl
 
 // TODO: don't convert to AST directly, first generate disassembler tree, then
 // convert to AST?
-pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError> {
+pub fn ast_from_bytecode(dxb: &[u8]) -> Result<RegularExpression, DXBParserError> {
     let mut collector = InstructionCollector::<CollectedAstResult>::default();
 
     let mut next_stack_index = StackIndex(0);
@@ -128,164 +130,185 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
 
                 let expr = regular_instruction
                     .map(|regular_instruction| {
-                        Result::<NormalExpression, DXBParserError>::Ok(
+                        Result::<RegularExpression, DXBParserError>::Ok(
                             match regular_instruction {
                                 // Handle different regular instructions here
                                 RegularInstruction::Int8(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::Int16(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::Int32(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::Instant(instant_data) => {
-                                    NormalExpressionData::Instant(Instant(instant_data.0))
+                                    RegularExpressionData::Instant(Instant(instant_data.0))
                                 }
                                 RegularInstruction::Int64(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::Int128(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::UInt8(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::UInt16(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::UInt32(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::UInt64(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::UInt128(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
+                                    RegularExpressionData::TypedInteger(TypedInteger::from(integer_data.0))
                                 }
                                 RegularInstruction::BigInteger(integer_data) => {
-                                    NormalExpressionData::TypedInteger(TypedInteger::IBig(integer_data))
+                                    RegularExpressionData::TypedInteger(TypedInteger::IBig(integer_data))
                                 }
                                 RegularInstruction::Integer(integer_data) => {
-                                    NormalExpressionData::Integer(integer_data)
+                                    RegularExpressionData::Integer(integer_data)
                                 }
 
                                 // compact lists
                                 RegularInstruction::CompactList(list_data) => {
-                                    // u8 list can just be mapped directly
-                                    if list_data.core_lib_type
-                                        == CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::U8))
-                                    {
-                                        NormalExpressionData::List(List::new(
-                                            list_data
-                                                .elements
-                                                .iter()
-                                                .map(|b| {
-                                                    NormalExpressionData::TypedInteger(TypedInteger::from(*b))
-                                                        .with_default_span()
-                                                })
-                                                .collect(),
-                                        ))
-                                    } else {
-                                        todo!()
+                                    macro decode_compact_list {
+                                        ($($ty:ty => $variant:ident),* $(,)?) => {
+                                            $(
+                                                if list_data.core_lib_type
+                                                    == CoreLibIdIndex::from(CoreLibVariantTypeId::Integer(IntegerTypeVariant::$variant))
+                                                {
+                                                    RegularExpressionData::List(List::new(
+                                                        list_data
+                                                            .elements
+                                                            .chunks_exact(core::mem::size_of::<$ty>())
+                                                            .map(|bytes| {
+                                                                RegularExpressionData::TypedInteger(TypedInteger::from(
+                                                                    <$ty>::from_le_bytes(bytes.try_into().unwrap()),
+                                                                ))
+                                                                .with_default_span()
+                                                            })
+                                                            .collect(),
+                                                    ))
+                                                } else
+                                            )*
+                                            {
+                                                unimplemented!("Compact list type not supported: {}", list_data.core_lib_type)
+                                            }
+                                        }
                                     }
+
+                                    decode_compact_list!(
+                                        u8 => U8,
+                                        u16 => U16,
+                                        u32 => U32,
+                                        u64 => U64,
+                                        u128 => U128,
+                                        i8 => I8,
+                                        i16 => I16,
+                                        i32 => I32,
+                                        i64 => I64,
+                                        i128 => I128,
+                                    )
                                 }
 
                                 RegularInstruction::Range => {
                                     unreachable!("decompiler ast from bytcode ranges not implemented");
                                 }
-                                RegularInstruction::Sender => NormalExpressionData::Sender,
-                                RegularInstruction::Receiver => NormalExpressionData::Receiver,
-                                RegularInstruction::Endpoint(endpoint) => NormalExpressionData::Endpoint(endpoint),
+                                RegularInstruction::StreamSink => RegularExpressionData::StreamSink,
+                                RegularInstruction::StreamSource => RegularExpressionData::StreamSource,
+                                RegularInstruction::Endpoint(endpoint) => RegularExpressionData::Endpoint(endpoint),
                                 RegularInstruction::DecimalF32(f32_data) => {
-                                    NormalExpressionData::TypedDecimal(TypedDecimal::from(f32_data.0))
+                                    RegularExpressionData::TypedDecimal(TypedDecimal::from(f32_data.0))
                                 }
                                 RegularInstruction::DecimalF64(f64_data) => {
-                                    NormalExpressionData::TypedDecimal(TypedDecimal::from(f64_data.0))
+                                    RegularExpressionData::TypedDecimal(TypedDecimal::from(f64_data.0))
                                 }
                                 RegularInstruction::DecimalAsInt16(decimal_i16_data) => {
-                                    NormalExpressionData::Decimal(Decimal::from(decimal_i16_data.0 as f64))
+                                    RegularExpressionData::Decimal(Decimal::from(decimal_i16_data.0 as f64))
                                 }
                                 RegularInstruction::DecimalAsInt32(decimal_i32_data) => {
-                                    NormalExpressionData::Decimal(Decimal::from(decimal_i32_data.0 as f64))
+                                    RegularExpressionData::Decimal(Decimal::from(decimal_i32_data.0 as f64))
                                 }
                                 RegularInstruction::BigDecimal(decimal_data) => {
-                                    NormalExpressionData::TypedDecimal(TypedDecimal::Decimal(decimal_data))
+                                    RegularExpressionData::TypedDecimal(TypedDecimal::Decimal(decimal_data))
                                 }
                                 RegularInstruction::Decimal(decimal_data) => {
-                                    NormalExpressionData::Decimal(decimal_data)
+                                    RegularExpressionData::Decimal(decimal_data)
                                 }
                                 RegularInstruction::ShortText(short_text_data) => {
-                                    NormalExpressionData::Text(short_text_data.0.into())
+                                    RegularExpressionData::Text(short_text_data.0.into())
                                 }
-                                RegularInstruction::Text(text_data) => NormalExpressionData::Text(text_data.0.into()),
-                                RegularInstruction::True => NormalExpressionData::Boolean(true.into()),
-                                RegularInstruction::False => NormalExpressionData::Boolean(false.into()),
-                                RegularInstruction::Null => NormalExpressionData::Null,
+                                RegularInstruction::Text(text_data) => RegularExpressionData::Text(text_data.0.into()),
+                                RegularInstruction::True => RegularExpressionData::Boolean(true.into()),
+                                RegularInstruction::False => RegularExpressionData::Boolean(false.into()),
+                                RegularInstruction::Null => RegularExpressionData::Null,
                                 RegularInstruction::Uninitialized => {
-                                    NormalExpressionData::NativeImplementationIndicator // TODO: how to display?
+                                    RegularExpressionData::NativeImplementationIndicator // TODO: how to display?
                                 }
                                 RegularInstruction::RequestRemoteSharedRef(raw_address) => {
-                                    NormalExpressionData::RequestSharedRef(RequestSharedRef {
+                                    RegularExpressionData::RequestSharedRef(RequestSharedRef {
                                         address: PointerAddress::from(raw_address),
                                         mutability: ReferenceMutability::Immutable,
                                     })
                                 }
                                 RegularInstruction::RequestRemoteSharedRefMut(raw_address) => {
-                                    NormalExpressionData::RequestSharedRef(RequestSharedRef {
+                                    RegularExpressionData::RequestSharedRef(RequestSharedRef {
                                         address: PointerAddress::from(raw_address),
                                         mutability: ReferenceMutability::Mutable,
                                     })
                                 }
                                 RegularInstruction::GetLocalSharedRef(raw_address) => {
-                                    NormalExpressionData::RequestSharedRef(RequestSharedRef {
+                                    RegularExpressionData::RequestSharedRef(RequestSharedRef {
                                         address: PointerAddress::from(raw_address),
                                         mutability: ReferenceMutability::Immutable,
                                     })
                                 }
 
-                                RegularInstruction::GetCoreLibValue(id) => NormalExpressionData::ResolveCoreLibId(
+                                RegularInstruction::GetCoreLibValue(id) => RegularExpressionData::ResolveCoreLibId(
                                     id.try_into().map_err(|_| DXBParserError::InvalidCoreLibId(id))?,
                                 ),
 
                                 RegularInstruction::SharedRef(shared_ref) => {
-                                    NormalExpressionData::RequestSharedRef(RequestSharedRef {
+                                    RegularExpressionData::RequestSharedRef(RequestSharedRef {
                                         address: shared_ref.address,
                                         mutability: shared_ref.ref_mutability,
                                     })
                                 }
 
                                 RegularInstruction::CloneStackValue(stack_index) => {
-                                    NormalExpressionData::Clone(CloneExpression {
-                                        expression: (NormalExpressionData::StackIndex(stack_index).with_default_span()),
+                                    RegularExpressionData::Clone(CloneExpression {
+                                        expression: (RegularExpressionData::StackIndex(stack_index).with_default_span()),
                                     })
                                 }
 
                                 RegularInstruction::BorrowStackValue(stack_index) => {
-                                    NormalExpressionData::StackIndex(stack_index)
+                                    RegularExpressionData::StackIndex(stack_index)
                                 }
 
                                 RegularInstruction::GetStackValueSharedRef(stack_index) => {
-                                    NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                                    RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                                         mutability: ReferenceMutability::Immutable,
-                                        expression: (NormalExpressionData::StackIndex(stack_index).with_default_span()),
+                                        expression: (RegularExpressionData::StackIndex(stack_index).with_default_span()),
                                     })
                                 }
 
                                 RegularInstruction::GetStackValueSharedRefMut(stack_index) => {
-                                    NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                                    RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                                         mutability: ReferenceMutability::Mutable,
-                                        expression: (NormalExpressionData::StackIndex(stack_index).with_default_span()),
+                                        expression: (RegularExpressionData::StackIndex(stack_index).with_default_span()),
                                     })
                                 }
 
                                 RegularInstruction::TakeStackValue(stack_index) => {
-                                    NormalExpressionData::StackIndex(stack_index)
+                                    RegularExpressionData::StackIndex(stack_index)
                                 }
 
                                 RegularInstruction::GetRootProperty(root_property) => {
-                                    NormalExpressionData::RootPropertyAccess(RootPropertyAccess {
+                                    RegularExpressionData::RootPropertyAccess(RootPropertyAccess {
                                         property_name: root_property.to_string(),
                                     })
                                 }
@@ -297,7 +320,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                     is_entity: false,
                                     impl_count: _,
                                     impls: _,
-                                }) => NormalExpressionData::Tag(Tagged {
+                                }) => RegularExpressionData::Tag(Tagged {
                                     tag: tag.expect("has_tag is true, so tag must be Some").0,
                                     expression: None,
                                 }),
@@ -355,6 +378,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 | RegularInstruction::AppendEntry
                                 | RegularInstruction::Clear
                                 | RegularInstruction::SetSharedContainerValue
+                                | RegularInstruction::InitSharedContainerValue
                                 | RegularInstruction::Unbox
                                 | RegularInstruction::SharedRefWithValue(_)
                                 | RegularInstruction::Increment
@@ -414,6 +438,9 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             // TODO #769: handle metadata
                             TypeExpressionData::GetReference(reference.address)
                         }
+                        TypeInstruction::TaggedType(TaggedTypeData { tag, has_type: false }) => {
+                            TypeExpressionData::Tagged(TaggedTypeExpression { tag: tag.0, ty: None })
+                        }
                         // NOTE: make sure that get_next_expected_instructions
                         // does not return None for these instructions!
                         TypeInstruction::List(_)
@@ -423,8 +450,8 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                         | TypeInstruction::ListSliceCollection(_)
                         | TypeInstruction::ListCollection
                         | TypeInstruction::MapCollection
-                        | TypeInstruction::Sender
-                        | TypeInstruction::Receiver
+                        | TypeInstruction::StreamSink
+                        | TypeInstruction::StreamSource
                         | TypeInstruction::EntityType
                         | TypeInstruction::Range
                         | TypeInstruction::ImplMarkers(_)
@@ -457,18 +484,18 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                         Instruction::Regular(regular_instruction) => match regular_instruction {
                             RegularInstruction::List(_) | RegularInstruction::ShortList(_) => {
                                 let elements = collected_results.collect_value_results();
-                                NormalExpressionData::List(List::new(elements))
+                                RegularExpressionData::List(List::new(elements))
                                     .with_default_span()
                                     .into()
                             }
                             RegularInstruction::Map(_) | RegularInstruction::ShortMap(_) => {
                                 let entries = collected_results.collect_key_value_pair_results();
-                                NormalExpressionData::Map(Map::new(entries)).with_default_span().into()
+                                RegularExpressionData::Map(Map::new(entries)).with_default_span().into()
                             }
                             RegularInstruction::Statements(StatementsData { terminated, .. })
                             | RegularInstruction::ShortStatements(ShortStatementsData { terminated, .. }) => {
                                 let statements = collected_results.collect_value_results();
-                                NormalExpressionData::Statements(Statements {
+                                RegularExpressionData::Statements(Statements {
                                     statements,
                                     is_terminated: terminated,
                                     unbounded: None,
@@ -485,7 +512,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
 
                             RegularInstruction::KeyValueShortText(short_text_data) => {
                                 let value = collected_results.pop_value();
-                                let key = NormalExpressionData::Text(short_text_data.0.into()).with_default_span();
+                                let key = RegularExpressionData::Text(short_text_data.0.into()).with_default_span();
                                 CollectedAstResult::KeyValuePair((key, value))
                             }
 
@@ -496,7 +523,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             | RegularInstruction::Matches => {
                                 let right = collected_results.pop_value();
                                 let left = collected_results.pop_value();
-                                NormalExpressionData::BinaryOperation(BinaryOperation {
+                                RegularExpressionData::BinaryOperation(BinaryOperation {
                                     operator: BinaryOperator::from(unsafe {
                                         // Safety: We have already validated
                                         // that the instruction is a valid
@@ -520,7 +547,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 let right = collected_results.pop_value();
                                 let left = collected_results.pop_value();
 
-                                NormalExpressionData::ComparisonOperation(ComparisonOperation {
+                                RegularExpressionData::ComparisonOperation(ComparisonOperation {
                                     operator: ComparisonOperator::from(regular_instruction),
                                     left,
                                     right,
@@ -531,7 +558,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
 
                             instruction @ (RegularInstruction::CreateShared | RegularInstruction::CreateSharedMut) => {
                                 let expr = collected_results.pop_value();
-                                NormalExpressionData::CreateShared(CreateShared {
+                                RegularExpressionData::CreateShared(CreateShared {
                                     mutability: match instruction {
                                         RegularInstruction::CreateShared => SharedContainerMutability::Immutable,
                                         RegularInstruction::CreateSharedMut => SharedContainerMutability::Mutable,
@@ -544,7 +571,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             }
 
                             RegularInstruction::SharedRefWithValue(shared_ref) => {
-                                NormalExpressionData::RequestSharedRef(RequestSharedRef {
+                                RegularExpressionData::RequestSharedRef(RequestSharedRef {
                                     address: PointerAddress::from(shared_ref.address),
                                     mutability: shared_ref.ref_mutability,
                                 })
@@ -554,7 +581,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
 
                             RegularInstruction::DeriveSharedReference => {
                                 let expr = collected_results.pop_value();
-                                NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                                RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                                     mutability: ReferenceMutability::Immutable,
                                     expression: (expr),
                                 })
@@ -563,18 +590,21 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             }
                             RegularInstruction::DeriveSharedReferenceMut => {
                                 let expr = collected_results.pop_value();
-                                NormalExpressionData::DeriveSharedRef(DeriveSharedRef {
+                                RegularExpressionData::DeriveSharedRef(DeriveSharedRef {
                                     mutability: ReferenceMutability::Mutable,
                                     expression: (expr),
                                 })
                                 .with_default_span()
                                 .into()
                             }
-                            RegularInstruction::SetSharedContainerValue => {
-                                NormalExpressionData::UnboxAssignment(UnboxAssignment {
-                                    assigned_expression: (collected_results.pop_value()),
+                            RegularInstruction::SetSharedContainerValue
+                            | RegularInstruction::InitSharedContainerValue => {
+                                let target = collected_results.pop_value();
+                                let value = collected_results.pop_value();
+                                RegularExpressionData::UnboxAssignment(UnboxAssignment {
+                                    unbox_expression: target,
                                     operator: None,
-                                    unbox_expression: (collected_results.pop_value()),
+                                    assigned_expression: value,
                                 })
                                 .with_default_span()
                                 .into()
@@ -585,7 +615,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             | RegularInstruction::BitwiseNot
                             | RegularInstruction::Unbox => {
                                 let expr = collected_results.pop_value();
-                                NormalExpressionData::UnaryOperation(UnaryOperation {
+                                RegularExpressionData::UnaryOperation(UnaryOperation {
                                     operator: UnaryOperator::from(regular_instruction),
                                     expression: (expr),
                                 })
@@ -600,9 +630,9 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 let signature = resolve_signature(types, callable.signature);
 
                                 let body = if callable.body.body.is_empty() {
-                                    NormalExpressionData::NativeImplementationIndicator.with_default_span()
+                                    RegularExpressionData::NativeImplementationIndicator.with_default_span()
                                 } else {
-                                    NormalExpressionData::Statements(Statements {
+                                    RegularExpressionData::Statements(Statements {
                                         statements: vec![ast_from_bytecode(&callable.body.body)?],
                                         is_terminated: false,
                                         unbounded: None,
@@ -610,7 +640,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                     .with_default_span()
                                 };
 
-                                NormalExpressionData::callable_declaration(CallableDeclaration {
+                                RegularExpressionData::callable_declaration(CallableDeclaration {
                                     signature,
                                     body,
                                     injected_variable_count: Some(injected_values.len() as u32),
@@ -619,8 +649,14 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 .into()
                             }
 
-                            RegularInstruction::EntityTypeDefinition(_data) => {
-                                todo!()
+                            RegularInstruction::EntityTypeDefinition(data) => {
+                                let method_count: u32 = data.impls.iter().map(|i| i.total_method_count()).sum();
+                                let _impl_callables = collected_results.pop_values(method_count); // TODO: impls
+                                let definition = collected_results.pop_type();
+                                // TODO: show with more entity infos
+                                RegularExpressionData::TypeExpression(definition)
+                                    .with_default_span()
+                                    .into()
                             }
 
                             RegularInstruction::CallableDeclaration(callable_declaration) => {
@@ -628,14 +664,14 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                     collected_results.pop_types(callable_declaration.signature.total_type_count());
                                 let signature = resolve_signature(types, callable_declaration.signature);
 
-                                let body = NormalExpressionData::Statements(Statements {
+                                let body = RegularExpressionData::Statements(Statements {
                                     statements: vec![ast_from_bytecode(&callable_declaration.body.body)?],
                                     is_terminated: false,
                                     unbounded: None,
                                 })
                                 .with_default_span();
 
-                                NormalExpressionData::callable_declaration(CallableDeclaration {
+                                RegularExpressionData::callable_declaration(CallableDeclaration {
                                     signature,
                                     body,
                                     injected_variable_count: None,
@@ -646,26 +682,30 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
 
                             RegularInstruction::ClassifiedValue(ClassifiedValueData {
                                 tag,
+                                tag_value_is_empty,
                                 impls: _,
                                 is_entity,
                                 ..
                             }) => {
                                 // TODO: handle impls
-                                let value_expression = collected_results.pop_value();
                                 let inner_expression = if let Some(tag) = tag {
-                                    NormalExpressionData::Tag(Tagged {
+                                    RegularExpressionData::Tag(Tagged {
                                         tag: tag.0,
-                                        expression: Some(value_expression),
+                                        expression: if tag_value_is_empty {
+                                            None
+                                        } else {
+                                            Some(collected_results.pop_value())
+                                        },
                                     })
                                     .with_default_span()
                                 } else {
-                                    value_expression
+                                    collected_results.pop_value()
                                 };
 
                                 if is_entity {
                                     let _shared_container = collected_results.pop_value();
 
-                                    NormalExpressionData::EntityValue(EntityValueExpression {
+                                    RegularExpressionData::EntityValue(EntityValueExpression {
                                         entity_name: "TODO".to_string(), // TODO: resolve name
                                         entity_address: None,
                                         value: inner_expression,
@@ -682,7 +722,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                     .try_pop_unbounded()
                                     .ok_or(DXBParserError::NotInUnboundedRegularScopeError)?;
                                 if let FullOrPartialResult::Full { results, .. } = result {
-                                    NormalExpressionData::Statements(Statements {
+                                    RegularExpressionData::Statements(Statements {
                                         statements: results.collect_value_results(),
                                         is_terminated: terminated,
                                         unbounded: Some(UnboundedStatement {
@@ -698,7 +738,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             }
 
                             RegularInstruction::MoveWithValue(move_with_value) => {
-                                NormalExpressionData::MoveSharedValue(move_with_value.previous_address)
+                                RegularExpressionData::MoveSharedValue(move_with_value.previous_address)
                                     .with_default_span()
                                     .into()
                             }
@@ -706,7 +746,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::PushToStack => {
                                 let expr = collected_results.pop_value();
 
-                                let res = NormalExpressionData::StackAssignment(StackAssignment {
+                                let res = RegularExpressionData::StackAssignment(StackAssignment {
                                     index: next_stack_index,
                                     expression: (expr),
                                 })
@@ -719,14 +759,14 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
 
                             RegularInstruction::PushListToStack => {
                                 let expression = collected_results.pop_value();
-                                NormalExpressionData::StackListAssignment(StackListAssignment { expression })
+                                RegularExpressionData::StackListAssignment(StackListAssignment { expression })
                                     .with_default_span()
                                     .into()
                             }
 
                             RegularInstruction::SetStackValue(slot_address) => {
                                 let expr = collected_results.pop_value();
-                                NormalExpressionData::VariableAssignment(VariableAssignment {
+                                RegularExpressionData::VariableAssignment(VariableAssignment {
                                     id: None,
                                     name: format!("_slot_{}", slot_address.0),
                                     operator: None,
@@ -745,7 +785,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 let mut arguments = collected_results.collect_value_results();
                                 // base is the last collected argument
                                 let base = arguments.remove(arguments.len() - 1);
-                                NormalExpressionData::Apply(Apply { base, arguments })
+                                RegularExpressionData::Apply(Apply { base, arguments })
                                     .with_default_span()
                                     .into()
                             }
@@ -754,7 +794,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 let mut arguments = collected_results.collect_value_results();
                                 // base is the last collected argument
                                 let base = arguments.remove(arguments.len() - 1);
-                                NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
+                                RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
                                     base,
                                     method_data.method_name.0,
                                     arguments,
@@ -766,9 +806,9 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::TakeEntryIndex(index_data)
                             | RegularInstruction::GetEntryIndex(index_data) => {
                                 let base = collected_results.pop_value();
-                                NormalExpressionData::PropertyAccess(crate::ast::expressions::PropertyAccess {
+                                RegularExpressionData::PropertyAccess(crate::ast::expressions::PropertyAccess {
                                     base: (base),
-                                    property: (NormalExpressionData::Integer(Integer::from(index_data.0))
+                                    property: (RegularExpressionData::Integer(Integer::from(index_data.0))
                                         .with_default_span()),
                                 })
                                 .with_default_span()
@@ -778,9 +818,9 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::TakeEntryText(text_data)
                             | RegularInstruction::GetEntryText(text_data) => {
                                 let base = collected_results.pop_value();
-                                NormalExpressionData::PropertyAccess(crate::ast::expressions::PropertyAccess {
+                                RegularExpressionData::PropertyAccess(crate::ast::expressions::PropertyAccess {
                                     base: (base),
-                                    property: (NormalExpressionData::Text(text_data.0.into()).with_default_span()),
+                                    property: (RegularExpressionData::Text(text_data.0.into()).with_default_span()),
                                 })
                                 .with_default_span()
                                 .into()
@@ -789,7 +829,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::TakeEntryDynamic | RegularInstruction::GetEntryDynamic => {
                                 let base = collected_results.pop_value();
                                 let property = collected_results.pop_value();
-                                NormalExpressionData::PropertyAccess(crate::ast::expressions::PropertyAccess {
+                                RegularExpressionData::PropertyAccess(crate::ast::expressions::PropertyAccess {
                                     base: (base),
                                     property: (property),
                                 })
@@ -800,9 +840,9 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::SetEntryIndex(index_data) => {
                                 let base = collected_results.pop_value();
                                 let value = collected_results.pop_value();
-                                NormalExpressionData::PropertyAssignment(PropertyAssignment {
+                                RegularExpressionData::PropertyAssignment(PropertyAssignment {
                                     base: (base),
-                                    property: (NormalExpressionData::Integer(Integer::from(index_data.0))
+                                    property: (RegularExpressionData::Integer(Integer::from(index_data.0))
                                         .with_default_span()),
                                     operator: None,
                                     assigned_expression: (value),
@@ -815,11 +855,11 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 let target = collected_results.pop_value();
                                 let values = collected_results.pop_values(splice_data.insert_count);
                                 let splice_args = vec![
-                                    NormalExpressionData::Integer(splice_data.start_index.into()).with_default_span(),
-                                    NormalExpressionData::Integer(splice_data.delete_count.into()).with_default_span(),
-                                    NormalExpressionData::List(List { items: values }).with_default_span(),
+                                    RegularExpressionData::Integer(splice_data.start_index.into()).with_default_span(),
+                                    RegularExpressionData::Integer(splice_data.delete_count.into()).with_default_span(),
+                                    RegularExpressionData::List(List { items: values }).with_default_span(),
                                 ];
-                                NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
+                                RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
                                     target,
                                     "splice".to_string(),
                                     splice_args,
@@ -834,7 +874,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 let delete_count = collected_results.pop_value();
                                 let start_index = collected_results.pop_value();
 
-                                NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
+                                RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
                                     target,
                                     "splice".to_string(),
                                     vec![start_index, delete_count, values],
@@ -846,7 +886,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 let target = collected_results.pop_value();
                                 let value = collected_results.pop_value();
 
-                                NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
+                                RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
                                     target,
                                     "append".to_string(),
                                     vec![value],
@@ -856,7 +896,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             }
                             RegularInstruction::Clear => {
                                 let target = collected_results.pop_value();
-                                NormalExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
+                                RegularExpressionData::InterfaceMethodCall(InterfaceMethodCall::new(
                                     target,
                                     "clear".to_string(),
                                     vec![],
@@ -867,7 +907,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::Increment => {
                                 let base = collected_results.pop_value();
                                 let value = collected_results.pop_value();
-                                NormalExpressionData::UnboxAssignment(UnboxAssignment {
+                                RegularExpressionData::UnboxAssignment(UnboxAssignment {
                                     operator: Some(ModificationOperator::AddAssign),
                                     unbox_expression: base,
                                     assigned_expression: value,
@@ -878,7 +918,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::Decrement => {
                                 let base = collected_results.pop_value();
                                 let value = collected_results.pop_value();
-                                NormalExpressionData::UnboxAssignment(UnboxAssignment {
+                                RegularExpressionData::UnboxAssignment(UnboxAssignment {
                                     operator: Some(ModificationOperator::SubtractAssign),
                                     unbox_expression: base,
                                     assigned_expression: value,
@@ -890,9 +930,9 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::SetEntryText(text_data) => {
                                 let base = collected_results.pop_value();
                                 let value = collected_results.pop_value();
-                                NormalExpressionData::PropertyAssignment(PropertyAssignment {
+                                RegularExpressionData::PropertyAssignment(PropertyAssignment {
                                     base: (base),
-                                    property: (NormalExpressionData::Text(text_data.0.into()).with_default_span()),
+                                    property: (RegularExpressionData::Text(text_data.0.into()).with_default_span()),
                                     operator: None,
                                     assigned_expression: (value),
                                 })
@@ -904,7 +944,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                 let base = collected_results.pop_value();
                                 let value = collected_results.pop_value();
                                 let property = collected_results.pop_value();
-                                NormalExpressionData::PropertyAssignment(PropertyAssignment {
+                                RegularExpressionData::PropertyAssignment(PropertyAssignment {
                                     base: (base),
                                     property: (property),
                                     operator: None,
@@ -916,14 +956,14 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             RegularInstruction::RemoteExecution(remote_execution_data) => {
                                 let receivers = collected_results.pop_value();
 
-                                let body = NormalExpressionData::Statements(Statements {
+                                let body = RegularExpressionData::Statements(Statements {
                                     statements: vec![ast_from_bytecode(&remote_execution_data.body)?],
                                     is_terminated: false,
                                     unbounded: None,
                                 })
                                 .with_default_span();
 
-                                NormalExpressionData::RemoteExecution(RemoteExecution {
+                                RegularExpressionData::RemoteExecution(RemoteExecution {
                                     left: (receivers),
                                     right: (body),
                                     injected_variable_count: None,
@@ -933,7 +973,7 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                             }
                             RegularInstruction::TypeExpression => {
                                 let ty = collected_results.pop_type();
-                                NormalExpressionData::TypeExpression(ty).with_default_span().into()
+                                RegularExpressionData::TypeExpression(ty).with_default_span().into()
                             }
 
                             e => {
@@ -966,6 +1006,23 @@ pub fn ast_from_bytecode(dxb: &[u8]) -> Result<NormalExpression, DXBParserError>
                                     *inner_type.data // TODO: wrap in Boxed type expression
                                 }
                                 TypeInstruction::CoreType(id) => TypeExpressionData::GetCoreLibType(id),
+
+                                TypeInstruction::Map(MapData { element_count, .. }) => {
+                                    let mut types = collected_results.pop_types(element_count * 2).into_iter();
+                                    let mut entries = Vec::with_capacity(element_count as usize);
+                                    while let (Some(key), Some(value)) = (types.next(), types.next()) {
+                                        entries.push((key, value));
+                                    }
+                                    TypeExpressionData::StructuralMap(StructuralMap(entries))
+                                }
+                                TypeInstruction::TaggedType(data) => TypeExpressionData::Tagged(TaggedTypeExpression {
+                                    tag: data.tag.0,
+                                    ty: Some(collected_results.pop_type()),
+                                }),
+                                TypeInstruction::Union(data) => {
+                                    TypeExpressionData::Union(Union(collected_results.pop_types(data.element_count)))
+                                }
+
                                 _ => todo!("Unhandled collected type instruction: {:?}", type_instruction),
                             };
 
@@ -1035,10 +1092,15 @@ fn resolve_signature(mut types: Vec<TypeExpression>, signature_data: CallableSig
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ast::expressions::NormalExpressionData;
+    use crate::ast::expressions::RegularExpressionData;
     use crate::ast::spanned::Spanned;
+    #[cfg(feature = "disassembler")]
+    use crate::disassembler::assertions::instructions;
     use crate::global::operators::binary::ArithmeticOperator;
+    #[cfg(feature = "disassembler")]
+    use crate::global::protocol_structures::serializable::Serializable;
     use crate::instruction::instruction_codes::InstructionCode;
+    use crate::instruction::instruction_data::ShortTextData;
     use crate::values::core_values::integer::typed_integer::TypedInteger;
 
     #[test]
@@ -1047,7 +1109,7 @@ mod tests {
         let ast = ast_from_bytecode(&bytecode).unwrap();
         assert_eq!(
             ast,
-            NormalExpressionData::TypedInteger(TypedInteger::from(42u8)).with_default_span()
+            RegularExpressionData::TypedInteger(TypedInteger::from(42u8)).with_default_span()
         );
     }
 
@@ -1055,14 +1117,45 @@ mod tests {
     fn ast_from_bytecode_null() {
         let bytecode: Vec<u8> = vec![InstructionCode::NULL as u8];
         let ast = ast_from_bytecode(&bytecode).unwrap();
-        assert_eq!(ast, NormalExpressionData::Null.with_default_span());
+        assert_eq!(ast, RegularExpressionData::Null.with_default_span());
+    }
+
+    #[cfg(feature = "disassembler")]
+    #[test]
+    fn ast_from_bytecode_empty_tag_with_entity() {
+        let bytecode = RegularInstruction::ClassifiedValue(ClassifiedValueData {
+            has_tag: true,
+            tag: Some(ShortTextData("A".to_string())),
+            tag_value_is_empty: true,
+            is_entity: true,
+            impl_count: 0,
+            impls: vec![],
+        })
+        .with_children(instructions!(RegularInstruction::Null,))
+        .flatten()
+        .to_bytes();
+
+        let ast = ast_from_bytecode(&bytecode).unwrap();
+        assert_eq!(
+            ast,
+            RegularExpressionData::EntityValue(EntityValueExpression {
+                entity_name: "TODO".to_string(),
+                entity_address: None,
+                value: RegularExpressionData::Tag(Tagged {
+                    tag: "A".to_string(),
+                    expression: None,
+                })
+                .with_default_span(),
+            })
+            .with_default_span()
+        );
     }
 
     #[test]
     fn ast_from_bytecode_simple_boolean() {
         let bytecode: Vec<u8> = vec![InstructionCode::TRUE as u8];
         let ast = ast_from_bytecode(&bytecode).unwrap();
-        assert_eq!(ast, NormalExpressionData::Boolean(true.into()).with_default_span());
+        assert_eq!(ast, RegularExpressionData::Boolean(true.into()).with_default_span());
     }
 
     #[test]
@@ -1077,7 +1170,7 @@ mod tests {
             b'o',
         ];
         let ast = ast_from_bytecode(&bytecode).unwrap();
-        assert_eq!(ast, NormalExpressionData::Text("Hello".into()).with_default_span());
+        assert_eq!(ast, RegularExpressionData::Text("Hello".into()).with_default_span());
     }
 
     #[test]
@@ -1093,9 +1186,9 @@ mod tests {
         let ast = ast_from_bytecode(&bytecode).unwrap();
         assert_eq!(
             ast,
-            NormalExpressionData::List(List::new(vec![
-                NormalExpressionData::TypedInteger(TypedInteger::from(42u8)).with_default_span(),
-                NormalExpressionData::TypedInteger(TypedInteger::from(21u8)).with_default_span(),
+            RegularExpressionData::List(List::new(vec![
+                RegularExpressionData::TypedInteger(TypedInteger::from(42u8)).with_default_span(),
+                RegularExpressionData::TypedInteger(TypedInteger::from(21u8)).with_default_span(),
             ]))
             .with_default_span()
         );
@@ -1118,13 +1211,13 @@ mod tests {
         let ast = ast_from_bytecode(&bytecode).unwrap();
         assert_eq!(
             ast,
-            NormalExpressionData::List(List::new(vec![
-                NormalExpressionData::List(List::new(vec![
-                    NormalExpressionData::TypedInteger(TypedInteger::from(1u8)).with_default_span(),
-                    NormalExpressionData::TypedInteger(TypedInteger::from(2u8)).with_default_span(),
+            RegularExpressionData::List(List::new(vec![
+                RegularExpressionData::List(List::new(vec![
+                    RegularExpressionData::TypedInteger(TypedInteger::from(1u8)).with_default_span(),
+                    RegularExpressionData::TypedInteger(TypedInteger::from(2u8)).with_default_span(),
                 ]))
                 .with_default_span(),
-                NormalExpressionData::TypedInteger(TypedInteger::from(3u8)).with_default_span(),
+                RegularExpressionData::TypedInteger(TypedInteger::from(3u8)).with_default_span(),
             ]))
             .with_default_span()
         );
@@ -1144,10 +1237,10 @@ mod tests {
         let ast = ast_from_bytecode(&bytecode).unwrap();
         assert_eq!(
             ast,
-            NormalExpressionData::Statements(Statements {
+            RegularExpressionData::Statements(Statements {
                 statements: vec![
-                    NormalExpressionData::TypedInteger(TypedInteger::from(42u8)).with_default_span(),
-                    NormalExpressionData::TypedInteger(TypedInteger::from(21u8)).with_default_span(),
+                    RegularExpressionData::TypedInteger(TypedInteger::from(42u8)).with_default_span(),
+                    RegularExpressionData::TypedInteger(TypedInteger::from(21u8)).with_default_span(),
                 ],
                 is_terminated: true,
                 unbounded: None,
@@ -1174,13 +1267,13 @@ mod tests {
         let ast = ast_from_bytecode(&bytecode).unwrap();
         assert_eq!(
             ast,
-            NormalExpressionData::List(List::new(vec![
-                NormalExpressionData::TypedInteger(TypedInteger::from(1u8)).with_default_span(),
-                NormalExpressionData::TypedInteger(TypedInteger::from(2u8)).with_default_span(),
-                NormalExpressionData::BinaryOperation(BinaryOperation {
+            RegularExpressionData::List(List::new(vec![
+                RegularExpressionData::TypedInteger(TypedInteger::from(1u8)).with_default_span(),
+                RegularExpressionData::TypedInteger(TypedInteger::from(2u8)).with_default_span(),
+                RegularExpressionData::BinaryOperation(BinaryOperation {
                     operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                    left: (NormalExpressionData::TypedInteger(TypedInteger::from(3u8)).with_default_span()),
-                    right: (NormalExpressionData::TypedInteger(TypedInteger::from(4u8)).with_default_span()),
+                    left: (RegularExpressionData::TypedInteger(TypedInteger::from(3u8)).with_default_span()),
+                    right: (RegularExpressionData::TypedInteger(TypedInteger::from(4u8)).with_default_span()),
                     ty: None
                 })
                 .with_default_span(),
@@ -1205,9 +1298,9 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast,
-    //         NormalExpressionData::Apply(Apply {
+    //         RegularExpressionData::Apply(Apply {
     //             base: (
-    //                 NormalExpressionData::TypeExpression(
+    //                 RegularExpressionData::TypeExpression(
     //                     TypeExpressionData::Text("OK".to_string())
     //                         .with_default_span()
     //                 )
@@ -1215,7 +1308,7 @@ mod tests {
     //             ),
     //             arguments: vec![
     //
-    // NormalExpressionData::TypedInteger(TypedInteger::from(43u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(43u8))
     // .with_default_span()             ],
     //         })
     //         .with_default_span()
@@ -1236,12 +1329,12 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast,
-    //         NormalExpressionData::Statements(Statements {
+    //         RegularExpressionData::Statements(Statements {
     //             statements: vec![
     //
-    // NormalExpressionData::TypedInteger(TypedInteger::from(10u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(10u8))
     // .with_default_span(),
-    // NormalExpressionData::TypedInteger(TypedInteger::from(20u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(20u8))
     // .with_default_span(),             ],
     //             is_terminated: true,
     //             unbounded: Some(UnboundedStatement {
@@ -1267,9 +1360,9 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast,
-    //         NormalExpressionData::Apply(Apply {
+    //         RegularExpressionData::Apply(Apply {
     //             base: (
-    //                 NormalExpressionData::Text("test".to_string())
+    //                 RegularExpressionData::Text("test".to_string())
     //                     .with_default_span()
     //             ),
     //             arguments: vec![],
@@ -1293,14 +1386,14 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast,
-    //         NormalExpressionData::Apply(Apply {
+    //         RegularExpressionData::Apply(Apply {
     //             base: (
-    //                 NormalExpressionData::Text("sin".to_string())
+    //                 RegularExpressionData::Text("sin".to_string())
     //                     .with_default_span()
     //             ),
     //             arguments: vec![
     //
-    // NormalExpressionData::TypedInteger(TypedInteger::from(0u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(0u8))
     // .with_default_span()             ],
     //         })
     //         .with_default_span()
@@ -1326,16 +1419,16 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast,
-    //         NormalExpressionData::Apply(Apply {
+    //         RegularExpressionData::Apply(Apply {
     //             base: (
-    //                 NormalExpressionData::Text("add".to_string())
+    //                 RegularExpressionData::Text("add".to_string())
     //                     .with_default_span()
     //             ),
     //             arguments: vec![
     //
-    // NormalExpressionData::TypedInteger(TypedInteger::from(1u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(1u8))
     // .with_default_span(),
-    // NormalExpressionData::TypedInteger(TypedInteger::from(2u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(2u8))
     // .with_default_span(),             ],
     //         })
     //         .with_default_span()
@@ -1357,13 +1450,13 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast.data,
-    //         NormalExpressionData::PropertyAccess(PropertyAccess {
+    //         RegularExpressionData::PropertyAccess(PropertyAccess {
     //             base: (
     //
-    // NormalExpressionData::TypedInteger(TypedInteger::from(42u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(42u8))
     // .with_default_span()             ),
     //             property: (
-    //                 NormalExpressionData::Text("abc".to_string())
+    //                 RegularExpressionData::Text("abc".to_string())
     //                     .with_default_span()
     //             ),
     //         })
@@ -1388,20 +1481,20 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast.data,
-    //         NormalExpressionData::PropertyAssignment(PropertyAssignment {
+    //         RegularExpressionData::PropertyAssignment(PropertyAssignment {
     //             base: (
-    //                 NormalExpressionData::TypedInteger(TypedInteger::from(
+    //                 RegularExpressionData::TypedInteger(TypedInteger::from(
     //                     200u8
     //                 ))
     //                 .with_default_span()
     //             ),
     //             property: (
-    //                 NormalExpressionData::Text("xyz".to_string())
+    //                 RegularExpressionData::Text("xyz".to_string())
     //                     .with_default_span()
     //             ),
     //             operator: None,
     //             assigned_expression: (
-    //                 NormalExpressionData::TypedInteger(TypedInteger::from(
+    //                 RegularExpressionData::TypedInteger(TypedInteger::from(
     //                     100u8
     //                 ))
     //                 .with_default_span(),
@@ -1425,13 +1518,13 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast.data,
-    //         NormalExpressionData::PropertyAccess(PropertyAccess {
+    //         RegularExpressionData::PropertyAccess(PropertyAccess {
     //             base: (
     //
-    // NormalExpressionData::TypedInteger(TypedInteger::from(42u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(42u8))
     // .with_default_span()             ),
     //             property: (
-    //                 NormalExpressionData::Integer(Integer::from(5u8))
+    //                 RegularExpressionData::Integer(Integer::from(5u8))
     //                     .with_default_span()
     //             ),
     //         })
@@ -1456,20 +1549,20 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast.data,
-    //         NormalExpressionData::PropertyAssignment(PropertyAssignment {
+    //         RegularExpressionData::PropertyAssignment(PropertyAssignment {
     //             base: (
-    //                 NormalExpressionData::TypedInteger(TypedInteger::from(
+    //                 RegularExpressionData::TypedInteger(TypedInteger::from(
     //                     250u8
     //                 ))
     //                 .with_default_span()
     //             ),
     //             property: (
-    //                 NormalExpressionData::Integer(Integer::from(10u8))
+    //                 RegularExpressionData::Integer(Integer::from(10u8))
     //                     .with_default_span()
     //             ),
     //             operator: None,
     //             assigned_expression: (
-    //                 NormalExpressionData::TypedInteger(TypedInteger::from(
+    //                 RegularExpressionData::TypedInteger(TypedInteger::from(
     //                     150u8
     //                 ))
     //                 .with_default_span(),
@@ -1496,13 +1589,13 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast.data,
-    //         NormalExpressionData::PropertyAccess(PropertyAccess {
+    //         RegularExpressionData::PropertyAccess(PropertyAccess {
     //             base: (
     //
-    // NormalExpressionData::TypedInteger(TypedInteger::from(42u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(42u8))
     // .with_default_span()             ),
     //             property: (
-    //                 NormalExpressionData::Text("name".to_string())
+    //                 RegularExpressionData::Text("name".to_string())
     //                     .with_default_span()
     //             ),
     //         })
@@ -1529,21 +1622,21 @@ mod tests {
     //     let ast = ast_from_bytecode(&bytecode).unwrap();
     //     assert_eq!(
     //         ast.data,
-    //         NormalExpressionData::PropertyAssignment(PropertyAssignment {
+    //         RegularExpressionData::PropertyAssignment(PropertyAssignment {
     //             base: (
-    //                 NormalExpressionData::TypedInteger(TypedInteger::from(
+    //                 RegularExpressionData::TypedInteger(TypedInteger::from(
     //                     100u8
     //                 ))
     //                 .with_default_span()
     //             ),
     //             property: (
-    //                 NormalExpressionData::Text("age".to_string())
+    //                 RegularExpressionData::Text("age".to_string())
     //                     .with_default_span()
     //             ),
     //             operator: None,
     //             assigned_expression: (
     //
-    // NormalExpressionData::TypedInteger(TypedInteger::from(30u8))
+    // RegularExpressionData::TypedInteger(TypedInteger::from(30u8))
     // .with_default_span(),             ),
     //         })
     //     );

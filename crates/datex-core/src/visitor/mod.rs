@@ -34,7 +34,7 @@ pub enum VisitAction<T: Sized> {
 mod tests {
     use crate::ast::expressions::expression::Expression;
     use crate::ast::expressions::{
-        BinaryOperation, DeriveRef, NormalExpression, NormalExpressionData, Statements, TypeExpression,
+        BinaryOperation, DeriveRef, RegularExpression, RegularExpressionData, Statements, TypeExpression,
         TypeExpressionData, ValueAccessType, VariableAccess,
     };
     use crate::global::operators::BinaryOperator;
@@ -83,8 +83,8 @@ mod tests {
         fn handle_expression_error(
             &mut self,
             error: MyAstExpressionError,
-            expression: &NormalExpression,
-        ) -> Result<VisitAction<NormalExpression>, MyAstExpressionError> {
+            expression: &RegularExpression,
+        ) -> Result<VisitAction<RegularExpression>, MyAstExpressionError> {
             log::error!("Expression error: {:?} at {:?}. Aborting...", error, expression.span);
             Err(error)
         }
@@ -101,8 +101,8 @@ mod tests {
             identifier: &mut String,
             span: &Range<usize>,
         ) -> ExpressionVisitResult<MyAstExpressionError> {
-            Ok(VisitAction::Replace(NormalExpression {
-                data: Box::new(NormalExpressionData::VariableAccess(VariableAccess {
+            Ok(VisitAction::Replace(RegularExpression {
+                data: Box::new(RegularExpressionData::VariableAccess(VariableAccess {
                     id: 0,
                     name: identifier.clone(),
                     access_type: ValueAccessType::MoveOrCopy,
@@ -137,18 +137,18 @@ mod tests {
 
     #[test]
     fn test() {
-        let mut ast = NormalExpression {
-            data: Box::new(NormalExpressionData::Statements(Statements {
-                statements: vec![NormalExpression {
-                    data: Box::new(NormalExpressionData::BinaryOperation(BinaryOperation {
+        let mut ast = RegularExpression {
+            data: Box::new(RegularExpressionData::Statements(Statements {
+                statements: vec![RegularExpression {
+                    data: Box::new(RegularExpressionData::BinaryOperation(BinaryOperation {
                         operator: BinaryOperator::Arithmetic(ArithmeticOperator::Add),
-                        left: (NormalExpression {
-                            data: Box::new(NormalExpressionData::Identifier("x".to_string())),
+                        left: (RegularExpression {
+                            data: Box::new(RegularExpressionData::Identifier("x".to_string())),
                             span: 0..1,
                             ty: None,
                         }),
-                        right: (NormalExpression {
-                            data: Box::new(NormalExpressionData::Identifier("y".to_string())),
+                        right: (RegularExpression {
+                            data: Box::new(RegularExpressionData::Identifier("y".to_string())),
                             span: 2..3,
                             ty: None,
                         }),

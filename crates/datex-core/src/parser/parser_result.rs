@@ -1,15 +1,15 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::parser::errors::SpannedParserError;
 
 use crate::prelude::*;
 #[derive(Debug, Clone)]
 pub struct ValidDatexParseResult {
-    pub ast: NormalExpression,
+    pub ast: RegularExpression,
 }
 
 #[derive(Debug, Clone)]
 pub struct InvalidDatexParseResult {
-    pub ast: NormalExpression,
+    pub ast: RegularExpression,
     pub errors: Vec<SpannedParserError>,
 }
 
@@ -38,21 +38,21 @@ impl ParserResult {
         }
     }
 
-    pub fn ast(&self) -> &NormalExpression {
+    pub fn ast(&self) -> &RegularExpression {
         match self {
             ParserResult::Valid(result) => &result.ast,
             ParserResult::Invalid(InvalidDatexParseResult { ast, .. }) => ast,
         }
     }
 
-    pub fn into_ast_and_errors(self) -> (NormalExpression, Vec<SpannedParserError>) {
+    pub fn into_ast_and_errors(self) -> (RegularExpression, Vec<SpannedParserError>) {
         match self {
             ParserResult::Valid(result) => (result.ast, vec![]),
             ParserResult::Invalid(InvalidDatexParseResult { ast, errors }) => (ast, errors),
         }
     }
 
-    pub fn to_result(self) -> Result<NormalExpression, Vec<SpannedParserError>> {
+    pub fn to_result(self) -> Result<RegularExpression, Vec<SpannedParserError>> {
         match self {
             ParserResult::Valid(result) => Ok(result.ast),
             ParserResult::Invalid(InvalidDatexParseResult { errors, .. }) => Err(errors),

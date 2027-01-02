@@ -1,11 +1,11 @@
 //! This module contains the implementation of the visitor pattern for
-//! traversing and transforming the AST of [NormalExpression]s.
+//! traversing and transforming the AST of [RegularExpression]s.
 pub mod visitable;
 use crate::ast::expressions::{
     Apply, BinaryOperation, CallableDeclaration, CloneExpression, ComparisonOperation, CompileExpression, Conditional,
     CreateMut, CreateShared, DeriveRef, DeriveSharedRef, EntityDeclarationExpression, EntityValueExpression,
-    GenericInstantiation, InterfaceMethodCall, List, Map, NormalExpression, NormalExpressionData, PropertyAccess,
-    PropertyAssignment, RemoteExecution, RequestSharedRef, RootPropertyAccess, StackAssignment, StackListAssignment,
+    GenericInstantiation, InterfaceMethodCall, List, Map, PropertyAccess, PropertyAssignment, RegularExpression,
+    RegularExpressionData, RemoteExecution, RequestSharedRef, RootPropertyAccess, StackAssignment, StackListAssignment,
     Statements, Tagged, TypeDeclarationExpression, UnaryOperation, Unbox, UnboxAssignment, UnboxSlotAssignment,
     ValueAccessType, VariableAccess, VariableAssignment, VariableDeclaration, VariantAccess,
 };
@@ -32,130 +32,132 @@ pub trait ExpressionVisitor<E>: TypeExpressionVisitor<E> {
     fn handle_expression_error(
         &mut self,
         error: E,
-        expression: &NormalExpression,
-    ) -> Result<VisitAction<NormalExpression>, E> {
+        expression: &RegularExpression,
+    ) -> Result<VisitAction<RegularExpression>, E> {
         let _ = expression;
         Err(error)
     }
 
-    fn before_visit_datex_expression(&mut self, expression: &mut NormalExpression) {
+    fn before_visit_datex_expression(&mut self, expression: &mut RegularExpression) {
         let _ = expression;
     }
-    fn after_visit_datex_expression(&mut self, expression: &mut NormalExpression) {
+    fn after_visit_datex_expression(&mut self, expression: &mut RegularExpression) {
         let _ = expression;
     }
 
     /// Visit datex expression
-    fn visit_datex_expression(&mut self, expr: &mut NormalExpression) -> Result<(), E> {
+    fn visit_datex_expression(&mut self, expr: &mut RegularExpression) -> Result<(), E> {
         self.before_visit_datex_expression(expr);
         let visit_result = match &mut *expr.data {
-            NormalExpressionData::PropertyAssignment(property_assignment) => {
+            RegularExpressionData::PropertyAssignment(property_assignment) => {
                 self.visit_property_assignment(property_assignment, &expr.span)
             }
-            NormalExpressionData::VariantAccess(variant_access) => {
+            RegularExpressionData::VariantAccess(variant_access) => {
                 self.visit_variant_access(variant_access, &expr.span)
             }
-            NormalExpressionData::UnaryOperation(op) => self.visit_unary_operation(op, &expr.span),
-            NormalExpressionData::Statements(stmts) => self.visit_statements(stmts, &expr.span),
-            NormalExpressionData::VariableDeclaration(var_decl) => {
+            RegularExpressionData::UnaryOperation(op) => self.visit_unary_operation(op, &expr.span),
+            RegularExpressionData::Statements(stmts) => self.visit_statements(stmts, &expr.span),
+            RegularExpressionData::VariableDeclaration(var_decl) => {
                 self.visit_variable_declaration(var_decl, &expr.span)
             }
-            NormalExpressionData::VariableAssignment(var_assign) => {
+            RegularExpressionData::VariableAssignment(var_assign) => {
                 self.visit_variable_assignment(var_assign, &expr.span)
             }
-            NormalExpressionData::VariableAccess(var_access) => self.visit_variable_access(var_access, &expr.span),
-            NormalExpressionData::Integer(i) => self.visit_integer(i, &expr.span),
-            NormalExpressionData::Instant(dt) => self.visit_datetime(dt, &expr.span),
-            NormalExpressionData::Range(range) => self.visit_range(range, &expr.span),
-            NormalExpressionData::TypedInteger(ti) => self.visit_typed_integer(ti, &expr.span),
-            NormalExpressionData::Decimal(d) => self.visit_decimal(d, &expr.span),
-            NormalExpressionData::TypedDecimal(td) => self.visit_typed_decimal(td, &expr.span),
-            NormalExpressionData::Text(s) => self.visit_text(s, &expr.span),
-            NormalExpressionData::Boolean(b) => self.visit_boolean(b, &expr.span),
-            NormalExpressionData::Endpoint(e) => self.visit_endpoint(e, &expr.span),
-            NormalExpressionData::Null => self.visit_null(&expr.span),
-            NormalExpressionData::List(list) => self.visit_list(list, &expr.span),
-            NormalExpressionData::Map(map) => self.visit_map(map, &expr.span),
-            NormalExpressionData::RequestSharedRef(request_shared_ref) => {
+            RegularExpressionData::VariableAccess(var_access) => self.visit_variable_access(var_access, &expr.span),
+            RegularExpressionData::Integer(i) => self.visit_integer(i, &expr.span),
+            RegularExpressionData::Instant(dt) => self.visit_datetime(dt, &expr.span),
+            RegularExpressionData::Range(range) => self.visit_range(range, &expr.span),
+            RegularExpressionData::TypedInteger(ti) => self.visit_typed_integer(ti, &expr.span),
+            RegularExpressionData::Decimal(d) => self.visit_decimal(d, &expr.span),
+            RegularExpressionData::TypedDecimal(td) => self.visit_typed_decimal(td, &expr.span),
+            RegularExpressionData::Text(s) => self.visit_text(s, &expr.span),
+            RegularExpressionData::Boolean(b) => self.visit_boolean(b, &expr.span),
+            RegularExpressionData::Endpoint(e) => self.visit_endpoint(e, &expr.span),
+            RegularExpressionData::Null => self.visit_null(&expr.span),
+            RegularExpressionData::List(list) => self.visit_list(list, &expr.span),
+            RegularExpressionData::Map(map) => self.visit_map(map, &expr.span),
+            RegularExpressionData::RequestSharedRef(request_shared_ref) => {
                 self.visit_request_shared_reference(request_shared_ref, &expr.span)
             }
-            NormalExpressionData::Conditional(conditional) => self.visit_conditional(conditional, &expr.span),
-            NormalExpressionData::TypeDeclaration(type_declaration) => {
+            RegularExpressionData::Conditional(conditional) => self.visit_conditional(conditional, &expr.span),
+            RegularExpressionData::TypeDeclaration(type_declaration) => {
                 self.visit_type_declaration(type_declaration, &expr.span)
             }
-            NormalExpressionData::EntityDeclaration(entity_declaration) => {
+            RegularExpressionData::EntityDeclaration(entity_declaration) => {
                 self.visit_entity_declaration(entity_declaration, &expr.span)
             }
-            NormalExpressionData::TypeExpression(type_expression) => self
+            RegularExpressionData::TypeExpression(type_expression) => self
                 .visit_type_expression(type_expression)
                 .map(|_| VisitAction::AbortRecursion),
-            NormalExpressionData::CallableDeclaration(callable_declaration) => {
+            RegularExpressionData::CallableDeclaration(callable_declaration) => {
                 self.visit_callable_declaration(callable_declaration, &expr.span)
             }
-            NormalExpressionData::DeriveRef(get_ref) => self.visit_get_ref(get_ref, &expr.span),
-            NormalExpressionData::DeriveSharedRef(get_shared_ref) => {
+            RegularExpressionData::DeriveRef(get_ref) => self.visit_get_ref(get_ref, &expr.span),
+            RegularExpressionData::DeriveSharedRef(get_shared_ref) => {
                 self.visit_get_shared_ref(get_shared_ref, &expr.span)
             }
-            NormalExpressionData::CreateShared(create_shared) => self.visit_create_shared(create_shared, &expr.span),
-            NormalExpressionData::CreateMut(create_mut) => self.visit_create_mut(create_mut, &expr.span),
-            NormalExpressionData::Unbox(unbox) => self.visit_unbox(unbox, &expr.span),
-            NormalExpressionData::Clone(clone) => self.visit_clone(clone, &expr.span),
-            NormalExpressionData::StackIndex(slot) => self.visit_stack_index(slot, &expr.span),
-            NormalExpressionData::EntityValue(entity_value) => self.visit_entity_value(entity_value, &expr.span),
-            NormalExpressionData::StackAssignment(stack_assignment) => {
+            RegularExpressionData::CreateShared(create_shared) => self.visit_create_shared(create_shared, &expr.span),
+            RegularExpressionData::CreateMut(create_mut) => self.visit_create_mut(create_mut, &expr.span),
+            RegularExpressionData::Unbox(unbox) => self.visit_unbox(unbox, &expr.span),
+            RegularExpressionData::Clone(clone) => self.visit_clone(clone, &expr.span),
+            RegularExpressionData::StackIndex(slot) => self.visit_stack_index(slot, &expr.span),
+            RegularExpressionData::EntityValue(entity_value) => self.visit_entity_value(entity_value, &expr.span),
+            RegularExpressionData::StackAssignment(stack_assignment) => {
                 self.visit_stack_assignment(stack_assignment, &expr.span)
             }
-            NormalExpressionData::StackListAssignment(stack_list_assignment) => {
+            RegularExpressionData::StackListAssignment(stack_list_assignment) => {
                 self.visit_stack_list_assignment(stack_list_assignment, &expr.span)
             }
-            NormalExpressionData::BinaryOperation(binary_operation) => {
+            RegularExpressionData::BinaryOperation(binary_operation) => {
                 self.visit_binary_operation(binary_operation, &expr.span)
             }
-            NormalExpressionData::ComparisonOperation(comparison_operation) => {
+            RegularExpressionData::ComparisonOperation(comparison_operation) => {
                 self.visit_comparison_operation(comparison_operation, &expr.span)
             }
-            NormalExpressionData::UnboxAssignment(unbox_assignment) => {
+            RegularExpressionData::UnboxAssignment(unbox_assignment) => {
                 self.visit_unbox_assignment(unbox_assignment, &expr.span)
             }
-            NormalExpressionData::UnboxSlotAssignment(unbox_slot_assignment) => {
+            RegularExpressionData::UnboxSlotAssignment(unbox_slot_assignment) => {
                 self.visit_unbox_slot_assignment(unbox_slot_assignment, &expr.span)
             }
-            NormalExpressionData::Apply(apply) => self.visit_apply(apply, &expr.span),
-            NormalExpressionData::InterfaceMethodCall(call) => self.visit_interface_method_call(call, &expr.span),
-            NormalExpressionData::PropertyAccess(property_access) => {
+            RegularExpressionData::Apply(apply) => self.visit_apply(apply, &expr.span),
+            RegularExpressionData::InterfaceMethodCall(call) => self.visit_interface_method_call(call, &expr.span),
+            RegularExpressionData::PropertyAccess(property_access) => {
                 self.visit_property_access(property_access, &expr.span)
             }
-            NormalExpressionData::GenericInstantiation(generic_instantiation) => {
+            RegularExpressionData::GenericInstantiation(generic_instantiation) => {
                 self.visit_generic_instantiation(generic_instantiation, &expr.span)
             }
-            NormalExpressionData::RemoteExecution(remote_execution) => {
+            RegularExpressionData::RemoteExecution(remote_execution) => {
                 self.visit_remote_execution(remote_execution, &expr.span)
             }
-            NormalExpressionData::Identifier(identifier) => self.visit_identifier(identifier, &expr.span),
-            NormalExpressionData::Placeholder(placeholder_type) => self.visit_placeholder(placeholder_type, &expr.span),
-            NormalExpressionData::Recover => {
+            RegularExpressionData::Identifier(identifier) => self.visit_identifier(identifier, &expr.span),
+            RegularExpressionData::Placeholder(placeholder_type) => {
+                self.visit_placeholder(placeholder_type, &expr.span)
+            }
+            RegularExpressionData::Recover => {
                 unreachable!("Placeholder and Recover expressions should not be visited")
             }
-            NormalExpressionData::Noop => Ok(VisitAction::AbortRecursion),
-            NormalExpressionData::NativeImplementationIndicator => Ok(VisitAction::AbortRecursion),
-            NormalExpressionData::Compile(compile_expression) => {
+            RegularExpressionData::Noop => Ok(VisitAction::AbortRecursion),
+            RegularExpressionData::NativeImplementationIndicator => Ok(VisitAction::AbortRecursion),
+            RegularExpressionData::Compile(compile_expression) => {
                 self.visit_compile_expression(compile_expression, &expr.span)
             }
-            NormalExpressionData::Tag(tag) => self.visit_tag_expression(tag, &expr.span),
-            NormalExpressionData::RootPropertyAccess(root_property_access) => {
+            RegularExpressionData::Tag(tag) => self.visit_tag_expression(tag, &expr.span),
+            RegularExpressionData::RootPropertyAccess(root_property_access) => {
                 self.visit_root_property_access(root_property_access, &expr.span)
             }
-            NormalExpressionData::ResolveCoreLibId(core_lib_id) => self.visit_get_core_lib_id(core_lib_id, &expr.span),
-            NormalExpressionData::OmitRecursive => {
+            RegularExpressionData::ResolveCoreLibId(core_lib_id) => self.visit_get_core_lib_id(core_lib_id, &expr.span),
+            RegularExpressionData::OmitRecursive => {
                 unreachable!("Omit expressions should not be visited")
             }
-            NormalExpressionData::MoveSharedValue(_) => {
+            RegularExpressionData::MoveSharedValue(_) => {
                 todo!("Move shared value visit?");
             }
-            NormalExpressionData::Sender => {
+            RegularExpressionData::StreamSink => {
                 todo!("Sender visit not implemented yet");
             }
-            NormalExpressionData::Receiver => {
+            RegularExpressionData::StreamSource => {
                 todo!("Receiver visit not implemented yet");
             }
         };
@@ -176,7 +178,7 @@ pub trait ExpressionVisitor<E>: TypeExpressionVisitor<E> {
             }
             VisitAction::AbortRecursion => Ok(()),
             VisitAction::ToNoop => {
-                *expr.data = NormalExpressionData::Noop;
+                *expr.data = RegularExpressionData::Noop;
                 Ok(())
             }
             VisitAction::ContinueRecursion => {

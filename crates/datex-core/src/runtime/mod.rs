@@ -27,6 +27,7 @@ use crate::core_compiler::instruction_input::InstructionInput;
 use crate::runtime::execution::context::{ExecutionMode, FinalOrPersistedExecutionContext};
 use crate::runtime::execution::execution_input::ExecutionCallerMetadata;
 use crate::runtime::execution::remote_execution_options::RemoteExecutionOptions;
+use crate::traits::convert_value_container::ConvertValueContainer;
 use crate::values::core_values::endpoint::Endpoint;
 pub use config::*;
 pub use internal::*;
@@ -54,8 +55,8 @@ impl Runtime {
         }
     }
 
-    pub fn register_endpoint_property(&self, name: &str, value: ValueContainer) {
-        self.internal.register_endpoint_property(name, value);
+    pub fn register_endpoint_property(&self, name: &str, value: impl ConvertValueContainer) {
+        self.internal.set_endpoint_property(name, value.to_value_container());
     }
 
     pub fn stub() -> Runtime {

@@ -1,3 +1,4 @@
+use crate::channel::oneshot;
 use crate::collections::HashMap;
 use crate::network::com_hub::InterfacePriority;
 use crate::network::com_hub::errors::{ComInterfaceCreateError, InterfaceAddError};
@@ -12,7 +13,6 @@ use crate::prelude::*;
 use crate::values::value::Value;
 use core::cell::{Ref, RefCell};
 use core::pin::Pin;
-use futures::channel::oneshot;
 use log::info;
 
 type InterfaceMap = HashMap<ComInterfaceUUID, InterfaceInfo>;

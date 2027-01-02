@@ -154,7 +154,7 @@ mod tests {
     #[test_case(LocalMutability::Mutable; "mutable")]
     #[test_case(LocalMutability::Immutable; "immutable")]
     fn mutability(muty: LocalMutability) {
-        let serialized = serde_json::to_value(&muty).unwrap();
+        let serialized = serde_json::to_value(muty).unwrap();
         let deserialized: LocalMutability = serde_json::from_value(serialized).unwrap();
         assert_eq!(muty, deserialized);
     }

@@ -1,10 +1,10 @@
-use crate::ast::expressions::{Conditional, NormalExpression, NormalExpressionData};
+use crate::ast::expressions::{Conditional, RegularExpression, RegularExpressionData};
 use crate::ast::spanned::Spanned;
 use crate::parser::lexer::Token;
 use crate::parser::{Parser, SpannedParserError};
 
 impl Parser {
-    pub(crate) fn parse_if_else(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    pub(crate) fn parse_if_else(&mut self) -> Result<RegularExpression, SpannedParserError> {
         let start = self.expect(Token::If)?.span.start;
 
         let condition = self.parse_parenthesized_statements()?;
@@ -19,7 +19,7 @@ impl Parser {
             None
         };
 
-        Ok(NormalExpressionData::Conditional(Conditional {
+        Ok(RegularExpressionData::Conditional(Conditional {
             condition: (condition),
             then_branch: (then_branch),
             else_branch,
@@ -27,7 +27,7 @@ impl Parser {
         .with_span(start..self.get_current_source_position()))
     }
 
-    fn parse_parenthesized_statements_or_if_else(&mut self) -> Result<NormalExpression, SpannedParserError> {
+    fn parse_parenthesized_statements_or_if_else(&mut self) -> Result<RegularExpression, SpannedParserError> {
         if let Ok(token) = self.peek()
             && token.token == Token::If
         {
@@ -41,7 +41,7 @@ impl Parser {
 #[cfg(test)]
 mod tests {
     use crate::ast::expressions::expression::Expression;
-    use crate::ast::expressions::{Conditional, NormalExpressionData};
+    use crate::ast::expressions::{Conditional, RegularExpressionData};
     use crate::ast::spanned::Spanned;
     use crate::parser::tests::parse;
     #[test]
@@ -49,9 +49,9 @@ mod tests {
         let expr = parse("if (true) (42)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Conditional(Conditional {
-                condition: NormalExpressionData::Boolean(true.into()).with_default_span(),
-                then_branch: NormalExpressionData::Integer(42.into()).with_default_span(),
+            &RegularExpressionData::Conditional(Conditional {
+                condition: RegularExpressionData::Boolean(true.into()).with_default_span(),
+                then_branch: RegularExpressionData::Integer(42.into()).with_default_span(),
                 else_branch: None,
             })
         )
@@ -62,10 +62,10 @@ mod tests {
         let expr = parse("if (false) (0) else (1)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Conditional(Conditional {
-                condition: NormalExpressionData::Boolean(false.into()).with_default_span(),
-                then_branch: NormalExpressionData::Integer(0.into()).with_default_span(),
-                else_branch: Some(NormalExpressionData::Integer(1.into()).with_default_span()),
+            &RegularExpressionData::Conditional(Conditional {
+                condition: RegularExpressionData::Boolean(false.into()).with_default_span(),
+                then_branch: RegularExpressionData::Integer(0.into()).with_default_span(),
+                else_branch: Some(RegularExpressionData::Integer(1.into()).with_default_span()),
             })
         )
     }
@@ -75,14 +75,14 @@ mod tests {
         let expr = parse("if (true) (1) else if (false) (2) else (3)");
         assert_eq!(
             expr.data(),
-            &NormalExpressionData::Conditional(Conditional {
-                condition: (NormalExpressionData::Boolean(true.into()).with_default_span()),
-                then_branch: (NormalExpressionData::Integer(1.into()).with_default_span()),
+            &RegularExpressionData::Conditional(Conditional {
+                condition: (RegularExpressionData::Boolean(true.into()).with_default_span()),
+                then_branch: (RegularExpressionData::Integer(1.into()).with_default_span()),
                 else_branch: Some(
-                    NormalExpressionData::Conditional(Conditional {
-                        condition: NormalExpressionData::Boolean(false.into()).with_default_span(),
-                        then_branch: NormalExpressionData::Integer(2.into()).with_default_span(),
-                        else_branch: Some(NormalExpressionData::Integer(3.into()).with_default_span()),
+                    RegularExpressionData::Conditional(Conditional {
+                        condition: RegularExpressionData::Boolean(false.into()).with_default_span(),
+                        then_branch: RegularExpressionData::Integer(2.into()).with_default_span(),
+                        else_branch: Some(RegularExpressionData::Integer(3.into()).with_default_span()),
                     })
                     .with_default_span()
                 ),

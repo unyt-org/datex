@@ -1,7 +1,7 @@
-use crate::disassembler::InstructionTree;
 use crate::dxb_parser::body::InstructionWithSpan;
 use crate::global::protocol_structures::injected_values::InjectedValueDeclaration;
-use crate::instruction::instruction_data::{CallableDataBody, CallableSignatureData, InstructionBlockData};
+use crate::instruction::instruction_data::{CallableDataBody, CallableSignatureData, InstructionBlockData, TextData};
+use crate::instruction::instruction_tree::InstructionTree;
 use crate::prelude::*;
 use binrw::io::{Cursor, Seek, Write};
 use binrw::{BinResult, BinWrite, Endian};
@@ -53,14 +53,15 @@ pub struct CallableDataBodyDebugTree {
     pub injected_value_count: u32,
     pub length: u32, // if length is 0, the body has a native implementation
     pub body: InstructionTree<InstructionWithSpan>,
+    pub docs: TextData, // empty string if no docs
 }
 
 impl Display for CallableDataBodyDebugTree {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "[length: {}, injected_value_count: {}]",
-            self.length, self.injected_value_count,
+            "[length: {}, injected_value_count: {}, docs: {}]",
+            self.length, self.injected_value_count, self.docs.0,
         )
     }
 }
@@ -70,14 +71,15 @@ pub struct CallableDataBodyDebugFlat {
     pub injected_value_count: u32,
     pub length: u32, // if length is 0, the body has a native implementation
     pub body: Vec<InstructionWithSpan>,
+    pub docs: TextData, // empty string if no docs
 }
 
 impl Display for CallableDataBodyDebugFlat {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "[length: {}, injected_value_count: {}]",
-            self.length, self.injected_value_count,
+            "[length: {}, injected_value_count: {}, docs: {}]",
+            self.length, self.injected_value_count, self.docs.0,
         )
     }
 }
@@ -142,6 +144,7 @@ impl From<&CallableDataBodyDebugTree> for CallableDataBodyDebugFlat {
             injected_value_count: value.injected_value_count,
             length: value.length,
             body: value.body.flatten(),
+            docs: value.docs.clone(),
         }
     }
 }
@@ -156,6 +159,7 @@ impl From<&CallableDataBodyDebugFlat> for CallableDataBody {
             injected_value_count: value.injected_value_count,
             length: value.length,
             body: cursor.into_inner(),
+            docs: value.docs.clone(),
         }
     }
 }

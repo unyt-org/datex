@@ -17,7 +17,7 @@ use crate::global::protocol_structures::block_header::BlockId;
 use crate::global::protocol_structures::routing_header::EndpointReceivers;
 use crate::prelude::*;
 use core::result::Result;
-use log::info;
+use log::{debug, info};
 
 impl RuntimeInternal {
     pub(crate) async fn handle_incoming_sections_task(
@@ -25,6 +25,8 @@ impl RuntimeInternal {
         mut sections_receiver: IncomingSectionReceiver,
     ) {
         while let Some(section) = sections_receiver.next().await {
+            let queued = &self.com_hub().block_handler.queued_sections;
+            queued.update(|count| count.saturating_sub(1));
             let self_clone = self.clone();
             // for embassy, run all sections in the same task to avoid spawning
             // too many tasks
@@ -64,21 +66,25 @@ impl RuntimeInternal {
     }
 
     async fn handle_incoming_section_task(self: Rc<RuntimeInternal>, section: IncomingSection) {
-        let (result, endpoint, context_id, section_index, mark_debug) =
+        let (result, endpoint, context_id, section_index, mark_debug, expects_no_response) =
             RuntimeInternal::execute_incoming_section(self.clone(), section, None).await;
         match &result {
-            Ok(Some(result)) => log::info!(
+            Ok(Some(result)) => log::debug!(
                 "[{}] Successful Execution result (from {}): {}",
                 self.endpoint(),
                 endpoint,
                 result
             ),
-            Ok(None) => log::info!(
+            Ok(None) => log::debug!(
                 "[{}] Successful Execution result (from {}): None",
                 self.endpoint(),
                 endpoint
             ),
-            Err(e) => log::info!("[{}] Execution error (from {}): {e}", self.endpoint(), endpoint),
+            Err(e) => log::warn!("[{}] Execution error (from {}): {e}", self.endpoint(), endpoint),
+        }
+
+        if expects_no_response {
+            return;
         }
 
         // send response back to the sender
@@ -97,7 +103,7 @@ impl RuntimeInternal {
         section_index: OutgoingSectionIndex,
         mark_debug: bool,
     ) -> Result<(), EndpointReceivers> {
-        info!("send response, context_id: {context_id:?}, receiver: {receiver_endpoint}");
+        debug!("send response, context_id: {context_id:?}, receiver: {receiver_endpoint}");
 
         let (block, receivers) = {
             let lookup = self.pointer_availability_lookup();

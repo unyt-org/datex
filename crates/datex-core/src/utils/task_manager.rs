@@ -51,7 +51,7 @@ impl TaskManager {
     }
 
     /// Registers a new task on the ComHub
-    pub(crate) fn register_task<F>(&self, fut: F)
+    pub fn register_task<F>(&self, fut: F)
     where
         F: Future<Output = ()> + 'static,
     {

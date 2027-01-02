@@ -1,6 +1,6 @@
 //! This module defines the representation for variable declaration expressions
 //! in the AST.
-use crate::ast::expressions::{NormalExpression, TypeExpression, VariableId, VariableKind};
+use crate::ast::expressions::{RegularExpression, TypeExpression, VariableId, VariableKind};
 use crate::prelude::*;
 
 #[cfg(feature = "compiler")]
@@ -18,5 +18,5 @@ pub struct VariableDeclaration {
     /// The type annotation for the variable, if any (set by the precompiler).
     pub type_annotation: Option<TypeExpression>,
     /// The initialization expression for the variable.
-    pub init_expression: NormalExpression,
+    pub init_expression: RegularExpression,
 }

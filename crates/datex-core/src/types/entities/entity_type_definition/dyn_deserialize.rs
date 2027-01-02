@@ -18,7 +18,13 @@ pub fn de_as<T>(
 where
     T: for<'de> DeserializeWithSerdeContext<'de> + ConvertValue,
 {
-    T::deserialize_with_ctx(ctx, d).map(|v| v.to_value())
+    cfg_select! {
+        feature = "dif_native_types" => T::deserialize_with_ctx(ctx, d).map(|v| v.to_value()),
+        _ => {
+            let _ = (ctx, d);
+            Err(de::Error::custom("the dif_native_types feature is disabled"))
+        }
+    }
 }
 
 pub struct DynSeed<'c, 'x> {

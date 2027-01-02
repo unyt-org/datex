@@ -1,4 +1,4 @@
-use crate::ast::expressions::NormalExpression;
+use crate::ast::expressions::RegularExpression;
 use crate::types::type_definition_with_metadata::LocalReferenceMutability;
 
 #[cfg(feature = "compiler")]
@@ -10,5 +10,5 @@ pub struct DeriveRef {
     /// The mutability of the local reference.
     pub mutability: LocalReferenceMutability,
     /// The expression being referenced.
-    pub expression: NormalExpression,
+    pub expression: RegularExpression,
 }

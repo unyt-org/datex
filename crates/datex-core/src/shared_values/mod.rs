@@ -7,6 +7,7 @@
 //! shared containers such as owned, referenced, and self-owned shared
 //! containers.
 pub mod base_shared_value_container;
+pub mod borrowed_shared_container;
 pub mod collapsed_container_value;
 pub mod errors;
 mod external_shared_container;
@@ -18,7 +19,7 @@ mod self_owned_shared_container;
 mod shared_container;
 mod shared_container_inner;
 mod shared_container_mutability;
-pub mod shared_mut;
+pub mod shared_mut_access;
 mod subscriber;
 pub mod traits;
 pub mod weak_shared_container;

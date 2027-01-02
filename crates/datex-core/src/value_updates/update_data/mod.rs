@@ -1,10 +1,11 @@
 mod serde_dif;
 
 use crate::prelude::*;
-use crate::shared_values::base_shared_value_container::observers::TransceiverId;
+use crate::value_updates::update_source::UpdateSource;
 use crate::values::value_container::ValueContainer;
 use strum::{AsRefStr, EnumString};
 mod append_entry;
+mod cast_numbers;
 mod decrement;
 mod delete_entry;
 mod increment;
@@ -97,6 +98,18 @@ impl UpdateOperation {
     pub fn decrement(amount: ValueContainer) -> Self {
         UpdateOperation::Decrement(Box::new(DecrementUpdateData::new(amount)))
     }
+
+    /// Returns the key and value for operations that involve a key-value pair
+    /// (like SetEntry). Returns None for operations that don't involve a
+    /// key-value pair. The returned tuple contains a reference to the key and
+    /// an optional reference to the value (None for DeleteEntry).
+    pub fn try_get_property_and_value(&self) -> Option<(&ValueContainer, Option<&ValueContainer>)> {
+        match self {
+            UpdateOperation::SetEntry(data) => Some((&data.key, Some(&data.value))),
+            UpdateOperation::DeleteEntry(data) => Some((&data.key, None)),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, AsRefStr, Hash)]
@@ -108,35 +121,34 @@ pub enum UpdateOperator {
 }
 
 impl UpdateOperation {
-    /// Creates a new [Update] struct with the given [TransceiverId] as source
-    /// id.
-    pub fn with_source(self, source_id: TransceiverId, path: Vec<ValueContainer>) -> Update {
-        Update {
-            source_id,
-            data: UpdateData::new_with_path(self, path),
-        }
+    /// Creates a new [Update] struct with the given [UpdateSource].
+    pub fn with_source(self, source: impl Into<UpdateSource>, path: Vec<ValueContainer>) -> Update {
+        Update::new(source, UpdateData::new_with_path(self, path))
     }
 
-    /// Creates a new [Update] struct with the given [TransceiverId] as source
-    /// id and an empty path.
-    pub fn with_source_root(self, source_id: TransceiverId) -> Update {
-        Self::with_source(self, source_id, vec![])
+    /// Creates a new [Update] struct with the given [UpdateSource] and
+    /// an empty path.
+    pub fn with_source_root(self, source: impl Into<UpdateSource>) -> Update {
+        Self::with_source(self, source, vec![])
     }
 }
-/// Represents an update to a value from a source [TransceiverId]
+/// Represents an update to a value from an [UpdateSource]
 #[derive(Clone, Debug, PartialEq, Hash)]
 pub struct Update {
-    source_id: TransceiverId,
+    source: UpdateSource,
     data: UpdateData,
 }
 impl Update {
-    /// Creates a new [Update] struct with the given [TransceiverId] as source
-    /// id and an empty path.
-    pub fn new(source_id: TransceiverId, data: UpdateData) -> Self {
-        Update { source_id, data }
+    /// Creates a new [Update] struct with the given [UpdateSource] and
+    /// an empty path.
+    pub fn new(source: impl Into<UpdateSource>, data: UpdateData) -> Self {
+        Update {
+            source: source.into(),
+            data,
+        }
     }
-    pub fn source_id(&self) -> &TransceiverId {
-        &self.source_id
+    pub fn source(&self) -> &UpdateSource {
+        &self.source
     }
     pub fn data(&self) -> &UpdateData {
         &self.data
@@ -150,9 +162,9 @@ impl Update {
     pub fn into_operation(self) -> UpdateOperation {
         self.data.into_operation()
     }
-    pub fn into_parts(self) -> (TransceiverId, UpdateOperation, Vec<ValueContainer>) {
+    pub fn into_parts(self) -> (UpdateSource, UpdateOperation, Vec<ValueContainer>) {
         let (operation, path) = self.data.into_parts();
-        (self.source_id, operation, path)
+        (self.source, operation, path)
     }
 }
 
