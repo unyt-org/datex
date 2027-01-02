@@ -798,7 +798,7 @@ impl ComHub {
                 let should_relay =
                     // don't relay "Hello" blocks sent to own endpoint
                     !(
-                        is_for_own && block_type == BlockType::Hello
+                        !(is_for_own && matches!(block_type, BlockType::Hello | BlockType::WhoAreYou))
                     );
 
                 // relay the block to other endpoints
@@ -1721,14 +1721,30 @@ impl ComHub {
     }
 
     /// Sends a hello block via the specified socket.
+    /// For the "connecting" side of a socket, e.g. a Serial Host interrace, a
+    /// [BlockType::WhoAreYou] is sent to ensure the other side sends back a
+    /// [BlockType::ItsAMe] block. Otherwise, a [BlockType::Hello] block is
+    /// sent. FIXME: better logic for connection setup?
+    ///
     /// Returns Ok(()) if the block was sent successfully, or Err(SendFailure)
     /// if sending failed.
     pub async fn send_hello_block(&self, socket_uuid: ComInterfaceSocketUUID) -> Result<(), SendFailure> {
+        let is_connecting_side = self
+            .socket_manager
+            .get_socket_by_uuid(&socket_uuid)
+            .is_some_and(|s| s.interface_has_single_socket);
+        let block_type = if is_connecting_side {
+            BlockType::WhoAreYou
+        } else {
+            BlockType::Hello
+        };
+
         // TODO #182 include fingerprint of the own public key into body
         let sig_key = self.key_manager.pub_sig_key().0;
+
         let (block, _) = self
             .new_default_unencrypted_block_builder()
-            .with_block_type(BlockType::Hello)
+            .with_block_type(block_type)
             // append the endpoints pub sig key to the body
             .with_body(&sig_key)
             .build()
