@@ -43,17 +43,18 @@ embassy-futures = "0.1.2"
 critical-section = "1.2.0"
 embassy-sync = "0.8"
 
-esp-hal = { version = "1.1.0", features = [
+esp-hal = { version = "1.3.0", features = [
     "log-04",
     "unstable",
 ], default-features = false }
-esp-storage = { version = "0.9" }
-esp-nvs = { version = "0.6" }
+esp-storage = { version = "0.11", features = ["embedded-storage"] }
+esp-nvs = { version = "0.6.3", default-features = false }
+embedded-storage = "0.3.1"
 
 
 [features]
-esp32 = ["esp-hal/esp32", "esp-storage/esp32", "esp-nvs/esp32"]
-esp32c2 = ["esp-hal/esp32c2", "esp-storage/esp32c2", "esp-nvs/esp32c2"]
-esp32c3 = ["esp-hal/esp32c3", "esp-storage/esp32c3", "esp-nvs/esp32c3"]
-esp32s2 = ["esp-hal/esp32s2", "esp-storage/esp32s2", "esp-nvs/esp32s2"]
-esp32s3 = ["esp-hal/esp32s3", "esp-storage/esp32s3", "esp-nvs/esp32s3"]
+esp32 = ["esp-hal/esp32", "esp-storage/esp32"]
+esp32c2 = ["esp-hal/esp32c2", "esp-storage/esp32c2"]
+esp32c3 = ["esp-hal/esp32c3", "esp-storage/esp32c3"]
+esp32s2 = ["esp-hal/esp32s2", "esp-storage/esp32s2"]
+esp32s3 = ["esp-hal/esp32s3", "esp-storage/esp32s3"]

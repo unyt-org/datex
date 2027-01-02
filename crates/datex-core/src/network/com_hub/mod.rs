@@ -796,10 +796,8 @@ impl ComHub {
             // TODO #177: handle this via TTL, not explicitly for Hello blocks
             let relay_receivers = {
                 let should_relay =
-                    // don't relay "Hello" blocks sent to own endpoint
-                    !(
-                        !(is_for_own && matches!(block_type, BlockType::Hello | BlockType::WhoAreYou))
-                    );
+                    // don't relay "Hello" or "WhoAreYou" blocks sent to own endpoint
+                    !(is_for_own && matches!(block_type, BlockType::Hello | BlockType::WhoAreYou));
 
                 // relay the block to other endpoints
                 if should_relay {
